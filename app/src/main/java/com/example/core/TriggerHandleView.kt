@@ -14,6 +14,13 @@ import com.example.util.HandleEdge
 import com.example.util.HandleShapeDrawable
 
 /**
+ * A missing long-press action must not consume ACTION_UP; otherwise a slow swipe is lost.
+ * MOVE_HANDLE remains a deliberate consuming long-press sentinel.
+ */
+internal fun shouldConsumeHandleLongPress(actionKey: String): Boolean =
+    actionKey != HandleManager.ACTION_NONE
+
+/**
  * TriggerHandleView: Floating touch-responsive edge overlay view.
  * Performs edge attachment, gesture recognition, and drag repositioning.
  */
@@ -75,13 +82,14 @@ class TriggerHandleView(
 
         override fun onLongPress(e: MotionEvent) {
             if (gestureHandled) return
+            val action = config.onLongPressAction
+            if (!shouldConsumeHandleLongPress(action)) return
+
             gestureHandled = true
-            if (config.onLongPressAction != HandleManager.ACTION_NONE &&
-                config.onLongPressAction != HandleManager.ACTION_MOVE_HANDLE
-            ) {
+            if (action != HandleManager.ACTION_MOVE_HANDLE) {
                 performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-                onGestureAction(config.onLongPressAction, HandleGestures.LONG_PRESS, config)
-                LogKeeper.log(context, "HandleGesture", "DETECTED handle=${config.id} gesture=${HandleGestures.LONG_PRESS} action=${config.onLongPressAction}")
+                onGestureAction(action, HandleGestures.LONG_PRESS, config)
+                LogKeeper.log(context, "HandleGesture", "DETECTED handle=${config.id} gesture=${HandleGestures.LONG_PRESS} action=$action")
             }
         }
 

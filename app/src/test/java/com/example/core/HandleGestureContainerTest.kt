@@ -29,6 +29,13 @@ class HandleGestureContainerTest {
         fakeContext = FakeContext(fakePrefs)
     }
 
+    @Test
+    fun unconfiguredLongPressDoesNotConsumeSlowSwipe() {
+        assertFalse(shouldConsumeHandleLongPress(HandleManager.ACTION_NONE))
+        assertTrue(shouldConsumeHandleLongPress(HandleManager.ACTION_MOVE_HANDLE))
+        assertTrue(shouldConsumeHandleLongPress(HandleManager.ACTION_OPEN_SIDEBAR))
+    }
+
     // 1. Verify multiple handles can coexist
     @Test
     fun testMultipleHandlesCanCoexist() {
