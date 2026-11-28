@@ -629,7 +629,6 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
             is GestureTarget.Container -> {
                 // Synchronously resolve active Sidebar container in Main process
                 val opened = SidebarManager.getInstance(this).openTarget(handleConfig.id, gesture, target)
-                LogKeeper.log(this, "HandleGesture", "CONTAINER_DISPATCH handle=${handleConfig.id} gesture=$gesture target=${target.containerId} result=$opened")
 
                 // Dispatch broadcast for Sidebar trigger with independent container identity
                 val intent = Intent("com.example.action.OPEN_SIDEBAR").apply {

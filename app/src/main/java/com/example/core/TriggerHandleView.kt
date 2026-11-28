@@ -163,6 +163,9 @@ class TriggerHandleView(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        var touchUpDx = 0f
+        var touchUpDy = 0f
+        var shouldLogTouchUp = false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 initialTouchX = event.rawX
@@ -172,6 +175,9 @@ class TriggerHandleView(
             MotionEvent.ACTION_UP -> {
                 val dx = event.rawX - initialTouchX
                 val dy = event.rawY - initialTouchY
+                touchUpDx = dx
+                touchUpDy = dy
+                shouldLogTouchUp = true
                 if (!gestureHandled) {
                     val threshold = 24f * resources.displayMetrics.density
                     val horizontal = kotlin.math.abs(dx) > kotlin.math.abs(dy)
@@ -194,7 +200,6 @@ class TriggerHandleView(
                         LogKeeper.log(context, "HandleGesture", "DETECTED handle=${config.id} gesture=$gesture action=$action dx=${dx.toInt()} dy=${dy.toInt()}")
                     }
                 }
-                LogKeeper.log(context, "HandleGesture", "TOUCH_UP handle=${config.id} dx=${dx.toInt()} dy=${dy.toInt()} handled=$gestureHandled configured=${config.onSwipeLeftAction},${config.onSwipeRightAction},${config.onSwipeUpAction},${config.onSwipeDownAction}")
             }
         }
 
@@ -206,6 +211,9 @@ class TriggerHandleView(
         // is handled once, from the final displacement above, so slow swipes cannot be lost
         // between ACTION_MOVE and fling thresholds and no fling callback can double-dispatch.
         gestureDetector.onTouchEvent(event)
+        if (shouldLogTouchUp) {
+            LogKeeper.log(context, "HandleGesture", "TOUCH_UP handle=${config.id} dx=${touchUpDx.toInt()} dy=${touchUpDy.toInt()} handled=$gestureHandled configured=${config.onSwipeLeftAction},${config.onSwipeRightAction},${config.onSwipeUpAction},${config.onSwipeDownAction}")
+        }
         return true
     }
 }
