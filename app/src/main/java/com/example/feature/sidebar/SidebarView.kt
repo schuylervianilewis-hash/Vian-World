@@ -27,6 +27,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
+import com.example.core.LogKeeper
 import com.example.core.SidebarPage
 import com.example.util.AppLogger
 import com.example.core.AppWidgetHelper
