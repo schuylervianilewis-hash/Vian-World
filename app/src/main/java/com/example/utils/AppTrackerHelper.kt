@@ -117,44 +117,6 @@ object AppTrackerHelper {
             .mapValues { it.value.second }
             .toMutableMap()
 
-        // UsageEvents may omit older lifecycle transitions and do not prove that a background
-        // service is still alive. Aggregate UsageStats broadens recent-use candidates without
-        // claiming that a package has a live process.
-        try {
-            val recentUsage = usageStatsManager.queryUsageStats(
-                UsageStatsManager.INTERVAL_DAILY,
-                windowStart,
-                now
-            ).orEmpty()
-            for (stat in recentUsage) {
-                val packageName = stat.packageName
-                val lastUsed = stat.lastTimeUsed
-                if (packageName.isNotBlank() && lastUsed in windowStart..now) {
-                    val previous = candidateTimes[packageName] ?: 0L
-                    if (lastUsed > previous) candidateTimes[packageName] = lastUsed
-                }
-            }
-            com.example.core.LogKeeper.log(
-                context,
-                "AppTrackerHelper",
-                "Merged recent UsageStats observations; candidateCount=${candidateTimes.size}"
-            )
-        } catch (error: SecurityException) {
-            com.example.core.LogKeeper.logError(
-                context,
-                "AppTrackerHelper",
-                "Recent UsageStats query was denied; retaining lifecycle observations",
-                error
-            )
-        } catch (error: RuntimeException) {
-            com.example.core.LogKeeper.logError(
-                context,
-                "AppTrackerHelper",
-                "Recent UsageStats query failed; retaining lifecycle observations",
-                error
-            )
-        }
-
         // Covers an app already foregrounded before the bounded UsageEvents window.
         try {
             val foreground = com.example.core.OverlayAccessPolicy.getFreshForegroundPackage(context)
@@ -207,7 +169,7 @@ object AppTrackerHelper {
             eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
         }
 
-    private const val ACTIVE_CANDIDATE_WINDOW_MS = 24L * 60L * 60L * 1000L
+    private const val ACTIVE_CANDIDATE_WINDOW_MS = 6L * 60L * 60L * 1000L
     private const val MAX_ACTIVE_CANDIDATES = 28
 
     fun getContainerWhitelistKey(containerId: String): String =
