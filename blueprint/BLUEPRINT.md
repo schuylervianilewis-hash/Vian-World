@@ -552,3 +552,41 @@
 - [ ] Implement Advanced Floating Grouping & Snapping.
 - [ ] JSON Backup & Restore for all handles, pages, and floating window states.
 - [ ] Eradicate legacy `reference/` directory and prepare architecture hooks for external launcher merge.
+
+
+---
+
+## Track A Runtime Repair Follow-up — 29 November 2026
+
+Implementation branch: `feature/track-a-runtime-repairs-20261129`
+Base: `feature/track-a-stability-20261128` at `0d2e29d11c2bb29a9f23a4b5801dc033f9e2a4d3`.
+
+### Code changes in this follow-up
+
+- [x] **Floating Trigger activation**: normal Sidebar item clicks now call `FloatingTriggerManager.handleSidebarTriggerItem()` rather than attempting to open a Sidebar container using the trigger target ID.
+- [x] **Compass page navigation**: horizontal swipes use the existing `CalculatorHorizontalSwipeDetector` and are forwarded from `:heavy:` to Main's ViewPager2 through the existing page-swipe IPC path.
+- [x] **Launcher folder previews**: ordinary child icon drawables are populated first; generated folder previews are built in a second pass so database row order cannot cache an empty preview.
+- [x] **Sidebar folder popup geometry**: popup width follows the live Sidebar width, grid cells use matching width/height geometry and the existing Sidebar app-item layout, and popup placement is clamped to the display.
+- [x] **Sidebar folder popup IME focus**: popup remains touchable/clickable but is non-focusable and does not request IME adjustment, avoiding focus theft from an already-active text field.
+- [x] **App Tracker candidate discovery**: the event window is broadened to 24 hours and includes recent foreground and background lifecycle events. Installed-state, stopped-state, own-app and whitelist filtering plus both manual Force Stop entry points remain intact. This is a best-effort recent-activity candidate list, not an authoritative live-process inventory. Existing App Tracker page and Cache UI are unchanged.
+- [x] **App Tracker / Scheduler page lifecycle guard**: initial Sidebar page synchronisation now skips stale posted work if the user has already changed pages. Lifecycle tracing records page selection, holder binding/release, placeholder detach and surface state.
+- [x] **Scheduler state visibility**: the page shows Loading, No reminders, unavailable or error state instead of remaining visually blank while the Room Flow is unresolved. Flow start, emission counts and cancellation are logged without logging reminder content.
+- [x] **Handle gesture diagnostics**: touch displacement, configured swipe actions, recognition and dispatch resolution are recorded. File-backed gesture logs are written after touch/action dispatch, not synchronously on ACTION_DOWN, to avoid delaying gesture handling.
+- [x] **Candidate selection test**: added a unit test proving recent foreground/background lifecycle events are included while stale and future events are excluded.
+
+### Still requires device confirmation
+
+- [ ] App Tracker must visibly mount and instantiate its actual page view after selection; the stale-initial-sync guard is a targeted lifecycle fix, but the original device failure is not yet proven resolved.
+- [ ] Scheduler must emit the Room Flow and render the actual stored reminder list on device; a loading/error state and diagnostics do not prove database content is healthy.
+- [ ] Handle gestures must be exercised on device. The current change adds traceability, not a speculative change to gesture thresholds or the action resolver.
+- [ ] Verify Floating Trigger activation and OFF/ON/removal cleanup.
+- [ ] Verify Compass horizontal page switching without breaking compass interaction.
+- [ ] Verify launcher folder previews immediately after restore and cold start.
+- [ ] Verify Sidebar folder popup width/icon spacing and that the keyboard stays visible while typing.
+- [ ] Run the complete device QA checklist before considering this branch ready to merge.
+
+### Scope boundaries
+
+- No changes to Track B imports, translation/ML Kit, Firewall policy, Map integration, or the standalone Google AI Studio projects.
+- No PR or merge to `main`.
+- Existing APK recovery workflow remains unchanged; CI and physical-device verification are recorded separately.
