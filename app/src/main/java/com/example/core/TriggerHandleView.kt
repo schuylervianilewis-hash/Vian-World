@@ -52,6 +52,7 @@ class TriggerHandleView(
         override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
             if (!gestureHandled) {
                 if (config.onTapAction != HandleManager.ACTION_NONE) {
+                    LogKeeper.log(context, "HandleGesture", "Detected tap edge=${config.edge} action=${config.onTapAction}")
                     performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
                     onGestureAction(config.onTapAction, HandleGestures.TAP, config)
                     return true
@@ -64,6 +65,7 @@ class TriggerHandleView(
             if (gestureHandled) return false
             if (config.onDoubleTapAction != HandleManager.ACTION_NONE) {
                 gestureHandled = true
+                LogKeeper.log(context, "HandleGesture", "Detected double_tap edge=${config.edge} action=${config.onDoubleTapAction}")
                 performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
                 onGestureAction(config.onDoubleTapAction, HandleGestures.DOUBLE_TAP, config)
                 return true
@@ -77,6 +79,7 @@ class TriggerHandleView(
             if (config.onLongPressAction != HandleManager.ACTION_NONE &&
                 config.onLongPressAction != HandleManager.ACTION_MOVE_HANDLE
             ) {
+                LogKeeper.log(context, "HandleGesture", "Detected long_press edge=${config.edge} action=${config.onLongPressAction}")
                 performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                 onGestureAction(config.onLongPressAction, HandleGestures.LONG_PRESS, config)
             }
@@ -165,6 +168,7 @@ class TriggerHandleView(
                 initialTouchX = event.rawX
                 initialTouchY = event.rawY
                 gestureHandled = false
+                LogKeeper.log(context, "HandleGesture", "Touch down edge=${config.edge}")
             }
             MotionEvent.ACTION_UP -> {
                 if (!gestureHandled) {
@@ -186,10 +190,23 @@ class TriggerHandleView(
                     val (action, gesture) = actionAndGesture
                     if (action != HandleManager.ACTION_NONE) {
                         gestureHandled = true
+                        LogKeeper.log(
+                            context,
+                            "HandleGesture",
+                            "Detected $gesture edge=${config.edge} displacement=($dx,$dy) action=$action"
+                        )
                         performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
                         onGestureAction(action, gesture, config)
+                    } else if (kotlin.math.abs(dx) > threshold || kotlin.math.abs(dy) > threshold) {
+                        LogKeeper.log(
+                            context,
+                            "HandleGesture",
+                            "Unmapped swipe edge=${config.edge} displacement=($dx,$dy) threshold=$threshold"
+                        )
                     }
                 }
+            MotionEvent.ACTION_CANCEL -> {
+                LogKeeper.log(context, "HandleGesture", "Touch cancelled edge=${config.edge}")
             }
         }
 

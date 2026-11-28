@@ -50,12 +50,13 @@ object AppTrackerHelper {
     }
 
     /**
-     * Returns best-effort active-app candidates from recent activity lifecycle events.
+     * Returns best-effort recently active app candidates, not a live-process inventory.
      *
      * Android does not expose a complete list of other apps' live background processes to
-     * ordinary apps. This avoids presenting 24-hour/7-day usage history as a process inventory.
-     * Candidates are activities observed as resumed/paused without a later stop/background event
-     * in a bounded observation window, plus the current package reported by Vian's observer.
+     * ordinary apps. Candidates combine bounded foreground lifecycle observations, recent
+     * aggregate UsageStats timestamps, and the current package reported by Vian's observer.
+     * This supports a user-driven App Info / Force stop sequence without claiming to enumerate
+     * every currently running process.
      */
     fun getRecentApps(context: Context, containerId: String = "sidebar"): List<TrackedAppInfo> {
         if (!checkUsageStatsPermission(context)) return emptyList()
@@ -116,6 +117,44 @@ object AppTrackerHelper {
             .mapValues { it.value.second }
             .toMutableMap()
 
+        // UsageEvents may omit older lifecycle transitions and do not prove that a background
+        // service is still alive. Aggregate UsageStats broadens recent-use candidates without
+        // claiming that a package has a live process.
+        try {
+            val recentUsage = usageStatsManager.queryUsageStats(
+                UsageStatsManager.INTERVAL_DAILY,
+                windowStart,
+                now
+            ).orEmpty()
+            for (stat in recentUsage) {
+                val packageName = stat.packageName
+                val lastUsed = stat.lastTimeUsed
+                if (packageName.isNotBlank() && lastUsed in windowStart..now) {
+                    val previous = candidateTimes[packageName] ?: 0L
+                    if (lastUsed > previous) candidateTimes[packageName] = lastUsed
+                }
+            }
+            com.example.core.LogKeeper.log(
+                context,
+                "AppTrackerHelper",
+                "Merged recent UsageStats observations; candidateCount=${candidateTimes.size}"
+            )
+        } catch (error: SecurityException) {
+            com.example.core.LogKeeper.logError(
+                context,
+                "AppTrackerHelper",
+                "Recent UsageStats query was denied; retaining lifecycle observations",
+                error
+            )
+        } catch (error: RuntimeException) {
+            com.example.core.LogKeeper.logError(
+                context,
+                "AppTrackerHelper",
+                "Recent UsageStats query failed; retaining lifecycle observations",
+                error
+            )
+        }
+
         // Covers an app already foregrounded before the bounded UsageEvents window.
         try {
             val foreground = com.example.core.OverlayAccessPolicy.getFreshForegroundPackage(context)
@@ -168,7 +207,7 @@ object AppTrackerHelper {
             eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
         }
 
-    private const val ACTIVE_CANDIDATE_WINDOW_MS = 30L * 60L * 1000L
+    private const val ACTIVE_CANDIDATE_WINDOW_MS = 24L * 60L * 60L * 1000L
     private const val MAX_ACTIVE_CANDIDATES = 28
 
     fun getContainerWhitelistKey(containerId: String): String =

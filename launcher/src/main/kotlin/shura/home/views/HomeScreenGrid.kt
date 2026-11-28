@@ -318,7 +318,7 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
                 context,
                 gridItems.filter { it.className == SIDEBAR_ELEMENT_CLASS_NAME }.map { it.shortcutId }
             )
-            gridItems.toImmutableList().forEach { item ->
+            gridItems.toImmutableList().filter { it.type != ITEM_TYPE_FOLDER }.forEach { item ->
                 if (item.type == ITEM_TYPE_ICON) {
                     if (item.className == SIDEBAR_ELEMENT_CLASS_NAME) {
                         val info = sidebarElementInfos[item.shortcutId]
@@ -378,12 +378,6 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
                         isLocked -> shura.home.helpers.IconDecorator.decorateLockedIcon(context, rawDrawable)
                         else -> rawDrawable
                     }
-                } else if (item.type == ITEM_TYPE_FOLDER) {
-                    item.drawable = if (item.icon != null) {
-                        item.icon?.toDrawable(context.resources)
-                    } else {
-                        item.toFolder().generateDrawable()
-                    }
                 } else if (item.type == ITEM_TYPE_SHORTCUT) {
                     if (item.icon != null) {
                         item.drawable = item.icon?.toDrawable(context.resources)
@@ -396,6 +390,16 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
 
                 item.providerInfo =
                     providers.firstOrNull { it.provider.className == item.className }
+            }
+
+            // Folder previews read child drawables from gridItems. Generate them only after
+            // every app icon and shortcut has been resolved, regardless of database row order.
+            gridItems.filter { it.type == ITEM_TYPE_FOLDER }.forEach { item ->
+                item.drawable = if (item.icon != null) {
+                    item.icon?.toDrawable(context.resources)
+                } else {
+                    item.toFolder().generateDrawable()
+                }
             }
 
             redrawGrid()

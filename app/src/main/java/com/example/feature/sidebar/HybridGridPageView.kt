@@ -609,7 +609,8 @@ class HybridGridPageView(
                                         com.example.feature.miniapps.MiniAppManager.toggleApp(context, parsed.pageType)
                                     }
                                     is SidebarItem.FloatingTrigger -> {
-                                        com.example.feature.sidebar.SidebarManager.getInstance(context).openContainerById(parsed.targetId)
+                                        // Route through the shared action dispatcher and trigger manager.
+                                        com.example.feature.element.ElementActionDispatcher.execute(context, parsed)
                                     }
                                     is SidebarItem.Folder -> {
                                         showFolderPopup(elementView, parsed, appsManager)
@@ -837,9 +838,15 @@ class HybridGridPageView(
         val density = context.resources.displayMetrics.density
         val popupView = FrameLayout(context)
         val recyclerView = RecyclerView(context)
-        val padding = (16 * density).toInt()
+        val sidebarWidth = width.takeIf { it > 0 }
+            ?: measuredWidth.takeIf { it > 0 }
+            ?: (320 * density).toInt()
+        val padding = (8 * density).toInt()
         recyclerView.setPadding(padding, padding, padding, padding)
-        popupView.addView(recyclerView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        popupView.addView(
+            recyclerView,
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        )
 
         val maxCols = if (folder.popupColumns > 0) folder.popupColumns else prefs.getInt("sidebar_columns", 3)
         val columns = if (folder.items.size <= maxCols && folder.items.isNotEmpty()) folder.items.size else maxCols
@@ -863,14 +870,15 @@ class HybridGridPageView(
         }
         popupView.background = popupBg
 
-        val itemWidthDp = 72
-        val itemHeightDp = 72
+        val itemWidthPx = ((sidebarWidth - padding * 2) / validCols).coerceAtLeast(1)
+        val itemHeightPx = itemWidthPx
         val autoRows = Math.ceil(folder.items.size.toDouble() / validCols).toInt()
         val rows = if (folder.popupRows > 0) kotlin.math.min(folder.popupRows, autoRows) else autoRows
         val displayRows = if (folder.popupRows > 0) folder.popupRows else rows
 
-        val totalWidth = (validCols * itemWidthDp * density + padding * 2).toInt()
-        val totalHeight = (displayRows * itemHeightDp * density + padding * 2).toInt()
+        // Match the live Sidebar width and use square cells like the normal page grid.
+        val totalWidth = sidebarWidth
+        val totalHeight = displayRows * itemHeightPx + padding * 2
         
         popupView.layoutParams = ViewGroup.LayoutParams(totalWidth, totalHeight)
 
@@ -879,6 +887,7 @@ class HybridGridPageView(
         val adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
                 val view = android.view.LayoutInflater.from(context).inflate(com.example.R.layout.item_sidebar_app, parent, false)
+                view.layoutParams = RecyclerView.LayoutParams(itemWidthPx, itemHeightPx)
                 return object : RecyclerView.ViewHolder(view) {}
             }
             override fun getItemCount() = folder.items.size
@@ -1123,10 +1132,14 @@ class HybridGridPageView(
 
         popupWindow = PopupWindow(
             popupView,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            true
+            totalWidth,
+            totalHeight,
+            false
         ).apply {
+            isFocusable = false
+            isTouchable = true
+            inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
+            softInputMode = android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                 windowLayoutType = android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             } else {
@@ -1147,16 +1160,11 @@ class HybridGridPageView(
         val screenWidth = context.resources.displayMetrics.widthPixels
         val screenHeight = context.resources.displayMetrics.heightPixels
 
-        var x = anchorX
-        if (anchorX > screenWidth / 2) {
-            x = anchorX - totalWidth
-        } else {
-            x = anchorX + anchor.width
-        }
+        var x = if (anchorX > screenWidth / 2) anchorX - totalWidth else anchorX + anchor.width
+        x = x.coerceIn(0, (screenWidth - totalWidth).coerceAtLeast(0))
 
         var y = anchorY - (totalHeight / 2) + (anchor.height / 2)
-        if (y < 0) y = 0
-        if (y + totalHeight > screenHeight) y = screenHeight - totalHeight
+        y = y.coerceIn(0, (screenHeight - totalHeight).coerceAtLeast(0))
 
         onDimSidebar?.invoke(true)
         popupWindow.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)

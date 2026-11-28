@@ -253,14 +253,25 @@ class HeavyPagePlaceholderView(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         connectionManager.addListener(this)
+        // RecyclerView/ViewPager2 can temporarily detach the selected page while
+        // recalculating wrapped height. Preserve selection and resume surface creation.
+        if (isSelected && isMountRequested && isSurfaceReady &&
+            connectionManager.isConnected && !isEmbeddedAttached && !isSurfaceCreationPending
+        ) {
+            requestEmbeddedSurfaceCreation()
+        }
     }
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         connectionManager.removeListener(this)
-        if (isSelected || isMountRequested) {
-            onPageUnselected()
-        }
+        // Sidebar page callbacks/holder release own selection. A transient Android view
+        // detach must not cancel a page mount that is still selected.
+        LogKeeper.log(
+            context,
+            TAG,
+            "Placeholder detached for '${config.id}' while preserving selection state (selected=$isSelected, mountRequested=$isMountRequested)"
+        )
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

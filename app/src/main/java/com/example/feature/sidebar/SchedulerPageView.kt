@@ -268,10 +268,16 @@ class SchedulerPageView(
     }
 
     override fun onPageSelected() {
+        LogKeeper.log(context, "SchedulerPageView", "Page selected; requesting reminder Flow subscription")
         loadTasks()
     }
 
     override fun onPageUnselected() {
+        LogKeeper.log(
+            context,
+            "SchedulerPageView",
+            "Page unselected; cancelling task collection (active=${taskJob?.isActive == true})"
+        )
         cleanup()
     }
 
@@ -281,7 +287,10 @@ class SchedulerPageView(
     }
 
     fun loadTasks() {
-        if (taskJob?.isActive == true) return
+        if (taskJob?.isActive == true) {
+            LogKeeper.log(context, "SchedulerPageView", "Task collection already active; duplicate load ignored")
+            return
+        }
         val database = db
         if (database == null) {
             LogKeeper.writeLog("Scheduler", "Task load deferred because database initialization is unavailable")
@@ -290,7 +299,17 @@ class SchedulerPageView(
         }
         taskJob = scope.launch(Dispatchers.Main) {
             try {
+                var firstEmissionLogged = false
+                LogKeeper.log(context, "SchedulerPageView", "Starting reminder Flow collection")
                 database.schedulerTaskDao().getAllTasks().collect { tasks ->
+                    if (!firstEmissionLogged) {
+                        firstEmissionLogged = true
+                        LogKeeper.log(
+                            context,
+                            "SchedulerPageView",
+                            "Reminder Flow emitted initial snapshot count=${tasks.size}"
+                        )
+                    }
                     val activeTasks = tasks.filter { it.status == "PENDING" }.sortedBy { it.timeMillis }
                     adapter.submitList(activeTasks)
 

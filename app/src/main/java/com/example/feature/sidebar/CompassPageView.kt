@@ -31,6 +31,14 @@ class CompassPageView(
     @Volatile
     private var isListening = false
     private var lastCalculatedHeightPx = 0
+    private var downX = 0f
+    private var downY = 0f
+    private var isHorizontalSwipeConsumed = false
+    private val touchSlop = try {
+        android.view.ViewConfiguration.get(context).scaledTouchSlop
+    } catch (_: Throwable) {
+        16
+    }
 
     var themeBackgroundDrawable: GradientDrawable? = null
         private set
@@ -66,6 +74,44 @@ class CompassPageView(
         tvDirection = td
 
         notifyHeight()
+    }
+
+    override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                downX = ev.rawX
+                downY = ev.rawY
+                isHorizontalSwipeConsumed = false
+            }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                val dx = ev.rawX - downX
+                val dy = ev.rawY - downY
+                if (!isHorizontalSwipeConsumed &&
+                    kotlin.math.abs(dx) > touchSlop * 2 &&
+                    kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f
+                ) {
+                    isHorizontalSwipeConsumed = true
+                    val delta = if (dx < 0) 1 else -1
+                    try {
+                        val result = com.example.core.ipc.HeavyProcessHost.getInstance(context).requestMainAction(
+                            com.example.core.ipc.MainCommandRequest(
+                                action = com.example.core.ipc.MainActionType.CUSTOM,
+                                targetId = "NAVIGATE_PAGE",
+                                parameters = mapOf("delta" to delta.toString())
+                            )
+                        )
+                        LogKeeper.log(context, "Compass", "Horizontal page swipe detected delta=$delta; main action result=$result")
+                    } catch (error: Throwable) {
+                        LogKeeper.logError(context, "Compass", "Failed to forward horizontal page swipe", error)
+                    }
+                    return true
+                }
+            }
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                isHorizontalSwipeConsumed = false
+            }
+        }
+        return super.onInterceptTouchEvent(ev)
     }
 
     fun getCurrentHeightPx(): Int {

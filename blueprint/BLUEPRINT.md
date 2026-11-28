@@ -552,3 +552,14 @@
 - [ ] Implement Advanced Floating Grouping & Snapping.
 - [ ] JSON Backup & Restore for all handles, pages, and floating window states.
 - [ ] Eradicate legacy `reference/` directory and prepare architecture hooks for external launcher merge.
+
+
+### Phase 14.8: Device-Reported Sidebar Runtime Repairs (29 November 2026)
+- [x] Correct Floating Trigger Sidebar click routing to use the existing `ElementActionDispatcher` and `FloatingTriggerManager` action path; do not open a Sidebar container using the trigger target ID.
+- [x] Keep Heavy page selection across transient ViewPager2/RecyclerView view detachment. Explicit page selection changes and holder release remain responsible for unselection and Heavy consumer cleanup.
+- [x] Forward Compass horizontal swipes through the existing Heavy-to-Main `NAVIGATE_PAGE` IPC action while preserving compass sensor and drawing interactions.
+- [x] Generate launcher folder previews after app icons and shortcuts have been resolved, so preview contents do not depend on database row order.
+- [x] Match Sidebar folder popup width and square grid cells to the live Sidebar dimensions; keep the popup non-focusable so opening it does not take IME focus from an active editor.
+- [x] Expand App Tracker candidate discovery with bounded 24-hour UsageEvents and aggregate UsageStats observations. This remains a best-effort recent-use candidate list, not a complete live-process inventory; both force-stop entry points remain user-driven.
+- [x] Add focused Scheduler Flow lifecycle/emission and edge-handle gesture recognition/dispatch diagnostics without changing their action thresholds or user-driven execution.
+- **Verification boundary:** source changes are not device verification. CI unit tests/build and physical-device checks must be recorded separately. Scheduler and edge-handle instrumentation is diagnostic where the supplied log did not establish a root cause.
