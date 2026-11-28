@@ -13,6 +13,14 @@ import android.widget.TextView
 import com.example.R
 import com.example.core.LogKeeper
 
+internal fun resolveCompassPageSwipeDelta(dx: Float, dy: Float, touchSlop: Int): Int? {
+    val threshold = touchSlop * 2f
+    if (kotlin.math.abs(dx) <= threshold || kotlin.math.abs(dx) <= kotlin.math.abs(dy) * 1.5f) {
+        return null
+    }
+    return if (dx < 0f) 1 else -1
+}
+
 class CompassPageView(
     context: Context,
     private val onHeightChanged: ((Int) -> Unit)? = null
@@ -86,12 +94,9 @@ class CompassPageView(
             android.view.MotionEvent.ACTION_MOVE -> {
                 val dx = ev.rawX - downX
                 val dy = ev.rawY - downY
-                if (!isHorizontalSwipeConsumed &&
-                    kotlin.math.abs(dx) > touchSlop * 2 &&
-                    kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f
-                ) {
+                val delta = resolveCompassPageSwipeDelta(dx, dy, touchSlop)
+                if (!isHorizontalSwipeConsumed && delta != null) {
                     isHorizontalSwipeConsumed = true
-                    val delta = if (dx < 0) 1 else -1
                     try {
                         val result = com.example.core.ipc.HeavyProcessHost.getInstance(context).requestMainAction(
                             com.example.core.ipc.MainCommandRequest(

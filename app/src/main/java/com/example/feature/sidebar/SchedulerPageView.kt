@@ -51,7 +51,10 @@ class SchedulerPageView(
         get() {
             cachedDatabase?.let { return it }
             return try {
-                AppDatabase.getDatabase(context).also { cachedDatabase = it }
+                AppDatabase.getDatabase(context).also {
+                    cachedDatabase = it
+                    LogKeeper.log(context, "SchedulerPageView", "Database acquired successfully")
+                }
             } catch (error: Throwable) {
                 LogKeeper.logError(context, "SchedulerPageView", "Database initialization failed", error)
                 null
@@ -311,6 +314,11 @@ class SchedulerPageView(
                         )
                     }
                     val activeTasks = tasks.filter { it.status == "PENDING" }.sortedBy { it.timeMillis }
+                    LogKeeper.log(
+                        context,
+                        "SchedulerPageView",
+                        "Reminder snapshot total=${tasks.size} pending=${activeTasks.size} emptyState=${activeTasks.isEmpty()}"
+                    )
                     adapter.submitList(activeTasks)
 
                     // Automatically mark past tasks as unfinished.

@@ -205,6 +205,7 @@ class TriggerHandleView(
                         )
                     }
                 }
+            }
             MotionEvent.ACTION_CANCEL -> {
                 LogKeeper.log(context, "HandleGesture", "Touch cancelled edge=${config.edge}")
             }

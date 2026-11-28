@@ -623,9 +623,15 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
     }
 
     private fun handleGestureAction(actionKey: String, gesture: String, handleConfig: HandleConfig) {
+        LogKeeper.log(
+            this,
+            "HandleGesture",
+            "Callback received handle=${handleConfig.id} gesture=$gesture action=$actionKey"
+        )
         val containerId = HandleManager.getContainerId(handleConfig.id, gesture)
         when (val target = HandleManager.resolveGestureTarget(handleConfig.id, gesture, actionKey)) {
             is GestureTarget.Container -> {
+                LogKeeper.log(this, "HandleGesture", "Resolved container target handle=${handleConfig.id} container=${target.containerId}")
                 // Synchronously resolve active Sidebar container in Main process
                 SidebarManager.getInstance(this).openTarget(handleConfig.id, gesture, target)
 
@@ -637,11 +643,13 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                     addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
                 }
                 sendBroadcast(intent)
+                LogKeeper.log(this, "HandleGesture", "Container-open broadcast sent handle=${handleConfig.id} gesture=$gesture")
             }
             is GestureTarget.None -> {
-                // No action
+                LogKeeper.log(this, "HandleGesture", "No action target resolved handle=${handleConfig.id} gesture=$gesture action=$actionKey")
             }
             is GestureTarget.Action -> {
+                LogKeeper.log(this, "HandleGesture", "Resolved action target handle=${handleConfig.id} gesture=$gesture action=${target.actionKey}")
                 val intent = Intent("com.example.action.TRIGGER_ACTION").apply {
                     putExtra("action_key", target.actionKey)
                     putExtra("handle_id", handleConfig.id)
@@ -649,6 +657,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                     putExtra("container_id", containerId)
                 }
                 sendBroadcast(intent)
+                LogKeeper.log(this, "HandleGesture", "Action broadcast sent handle=${handleConfig.id} gesture=$gesture action=${target.actionKey}")
             }
         }
     }

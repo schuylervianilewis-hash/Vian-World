@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -198,6 +199,14 @@ class HeavyCompassSplitTest {
             "Compass must stop listening after onPageUnselected()",
             compassView.isSensorListening()
         )
+    }
+
+    @Test
+    fun testCompassHorizontalSwipeDirectionAndThreshold() {
+        assertEquals(1, resolveCompassPageSwipeDelta(-60f, 5f, 10))
+        assertEquals(-1, resolveCompassPageSwipeDelta(60f, 5f, 10))
+        assertNull(resolveCompassPageSwipeDelta(-15f, 0f, 10))
+        assertNull(resolveCompassPageSwipeDelta(60f, 45f, 10))
     }
 
     // 6. Compass theme background and height measurement

@@ -841,7 +841,9 @@ class HybridGridPageView(
         val sidebarWidth = width.takeIf { it > 0 }
             ?: measuredWidth.takeIf { it > 0 }
             ?: (320 * density).toInt()
-        val padding = (8 * density).toInt()
+        // item_sidebar_app already supplies the normal Sidebar's 8dp cell padding.
+        // No extra outer padding is needed in the folder popup.
+        val padding = 0
         recyclerView.setPadding(padding, padding, padding, padding)
         popupView.addView(
             recyclerView,
@@ -870,7 +872,7 @@ class HybridGridPageView(
         }
         popupView.background = popupBg
 
-        val itemWidthPx = ((sidebarWidth - padding * 2) / validCols).coerceAtLeast(1)
+        val itemWidthPx = (sidebarWidth / validCols).coerceAtLeast(1)
         val itemHeightPx = itemWidthPx
         val autoRows = Math.ceil(folder.items.size.toDouble() / validCols).toInt()
         val rows = if (folder.popupRows > 0) kotlin.math.min(folder.popupRows, autoRows) else autoRows
@@ -878,7 +880,8 @@ class HybridGridPageView(
 
         // Match the live Sidebar width and use square cells like the normal page grid.
         val totalWidth = sidebarWidth
-        val totalHeight = displayRows * itemHeightPx + padding * 2
+        val totalHeight = (displayRows * itemHeightPx + padding * 2)
+            .coerceAtMost(context.resources.displayMetrics.heightPixels.coerceAtLeast(itemHeightPx))
         
         popupView.layoutParams = ViewGroup.LayoutParams(totalWidth, totalHeight)
 
