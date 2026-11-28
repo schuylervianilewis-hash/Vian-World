@@ -52,9 +52,9 @@ class TriggerHandleView(
         override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
             if (!gestureHandled) {
                 if (config.onTapAction != HandleManager.ACTION_NONE) {
-                    LogKeeper.log(context, "HandleGesture", "DETECTED handle=${config.id} gesture=${HandleGestures.TAP} action=${config.onTapAction}")
                     performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
                     onGestureAction(config.onTapAction, HandleGestures.TAP, config)
+                    LogKeeper.log(context, "HandleGesture", "DETECTED handle=${config.id} gesture=${HandleGestures.TAP} action=${config.onTapAction}")
                     return true
                 }
             }
@@ -65,9 +65,9 @@ class TriggerHandleView(
             if (gestureHandled) return false
             if (config.onDoubleTapAction != HandleManager.ACTION_NONE) {
                 gestureHandled = true
-                LogKeeper.log(context, "HandleGesture", "DETECTED handle=${config.id} gesture=${HandleGestures.DOUBLE_TAP} action=${config.onDoubleTapAction}")
                 performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
                 onGestureAction(config.onDoubleTapAction, HandleGestures.DOUBLE_TAP, config)
+                LogKeeper.log(context, "HandleGesture", "DETECTED handle=${config.id} gesture=${HandleGestures.DOUBLE_TAP} action=${config.onDoubleTapAction}")
                 return true
             }
             return false
@@ -79,9 +79,9 @@ class TriggerHandleView(
             if (config.onLongPressAction != HandleManager.ACTION_NONE &&
                 config.onLongPressAction != HandleManager.ACTION_MOVE_HANDLE
             ) {
-                LogKeeper.log(context, "HandleGesture", "DETECTED handle=${config.id} gesture=${HandleGestures.LONG_PRESS} action=${config.onLongPressAction}")
                 performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                 onGestureAction(config.onLongPressAction, HandleGestures.LONG_PRESS, config)
+                LogKeeper.log(context, "HandleGesture", "DETECTED handle=${config.id} gesture=${HandleGestures.LONG_PRESS} action=${config.onLongPressAction}")
             }
         }
 
@@ -168,15 +168,13 @@ class TriggerHandleView(
                 initialTouchX = event.rawX
                 initialTouchY = event.rawY
                 gestureHandled = false
-                LogKeeper.log(context, "HandleGesture", "TOUCH_DOWN handle=${config.id} edge=${config.edge} size=${width}x${height} tap=${config.onTapAction} doubleTap=${config.onDoubleTapAction} longPress=${config.onLongPressAction} swipes=${config.onSwipeLeftAction},${config.onSwipeRightAction},${config.onSwipeUpAction},${config.onSwipeDownAction}")
             }
             MotionEvent.ACTION_UP -> {
+                val dx = event.rawX - initialTouchX
+                val dy = event.rawY - initialTouchY
                 if (!gestureHandled) {
-                    val dx = event.rawX - initialTouchX
-                    val dy = event.rawY - initialTouchY
                     val threshold = 24f * resources.displayMetrics.density
                     val horizontal = kotlin.math.abs(dx) > kotlin.math.abs(dy)
-                    LogKeeper.log(context, "HandleGesture", "TOUCH_UP handle=${config.id} dx=${dx.toInt()} dy=${dy.toInt()} threshold=${threshold.toInt()} handled=$gestureHandled")
                     val actionAndGesture = when {
                         horizontal && dx <= -threshold ->
                             config.onSwipeLeftAction to HandleGestures.SWIPE_LEFT
@@ -191,11 +189,12 @@ class TriggerHandleView(
                     val (action, gesture) = actionAndGesture
                     if (action != HandleManager.ACTION_NONE) {
                         gestureHandled = true
-                        LogKeeper.log(context, "HandleGesture", "DETECTED handle=${config.id} gesture=$gesture action=$action dx=${dx.toInt()} dy=${dy.toInt()}")
                         performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
                         onGestureAction(action, gesture, config)
+                        LogKeeper.log(context, "HandleGesture", "DETECTED handle=${config.id} gesture=$gesture action=$action dx=${dx.toInt()} dy=${dy.toInt()}")
                     }
                 }
+                LogKeeper.log(context, "HandleGesture", "TOUCH_UP handle=${config.id} dx=${dx.toInt()} dy=${dy.toInt()} handled=$gestureHandled configured=${config.onSwipeLeftAction},${config.onSwipeRightAction},${config.onSwipeUpAction},${config.onSwipeDownAction}")
             }
         }
 
