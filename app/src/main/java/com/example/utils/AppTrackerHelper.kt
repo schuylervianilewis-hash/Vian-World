@@ -70,7 +70,7 @@ object AppTrackerHelper {
                     packageName = appInfo.packageName,
                     ownPackageName = context.packageName,
                     excludedPackages = excludedPackages,
-                    isStopped = (appInfo.flags and ApplicationInfo.FLAG_STOPPED) != 0
+                    isStopped = { (appInfo.flags and ApplicationInfo.FLAG_STOPPED) != 0 }
                 )
             ) return@mapNotNull null
 
@@ -102,11 +102,11 @@ object AppTrackerHelper {
         packageName: String,
         ownPackageName: String,
         excludedPackages: Set<String>,
-        isStopped: Boolean
+        isStopped: () -> Boolean
     ): Boolean = packageName.isNotBlank() &&
         packageName != ownPackageName &&
         packageName !in excludedPackages &&
-        !isStopped
+        !isStopped()
     fun getContainerWhitelistKey(containerId: String): String =
         if (containerId.isNotBlank() && containerId != "sidebar") "handle_${containerId}_app_tracker_whitelist" else "app_tracker_whitelist_current"
 
