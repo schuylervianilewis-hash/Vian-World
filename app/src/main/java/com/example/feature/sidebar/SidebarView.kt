@@ -437,6 +437,7 @@ class SidebarView(
         val callback = object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 super.onPageSelected(position)
+                LogKeeper.log(context, "SidebarLifecycle", "ViewPager selected adapterPosition=$position currentItem=${viewPager.currentItem} looping=$isLooping pageCount=${pageConfigs.size}")
                 if (pageConfigs.isNotEmpty()) {
                     val actualPosition = if (isLooping) position % pageConfigs.size else position
                     updateDots(actualPosition)
@@ -462,6 +463,7 @@ class SidebarView(
                         val child = it.getChildAt(i)
                         val holder = it.getChildViewHolder(child) as? SidebarPageViewHolder
                         if (holder?.bindingAdapterPosition == position) {
+                            LogKeeper.log(context, "SidebarLifecycle", "Selected holder position=$position pageId=${pageConfigs.getOrNull(if (isLooping) position % pageConfigs.size else position)?.id} view=${holder.pageView?.javaClass?.simpleName} attached=${child.isAttachedToWindow}")
                             holder.ensureLoaded()
                             (holder.pageView as? SidebarPageControllable)?.onPageSelected()
                             
@@ -496,7 +498,13 @@ class SidebarView(
                                 }
                             }
                         } else {
-                            (holder?.pageView as? SidebarPageControllable)?.onPageUnselected()
+                            val otherPage = holder?.pageView
+                            if (otherPage is HeavyPagePlaceholderView) {
+                                val otherPosition = holder?.bindingAdapterPosition ?: RecyclerView.NO_POSITION
+                                val otherIndex = if (isLooping && otherPosition >= 0 && pageConfigs.isNotEmpty()) otherPosition % pageConfigs.size else otherPosition
+                                LogKeeper.log(context, "SidebarLifecycle", "Unselecting non-current Heavy holder position=$otherPosition current=$position pageId=${pageConfigs.getOrNull(otherIndex)?.id}")
+                            }
+                            (otherPage as? SidebarPageControllable)?.onPageUnselected()
                         }
                     }
                 }
@@ -517,7 +525,14 @@ class SidebarView(
 
         viewPager.post {
             if (pageConfigs.isNotEmpty()) {
-                val actualPos = if (isLooping) startingIndex % pageConfigs.size else startingIndex
+                val currentAdapterPosition = viewPager.currentItem
+                // The posted initial sync can run after a fast user page change. Never re-apply
+                // the original page's sizing/lifecycle to a different page that is now selected.
+                if (currentAdapterPosition != startingIndex) {
+                    LogKeeper.log(context, "SidebarLifecycle", "Skipping stale initial page sync start=$startingIndex current=$currentAdapterPosition")
+                    return@post
+                }
+                val actualPos = if (isLooping) currentAdapterPosition % pageConfigs.size else currentAdapterPosition
                 updateDots(actualPos)
                 updateWindowForPage(actualPos)
                 val rcv = viewPager.getChildAt(0) as? androidx.recyclerview.widget.RecyclerView
@@ -525,7 +540,7 @@ class SidebarView(
                     for (i in 0 until it.childCount) {
                         val child = it.getChildAt(i)
                         val holder = it.getChildViewHolder(child) as? SidebarPageViewHolder
-                        if (holder?.bindingAdapterPosition == startingIndex) {
+                        if (holder?.bindingAdapterPosition == currentAdapterPosition) {
                             holder.ensureLoaded()
                             (holder.pageView as? SidebarPageControllable)?.onPageSelected()
                         }
@@ -1037,6 +1052,7 @@ class SidebarView(
         private var currentConfig: SidebarPage? = null
 
         fun release() {
+            LogKeeper.log(context, "SidebarLifecycle", "Releasing holder adapterPosition=$bindingAdapterPosition pageId=${currentConfig?.id} view=${pageView?.javaClass?.simpleName}")
             (pageView as? SidebarPageControllable)?.onPageUnselected()
             frame.removeAllViews()
             pageView = null
@@ -1044,6 +1060,7 @@ class SidebarView(
         }
 
         fun bind(config: SidebarPage, loadImmediately: Boolean) {
+            LogKeeper.log(context, "SidebarLifecycle", "Binding holder adapterPosition=$bindingAdapterPosition pageId=${config.id} type=${config.type} loadImmediately=$loadImmediately previous=${currentConfig?.id}")
             val configChanged = (currentConfig?.id != config.id) || (currentConfig?.type != config.type)
             if (configChanged) {
                 (pageView as? SidebarPageControllable)?.onPageUnselected()

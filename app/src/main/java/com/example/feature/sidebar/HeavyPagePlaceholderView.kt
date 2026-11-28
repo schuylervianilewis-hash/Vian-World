@@ -256,6 +256,7 @@ class HeavyPagePlaceholderView(
     }
 
     override fun onDetachedFromWindow() {
+        LogKeeper.log(context, TAG, "Placeholder detached for '${config.id}' selected=$isSelected mountRequested=$isMountRequested surfaceReady=$isSurfaceReady embedded=$isEmbeddedAttached parent=${parent?.javaClass?.simpleName}")
         super.onDetachedFromWindow()
         connectionManager.removeListener(this)
         if (isSelected || isMountRequested) {
@@ -295,7 +296,7 @@ class HeavyPagePlaceholderView(
         isRevealed = false
         hasReceivedDesiredHeight = false
         isFallbackRevealTriggered = false
-        LogKeeper.log(context, TAG, "Placeholder onPageSelected for '${config.id}' in Main (mount requested)")
+        LogKeeper.log(context, TAG, "Placeholder onPageSelected for '${config.id}' in Main (mount requested, attached=$isAttachedToWindow, size=${width}x$height, surfaceReady=$isSurfaceReady, connected=${connectionManager.isConnected})")
 
         // Acquire connection to Heavy on demand
         connectionManager.acquireConsumer(consumerTag)
@@ -322,7 +323,7 @@ class HeavyPagePlaceholderView(
         isFallbackRevealTriggered = false
         desiredHeightPx = -1
         pendingDesiredHeightPx = -1
-        LogKeeper.log(context, TAG, "Placeholder onPageUnselected for '${config.id}' in Main (wasMounted=$wasMounted)")
+        LogKeeper.log(context, TAG, "Placeholder onPageUnselected for '${config.id}' in Main (wasMounted=$wasMounted, attached=$isAttachedToWindow, surfaceReady=$isSurfaceReady, embedded=$isEmbeddedAttached)")
 
         cancelPendingStableUpdate()
         cancelFallbackReveal()

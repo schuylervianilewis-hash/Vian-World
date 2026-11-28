@@ -50,12 +50,11 @@ object AppTrackerHelper {
     }
 
     /**
-     * Returns best-effort active-app candidates from recent activity lifecycle events.
+     * Returns best-effort recently-used candidates for the user-driven Android App Info sequence.
      *
-     * Android does not expose a complete list of other apps' live background processes to
-     * ordinary apps. This avoids presenting 24-hour/7-day usage history as a process inventory.
-     * Candidates are activities observed as resumed/paused without a later stop/background event
-     * in a bounded observation window, plus the current package reported by Vian's observer.
+     * Android does not expose a complete inventory of other apps' live background processes to
+     * ordinary apps. These are recent activity candidates, not a claim that every listed package
+     * currently has a live process. The user still decides whether to press Android's Force stop.
      */
     fun getRecentApps(context: Context, containerId: String = "sidebar"): List<TrackedAppInfo> {
         if (!checkUsageStatsPermission(context)) return emptyList()
@@ -63,7 +62,7 @@ object AppTrackerHelper {
             ?: return emptyList()
 
         val now = System.currentTimeMillis()
-        val windowStart = now - ACTIVE_CANDIDATE_WINDOW_MS
+        val windowStart = now - RECENT_CANDIDATE_WINDOW_MS
         val latestLifecycle = linkedMapOf<String, Pair<Int, Long>>()
 
         try {
@@ -109,12 +108,9 @@ object AppTrackerHelper {
             )
         }
 
-        val candidateTimes = latestLifecycle
-            .filterValues { (type, timestamp) ->
-                timestamp in windowStart..now && isForegroundLifecycleEvent(type)
-            }
-            .mapValues { it.value.second }
-            .toMutableMap()
+        // Include the most recent foreground OR background lifecycle event. An app
+        // recently used and then stopped is still a useful manual App Info candidate.
+        val candidateTimes = selectRecentCandidateTimes(latestLifecycle, windowStart, now).toMutableMap()
 
         // Covers an app already foregrounded before the bounded UsageEvents window.
         try {
@@ -157,19 +153,21 @@ object AppTrackerHelper {
 
         return trackedApps.sortedWith(
             compareByDescending<TrackedAppInfo> { it.lastUsedTime }.thenBy { it.packageName }
-        ).take(MAX_ACTIVE_CANDIDATES)
+        ).take(MAX_RECENT_CANDIDATES)
     }
 
-    private fun isForegroundLifecycleEvent(eventType: Int): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
-                eventType == UsageEvents.Event.ACTIVITY_PAUSED
-        } else {
-            eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
-        }
+    internal fun selectRecentCandidateTimes(
+        latestLifecycle: Map<String, Pair<Int, Long>>,
+        windowStart: Long,
+        now: Long
+    ): Map<String, Long> {
+        return latestLifecycle
+            .filterValues { (_, timestamp) -> timestamp in windowStart..now }
+            .mapValues { it.value.second }
+    }
 
-    private const val ACTIVE_CANDIDATE_WINDOW_MS = 30L * 60L * 1000L
-    private const val MAX_ACTIVE_CANDIDATES = 28
+    private const val RECENT_CANDIDATE_WINDOW_MS = 24L * 60L * 60L * 1000L
+    private const val MAX_RECENT_CANDIDATES = 28
 
     fun getContainerWhitelistKey(containerId: String): String =
         if (containerId.isNotBlank() && containerId != "sidebar") "handle_${containerId}_app_tracker_whitelist" else "app_tracker_whitelist_current"
@@ -266,7 +264,7 @@ object AppTrackerHelper {
 
     fun startForceStopSequence(context: Context, containerId: String = "sidebar"): Boolean {
         if (!checkUsageStatsPermission(context)) {
-            Toast.makeText(context, "Grant Usage Access to track active apps", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "Grant Usage Access to find recently used apps", Toast.LENGTH_LONG).show()
             val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
@@ -278,7 +276,7 @@ object AppTrackerHelper {
 
         val packagesToStop = getRunningPackagesToStop(context, containerId)
         if (packagesToStop.isEmpty()) {
-            Toast.makeText(context, "No active app candidates found", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "No recently used app candidates found", Toast.LENGTH_SHORT).show()
             return false
         }
 

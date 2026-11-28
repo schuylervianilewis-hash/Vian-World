@@ -313,6 +313,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                         CompassPageView(context) { newH ->
                             reportDesiredPageHeight(pageId, newH)
                         }.apply {
+                            onHorizontalPageSwipe = { direction -> reportHorizontalPageSwipe(pageId, direction) }
                             applyThemeBackground()
                         }
                     }
@@ -736,6 +737,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                         CompassPageView(context) { newH ->
                             reportDesiredPageHeight(pageId, newH)
                         }.apply {
+                            onHorizontalPageSwipe = { direction -> reportHorizontalPageSwipe(pageId, direction) }
                             if (backgroundColor != 0) {
                                 applyThemeBackground(backgroundColor, isRight)
                             }

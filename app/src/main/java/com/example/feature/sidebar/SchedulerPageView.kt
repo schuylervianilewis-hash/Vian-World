@@ -268,10 +268,12 @@ class SchedulerPageView(
     }
 
     override fun onPageSelected() {
+        LogKeeper.writeLog("Scheduler", "Page selected; requesting task flow")
         loadTasks()
     }
 
     override fun onPageUnselected() {
+        LogKeeper.writeLog("Scheduler", "Page unselected; cancelling task flow")
         cleanup()
     }
 
@@ -281,16 +283,26 @@ class SchedulerPageView(
     }
 
     fun loadTasks() {
-        if (taskJob?.isActive == true) return
+        if (taskJob?.isActive == true) {
+            LogKeeper.writeLog("Scheduler", "Task flow already active; duplicate load skipped")
+            return
+        }
+        tvEmpty?.text = "Loading reminders…"
+        tvEmpty?.visibility = View.VISIBLE
+        recyclerView?.visibility = View.GONE
         val database = db
         if (database == null) {
             LogKeeper.writeLog("Scheduler", "Task load deferred because database initialization is unavailable")
+            tvEmpty?.text = "Reminders are temporarily unavailable"
             Toast.makeText(context, "Reminders are temporarily unavailable. Reopen this page to retry.", Toast.LENGTH_LONG).show()
             return
         }
+        LogKeeper.writeLog("Scheduler", "Database available; starting Room task Flow collection")
         taskJob = scope.launch(Dispatchers.Main) {
             try {
                 database.schedulerTaskDao().getAllTasks().collect { tasks ->
+                    val activeCount = tasks.count { it.status == "PENDING" }
+                    LogKeeper.writeLog("Scheduler", "Task Flow emitted total=${tasks.size} pending=$activeCount")
                     val activeTasks = tasks.filter { it.status == "PENDING" }.sortedBy { it.timeMillis }
                     adapter.submitList(activeTasks)
 
@@ -307,6 +319,7 @@ class SchedulerPageView(
                     }
 
                     if (activeTasks.isEmpty()) {
+                        tvEmpty?.text = "No reminders"
                         tvEmpty?.visibility = View.VISIBLE
                         recyclerView?.visibility = View.GONE
                     } else {
@@ -328,9 +341,13 @@ class SchedulerPageView(
                     }
                 }
             } catch (cancelled: CancellationException) {
+                LogKeeper.writeLog("Scheduler", "Task Flow collection cancelled")
                 throw cancelled
             } catch (error: Throwable) {
                 LogKeeper.logError(context, "SchedulerPageView", "Failed to load reminders", error)
+                tvEmpty?.text = "Unable to load reminders"
+                tvEmpty?.visibility = View.VISIBLE
+                recyclerView?.visibility = View.GONE
                 Toast.makeText(context, "Unable to load reminders. Reopen this page to retry.", Toast.LENGTH_LONG).show()
             }
         }

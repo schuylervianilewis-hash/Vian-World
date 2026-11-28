@@ -318,6 +318,7 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
                 context,
                 gridItems.filter { it.className == SIDEBAR_ELEMENT_CLASS_NAME }.map { it.shortcutId }
             )
+            val foldersNeedingPreview = mutableListOf<HomeScreenGridItem>()
             gridItems.toImmutableList().forEach { item ->
                 if (item.type == ITEM_TYPE_ICON) {
                     if (item.className == SIDEBAR_ELEMENT_CLASS_NAME) {
@@ -379,10 +380,11 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
                         else -> rawDrawable
                     }
                 } else if (item.type == ITEM_TYPE_FOLDER) {
-                    item.drawable = if (item.icon != null) {
-                        item.icon?.toDrawable(context.resources)
+                    if (item.icon != null) {
+                        item.drawable = item.icon?.toDrawable(context.resources)
                     } else {
-                        item.toFolder().generateDrawable()
+                        item.drawable = null
+                        foldersNeedingPreview.add(item)
                     }
                 } else if (item.type == ITEM_TYPE_SHORTCUT) {
                     if (item.icon != null) {
@@ -396,6 +398,9 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
 
                 item.providerInfo =
                     providers.firstOrNull { it.provider.className == item.className }
+            }
+            foldersNeedingPreview.forEach { folderItem ->
+                folderItem.drawable = folderItem.toFolder().generateDrawable()
             }
 
             redrawGrid()

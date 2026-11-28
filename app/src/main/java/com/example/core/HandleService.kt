@@ -624,10 +624,13 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
 
     private fun handleGestureAction(actionKey: String, gesture: String, handleConfig: HandleConfig) {
         val containerId = HandleManager.getContainerId(handleConfig.id, gesture)
-        when (val target = HandleManager.resolveGestureTarget(handleConfig.id, gesture, actionKey)) {
+        val target = HandleManager.resolveGestureTarget(handleConfig.id, gesture, actionKey)
+        LogKeeper.log(this, "HandleGesture", "ACTION_RESOLVE handle=${handleConfig.id} gesture=$gesture action=$actionKey target=${target.javaClass.simpleName} container=$containerId")
+        when (target) {
             is GestureTarget.Container -> {
                 // Synchronously resolve active Sidebar container in Main process
-                SidebarManager.getInstance(this).openTarget(handleConfig.id, gesture, target)
+                val opened = SidebarManager.getInstance(this).openTarget(handleConfig.id, gesture, target)
+                LogKeeper.log(this, "HandleGesture", "CONTAINER_DISPATCH handle=${handleConfig.id} gesture=$gesture target=${target.containerId} result=$opened")
 
                 // Dispatch broadcast for Sidebar trigger with independent container identity
                 val intent = Intent("com.example.action.OPEN_SIDEBAR").apply {
@@ -649,6 +652,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                     putExtra("container_id", containerId)
                 }
                 sendBroadcast(intent)
+                LogKeeper.log(this, "HandleGesture", "ACTION_BROADCAST_SENT handle=${handleConfig.id} gesture=$gesture action=${target.actionKey}")
             }
         }
     }

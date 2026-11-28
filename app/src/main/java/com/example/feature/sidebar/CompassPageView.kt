@@ -8,6 +8,8 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import android.widget.TextView
 import com.example.R
@@ -31,6 +33,12 @@ class CompassPageView(
     @Volatile
     private var isListening = false
     private var lastCalculatedHeightPx = 0
+    internal var onHorizontalPageSwipe: ((Int) -> Unit)? = null
+    private var isPageSwipeCaptured = false
+    private val horizontalSwipeDetector by lazy {
+        val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+        CalculatorHorizontalSwipeDetector(slop, maxOf(slop * 2f, 48f * resources.displayMetrics.density))
+    }
 
     var themeBackgroundDrawable: GradientDrawable? = null
         private set
@@ -125,6 +133,47 @@ class CompassPageView(
                 lastCalculatedHeightPx = measuredHeight
                 onHeightChanged?.invoke(measuredHeight)
             }
+        }
+    }
+
+    /** Forward horizontal swipes across the Heavy-host boundary to Main's ViewPager2. */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                isPageSwipeCaptured = false
+                horizontalSwipeDetector.onDown(event.x, event.y)
+                super.dispatchTouchEvent(event)
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!isPageSwipeCaptured && horizontalSwipeDetector.onMove(event.x, event.y, false)) {
+                    isPageSwipeCaptured = true
+                    val cancel = MotionEvent.obtain(event)
+                    try { cancel.action = MotionEvent.ACTION_CANCEL; super.dispatchTouchEvent(cancel) }
+                    finally { cancel.recycle() }
+                    return true
+                }
+                if (!isPageSwipeCaptured) super.dispatchTouchEvent(event)
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                if (isPageSwipeCaptured) {
+                    horizontalSwipeDetector.onUp(event.x, event.y)?.let { onHorizontalPageSwipe?.invoke(it) }
+                    isPageSwipeCaptured = false
+                    return true
+                }
+                super.dispatchTouchEvent(event)
+                horizontalSwipeDetector.reset()
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                val captured = isPageSwipeCaptured
+                isPageSwipeCaptured = false
+                horizontalSwipeDetector.reset()
+                if (!captured) super.dispatchTouchEvent(event)
+                return true
+            }
+            else -> { if (!isPageSwipeCaptured) super.dispatchTouchEvent(event); return true }
         }
     }
 

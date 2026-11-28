@@ -609,7 +609,9 @@ class HybridGridPageView(
                                         com.example.feature.miniapps.MiniAppManager.toggleApp(context, parsed.pageType)
                                     }
                                     is SidebarItem.FloatingTrigger -> {
-                                        com.example.feature.sidebar.SidebarManager.getInstance(context).openContainerById(parsed.targetId)
+                                        com.example.feature.floating.trigger.FloatingTriggerManager
+                                            .getInstance(context)
+                                            .handleSidebarTriggerItem(parsed)
                                     }
                                     is SidebarItem.Folder -> {
                                         showFolderPopup(elementView, parsed, appsManager)
@@ -836,16 +838,22 @@ class HybridGridPageView(
     private fun showFolderPopup(anchor: View, folder: SidebarItem.Folder, appsManager: SidebarAppsManager) {
         val density = context.resources.displayMetrics.density
         val popupView = FrameLayout(context)
-        val recyclerView = RecyclerView(context)
-        val padding = (16 * density).toInt()
-        recyclerView.setPadding(padding, padding, padding, padding)
-        popupView.addView(recyclerView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
-
-        val maxCols = if (folder.popupColumns > 0) folder.popupColumns else prefs.getInt("sidebar_columns", 3)
+        val screenWidth = context.resources.displayMetrics.widthPixels
+        val screenHeight = context.resources.displayMetrics.heightPixels
+        val configuredWidthDp = prefs.getInt("handle_${containerId}_sidebar_width", prefs.getInt("sidebar_width", 219))
+        val totalWidth = (width.takeIf { it > 0 } ?: (configuredWidthDp * density).toInt())
+            .coerceAtMost(screenWidth).coerceAtLeast(1)
+        val recyclerView = RecyclerView(context).apply {
+            setPadding(0, 0, 0, 0)
+            clipToPadding = false
+            clipChildren = false
+        }
+        val maxCols = if (folder.popupColumns > 0) folder.popupColumns else prefs.getInt(getGridColsPrefKey(), 3)
         val columns = if (folder.items.size <= maxCols && folder.items.isNotEmpty()) folder.items.size else maxCols
         val validCols = if (columns > 0) columns else 1
-        
+        val cellSizePx = (totalWidth / validCols).coerceAtLeast(1)
         recyclerView.layoutManager = GridLayoutManager(context, validCols)
+        popupView.addView(recyclerView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 
         val popupOpacity = prefs.getFloat("handle_${containerId}_sidebar_transparency", prefs.getFloat("sidebar_transparency", 0.9f))
         val colorHex = prefs.getString("handle_${containerId}_sidebar_color", prefs.getString("sidebar_color", "#1E1E2E")) ?: "#1E1E2E"
@@ -863,15 +871,10 @@ class HybridGridPageView(
         }
         popupView.background = popupBg
 
-        val itemWidthDp = 72
-        val itemHeightDp = 72
         val autoRows = Math.ceil(folder.items.size.toDouble() / validCols).toInt()
         val rows = if (folder.popupRows > 0) kotlin.math.min(folder.popupRows, autoRows) else autoRows
         val displayRows = if (folder.popupRows > 0) folder.popupRows else rows
-
-        val totalWidth = (validCols * itemWidthDp * density + padding * 2).toInt()
-        val totalHeight = (displayRows * itemHeightDp * density + padding * 2).toInt()
-        
+        val totalHeight = (displayRows * cellSizePx).coerceAtMost(screenHeight).coerceAtLeast(1)
         popupView.layoutParams = ViewGroup.LayoutParams(totalWidth, totalHeight)
 
         var popupWindow: PopupWindow? = null
@@ -879,6 +882,7 @@ class HybridGridPageView(
         val adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
                 val view = android.view.LayoutInflater.from(context).inflate(com.example.R.layout.item_sidebar_app, parent, false)
+                view.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, cellSizePx)
                 return object : RecyclerView.ViewHolder(view) {}
             }
             override fun getItemCount() = folder.items.size
@@ -1121,12 +1125,13 @@ class HybridGridPageView(
         }
         recyclerView.adapter = adapter
 
-        popupWindow = PopupWindow(
-            popupView,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            true
-        ).apply {
+        popupWindow = PopupWindow(popupView, totalWidth, totalHeight, false).apply {
+            // Keep clicks enabled without stealing focus from the current IME target.
+            isFocusable = false
+            isTouchable = true
+            inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
+            softInputMode = android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED or
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                 windowLayoutType = android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             } else {
@@ -1144,19 +1149,10 @@ class HybridGridPageView(
         anchor.getLocationOnScreen(location)
         val anchorX = location[0]
         val anchorY = location[1]
-        val screenWidth = context.resources.displayMetrics.widthPixels
-        val screenHeight = context.resources.displayMetrics.heightPixels
-
-        var x = anchorX
-        if (anchorX > screenWidth / 2) {
-            x = anchorX - totalWidth
-        } else {
-            x = anchorX + anchor.width
-        }
-
+        var x = if (anchorX > screenWidth / 2) anchorX - totalWidth else anchorX + anchor.width
+        x = x.coerceIn(0, (screenWidth - totalWidth).coerceAtLeast(0))
         var y = anchorY - (totalHeight / 2) + (anchor.height / 2)
-        if (y < 0) y = 0
-        if (y + totalHeight > screenHeight) y = screenHeight - totalHeight
+        y = y.coerceIn(0, (screenHeight - totalHeight).coerceAtLeast(0))
 
         onDimSidebar?.invoke(true)
         popupWindow.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)
