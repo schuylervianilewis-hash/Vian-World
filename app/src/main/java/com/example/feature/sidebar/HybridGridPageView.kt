@@ -883,6 +883,14 @@ class HybridGridPageView(
             override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
                 val view = android.view.LayoutInflater.from(context).inflate(com.example.R.layout.item_sidebar_app, parent, false)
                 view.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, cellSizePx)
+                // Match the normal Sidebar grid: let the icon fill the available cell space.
+                val icon = view.findViewById<android.widget.ImageView>(com.example.R.id.app_icon)
+                icon.maxWidth = Int.MAX_VALUE
+                icon.maxHeight = Int.MAX_VALUE
+                val iconParams = icon.layoutParams as android.widget.LinearLayout.LayoutParams
+                iconParams.height = 0
+                iconParams.weight = 1f
+                icon.layoutParams = iconParams
                 return object : RecyclerView.ViewHolder(view) {}
             }
             override fun getItemCount() = folder.items.size
