@@ -1,8 +1,6 @@
 package com.example.utils
 
 import android.app.AppOpsManager
-import android.app.usage.UsageEvents
-import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -13,7 +11,6 @@ import android.provider.Settings
 import android.widget.Toast
 import com.example.AppTrackerOpenerActivity
 import com.example.feature.sidebar.TrackedAppInfo
-import java.util.concurrent.TimeUnit
 
 object AppTrackerHelper {
 
@@ -50,125 +47,66 @@ object AppTrackerHelper {
     }
 
     /**
-     * Returns best-effort recently-used candidates for the user-driven Android App Info sequence.
+     * Returns installed apps that are not currently marked force-stopped.
      *
-     * Android does not expose a complete inventory of other apps' live background processes to
-     * ordinary apps. These are recent activity candidates, not a claim that every listed package
-     * currently has a live process. The user still decides whether to press Android's Force stop.
+     * FLAG_STOPPED excludes packages Android currently marks force-stopped. It does not prove
+     * that another app has a live process or service. This is a one-shot PackageManager scan.
      */
-    fun getRecentApps(context: Context, containerId: String = "sidebar"): List<TrackedAppInfo> {
-        if (!checkUsageStatsPermission(context)) return emptyList()
-        val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-            ?: return emptyList()
-
-        val now = System.currentTimeMillis()
-        val windowStart = now - RECENT_CANDIDATE_WINDOW_MS
-        val latestLifecycle = linkedMapOf<String, Pair<Int, Long>>()
-
-        try {
-            val events = usageStatsManager.queryEvents(windowStart, now)
-            if (events != null) {
-                val event = UsageEvents.Event()
-                while (events.hasNextEvent()) {
-                    events.getNextEvent(event)
-                    val pkg = event.packageName?.toString()?.takeIf { it.isNotBlank() } ?: continue
-                    val type = event.eventType
-                    val isForeground = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        type == UsageEvents.Event.ACTIVITY_RESUMED ||
-                            type == UsageEvents.Event.ACTIVITY_PAUSED
-                    } else {
-                        type == UsageEvents.Event.MOVE_TO_FOREGROUND
-                    }
-                    val isBackground = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        type == UsageEvents.Event.ACTIVITY_STOPPED
-                    } else {
-                        type == UsageEvents.Event.MOVE_TO_BACKGROUND
-                    }
-                    if (isForeground || isBackground) {
-                        val previous = latestLifecycle[pkg]
-                        if (previous == null || event.timeStamp >= previous.second) {
-                            latestLifecycle[pkg] = type to event.timeStamp
-                        }
-                    }
-                }
-            }
+    fun getForceStopCandidates(context: Context, containerId: String = "sidebar"): List<TrackedAppInfo> {
+        val packageManager = context.packageManager
+        val excludedPackages = getForceStopWhitelist(context, containerId)
+        val installedApplications = try {
+            packageManager.getInstalledApplications(0)
         } catch (error: SecurityException) {
-            com.example.core.LogKeeper.logError(
-                context,
-                "AppTrackerHelper",
-                "Usage event query was denied; using only a fresh foreground observation",
-                error
-            )
+            com.example.core.LogKeeper.logError(context, "AppTrackerHelper", "Installed-app discovery was denied", error)
+            return emptyList()
         } catch (error: RuntimeException) {
-            com.example.core.LogKeeper.logError(
-                context,
-                "AppTrackerHelper",
-                "Usage event query failed; using only a fresh foreground observation",
-                error
-            )
+            com.example.core.LogKeeper.logError(context, "AppTrackerHelper", "Installed-app discovery failed", error)
+            return emptyList()
         }
 
-        // Include the most recent foreground OR background lifecycle event. An app
-        // recently used and then stopped is still a useful manual App Info candidate.
-        val candidateTimes = selectRecentCandidateTimes(latestLifecycle, windowStart, now).toMutableMap()
-
-        // Covers an app already foregrounded before the bounded UsageEvents window.
-        try {
-            val foreground = com.example.core.OverlayAccessPolicy.getFreshForegroundPackage(context)
-            if (!foreground.isNullOrBlank() && foreground != context.packageName) {
-                candidateTimes[foreground] = now
-            }
-        } catch (_: Throwable) {
-            // UsageEvents remains a best-effort source when Accessibility is unavailable.
-        }
-
-        val whitelist = getWhitelist(context, containerId)
-        val pm = context.packageManager
-        val trackedApps = mutableListOf<TrackedAppInfo>()
-
-        for ((packageName, lastObserved) in candidateTimes) {
-            if (packageName == context.packageName) continue
-            if (packageName.contains("launcher", ignoreCase = true)) continue
-            if (packageName in whitelist) continue
+        return installedApplications.mapNotNull { appInfo ->
+            if (!shouldIncludeForceStopCandidate(
+                    packageName = appInfo.packageName,
+                    ownPackageName = context.packageName,
+                    excludedPackages = excludedPackages,
+                    isStopped = (appInfo.flags and ApplicationInfo.FLAG_STOPPED) != 0
+                )
+            ) return@mapNotNull null
 
             try {
-                val appInfo = pm.getApplicationInfo(packageName, 0)
-                if ((appInfo.flags and ApplicationInfo.FLAG_STOPPED) != 0) continue
-                val appName = pm.getApplicationLabel(appInfo).toString()
-                val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-                trackedApps.add(
-                    TrackedAppInfo(
-                        packageName = packageName,
-                        appName = appName,
-                        lastUsedTime = lastObserved,
-                        isSystem = isSystem
-                    )
+                TrackedAppInfo(
+                    packageName = appInfo.packageName,
+                    appName = packageManager.getApplicationLabel(appInfo).toString(),
+                    lastUsedTime = 0L,
+                    isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
                 )
             } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
-                // The package may have been uninstalled after its usage event.
+                null
             } catch (_: SecurityException) {
-                // Ignore package metadata unavailable to this process.
+                null
+            } catch (_: RuntimeException) {
+                null
             }
-        }
-
-        return trackedApps.sortedWith(
-            compareByDescending<TrackedAppInfo> { it.lastUsedTime }.thenBy { it.packageName }
-        ).take(MAX_RECENT_CANDIDATES)
+        }.sortedWith(
+            compareBy<TrackedAppInfo> { it.appName.lowercase(java.util.Locale.ROOT) }
+                .thenBy { it.packageName }
+        )
     }
 
-    internal fun selectRecentCandidateTimes(
-        latestLifecycle: Map<String, Pair<Int, Long>>,
-        windowStart: Long,
-        now: Long
-    ): Map<String, Long> {
-        return latestLifecycle
-            .filterValues { (_, timestamp) -> timestamp in windowStart..now }
-            .mapValues { it.value.second }
-    }
+    /** Compatibility wrapper for existing callers of the former recent-app scan. */
+    fun getRecentApps(context: Context, containerId: String = "sidebar"): List<TrackedAppInfo> =
+        getForceStopCandidates(context, containerId)
 
-    private const val RECENT_CANDIDATE_WINDOW_MS = 24L * 60L * 60L * 1000L
-    private const val MAX_RECENT_CANDIDATES = 28
-
+    internal fun shouldIncludeForceStopCandidate(
+        packageName: String,
+        ownPackageName: String,
+        excludedPackages: Set<String>,
+        isStopped: Boolean
+    ): Boolean = packageName.isNotBlank() &&
+        packageName != ownPackageName &&
+        packageName !in excludedPackages &&
+        !isStopped
     fun getContainerWhitelistKey(containerId: String): String =
         if (containerId.isNotBlank() && containerId != "sidebar") "handle_${containerId}_app_tracker_whitelist" else "app_tracker_whitelist_current"
 
@@ -259,24 +197,13 @@ object AppTrackerHelper {
     }
 
     fun getRunningPackagesToStop(context: Context, containerId: String = "sidebar"): List<String> {
-        return getRecentApps(context, containerId).map { it.packageName }
+        return getForceStopCandidates(context, containerId).map { it.packageName }
     }
 
     fun startForceStopSequence(context: Context, containerId: String = "sidebar"): Boolean {
-        if (!checkUsageStatsPermission(context)) {
-            Toast.makeText(context, "Grant Usage Access to find recently used apps", Toast.LENGTH_LONG).show()
-            val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            try {
-                context.startActivity(intent)
-            } catch (_: Exception) {}
-            return false
-        }
-
         val packagesToStop = getRunningPackagesToStop(context, containerId)
         if (packagesToStop.isEmpty()) {
-            Toast.makeText(context, "No recently used app candidates found", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "No apps available to force stop", Toast.LENGTH_SHORT).show()
             return false
         }
 

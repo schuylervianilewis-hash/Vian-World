@@ -1,28 +1,36 @@
 package com.example.utils
 
-import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppTrackerHelperCandidateTest {
 
     @Test
-    fun includesRecentForegroundAndBackgroundEventsButRejectsStaleOrFutureEvents() {
-        val latestLifecycle = linkedMapOf(
-            "foreground" to (1 to 900L),
-            "background" to (2 to 950L),
-            "stale" to (3 to 799L),
-            "future" to (4 to 1_001L)
-        )
+    fun includesAppsThatAreNotForceStopped() {
+        assertTrue(AppTrackerHelper.shouldIncludeForceStopCandidate("com.example.active", "com.example.vian", emptySet(), false))
+    }
 
-        val actual = AppTrackerHelper.selectRecentCandidateTimes(
-            latestLifecycle = latestLifecycle,
-            windowStart = 800L,
-            now = 1_000L
-        )
+    @Test
+    fun excludesAppsAlreadyMarkedForceStopped() {
+        assertFalse(AppTrackerHelper.shouldIncludeForceStopCandidate("com.example.stopped", "com.example.vian", emptySet(), true))
+    }
 
-        assertEquals(
-            linkedMapOf("foreground" to 900L, "background" to 950L),
-            actual
-        )
+    @Test
+    fun excludesVianWorldAndUserWhitelistedPackages() {
+        val excluded = setOf("com.example.user-excluded")
+        assertFalse(AppTrackerHelper.shouldIncludeForceStopCandidate("com.example.vian", "com.example.vian", excluded, false))
+        assertFalse(AppTrackerHelper.shouldIncludeForceStopCandidate("com.example.user-excluded", "com.example.vian", excluded, false))
+    }
+
+    @Test
+    fun doesNotApplySpecialExclusionsToSystemAppsOrLaunchers() {
+        assertTrue(AppTrackerHelper.shouldIncludeForceStopCandidate("com.android.launcher3", "com.example.vian", emptySet(), false))
+        assertTrue(AppTrackerHelper.shouldIncludeForceStopCandidate("com.android.settings", "com.example.vian", emptySet(), false))
+    }
+
+    @Test
+    fun rejectsBlankPackageNames() {
+        assertFalse(AppTrackerHelper.shouldIncludeForceStopCandidate(" ", "com.example.vian", emptySet(), false))
     }
 }

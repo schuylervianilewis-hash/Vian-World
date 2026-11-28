@@ -1,9 +1,6 @@
 package com.example.feature.sidebar
 
-import android.app.AppOpsManager
 import android.app.usage.StorageStatsManager
-import android.app.usage.UsageEvents
-import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -59,8 +56,6 @@ class AppTrackerPageView(
     private var recentApps = listOf<TrackedAppInfo>()
     private var cacheApps = listOf<TrackedAppInfo>()
     private var selectedTab = 0 // 0 = Running, 1 = Cache
-    private var hasUsageStatsPermission = false
-
     var themeBackgroundDrawable: Drawable? = null
         private set
     private var lastCalculatedHeightPx: Int = 0
@@ -115,16 +110,6 @@ class AppTrackerPageView(
             recyclerView?.adapter = adapter
         } catch (_: Throwable) {}
 
-        findViewById<View>(R.id.btn_grant)?.setOnClickListener {
-            val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            try {
-                context.startActivity(intent)
-            } catch (e: Exception) {}
-            onCloseSidebar()
-        }
-
         tabRunning?.setOnClickListener { setTab(0) }
         tabCache?.setOnClickListener { setTab(1) }
 
@@ -136,12 +121,8 @@ class AppTrackerPageView(
             }
         }
 
-        hasUsageStatsPermission = try {
-            AppTrackerHelper.checkUsageStatsPermission(context)
-        } catch (_: Throwable) {
-            false
-        }
-        llPermissionBanner?.visibility = if (hasUsageStatsPermission) View.GONE else View.VISIBLE
+        // The installed-app stopped-state scan does not require Usage Access.
+        llPermissionBanner?.visibility = View.GONE
         loadData()
     }
 
@@ -238,20 +219,13 @@ class AppTrackerPageView(
         scope.coroutineContext[Job]?.cancelChildren()
     }
 
-    private fun refreshPermissionAndData() {
-        val perm = try {
-            AppTrackerHelper.checkUsageStatsPermission(context)
-        } catch (_: Throwable) {
-            false
-        }
-        val permissionChanged = perm != hasUsageStatsPermission
-        hasUsageStatsPermission = perm
-        llPermissionBanner?.visibility = if (hasUsageStatsPermission) View.GONE else View.VISIBLE
-        loadData(forceRefresh = permissionChanged)
+    private fun refreshData() {
+        llPermissionBanner?.visibility = View.GONE
+        loadData()
     }
 
     override fun onPageSelected() {
-        refreshPermissionAndData()
+        refreshData()
     }
 
     override fun onPageUnselected() {
@@ -260,7 +234,7 @@ class AppTrackerPageView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        refreshPermissionAndData()
+        refreshData()
     }
 
     private fun setTab(index: Int) {
@@ -332,12 +306,8 @@ class AppTrackerPageView(
 
         dataLoadJob = scope.launch {
             try {
-                recentApps = if (hasUsageStatsPermission) {
-                    withContext(Dispatchers.IO) {
-                        AppTrackerHelper.getRecentApps(context.applicationContext, containerId)
-                    }
-                } else {
-                    emptyList()
+                recentApps = withContext(Dispatchers.IO) {
+                    AppTrackerHelper.getForceStopCandidates(context.applicationContext, containerId)
                 }
                 if (selectedTab == 0) setTab(0)
 

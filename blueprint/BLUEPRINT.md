@@ -590,3 +590,15 @@ Base: `feature/track-a-stability-20261128` at `0d2e29d11c2bb29a9f23a4b5801dc033f
 - No changes to Track B imports, translation/ML Kit, Firewall policy, Map integration, or the standalone Google AI Studio projects.
 - No PR or merge to `main`.
 - Existing APK recovery workflow remains unchanged; CI and physical-device verification are recorded separately.
+
+
+## App Tracker force-stop candidate discovery — 29 November 2026
+
+- Replaced recent-usage-event discovery with a one-shot PackageManager installed-application scan.
+- Apply the container's force-stop whitelist and always exclude Vian World before evaluating the stopped flag and loading display labels.
+- Include installed user and system apps, including launchers, when Android does not mark them ApplicationInfo.FLAG_STOPPED.
+- Exclude apps already marked FLAG_STOPPED; this is a force-stop-state check, not proof that remaining candidates have a live process or service.
+- Removed the 24-hour UsageEvents dependency and the 28-candidate cap from force-stop discovery. Usage Access is not required for this discovery or the manual sequence.
+- Keep the existing App Tracker and Force Stop Apps entry points and the user-driven Android App Info → Force stop → Back sequence. AppTrackerOpenerActivity rechecks FLAG_STOPPED before each handoff.
+- The whitelist editor now enumerates installed applications so users can manage exclusions for system apps and launchers as well as user apps.
+- No background monitoring, polling, root, Shizuku, shell commands, or automatic Force Stop was added.

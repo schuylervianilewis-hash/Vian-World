@@ -1,7 +1,5 @@
 package com.example
 
-import android.app.usage.UsageStats
-import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -165,28 +163,16 @@ fun WhitelistTab(
             val pm = context.packageManager
             val list = mutableListOf<com.example.feature.sidebar.TrackedAppInfo>()
             if (type == "running") {
-                val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-                if (usm != null) {
-                    val endTime = System.currentTimeMillis()
-                    val startTime = endTime - (1000L * 60 * 60 * 24 * 7)
-                    val usageStats = usm.queryUsageStats(UsageStatsManager.INTERVAL_BEST, startTime, endTime)
-                    val aggregated = mutableMapOf<String, UsageStats>()
-                    for (stat in usageStats) {
-                        val existing = aggregated[stat.packageName]
-                        if (existing == null || stat.lastTimeUsed > existing.lastTimeUsed) {
-                            aggregated[stat.packageName] = stat
-                        }
-                    }
-                    for ((pkgName, stat) in aggregated) {
-                        if (stat.lastTimeUsed <= 0 || pkgName == context.packageName) continue
-                        try {
-                            val appInfo = pm.getApplicationInfo(pkgName, 0)
-                            if ((appInfo.flags and ApplicationInfo.FLAG_STOPPED) != 0) continue
-                            val label = appInfo.loadLabel(pm).toString()
-                            val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-                            list.add(com.example.feature.sidebar.TrackedAppInfo(pkgName, label, isSystem = isSystem))
-                        } catch (e: Exception) {}
-                    }
+                // Expose all installed apps in the exclusion editor, including stopped apps,
+                // system apps and launchers, so users can manage the force-stop whitelist.
+                val installedApplications = pm.getInstalledApplications(0)
+                for (appInfo in installedApplications) {
+                    if (appInfo.packageName == context.packageName) continue
+                    try {
+                        val label = pm.getApplicationLabel(appInfo).toString()
+                        val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                        list.add(com.example.feature.sidebar.TrackedAppInfo(appInfo.packageName, label, isSystem = isSystem))
+                    } catch (_: Exception) {}
                 }
             } else {
                 val packages = pm.getInstalledPackages(0)
@@ -264,7 +250,7 @@ fun WhitelistTab(
         
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "${filteredApps.size} ${if (showSystemApps) "System & User" else "User"} App(s)",
+            text = "${filteredApps.size} ${if (showSystemApps) "System" else "User"} App(s)",
             color = Color.White,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
@@ -337,7 +323,9 @@ fun ExecutePermsTab(
     containerId: String = "sidebar"
 ) {
     var autoForceStop by remember { mutableStateOf(prefs.getBoolean("app_tracker_auto_force_stop", false)) }
-    val hasUsageAccess = remember { com.example.utils.AppTrackerHelper.checkUsageStatsPermission(context) }
+    val hasUsageAccess = remember(isForceStopOnly) {
+        !isForceStopOnly && com.example.utils.AppTrackerHelper.checkUsageStatsPermission(context)
+    }
     
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         if (isForceStopOnly) {
@@ -381,24 +369,32 @@ fun ExecutePermsTab(
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
         }
-        Text("Permissions", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            if (hasUsageAccess) "Usage Access: Granted ✓" else "Usage Access: Required to detect active running apps",
-            style = MaterialTheme.typography.bodySmall,
-            color = if (hasUsageAccess) Color(0xFF00E676) else Color(0xFFFFB74D)
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        Button(
-            onClick = {
-                try {
-                    val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-                    context.startActivity(intent)
-                } catch (e: Exception) {}
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(if (hasUsageAccess) "Manage Usage Access Settings" else "Grant Usage Access")
+        if (isForceStopOnly) {
+            Text(
+                "No special permission is required for app discovery or the manual Force Stop sequence.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.LightGray
+            )
+        } else {
+            Text("Permissions", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                if (hasUsageAccess) "Usage Access: Granted ✓" else "Usage Access: Required for usage-based features",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (hasUsageAccess) Color(0xFF00E676) else Color(0xFFFFB74D)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = {
+                    try {
+                        val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                        context.startActivity(intent)
+                    } catch (e: Exception) {}
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (hasUsageAccess) "Manage Usage Access Settings" else "Grant Usage Access")
+            }
         }
         if (!isForceStopOnly) {
             Spacer(modifier = Modifier.height(8.dp))
