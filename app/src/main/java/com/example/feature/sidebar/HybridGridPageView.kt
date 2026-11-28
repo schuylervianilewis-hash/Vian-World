@@ -874,9 +874,9 @@ class HybridGridPageView(
 
         val itemWidthPx = (sidebarWidth / validCols).coerceAtLeast(1)
         val itemHeightPx = itemWidthPx
-        val autoRows = Math.ceil(folder.items.size.toDouble() / validCols).toInt()
-        val rows = if (folder.popupRows > 0) kotlin.math.min(folder.popupRows, autoRows) else autoRows
-        val displayRows = if (folder.popupRows > 0) folder.popupRows else rows
+        val autoRows = Math.ceil(folder.items.size.toDouble() / validCols).toInt().coerceAtLeast(1)
+        val rows = if (folder.popupRows > 0) kotlin.math.min(folder.popupRows, autoRows).coerceAtLeast(1) else autoRows
+        val displayRows = if (folder.popupRows > 0) folder.popupRows.coerceAtLeast(1) else rows
 
         // Match the live Sidebar width and use square cells like the normal page grid.
         val totalWidth = sidebarWidth
@@ -891,6 +891,13 @@ class HybridGridPageView(
             override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
                 val view = android.view.LayoutInflater.from(context).inflate(com.example.R.layout.item_sidebar_app, parent, false)
                 view.layoutParams = RecyclerView.LayoutParams(itemWidthPx, itemHeightPx)
+                val icon = view.findViewById<android.widget.ImageView>(com.example.R.id.app_icon)
+                icon.maxWidth = Int.MAX_VALUE
+                icon.maxHeight = Int.MAX_VALUE
+                val iconParams = icon.layoutParams as android.widget.LinearLayout.LayoutParams
+                iconParams.height = 0
+                iconParams.weight = 1f
+                icon.layoutParams = iconParams
                 return object : RecyclerView.ViewHolder(view) {}
             }
             override fun getItemCount() = folder.items.size
