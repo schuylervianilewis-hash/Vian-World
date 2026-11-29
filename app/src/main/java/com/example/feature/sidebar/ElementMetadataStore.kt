@@ -200,38 +200,53 @@ object ElementMetadataStore {
         browserPackage: String? = null,
         account: String? = null
     ): ElementMetadata {
-        val initialIconPath = if (!iconPath.isNullOrEmpty()) iconPath else (IconCacheManager.captureAndSaveLinkIcon(context, uuid) ?: "")
-        val metadata = ElementMetadata(
-            id = elementId,
-            type = "link",
-            target = url,
-            label = label,
-            iconPath = initialIconPath,
-            browserPackage = browserPackage,
-            account = account
-        )
+        val previous = get(context, elementId)
+        val safeUuid = uuid.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val legacyFile = File(IconCacheManager.getCacheDir(context), "link_$safeUuid.webp")
+        val suppliedPath = iconPath?.takeIf { it.isNotBlank() }
+        val customFile = IconCacheManager.getCustomIconFile(context, "link:$uuid")
+        val isCustom = suppliedPath != null && runCatching { File(suppliedPath).canonicalFile == customFile.canonicalFile }.getOrDefault(false)
+        val isLegacy = suppliedPath != null && runCatching { File(suppliedPath).canonicalFile == legacyFile.canonicalFile }.getOrDefault(false)
+        val urlChanged = previous != null && previous.target != url
+        val previousWasSiteIcon = previous?.iconPath?.let { it.contains("_site_") || runCatching {
+            File(it).canonicalFile == legacyFile.canonicalFile
+        }.getOrDefault(false) } == true
+        val shouldFetch = !isCustom && (suppliedPath.isNullOrEmpty() || isLegacy || (urlChanged && previousWasSiteIcon))
+        val finalPath = when { isCustom -> suppliedPath.orEmpty(); shouldFetch -> ""; else -> suppliedPath ?: "" }
+
+        if (shouldFetch) {
+            previous?.iconPath?.takeIf { it.isNotBlank() }?.let { old ->
+                if (old.contains("_site_") || runCatching { File(old).canonicalFile == legacyFile.canonicalFile }.getOrDefault(false)) File(old).delete()
+            }
+            legacyFile.delete()
+        }
+
+        val metadata = ElementMetadata(elementId, "link", url, label, finalPath, browserPackage, account)
+        IconCacheManager.evictLinkIcon(uuid)
         save(context, metadata)
         addSavedLinkId(context, uuid)
 
-        if (iconPath.isNullOrEmpty()) {
+        if (shouldFetch) {
+            val appContext = context.applicationContext
             scope.launch {
                 try {
-                    val siteIconPath = com.example.core.FaviconFetcher.fetchAndCacheSiteIcon(context, uuid, url)
-                    if (!siteIconPath.isNullOrEmpty()) {
-                        val updated = metadata.copy(iconPath = siteIconPath)
-                        save(context, updated)
-                        val updateIntent = android.content.Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
-                            putExtra("item_id", elementId)
-                            setPackage(context.packageName)
-                        }
-                        context.sendBroadcast(updateIntent)
+                    val path = com.example.core.FaviconFetcher.fetchAndCacheSiteIcon(appContext, uuid, url)
+                    if (!path.isNullOrEmpty()) {
+                        val current = get(appContext, elementId)
+                        if (current != null && current.target == url && current.iconPath.isBlank()) {
+                            save(appContext, current.copy(iconPath = path))
+                            IconCacheManager.evictLinkIcon(uuid)
+                            appContext.sendBroadcast(android.content.Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
+                                putExtra("item_id", elementId)
+                                setPackage(appContext.packageName)
+                            })
+                        } else File(path).delete()
                     }
                 } catch (e: Exception) {
                     LogKeeper.writeLog(TAG, "Favicon fetch failed for $url: ${e.message}")
                 }
             }
         }
-
         return metadata
     }
 
@@ -274,6 +289,7 @@ object ElementMetadataStore {
             prefs.edit().putString("saved_link_uuids", arr.toString()).apply()
         }
         remove(context, "link:$uuid")
+        IconCacheManager.deleteLinkIconFiles(context, uuid)
     }
 
     fun getAllSavedLinks(context: Context): List<ElementMetadata> {

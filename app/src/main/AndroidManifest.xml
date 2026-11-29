@@ -149,6 +149,11 @@
         <activity android:name=".feature.settings.ActionPickerActivity" android:exported="false"  android:process=":heavy"/>
         <activity android:name=".feature.settings.LinkPickerActivity" android:exported="false"  android:process=":heavy"/>
         <activity
+            android:name=".feature.sidebar.ForceStopConfirmationActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Material.Dialog.Alert" />
+        <activity
             android:name=".feature.pwa.PwaListActivity"
             android:exported="false"
             android:label="Offline PWA"

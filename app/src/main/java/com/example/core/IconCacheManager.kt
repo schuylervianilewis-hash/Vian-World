@@ -7,6 +7,8 @@ import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.LruCache
@@ -139,32 +141,24 @@ object IconCacheManager {
 
     fun getPwaIcon(context: Context, pwaId: String, iconPath: String? = null): Bitmap? {
         val cacheKey = "pwa:$pwaId"
-        // 1. Fast memory lookup
         memoryCache.get(cacheKey)?.let { return it }
-
-        // 2. Fast disk lookup
         val path = iconPath ?: com.example.feature.sidebar.ElementMetadataStore.get(context, cacheKey)?.iconPath
-        if (!path.isNullOrEmpty()) {
-            val file = File(path)
-            if (file.exists() && file.length() > 0) {
-                try {
-                    val density = context.resources.displayMetrics.density
-                    val targetPx = Math.round(TARGET_ICON_SIZE_DP * density).coerceIn(48, 144)
-                    val rawBmp = BitmapFactory.decodeFile(file.absolutePath)
-                    if (rawBmp != null) {
-                        val scaled = if (rawBmp.width != targetPx || rawBmp.height != targetPx) {
-                            Bitmap.createScaledBitmap(rawBmp, targetPx, targetPx, true)
-                        } else {
-                            rawBmp
-                        }
-                        val squircle = SquircleHelper.toSquircleBitmap(scaled)
-                        memoryCache.put(cacheKey, squircle)
-                        return squircle
-                    }
-                } catch (_: Exception) {}
-            }
+        if (path.isNullOrBlank()) return null
+        val file = File(path)
+        if (!file.isFile || file.length() <= 0L) return null
+        return try {
+            val density = context.resources.displayMetrics.density
+            val targetPx = Math.round(TARGET_ICON_SIZE_DP * density).coerceIn(48, 144)
+            val decoded = decodeIconFile(file, targetPx) ?: return null
+            val squircle = SquircleHelper.toSquircleBitmap(decoded)
+            if (decoded !== squircle) decoded.recycle()
+            memoryCache.put(cacheKey, squircle)
+            squircle
+        } catch (_: OutOfMemoryError) {
+            null
+        } catch (_: Exception) {
+            null
         }
-        return null
     }
 
     fun putPwaIcon(pwaId: String, bitmap: Bitmap) {
@@ -176,30 +170,68 @@ object IconCacheManager {
         memoryCache.remove("pwa:$pwaId")
     }
 
+    fun evictLinkIcon(uuid: String) {
+        memoryCache.remove("link:$uuid")
+    }
+
+    fun deleteLinkIconFiles(context: Context, uuid: String) {
+        val safe = uuid.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        getCacheDir(context).listFiles()?.filter {
+            it.isFile && (it.name == "link_$safe.webp" || (it.name.startsWith("link_${safe}_site_") && it.name.endsWith(".webp")))
+        }?.forEach { it.delete() }
+        getCustomIconFile(context, "link:$uuid").delete()
+        evictLinkIcon(uuid)
+    }
+
+    private fun decodeIconFile(file: File, targetPx: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val largestSide = maxOf(bounds.outWidth, bounds.outHeight)
+        var sampleSize = 1
+        while (largestSide / sampleSize > targetPx * 2 && sampleSize < 65_536) sampleSize *= 2
+        val decoded = BitmapFactory.decodeFile(
+            file.absolutePath,
+            BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+        ) ?: return null
+        try {
+            val scale = minOf(targetPx.toFloat() / decoded.width, targetPx.toFloat() / decoded.height)
+            val width = (decoded.width * scale).toInt().coerceAtLeast(1)
+            val height = (decoded.height * scale).toInt().coerceAtLeast(1)
+            val left = (targetPx - width) / 2f
+            val top = (targetPx - height) / 2f
+            val output = Bitmap.createBitmap(targetPx, targetPx, Bitmap.Config.ARGB_8888)
+            Canvas(output).drawBitmap(decoded, null, RectF(left, top, left + width, top + height),
+                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            return output
+        } finally {
+            decoded.recycle()
+        }
+    }
+
     fun getLinkIcon(context: Context, uuid: String, iconPath: String? = null): Bitmap? {
         val cacheKey = "link:$uuid"
         memoryCache.get(cacheKey)?.let { return it }
-
         val path = iconPath ?: com.example.feature.sidebar.ElementMetadataStore.get(context, cacheKey)?.iconPath
-        val file = if (!path.isNullOrEmpty()) File(path) else File(getCacheDir(context), "link_${uuid.replace(Regex("[^a-zA-Z0-9._-]"), "_")}.webp")
-        if (file.exists() && file.length() > 0) {
-            try {
-                val density = context.resources.displayMetrics.density
-                val targetPx = Math.round(TARGET_ICON_SIZE_DP * density).coerceIn(48, 144)
-                val rawBmp = BitmapFactory.decodeFile(file.absolutePath)
-                if (rawBmp != null) {
-                    val scaled = if (rawBmp.width != targetPx || rawBmp.height != targetPx) {
-                        Bitmap.createScaledBitmap(rawBmp, targetPx, targetPx, true)
-                    } else {
-                        rawBmp
-                    }
-                    val squircle = SquircleHelper.toSquircleBitmap(scaled)
-                    memoryCache.put(cacheKey, squircle)
-                    return squircle
-                }
-            } catch (_: Exception) {}
+        if (path.isNullOrBlank()) return null
+        val file = File(path)
+        if (!file.isFile || file.length() <= 0L) return null
+        return try {
+            val density = context.resources.displayMetrics.density
+            val targetPx = Math.round(TARGET_ICON_SIZE_DP * density).coerceIn(48, 144)
+            val decoded = decodeIconFile(file, targetPx) ?: return null
+            val squircle = SquircleHelper.toSquircleBitmap(decoded)
+            if (decoded !== squircle) decoded.recycle()
+            memoryCache.put(cacheKey, squircle)
+            squircle
+        } catch (_: OutOfMemoryError) {
+            null
+        } catch (_: Exception) {
+            null
         }
-        return null
     }
 
     fun getCustomIcon(context: Context, targetId: String): Bitmap? {
@@ -207,24 +239,20 @@ object IconCacheManager {
         memoryCache.get(cacheKey)?.let { return it }
 
         val file = getCustomIconFile(context, targetId)
-        if (file.exists() && file.length() > 0) {
-            try {
-                val density = context.resources.displayMetrics.density
-                val targetPx = Math.round(TARGET_ICON_SIZE_DP * density).coerceIn(48, 144)
-                val rawBmp = BitmapFactory.decodeFile(file.absolutePath)
-                if (rawBmp != null) {
-                    val scaled = if (rawBmp.width != targetPx || rawBmp.height != targetPx) {
-                        Bitmap.createScaledBitmap(rawBmp, targetPx, targetPx, true)
-                    } else {
-                        rawBmp
-                    }
-                    val squircle = SquircleHelper.toSquircleBitmap(scaled)
-                    memoryCache.put(cacheKey, squircle)
-                    return squircle
-                }
-            } catch (_: Exception) {}
+        if (!file.isFile || file.length() <= 0L) return null
+        return try {
+            val density = context.resources.displayMetrics.density
+            val targetPx = Math.round(TARGET_ICON_SIZE_DP * density).coerceIn(48, 144)
+            val decoded = decodeIconFile(file, targetPx) ?: return null
+            val squircle = SquircleHelper.toSquircleBitmap(decoded)
+            if (decoded !== squircle) decoded.recycle()
+            memoryCache.put(cacheKey, squircle)
+            squircle
+        } catch (_: OutOfMemoryError) {
+            null
+        } catch (_: Exception) {
+            null
         }
-        return null
     }
 
     fun getCachedBitmap(context: Context, packageName: String): Bitmap? {

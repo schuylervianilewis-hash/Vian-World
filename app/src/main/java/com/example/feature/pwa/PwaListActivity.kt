@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
+import com.example.core.IconCacheManager
 import com.example.data.AppDatabase
 import com.example.data.PwaEntity
 import kotlinx.coroutines.Dispatchers
@@ -453,6 +454,7 @@ fun PwaListScreen(
                         scope.launch(Dispatchers.IO) {
                             for (id in idsToDelete) {
                                 PwaStorageManager.deletePwa(context, id)
+                                IconCacheManager.evictPwaIcon(id)
                             }
                             withContext(Dispatchers.Main) {
                                 Toast.makeText(context, "Deleted ${idsToDelete.size} PWA(s)", Toast.LENGTH_SHORT).show()
@@ -484,6 +486,7 @@ fun PwaListItem(
     onEditClick: () -> Unit,
     onAddClick: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val cardBg = if (isSelected) Color(0xFF2E3856) else Color(0xFF1E1E2E)
 
     Card(
@@ -511,14 +514,9 @@ fun PwaListItem(
                 )
             }
 
-            // PWA Icon or Letter Avatar
-            val iconBitmap = remember(pwa.iconPath) {
-                if (!pwa.iconPath.isNullOrEmpty()) {
-                    val file = File(pwa.iconPath)
-                    if (file.exists()) {
-                        android.graphics.BitmapFactory.decodeFile(file.absolutePath)
-                    } else null
-                } else null
+            // Reuse the bounds-first, aspect-preserving icon cache used by Sidebar tiles.
+            val iconBitmap = remember(pwa.id, pwa.iconPath) {
+                IconCacheManager.getPwaIcon(context, pwa.id, pwa.iconPath)
             }
 
             Box(

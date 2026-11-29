@@ -117,7 +117,8 @@ class LinkPickerActivity : ComponentActivity() {
 fun LinkPickerScreen(
     editElementId: String? = null,
     onLinkSelected: (String) -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    managementMode: Boolean = false
 ) {
     val context = LocalContext.current
     var linksList by remember {
@@ -237,16 +238,12 @@ fun LinkPickerScreen(
                         LinkGridItem(
                             item = item,
                             providers = providers,
+                            managementMode = managementMode,
                             onTap = {
-                                // Tap = Select and add to sidebar grid
-                                onLinkSelected(item.id)
+                                if (managementMode) selectedForActions = item else onLinkSelected(item.id)
                             },
-                            onOpenActions = {
-                                selectedForActions = item
-                            },
-                            onSelectForSidebar = {
-                                onLinkSelected(item.id)
-                            }
+                            onOpenActions = { selectedForActions = item },
+                            onSelectForSidebar = { onLinkSelected(item.id) }
                         )
                     }
                 }
@@ -286,7 +283,7 @@ fun LinkPickerScreen(
                         withContext(Dispatchers.IO) {
                             val customFile = IconCacheManager.getCustomIconFile(context, "link:$uuid")
                             if (customFile.exists()) customFile.delete()
-                            IconCacheManager.captureAndSaveLinkIcon(context, uuid)
+                            IconCacheManager.deleteLinkIconFiles(context, uuid)
                             finalIconPath = ""
                         }
                     }
@@ -342,21 +339,23 @@ fun LinkPickerScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    ListItem(
-                        headlineContent = { Text("Select for Sidebar") },
-                        supportingContent = { Text("Place this link onto current page") },
-                        leadingContent = {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                val targetId = item.id
-                                selectedForActions = null
-                                onLinkSelected(targetId)
-                            }
-                            .testTag("action_select_sidebar")
-                    )
+                    if (!managementMode) {
+                        ListItem(
+                            headlineContent = { Text("Select for Sidebar") },
+                            supportingContent = { Text("Place this link onto current page") },
+                            leadingContent = {
+                                Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val targetId = item.id
+                                    selectedForActions = null
+                                    onLinkSelected(targetId)
+                                }
+                                .testTag("action_select_sidebar")
+                        )
+                    }
 
                     ListItem(
                         headlineContent = { Text("Open in Custom Tab") },
@@ -422,6 +421,7 @@ fun LinkPickerScreen(
 private fun LinkGridItem(
     item: ElementMetadata,
     providers: List<CustomTabProviderInfo>,
+    managementMode: Boolean = false,
     onTap: () -> Unit,
     onOpenActions: () -> Unit,
     onSelectForSidebar: () -> Unit
@@ -483,17 +483,19 @@ private fun LinkGridItem(
                 }
 
                 Row {
-                    IconButton(
-                        onClick = onSelectForSidebar,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .testTag("btn_select_sidebar_${item.id.replace(":", "_")}")
-                    ) {
-                        Icon(
-                            Icons.Default.Check,
-                            contentDescription = "Select for Sidebar",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                    if (!managementMode) {
+                        IconButton(
+                            onClick = onSelectForSidebar,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .testTag("btn_select_sidebar_${item.id.replace(":", "_")}")
+                        ) {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = "Select for Sidebar",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                     IconButton(
                         onClick = onOpenActions,

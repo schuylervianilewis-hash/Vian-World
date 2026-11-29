@@ -166,6 +166,9 @@ fun SettingsNavigationApp(initialRoute: String, onFinish: () -> Unit) {
                 onBack = { navigateBack() }
             )
         }
+        currentRoute == "pwa_links" -> {
+            com.example.feature.settings.PwaLinksManagerScreen(onBack = { navigateBack() })
+        }
         currentRoute == "backup" -> {
             BackupRestoreScreen(onBack = { navigateBack() })
         }
@@ -189,6 +192,7 @@ fun SettingsNavigationApp(initialRoute: String, onFinish: () -> Unit) {
                 onNavigateToBackup = { navigateTo("backup") },
                 onNavigateToReaderSettings = { navigateTo("reader_settings") },
                 onNavigateToDictionary = { navigateTo(com.example.feature.settings.ROUTE_DICTIONARY_SETTINGS) },
+                onNavigateToPwaLinks = { navigateTo("pwa_links") },
                 onBack = onFinish
             )
         }
@@ -208,6 +212,7 @@ fun MainSettingsScreen(
     onNavigateToBackup: () -> Unit,
     onNavigateToReaderSettings: () -> Unit = {},
     onNavigateToDictionary: () -> Unit = {},
+    onNavigateToPwaLinks: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -345,6 +350,16 @@ fun MainSettingsScreen(
                             )
                         }
                         .testTag("settings_item_launcher")
+                )
+                HorizontalDivider()
+            }
+            item {
+                ListItem(
+                    headlineContent = { Text("PWA & Links Manager") },
+                    supportingContent = { Text("Manage saved offline PWAs and website links") },
+                    modifier = Modifier
+                        .clickable { onNavigateToPwaLinks() }
+                        .testTag("settings_item_pwa_links")
                 )
                 HorizontalDivider()
             }

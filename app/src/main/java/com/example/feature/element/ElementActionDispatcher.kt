@@ -204,7 +204,11 @@ object ElementActionDispatcher {
                     val res = com.example.core.ipc.HeavyProcessHost.getInstance(context).requestTriggerAction(action, containerId)
                     return res.success
                 }
-                AppTrackerHelper.startForceStopSequence(context, containerId)
+                val confirmationIntent = Intent(context, com.example.feature.sidebar.ForceStopConfirmationActivity::class.java).apply {
+                    putExtra(com.example.feature.sidebar.ForceStopConfirmationActivity.EXTRA_CONTAINER_ID, containerId)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(confirmationIntent)
                 true
             }
             "log_keeper" -> {

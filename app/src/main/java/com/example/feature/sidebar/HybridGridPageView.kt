@@ -937,6 +937,10 @@ class HybridGridPageView(
                             com.example.feature.element.ElementActionDispatcher.execute(context, parsed)
                             popupWindow?.dismiss()
                         }
+                        is SidebarItem.Pwa -> {
+                            com.example.feature.element.ElementActionDispatcher.execute(context, parsed)
+                            popupWindow?.dismiss()
+                        }
                         is SidebarItem.QuickTile -> {
                             com.example.core.LogKeeper.writeLog("HybridGrid", "Folder QuickTile: ${parsed.action}")
                             QuickTileHandler.handleQuickTileAction(context, parsed.action)
