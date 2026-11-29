@@ -92,12 +92,7 @@ class ElementActionRegistry private constructor(private val context: Context) {
         if (descriptors.containsKey(actionKey)) return true
         if (actionKey.contains(":")) {
             val prefix = actionKey.substringBefore(":")
-            return when (prefix) {
-                "app", "link", "intent", "quicktile", "system", "volume", "media", "display",
-                "settings_shortcut", "page_window", "floating_trigger", "widget", "popup_widget",
-                "folder", "spacer", "pwa", "quick_call" -> true
-                else -> false
-            }
+            return isSupportedModularPrefix(prefix)
         }
         return false
     }
@@ -342,6 +337,14 @@ class ElementActionRegistry private constructor(private val context: Context) {
         const val EXTRA_GESTURE = "gesture"
         const val EXTRA_CONTAINER_ID = "container_id"
         const val EXTRA_PAGE_ID = "page_id"
+
+        /** Pure prefix check so tests do not initialise the process-wide registry singleton. */
+        internal fun isSupportedModularPrefix(prefix: String): Boolean = when (prefix) {
+            "app", "link", "intent", "quicktile", "system", "volume", "media", "display",
+            "settings_shortcut", "page_window", "floating_trigger", "widget", "popup_widget",
+            "folder", "spacer", "pwa", "quick_call" -> true
+            else -> false
+        }
 
         @Volatile
         private var instance: ElementActionRegistry? = null
