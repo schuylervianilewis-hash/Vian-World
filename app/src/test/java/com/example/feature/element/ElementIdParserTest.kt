@@ -156,6 +156,15 @@ class ElementIdParserTest {
     }
 
     @Test
+    fun registryRecognizesPwaAndQuickCallDirectActionPrefixes() {
+        val registry = ElementActionRegistry.getInstance(context)
+
+        assertTrue(registry.isRegistered("pwa:sample-pwa"))
+        assertTrue(registry.isRegistered("quick_call:sample-uuid"))
+        assertFalse(registry.isRegistered("unsupported:sample"))
+    }
+
+    @Test
     fun testParseInvalidOrEmptyReturnsNull() {
         assertNull(ElementIdParser.parse(context, ""))
         assertNull(ElementIdParser.parse(context, "unknown_prefix:something"))

@@ -180,7 +180,7 @@ class AddElementActivity : ComponentActivity() {
         com.example.core.LogKeeper.log(
             this,
             "MiniAppLaunchRouting",
-            "ROUTING_DIAG: ADD_ELEMENT_ACTIVITY_CREATED pageId=$pageId containerId=$containerId isHybrid=$isHybridGrid pageType=$pageType"
+            "ROUTING_DIAG: ADD_ELEMENT_ACTIVITY_CREATED pageId=$pageId containerId=$containerId isHybrid=$isHybridGrid pageType=$pageType isFloatingTriggerSelection=$isFloatingTrigger"
         )
 
         addHeader("Default actions")

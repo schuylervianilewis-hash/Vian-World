@@ -33,21 +33,35 @@ class ElementActionRegistry private constructor(private val context: Context) {
      */
     val receiver: BroadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
-            if (intent?.action == ACTION_TRIGGER_ACTION) {
-                val actionKey = intent.getStringExtra(EXTRA_ACTION_KEY) ?: return
-                val handleId = intent.getStringExtra(EXTRA_HANDLE_ID)
-                val gesture = intent.getStringExtra(EXTRA_GESTURE)
-                val containerId = intent.getStringExtra(EXTRA_CONTAINER_ID)
-                val pageId = intent.getStringExtra(EXTRA_PAGE_ID)
-
-                dispatchAction(
-                    actionKey = actionKey,
-                    handleId = handleId,
-                    gesture = gesture,
-                    containerId = containerId,
-                    pageId = pageId
-                )
+            if (intent?.action != ACTION_TRIGGER_ACTION) return
+            val logContext = ctx ?: context
+            val actionKey = intent.getStringExtra(EXTRA_ACTION_KEY)
+            if (actionKey.isNullOrBlank()) {
+                LogKeeper.log(logContext, TAG, "RECEIVER_REJECTED missing action_key")
+                return
             }
+            val handleId = intent.getStringExtra(EXTRA_HANDLE_ID)
+            val gesture = intent.getStringExtra(EXTRA_GESTURE)
+            val containerId = intent.getStringExtra(EXTRA_CONTAINER_ID)
+            val pageId = intent.getStringExtra(EXTRA_PAGE_ID)
+
+            LogKeeper.log(
+                logContext,
+                TAG,
+                "RECEIVER_RECEIVED action=$actionKey handle=$handleId gesture=$gesture container=$containerId"
+            )
+            val handled = dispatchAction(
+                actionKey = actionKey,
+                handleId = handleId,
+                gesture = gesture,
+                containerId = containerId,
+                pageId = pageId
+            )
+            LogKeeper.log(
+                logContext,
+                TAG,
+                "RECEIVER_DISPATCH_RESULT action=$actionKey handled=$handled"
+            )
         }
     }
 
@@ -81,7 +95,7 @@ class ElementActionRegistry private constructor(private val context: Context) {
             return when (prefix) {
                 "app", "link", "intent", "quicktile", "system", "volume", "media", "display",
                 "settings_shortcut", "page_window", "floating_trigger", "widget", "popup_widget",
-                "folder", "spacer" -> true
+                "folder", "spacer", "pwa", "quick_call" -> true
                 else -> false
             }
         }
@@ -101,6 +115,7 @@ class ElementActionRegistry private constructor(private val context: Context) {
                 "system", "quicktile", "volume", "media", "display", "settings_shortcut" -> ElementCategory.TOOL_ACTION
                 "page_window" -> ElementCategory.SCREEN_OVERLAY
                 "floating_trigger" -> ElementCategory.SIDEBAR_PAGE_CONTENT
+                "pwa" -> ElementCategory.ANOTHER_APP_LINK
                 else -> ElementCategory.TOOL_ACTION
             }
             return ElementDescriptor(

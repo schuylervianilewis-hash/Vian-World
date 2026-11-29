@@ -619,6 +619,9 @@ private fun ReferenceHandleItem(
                                 val intent = Intent(context, com.example.feature.settings.AddElementActivity::class.java).apply {
                                     putExtra("handle_id", handle.id)
                                     putExtra("gesture", targetGesture)
+                                    // This picker is scoped to a direct handle gesture, not a Sidebar page.
+                                    // It also suppresses Folder, Popup Widget and Android Widget entries.
+                                    putExtra("IS_FLOATING_TRIGGER_SELECTION", true)
                                 }
                                 elementPickerLauncher.launch(intent)
                             }

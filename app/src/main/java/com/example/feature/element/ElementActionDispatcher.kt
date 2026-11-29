@@ -153,13 +153,17 @@ object ElementActionDispatcher {
                 }
 
                 is SidebarItem.Folder -> {
-                    onShowFolder?.invoke(item)
-                    true
+                    onShowFolder?.let { callback ->
+                        callback(item)
+                        true
+                    } ?: false
                 }
 
                 is SidebarItem.PopupWidget -> {
-                    onShowWidget?.invoke(item)
-                    true
+                    onShowWidget?.let { callback ->
+                        callback(item)
+                        true
+                    } ?: false
                 }
 
                 is SidebarItem.Spacer, is SidebarItem.Widget -> {

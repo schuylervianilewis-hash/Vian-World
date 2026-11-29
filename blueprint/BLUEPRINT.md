@@ -619,3 +619,23 @@ Base: `feature/track-a-stability-20261128` at `0d2e29d11c2bb29a9f23a4b5801dc033f
 - [ ] Check folders with one item, a partial row, multiple full rows, stale IDs and a saved popupRows value larger than the actual content.
 - [ ] With the keyboard already open, open and interact with a folder popup; verify the keyboard remains visible and the popup remains touchable.
 - [ ] Verify popup placement near each screen edge and verify app launch, long-press actions and outside dismissal.
+
+
+## Direct handle-element gesture execution repair — 29 November 2026
+
+- [x] The direct-element picker is launched with its handle-gesture selection context. The existing context-aware picker filtering therefore excludes Folder, Popup Widget and Android Widget only in this flow; normal Sidebar page element selection remains unchanged.
+- [x] The picker returns the selected element ID to Handle Settings, which is the sole owner of persisting the direct gesture. This avoids the previous duplicate configuration path inside AddElementActivity.
+- [x] HandleService sends `TRIGGER_ACTION` as a package-scoped broadcast to the app's non-exported dynamic receiver, using the shared registry action/extra constants.
+- [x] ElementActionRegistry logs receiver delivery, missing-action rejection and the final handled result, separating broadcast submission from actual dispatch.
+- [x] Registry prefix recognition now includes `pwa:` and `quick_call:`, which were already parsed and supported by the dispatcher.
+- [x] Folder and Popup Widget dispatches without their required Sidebar UI callbacks now return `false` rather than reporting a successful no-op.
+- [x] Added a unit test for PWA and Quick Call registry-prefix recognition.
+
+### Verification still required
+
+- [ ] Run the focused ElementIdParser/registry unit tests and the complete app unit-test suite.
+- [ ] Build the debug APK through GitHub Actions and verify the uploaded artifact.
+- [ ] On device, assign an ordinary app to a direct gesture and confirm the logs show `RECEIVER_RECEIVED`, `RECEIVER_DISPATCH_RESULT handled=true`, and the selected app opens.
+- [ ] Exercise PWA and Quick Call direct gestures.
+- [ ] Confirm Folder, Popup Widget and Android Widget are absent only from the handle direct-element picker, while remaining available in normal Sidebar editing.
+- [ ] Test all seven handle gestures and confirm no duplicate dispatch.

@@ -39,3 +39,46 @@ Reduce the Sidebar folder popup's oversized cells, icons and unused space while 
 - No keyboard, focus, app-launch, long-press action or folder editing redesign was included.
 - No unrelated modules, standalone Google AI Studio projects, Firewall or Map code were changed.
 - No PR or merge to `main` was created.
+
+
+# Receipt 117 — Direct Handle-Element Gesture Execution Repair
+
+**Date:** 29 November 2026  
+**Repository:** schuylervianilewis-hash/Vian-World  
+**Branch:** fix/handle-direct-element-actions-20261129  
+**Base commit:** b25d10f1da23870584236f719c3ea5fa779d8ed7
+
+## Scope
+
+Repair the direct-element handle gesture path and scope the Add Element picker exclusions to that flow only.
+
+## Changes
+
+- The Handle Settings direct-element picker now passes `IS_FLOATING_TRIGGER_SELECTION=true`. This activates the existing context-aware exclusion of Folder, Popup Widget and Android Widget, without changing normal Sidebar page editing.
+- The selection result is now persisted by the Handle Settings result callback only. The picker no longer also configures the gesture internally, avoiding duplicate writes and reloads.
+- HandleService now sends the trigger action as a package-scoped broadcast, using the shared action and extra constants expected by ElementActionRegistry.
+- ElementActionRegistry now logs actual receiver delivery, rejected payloads and dispatch outcomes. A submitted broadcast is no longer the only evidence available.
+- Registry prefix recognition now includes `pwa:` and `quick_call:`, which already have parser and dispatcher support.
+- Folder and Popup Widget actions without UI callbacks now report unhandled instead of returning success for a no-op.
+
+## Tests
+
+- Added a unit test asserting that PWA and Quick Call prefixes are recognised by the registry and unknown prefixes are rejected.
+- Automated tests and device verification are pending; no success is claimed until CI and device checks complete.
+
+## Files changed
+
+- `app/src/main/java/com/example/core/HandleService.kt`
+- `app/src/main/java/com/example/feature/element/ElementActionRegistry.kt`
+- `app/src/main/java/com/example/feature/element/ElementActionDispatcher.kt`
+- `app/src/main/java/com/example/feature/settings/handle/HandleSettingsScreen.kt`
+- `app/src/main/java/com/example/feature/settings/AddElementActivity.kt`
+- `app/src/test/java/com/example/feature/element/ElementIdParserTest.kt`
+- `blueprint/BLUEPRINT.md`
+- `receipts/RECEIPTS_103.md`
+
+## Boundaries
+
+- No changes to Sidebar page container dispatch, launcher gestures, Firewall, Map, Track B imports, translation/ML Kit or standalone Google AI Studio projects.
+- No PR or merge to `main`.
+- Physical-device testing remains required.

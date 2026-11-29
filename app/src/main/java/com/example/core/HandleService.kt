@@ -645,15 +645,17 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                 LogKeeper.log(this, "HandleGesture", "ACTION_RESOLVE handle=${handleConfig.id} gesture=$gesture action=$actionKey target=None container=$containerId")
             }
             is GestureTarget.Action -> {
-                val intent = Intent("com.example.action.TRIGGER_ACTION").apply {
-                    putExtra("action_key", target.actionKey)
-                    putExtra("handle_id", handleConfig.id)
-                    putExtra("gesture", gesture)
-                    putExtra("container_id", containerId)
+                val intent = Intent(com.example.feature.element.ElementActionRegistry.ACTION_TRIGGER_ACTION).apply {
+                    // Keep the internal dispatch explicit: the receiver is intentionally NOT_EXPORTED.
+                    setPackage(packageName)
+                    putExtra(com.example.feature.element.ElementActionRegistry.EXTRA_ACTION_KEY, target.actionKey)
+                    putExtra(com.example.feature.element.ElementActionRegistry.EXTRA_HANDLE_ID, handleConfig.id)
+                    putExtra(com.example.feature.element.ElementActionRegistry.EXTRA_GESTURE, gesture)
+                    putExtra(com.example.feature.element.ElementActionRegistry.EXTRA_CONTAINER_ID, containerId)
                 }
                 sendBroadcast(intent)
                 LogKeeper.log(this, "HandleGesture", "ACTION_RESOLVE handle=${handleConfig.id} gesture=$gesture action=$actionKey target=Action container=$containerId")
-                LogKeeper.log(this, "HandleGesture", "ACTION_BROADCAST_SENT handle=${handleConfig.id} gesture=$gesture action=${target.actionKey}")
+                LogKeeper.log(this, "HandleGesture", "ACTION_BROADCAST_SENT package=$packageName handle=${handleConfig.id} gesture=$gesture action=${target.actionKey}")
             }
         }
     }
