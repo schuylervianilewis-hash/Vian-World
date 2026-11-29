@@ -280,31 +280,24 @@ fun MiniAppInfoScreen(
         }
     }
 
-    // Decode preview bitmap
+    // Bounds-first preview decoding prevents large imported icons from allocating full-size bitmaps.
     val displayedIconBitmap: Bitmap? = remember(pwa.iconPath, selectedIconUri, isResettingIcon) {
-        if (isResettingIcon) {
-            val originalPackageIcon = File(context.filesDir, "pwa/${pwa.id}/app_icon.png")
-            if (originalPackageIcon.exists()) {
-                val raw = BitmapFactory.decodeFile(originalPackageIcon.absolutePath)
-                if (raw != null) SquircleHelper.toSquircleBitmap(raw) else null
-            } else null
-        } else if (selectedIconUri != null) {
-            try {
-                context.contentResolver.openInputStream(selectedIconUri!!)?.use { stream ->
-                    val raw = BitmapFactory.decodeStream(stream)
-                    if (raw != null) SquircleHelper.toSquircleBitmap(raw) else null
-                }
-            } catch (_: Exception) {
-                null
+        val decoded = when {
+            isResettingIcon -> {
+                val originalPackageIcon = File(context.filesDir, "pwa/${pwa.id}/app_icon.png")
+                if (originalPackageIcon.isFile) IconCacheManager.decodeIconFileForDisplay(context, originalPackageIcon) else null
             }
-        } else if (!pwa.iconPath.isNullOrEmpty()) {
-            val file = File(pwa.iconPath)
-            if (file.exists()) {
-                val raw = BitmapFactory.decodeFile(file.absolutePath)
-                if (raw != null) SquircleHelper.toSquircleBitmap(raw) else null
-            } else null
-        } else {
-            null
+            selectedIconUri != null -> IconCacheManager.decodeIconUriForDisplay(context, selectedIconUri!!)
+            !pwa.iconPath.isNullOrBlank() -> {
+                val file = File(pwa.iconPath)
+                if (file.isFile) IconCacheManager.decodeIconFileForDisplay(context, file) else null
+            }
+            else -> null
+        }
+        decoded?.let {
+            val squircle = SquircleHelper.toSquircleBitmap(it)
+            if (squircle !== it) it.recycle()
+            squircle
         }
     }
 

@@ -1592,6 +1592,7 @@ object SidebarBackupV2 {
                     account = item.optString("account").takeIf { it.isNotBlank() }
                 )
             )
+            IconCacheManager.evictCustomIcon(id)
             when (type) {
                 "link" -> IconCacheManager.evictLinkIcon(id.substringAfter("link:").substringBefore(":"))
                 "pwa" -> IconCacheManager.evictPwaIcon(id.substringAfter("pwa:").substringBefore(":"))

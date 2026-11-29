@@ -118,24 +118,27 @@ object IconCacheManager {
     }
 
     fun saveLinkIconBitmap(context: Context, uuid: String, bitmap: Bitmap): String? {
-        try {
+        return try {
             val safeName = "link_${uuid.replace(Regex("[^a-zA-Z0-9._-]"), "_")}.webp"
             val file = File(getCacheDir(context), safeName)
             val density = context.resources.displayMetrics.density
             val targetPx = Math.round(TARGET_ICON_SIZE_DP * density).coerceIn(48, 144)
-            val scaled = if (bitmap.width != targetPx || bitmap.height != targetPx) {
-                Bitmap.createScaledBitmap(bitmap, targetPx, targetPx, true)
-            } else {
-                bitmap
+            val fitted = fitBitmapInsideSquare(bitmap, targetPx)
+            try {
+                FileOutputStream(file).use { out ->
+                    if (!fitted.compress(Bitmap.CompressFormat.WEBP, 90, out)) return null
+                }
+                val squircle = SquircleHelper.toSquircleBitmap(fitted)
+                evictLinkIcon(uuid)
+                memoryCache.put("link:$uuid", squircle)
+                file.absolutePath
+            } finally {
+                fitted.recycle()
             }
-            FileOutputStream(file).use { out ->
-                scaled.compress(Bitmap.CompressFormat.WEBP, 90, out)
-            }
-            val squircle = SquircleHelper.toSquircleBitmap(scaled)
-            memoryCache.put("link:$uuid", squircle)
-            return file.absolutePath
-        } catch (e: Exception) {
-            return null
+        } catch (_: OutOfMemoryError) {
+            null
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -174,6 +177,11 @@ object IconCacheManager {
         memoryCache.remove("link:$uuid")
     }
 
+    fun evictCustomIcon(targetId: String) {
+        memoryCache.remove("custom_$targetId")
+        memoryCache.remove(targetId)
+    }
+
     fun deleteLinkIconFiles(context: Context, uuid: String) {
         val safe = uuid.replace(Regex("[^a-zA-Z0-9._-]"), "_")
         getCacheDir(context).listFiles()?.filter {
@@ -181,15 +189,83 @@ object IconCacheManager {
         }?.forEach { it.delete() }
         getCustomIconFile(context, "link:$uuid").delete()
         evictLinkIcon(uuid)
+        evictCustomIcon("link:$uuid")
+    }
+
+    internal data class IconFitDimensions(
+        val width: Int,
+        val height: Int,
+        val left: Float,
+        val top: Float
+    )
+
+    internal fun calculateSampleSize(sourceWidth: Int, sourceHeight: Int, targetPx: Int): Int {
+        if (sourceWidth <= 0 || sourceHeight <= 0 || targetPx <= 0) return 1
+        val largestSide = maxOf(sourceWidth, sourceHeight)
+        var sampleSize = 1
+        while (largestSide / sampleSize > targetPx * 2 && sampleSize < 65_536) sampleSize *= 2
+        return sampleSize
+    }
+
+    internal fun calculateFitDimensions(sourceWidth: Int, sourceHeight: Int, targetPx: Int): IconFitDimensions {
+        require(sourceWidth > 0 && sourceHeight > 0 && targetPx > 0)
+        val scale = minOf(targetPx.toFloat() / sourceWidth, targetPx.toFloat() / sourceHeight)
+        val width = (sourceWidth * scale).toInt().coerceAtLeast(1)
+        val height = (sourceHeight * scale).toInt().coerceAtLeast(1)
+        return IconFitDimensions(width, height, (targetPx - width) / 2f, (targetPx - height) / 2f)
+    }
+
+    private fun fitBitmapInsideSquare(source: Bitmap, targetPx: Int): Bitmap {
+        val fit = calculateFitDimensions(source.width, source.height, targetPx)
+        return Bitmap.createBitmap(targetPx, targetPx, Bitmap.Config.ARGB_8888).also { output ->
+            Canvas(output).drawBitmap(
+                source,
+                null,
+                RectF(fit.left, fit.top, fit.left + fit.width, fit.top + fit.height),
+                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            )
+        }
+    }
+
+    fun decodeIconFileForDisplay(context: Context, file: File): Bitmap? {
+        val targetPx = Math.round(TARGET_ICON_SIZE_DP * context.resources.displayMetrics.density).coerceIn(48, 144)
+        return decodeIconFile(file, targetPx)
+    }
+
+    fun decodeIconUriForDisplay(context: Context, uri: android.net.Uri): Bitmap? {
+        val targetPx = Math.round(TARGET_ICON_SIZE_DP * context.resources.displayMetrics.density).coerceIn(48, 144)
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                ?: return null
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            val sampled = context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(
+                    stream,
+                    null,
+                    BitmapFactory.Options().apply {
+                        inSampleSize = calculateSampleSize(bounds.outWidth, bounds.outHeight, targetPx)
+                        inPreferredConfig = Bitmap.Config.ARGB_8888
+                    }
+                )
+            } ?: return null
+            try {
+                fitBitmapInsideSquare(sampled, targetPx)
+            } finally {
+                sampled.recycle()
+            }
+        } catch (_: OutOfMemoryError) {
+            null
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun decodeIconFile(file: File, targetPx: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        val largestSide = maxOf(bounds.outWidth, bounds.outHeight)
-        var sampleSize = 1
-        while (largestSide / sampleSize > targetPx * 2 && sampleSize < 65_536) sampleSize *= 2
+        val sampleSize = calculateSampleSize(bounds.outWidth, bounds.outHeight, targetPx)
         val decoded = BitmapFactory.decodeFile(
             file.absolutePath,
             BitmapFactory.Options().apply {
@@ -198,15 +274,7 @@ object IconCacheManager {
             }
         ) ?: return null
         try {
-            val scale = minOf(targetPx.toFloat() / decoded.width, targetPx.toFloat() / decoded.height)
-            val width = (decoded.width * scale).toInt().coerceAtLeast(1)
-            val height = (decoded.height * scale).toInt().coerceAtLeast(1)
-            val left = (targetPx - width) / 2f
-            val top = (targetPx - height) / 2f
-            val output = Bitmap.createBitmap(targetPx, targetPx, Bitmap.Config.ARGB_8888)
-            Canvas(output).drawBitmap(decoded, null, RectF(left, top, left + width, top + height),
-                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-            return output
+            return fitBitmapInsideSquare(decoded, targetPx)
         } finally {
             decoded.recycle()
         }
@@ -337,61 +405,64 @@ object IconCacheManager {
         return File(customDir, "$safeName.webp")
     }
 
-    suspend fun saveCustomIconFromUri(context: Context, targetId: String, uri: android.net.Uri): Bitmap? = withContext(Dispatchers.IO) {
-        try {
-            val contentResolver = context.contentResolver
-            // Step 1: Query image dimensions without loading full bitmap into memory
-            val options = BitmapFactory.Options().apply {
-                inJustDecodeBounds = true
-            }
-            contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, options)
-            }
-
-            val density = context.resources.displayMetrics.density
-            val targetPx = Math.round(TARGET_ICON_SIZE_DP * density).coerceIn(48, 128)
-
-            // Step 2: Compute inSampleSize
-            var inSampleSize = 1
-            if (options.outHeight > targetPx || options.outWidth > targetPx) {
-                val halfHeight = options.outHeight / 2
-                val halfWidth = options.outWidth / 2
-                while ((halfHeight / inSampleSize) >= targetPx && (halfWidth / inSampleSize) >= targetPx) {
-                    inSampleSize *= 2
-                }
-            }
-
-            // Step 3: Decode downsampled bitmap
-            val decodeOptions = BitmapFactory.Options().apply {
-                this.inSampleSize = inSampleSize
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-            }
-            val sampledBmp = contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, decodeOptions)
-            } ?: return@withContext null
-
-            // Step 4: Scale to exact targetPx
-            val finalBmp = if (sampledBmp.width != targetPx || sampledBmp.height != targetPx) {
-                Bitmap.createScaledBitmap(sampledBmp, targetPx, targetPx, true)
-            } else {
-                sampledBmp
-            }
-
-            // Step 5: Save as compact WebP
+    suspend fun saveCustomIconFromUri(context: Context, targetId: String, uri: android.net.Uri): Bitmap? =
+        withContext(Dispatchers.IO) {
+            var sampled: Bitmap? = null
+            var fitted: Bitmap? = null
             val file = getCustomIconFile(context, targetId)
-            FileOutputStream(file).use { out ->
-                finalBmp.compress(Bitmap.CompressFormat.WEBP, 85, out)
-            }
+            val tempFile = File(file.parentFile, file.name + ".tmp")
+            try {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                    ?: return@withContext null
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
 
-            val squircle = SquircleHelper.toSquircleBitmap(finalBmp)
-            memoryCache.put("custom_$targetId", squircle)
-            memoryCache.put(targetId, squircle)
-            return@withContext squircle
-        } catch (e: Exception) {
-            LogKeeper.writeLog(TAG, "Error saving custom icon: ${e.message}")
-            return@withContext null
+                val targetPx = Math.round(TARGET_ICON_SIZE_DP * context.resources.displayMetrics.density).coerceIn(48, 128)
+                sampled = context.contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(
+                        stream,
+                        null,
+                        BitmapFactory.Options().apply {
+                            inSampleSize = calculateSampleSize(bounds.outWidth, bounds.outHeight, targetPx)
+                            inPreferredConfig = Bitmap.Config.ARGB_8888
+                        }
+                    )
+                } ?: return@withContext null
+
+                fitted = fitBitmapInsideSquare(sampled!!, targetPx)
+                sampled!!.recycle()
+                sampled = null
+
+                FileOutputStream(tempFile).use { output ->
+                    if (!fitted!!.compress(Bitmap.CompressFormat.WEBP, 85, output)) {
+                        throw IllegalStateException("Bitmap encoder rejected the selected icon")
+                    }
+                    output.fd.sync()
+                }
+                if (!tempFile.renameTo(file)) {
+                    tempFile.copyTo(file, overwrite = true)
+                    tempFile.delete()
+                }
+
+                val squircle = SquircleHelper.toSquircleBitmap(fitted!!)
+                fitted!!.recycle()
+                fitted = null
+                evictCustomIcon(targetId)
+                memoryCache.put("custom_$targetId", squircle)
+                memoryCache.put(targetId, squircle)
+                squircle
+            } catch (e: OutOfMemoryError) {
+                LogKeeper.writeLog(TAG, "Out of memory saving custom icon for $targetId")
+                null
+            } catch (e: Exception) {
+                LogKeeper.writeLog(TAG, "Error saving custom icon: ${e.message}")
+                null
+            } finally {
+                sampled?.recycle()
+                fitted?.recycle()
+                if (tempFile.exists()) tempFile.delete()
+            }
         }
-    }
 
     /**
      * Copies an installed app's launcher icon into an independent Sidebar-owned file.

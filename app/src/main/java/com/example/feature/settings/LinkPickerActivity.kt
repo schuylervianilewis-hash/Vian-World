@@ -426,6 +426,7 @@ private fun LinkGridItem(
     onOpenActions: () -> Unit,
     onSelectForSidebar: () -> Unit
 ) {
+    val context = LocalContext.current
     val browserLabel = remember(item.browserPackage, providers) {
         if (item.browserPackage.isNullOrBlank()) {
             "Default Browser"
@@ -455,12 +456,10 @@ private fun LinkGridItem(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val siteBitmap = remember(item.iconPath) {
-                    if (item.iconPath.isNotEmpty()) {
-                        val f = File(item.iconPath)
-                        if (f.exists() && f.length() > 0) {
-                            try {
-                                BitmapFactory.decodeFile(f.absolutePath)
-                            } catch (_: Exception) { null }
+                    if (item.iconPath.isNotBlank()) {
+                        val file = File(item.iconPath)
+                        if (file.isFile && file.length() > 0L) {
+                            IconCacheManager.decodeIconFileForDisplay(context, file)
                         } else null
                     } else null
                 }

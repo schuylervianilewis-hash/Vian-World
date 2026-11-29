@@ -205,24 +205,37 @@ object ElementMetadataStore {
         val legacyFile = File(IconCacheManager.getCacheDir(context), "link_$safeUuid.webp")
         val suppliedPath = iconPath?.takeIf { it.isNotBlank() }
         val customFile = IconCacheManager.getCustomIconFile(context, "link:$uuid")
-        val isCustom = suppliedPath != null && runCatching { File(suppliedPath).canonicalFile == customFile.canonicalFile }.getOrDefault(false)
-        val isLegacy = suppliedPath != null && runCatching { File(suppliedPath).canonicalFile == legacyFile.canonicalFile }.getOrDefault(false)
+        val suppliedIsCustom = suppliedPath != null && runCatching {
+            File(suppliedPath).canonicalFile == customFile.canonicalFile
+        }.getOrDefault(false)
+        val restoredCustomExists = suppliedPath.isNullOrEmpty() && customFile.isFile && customFile.length() > 0L
+        val customPath = when {
+            suppliedIsCustom -> suppliedPath
+            restoredCustomExists -> customFile.absolutePath
+            else -> null
+        }
+        val isLegacy = suppliedPath != null && runCatching {
+            File(suppliedPath).canonicalFile == legacyFile.canonicalFile
+        }.getOrDefault(false)
         val urlChanged = previous != null && previous.target != url
-        val previousWasSiteIcon = previous?.iconPath?.let { it.contains("_site_") || runCatching {
-            File(it).canonicalFile == legacyFile.canonicalFile
-        }.getOrDefault(false) } == true
-        val shouldFetch = !isCustom && (suppliedPath.isNullOrEmpty() || isLegacy || (urlChanged && previousWasSiteIcon))
-        val finalPath = when { isCustom -> suppliedPath.orEmpty(); shouldFetch -> ""; else -> suppliedPath ?: "" }
+        val previousWasCustom = previous?.iconPath?.let {
+            runCatching { File(it).canonicalFile == customFile.canonicalFile }.getOrDefault(false)
+        } == true
+        val suppliedFileMissing = suppliedPath != null && !File(suppliedPath).isFile
+        val shouldFetch = customPath == null &&
+            (suppliedPath.isNullOrEmpty() || isLegacy || suppliedFileMissing || (urlChanged && !previousWasCustom))
+        val finalPath = customPath ?: if (shouldFetch) "" else suppliedPath.orEmpty()
 
         if (shouldFetch) {
             previous?.iconPath?.takeIf { it.isNotBlank() }?.let { old ->
-                if (old.contains("_site_") || runCatching { File(old).canonicalFile == legacyFile.canonicalFile }.getOrDefault(false)) File(old).delete()
+                if (old.contains("_site_") || isLegacy || (urlChanged && !previousWasCustom)) File(old).delete()
             }
             legacyFile.delete()
         }
 
         val metadata = ElementMetadata(elementId, "link", url, label, finalPath, browserPackage, account)
         IconCacheManager.evictLinkIcon(uuid)
+        IconCacheManager.evictCustomIcon("link:$uuid")
         save(context, metadata)
         addSavedLinkId(context, uuid)
 
@@ -298,7 +311,13 @@ object ElementMetadataStore {
         for (uuid in ids) {
             val meta = get(context, "link:$uuid")
             if (meta != null) {
-                results.add(meta)
+                val customFile = IconCacheManager.getCustomIconFile(context, "link:$uuid")
+                val displayMeta = if (meta.iconPath.isBlank() && customFile.isFile && customFile.length() > 0L) {
+                    meta.copy(iconPath = customFile.absolutePath)
+                } else {
+                    meta
+                }
+                results.add(displayMeta)
             }
         }
         return results

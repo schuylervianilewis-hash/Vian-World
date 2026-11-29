@@ -19,7 +19,12 @@ class ForceStopConfirmationActivity : Activity() {
             .setNegativeButton("Cancel") { _, _ -> finish() }
             .setPositiveButton("Start") { _, _ ->
                 confirmationGuard.confirm {
-                    val started = AppTrackerHelper.startForceStopSequence(applicationContext, containerId)
+                    val started = try {
+                        AppTrackerHelper.startForceStopSequence(applicationContext, containerId)
+                    } catch (e: Exception) {
+                        LogKeeper.log(applicationContext, "ForceStopConfirmation", "Could not start sequence: ${e.message}")
+                        false
+                    }
                     LogKeeper.log(applicationContext, "ForceStopConfirmation", "Confirmed force-stop sequence (container=$containerId, started=$started)")
                 }
                 finish()
