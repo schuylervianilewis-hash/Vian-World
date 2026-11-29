@@ -95,3 +95,12 @@ The test is updated to assert the intended eligibility contract explicitly:
 - The Floating Trigger fallback picker retains its existing non-hybrid mode and no eager activation.
 
 This is a test expectation update, not a change to runtime picker behaviour. CI must be rerun before APK assembly or test success is claimed.
+
+
+## CI follow-up — run #699 test isolation and assertion diagnosis
+
+GitHub Actions run #699 (commit `ab87bbfc101e5702c48c30013395feb42dec2b01`) completed with 553 tests and two failures:
+- `FloatingTriggerTest.testAddElementActivityFullPickerFallbackAppliesSameEligibilityRules` failed because the assertion searched `AddElementActivity.kt` for an extra that is actually passed by `HandleSettingsScreen.kt`. The test now reads the correct source file; runtime behaviour is unchanged.
+- `ReaderArchitectureAndBackupTest.testPreventFalseNextProgressShortChapterCompletionAndResumeSeparation` failed even though its test file and reader implementation are unchanged from the successful base commit run #696. Inspection found the new registry-prefix test initialised the process-wide `ElementActionRegistry` singleton using a mock Context. The test now exercises a pure prefix predicate without constructing the singleton. This removes the new test's global Context side effect; the next full CI run must confirm whether that was the cause of the reader failure.
+
+The branch comparison shows no Reader source or Reader test files changed in this repair. Run #696 at base commit `b25d10f1da23870584236f719c3ea5fa779d8ed7` passed. Run #699 did not produce an APK because unit tests failed. No runtime Reader changes were made.
