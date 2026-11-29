@@ -840,18 +840,20 @@ class HybridGridPageView(
         val popupView = FrameLayout(context)
         val screenWidth = context.resources.displayMetrics.widthPixels
         val screenHeight = context.resources.displayMetrics.heightPixels
-        val configuredWidthDp = prefs.getInt("handle_${containerId}_sidebar_width", prefs.getInt("sidebar_width", 219))
-        val totalWidth = (width.takeIf { it > 0 } ?: (configuredWidthDp * density).toInt())
-            .coerceAtMost(screenWidth).coerceAtLeast(1)
+        val popupItems = folder.items.filter { appsManager.parseId(it) != null }
         val recyclerView = RecyclerView(context).apply {
             setPadding(0, 0, 0, 0)
             clipToPadding = false
             clipChildren = false
         }
+
+        // Keep the folder grid on the same visual scale as Sidebar app cells:
+        // 49dp icon maximum plus the item layout's existing 8dp padding on each side.
+        val cellSizePx = (65f * density).toInt().coerceAtLeast(1)
         val maxCols = if (folder.popupColumns > 0) folder.popupColumns else prefs.getInt(getGridColsPrefKey(), 3)
-        val columns = if (folder.items.size <= maxCols && folder.items.isNotEmpty()) folder.items.size else maxCols
-        val validCols = if (columns > 0) columns else 1
-        val cellSizePx = (totalWidth / validCols).coerceAtLeast(1)
+        val requestedCols = if (popupItems.isNotEmpty() && popupItems.size <= maxCols) popupItems.size else maxCols
+        val maxColsOnScreen = (screenWidth / cellSizePx).coerceAtLeast(1)
+        val validCols = requestedCols.coerceAtLeast(1).coerceAtMost(maxColsOnScreen)
         recyclerView.layoutManager = GridLayoutManager(context, validCols)
         popupView.addView(recyclerView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 
@@ -871,9 +873,11 @@ class HybridGridPageView(
         }
         popupView.background = popupBg
 
-        val autoRows = Math.ceil(folder.items.size.toDouble() / validCols).toInt()
-        val rows = if (folder.popupRows > 0) kotlin.math.min(folder.popupRows, autoRows) else autoRows
-        val displayRows = if (folder.popupRows > 0) folder.popupRows else rows
+        // Size to the rows that contain real, parseable items. A saved popupRows value
+        // must not reserve blank rows or clip items when the folder contents have changed.
+        val displayRows = if (popupItems.isEmpty()) 1 else
+            Math.ceil(popupItems.size.toDouble() / validCols).toInt().coerceAtLeast(1)
+        val totalWidth = (validCols * cellSizePx).coerceAtMost(screenWidth).coerceAtLeast(1)
         val totalHeight = (displayRows * cellSizePx).coerceAtMost(screenHeight).coerceAtLeast(1)
         popupView.layoutParams = ViewGroup.LayoutParams(totalWidth, totalHeight)
 
@@ -882,20 +886,13 @@ class HybridGridPageView(
         val adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
                 val view = android.view.LayoutInflater.from(context).inflate(com.example.R.layout.item_sidebar_app, parent, false)
+                // Keep the standard item layout's 8dp padding and 49dp icon maximum.
                 view.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, cellSizePx)
-                // Match the normal Sidebar grid: let the icon fill the available cell space.
-                val icon = view.findViewById<android.widget.ImageView>(com.example.R.id.app_icon)
-                icon.maxWidth = Int.MAX_VALUE
-                icon.maxHeight = Int.MAX_VALUE
-                val iconParams = icon.layoutParams as android.widget.LinearLayout.LayoutParams
-                iconParams.height = 0
-                iconParams.weight = 1f
-                icon.layoutParams = iconParams
                 return object : RecyclerView.ViewHolder(view) {}
             }
-            override fun getItemCount() = folder.items.size
+            override fun getItemCount() = popupItems.size
             override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-                val itemId = folder.items[position]
+                val itemId = popupItems[position]
                 val parsed = appsManager.parseId(itemId) ?: return
                 val icon = holder.itemView.findViewById<android.widget.ImageView>(com.example.R.id.app_icon)
                 val label = holder.itemView.findViewById<android.widget.TextView>(com.example.R.id.app_label)
