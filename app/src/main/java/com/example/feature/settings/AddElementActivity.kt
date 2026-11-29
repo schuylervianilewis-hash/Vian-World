@@ -175,12 +175,13 @@ class AddElementActivity : ComponentActivity() {
         val containerId = intent.getStringExtra("CONTAINER_ID") ?: "sidebar"
         val isHybridGrid = intent.getBooleanExtra("IS_HYBRID_GRID", false)
         val isFloatingTrigger = intent.getBooleanExtra("IS_FLOATING_TRIGGER_SELECTION", false)
+        val isHandleGestureSelection = intent.getBooleanExtra("IS_HANDLE_GESTURE_SELECTION", false)
         val pageType = intent.getStringExtra("PAGE_TYPE")
 
         com.example.core.LogKeeper.log(
             this,
             "MiniAppLaunchRouting",
-            "ROUTING_DIAG: ADD_ELEMENT_ACTIVITY_CREATED pageId=$pageId containerId=$containerId isHybrid=$isHybridGrid pageType=$pageType isFloatingTriggerSelection=$isFloatingTrigger"
+            "ROUTING_DIAG: ADD_ELEMENT_ACTIVITY_CREATED pageId=$pageId containerId=$containerId isHybrid=$isHybridGrid pageType=$pageType isFloatingTriggerSelection=$isFloatingTrigger isHandleGestureSelection=$isHandleGestureSelection"
         )
 
         addHeader("Default actions")
@@ -211,7 +212,7 @@ class AddElementActivity : ComponentActivity() {
             }
             startActivityForResult(iIntent, 301)
         }
-        if (!isFloatingTrigger) {
+        if (!isFloatingTrigger && !isHandleGestureSelection) {
             addItem(android.R.drawable.ic_menu_gallery, "Widget") {
                 if (intent.getBooleanExtra("SIDEBAR_HOME_PICKER", false)) {
                     // Home widgets belong to the launcher's AppWidgetHost, not Sidebar's host.
@@ -246,7 +247,7 @@ class AddElementActivity : ComponentActivity() {
         }
 
         addHeader("Special items")
-        if (!isFloatingTrigger) {
+        if (!isFloatingTrigger && !isHandleGestureSelection) {
             addItem(android.R.drawable.ic_menu_more, "Folder") {
                 if (intent.getBooleanExtra("SIDEBAR_HOME_PICKER", false)) {
                     // This picker is hosted by the launcher. Ask it to create its native
@@ -314,7 +315,7 @@ class AddElementActivity : ComponentActivity() {
             val quickCallIntent = Intent(this, com.example.feature.quickcall.QuickCallPickerActivity::class.java).apply {
                 putExtra("PAGE_ID", pageId)
                 putExtra("CONTAINER_ID", containerId)
-                putExtra("IS_HYBRID_GRID", isHybridGrid && !isFloatingTrigger)
+                putExtra("IS_HYBRID_GRID", isHybridGrid && !isFloatingTrigger && !isHandleGestureSelection)
                 putExtra("PAGE_TYPE", pageType)
             }
             startActivityForResult(quickCallIntent, 303)
@@ -388,9 +389,11 @@ class AddElementActivity : ComponentActivity() {
     private fun handleElementSelected(id: String, displayName: String? = null) {
         val pageId = intent.getStringExtra("PAGE_ID")
         val containerId = intent.getStringExtra("CONTAINER_ID") ?: "sidebar"
-        val isHybridGrid = intent.getBooleanExtra("IS_HYBRID_GRID", false) && !intent.getBooleanExtra("IS_FLOATING_TRIGGER_SELECTION", false)
         val isFloatingTriggerSelection = intent.getBooleanExtra("IS_FLOATING_TRIGGER_SELECTION", false)
-        if (isFloatingTriggerSelection) {
+        val isHandleGestureSelection = intent.getBooleanExtra("IS_HANDLE_GESTURE_SELECTION", false)
+        val isDirectElementSelection = isFloatingTriggerSelection || isHandleGestureSelection
+        val isHybridGrid = intent.getBooleanExtra("IS_HYBRID_GRID", false) && !isDirectElementSelection
+        if (isDirectElementSelection) {
             // Target validation and activation are performed in the Main process, where the
             // authoritative Sidebar model and FloatingTriggerManager live.
             finishWithId(id)
@@ -442,7 +445,9 @@ class AddElementActivity : ComponentActivity() {
     }
 
     private fun finishWithId(id: String, displayName: String? = null) {
-        val isFloatingTriggerSelection = intent.getBooleanExtra("IS_FLOATING_TRIGGER_SELECTION", false)
+        val isDirectElementSelection =
+            intent.getBooleanExtra("IS_FLOATING_TRIGGER_SELECTION", false) ||
+                intent.getBooleanExtra("IS_HANDLE_GESTURE_SELECTION", false)
         val targetId = com.example.feature.element.ElementPlacementHelper.assignInstanceIfNote(id)
         val containerId = intent.getStringExtra("CONTAINER_ID")
         com.example.core.LogKeeper.log(
@@ -461,7 +466,7 @@ class AddElementActivity : ComponentActivity() {
         }
         setResult(Activity.RESULT_OK, resultIntent)
 
-        if (!isFloatingTriggerSelection) {
+        if (!isDirectElementSelection) {
         val handleId = intent.getStringExtra("handle_id")
         val gesture = intent.getStringExtra("gesture")
         if (!handleId.isNullOrEmpty() && !gesture.isNullOrEmpty()) {

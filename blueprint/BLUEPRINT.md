@@ -623,8 +623,8 @@ Base: `feature/track-a-stability-20261128` at `0d2e29d11c2bb29a9f23a4b5801dc033f
 
 ## Direct handle-element gesture execution repair — 29 November 2026
 
-- [x] The direct-element picker is launched with its handle-gesture selection context. The existing context-aware picker filtering therefore excludes Folder, Popup Widget and Android Widget only in this flow; normal Sidebar page element selection remains unchanged.
-- [x] The picker returns the selected element ID to Handle Settings, which is the sole owner of persisting the direct gesture. This avoids the previous duplicate configuration path inside AddElementActivity.
+- [x] The direct-element picker uses a dedicated handle-gesture selection context, separate from Floating Trigger association. It excludes Folder, Popup Widget and Android Widget only in this flow, while preserving other actions and normal Sidebar page element selection.
+- [x] The picker returns the selected element ID to Handle Settings, which is the sole owner of persisting the direct gesture. This avoids the previous duplicate configuration path inside AddElementActivity. The dedicated context does not hide the Floating Trigger option or reuse Floating Trigger association semantics.
 - [x] HandleService sends `TRIGGER_ACTION` as a package-scoped broadcast to the app's non-exported dynamic receiver, using the shared registry action/extra constants.
 - [x] ElementActionRegistry logs receiver delivery, missing-action rejection and the final handled result, separating broadcast submission from actual dispatch.
 - [x] Registry prefix recognition now includes `pwa:` and `quick_call:`, which were already parsed and supported by the dispatcher.

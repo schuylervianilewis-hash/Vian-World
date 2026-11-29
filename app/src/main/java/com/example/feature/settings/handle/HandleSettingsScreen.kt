@@ -621,7 +621,7 @@ private fun ReferenceHandleItem(
                                     putExtra("gesture", targetGesture)
                                     // This picker is scoped to a direct handle gesture, not a Sidebar page.
                                     // It also suppresses Folder, Popup Widget and Android Widget entries.
-                                    putExtra("IS_FLOATING_TRIGGER_SELECTION", true)
+                                    putExtra("IS_HANDLE_GESTURE_SELECTION", true)
                                 }
                                 elementPickerLauncher.launch(intent)
                             }

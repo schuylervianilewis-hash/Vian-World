@@ -54,7 +54,7 @@ Repair the direct-element handle gesture path and scope the Add Element picker e
 
 ## Changes
 
-- The Handle Settings direct-element picker now passes `IS_FLOATING_TRIGGER_SELECTION=true`. This activates the existing context-aware exclusion of Folder, Popup Widget and Android Widget, without changing normal Sidebar page editing.
+- The Handle Settings direct-element picker now passes `IS_HANDLE_GESTURE_SELECTION=true`, a dedicated context separate from Floating Trigger association. It excludes Folder, Popup Widget and Android Widget only in this flow, without hiding the Floating Trigger option or changing normal Sidebar page editing.
 - The selection result is now persisted by the Handle Settings result callback only. The picker no longer also configures the gesture internally, avoiding duplicate writes and reloads.
 - HandleService now sends the trigger action as a package-scoped broadcast, using the shared action and extra constants expected by ElementActionRegistry.
 - ElementActionRegistry now logs actual receiver delivery, rejected payloads and dispatch outcomes. A submitted broadcast is no longer the only evidence available.
