@@ -851,7 +851,7 @@ class HybridGridPageView(
         // 49dp icon maximum plus the item layout's existing 8dp padding on each side.
         val cellSizePx = (65f * density).toInt().coerceAtLeast(1)
         val maxCols = if (folder.popupColumns > 0) folder.popupColumns else prefs.getInt(getGridColsPrefKey(), 3)
-        val requestedCols = if (popupItems.isNotEmpty() && popupItems.size <= maxCols) popupItems.size else maxCols
+        val requestedCols = if (popupItems.isEmpty()) 1 else if (popupItems.size <= maxCols) popupItems.size else maxCols
         val maxColsOnScreen = (screenWidth / cellSizePx).coerceAtLeast(1)
         val validCols = requestedCols.coerceAtLeast(1).coerceAtMost(maxColsOnScreen)
         recyclerView.layoutManager = GridLayoutManager(context, validCols)
