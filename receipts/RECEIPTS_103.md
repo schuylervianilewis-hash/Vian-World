@@ -45,7 +45,7 @@ Reduce the Sidebar folder popup's oversized cells, icons and unused space while 
 
 **Date:** 29 November 2026  
 **Repository:** schuylervianilewis-hash/Vian-World  
-**Branch:** fix/handle-direct-element-actions-20261129  
+**Branch:** feature/handle-direct-element-actions-20261129  
 **Base commit:** b25d10f1da23870584236f719c3ea5fa779d8ed7
 
 ## Scope
