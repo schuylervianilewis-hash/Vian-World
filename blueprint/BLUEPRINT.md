@@ -566,7 +566,7 @@ Base: `feature/track-a-stability-20261128` at `0d2e29d11c2bb29a9f23a4b5801dc033f
 - [x] **Floating Trigger activation**: normal Sidebar item clicks now call `FloatingTriggerManager.handleSidebarTriggerItem()` rather than attempting to open a Sidebar container using the trigger target ID.
 - [x] **Compass page navigation**: horizontal swipes use the existing `CalculatorHorizontalSwipeDetector` and are forwarded from `:heavy:` to Main's ViewPager2 through the existing page-swipe IPC path.
 - [x] **Launcher folder previews**: ordinary child icon drawables are populated first; generated folder previews are built in a second pass so database row order cannot cache an empty preview.
-- [x] **Sidebar folder popup geometry**: popup width follows the live Sidebar width, grid cells use matching width/height geometry and the existing Sidebar app-item layout, and popup placement is clamped to the display.
+- [x] **Sidebar folder popup geometry**: popup uses compact 65dp cells with the standard 49dp icon maximum and 8dp item padding; content-driven row sizing removes unused configured rows, invalid item IDs are omitted, and popup placement is clamped to the display.
 - [x] **Sidebar folder popup IME focus**: popup remains touchable/clickable but is non-focusable and does not request IME adjustment, avoiding focus theft from an already-active text field.
 - [x] **App Tracker candidate discovery**: the event window is broadened to 24 hours and includes recent foreground and background lifecycle events. Installed-state, stopped-state, own-app and whitelist filtering plus both manual Force Stop entry points remain intact. This is a best-effort recent-activity candidate list, not an authoritative live-process inventory. Existing App Tracker page and Cache UI are unchanged.
 - [x] **App Tracker / Scheduler page lifecycle guard**: initial Sidebar page synchronisation now skips stale posted work if the user has already changed pages. Lifecycle tracing records page selection, holder binding/release, placeholder detach and surface state.
@@ -602,3 +602,20 @@ Base: `feature/track-a-stability-20261128` at `0d2e29d11c2bb29a9f23a4b5801dc033f
 - Keep the existing App Tracker and Force Stop Apps entry points and the user-driven Android App Info → Force stop → Back sequence. AppTrackerOpenerActivity rechecks FLAG_STOPPED before each handoff.
 - The whitelist editor now enumerates installed applications so users can manage exclusions for system apps and launchers as well as user apps.
 - No background monitoring, polling, root, Shizuku, shell commands, or automatic Force Stop was added.
+
+
+## Sidebar folder popup compact visual follow-up — 29 November 2026
+
+- [x] Replaced full-Sidebar-width cells and icon expansion with a compact 65dp cell matching the standard Sidebar app item: 49dp maximum icon and 8dp padding on each side.
+- [x] Popup width now follows the actual column count and compact cell width; columns are capped to what fits the display without shrinking the icon scale.
+- [x] Popup height is based on the number of valid, parseable folder items. Saved popup row counts no longer reserve blank rows or clip items after folder contents change.
+- [x] Unparseable/stale item IDs are omitted from the popup grid so they do not create empty cells.
+- [x] Preserved the non-focusable, touchable PopupWindow and unchanged IME soft-input flags. The popup must not dismiss or hide an already-open keyboard.
+- [x] Existing click actions, long-press menus, outside dismissal, theme background and dim callbacks remain unchanged.
+
+### Device verification still required
+
+- [ ] Compare the folder popup against the normal Sidebar grid: icon size, 8dp padding and compact spacing.
+- [ ] Check folders with one item, a partial row, multiple full rows, stale IDs and a saved popupRows value larger than the actual content.
+- [ ] With the keyboard already open, open and interact with a folder popup; verify the keyboard remains visible and the popup remains touchable.
+- [ ] Verify popup placement near each screen edge and verify app launch, long-press actions and outside dismissal.
