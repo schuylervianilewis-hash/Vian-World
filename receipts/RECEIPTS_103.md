@@ -104,3 +104,53 @@ GitHub Actions run #699 (commit `ab87bbfc101e5702c48c30013395feb42dec2b01`) comp
 - `ReaderArchitectureAndBackupTest.testPreventFalseNextProgressShortChapterCompletionAndResumeSeparation` failed even though its test file and reader implementation are unchanged from the successful base commit run #696. Inspection found the new registry-prefix test initialised the process-wide `ElementActionRegistry` singleton using a mock Context. The test now exercises a pure prefix predicate without constructing the singleton. This removes the new test's global Context side effect; the next full CI run must confirm whether that was the cause of the reader failure.
 
 The branch comparison shows no Reader source or Reader test files changed in this repair. Run #696 at base commit `b25d10f1da23870584236f719c3ea5fa779d8ed7` passed. Run #699 did not produce an APK because unit tests failed. No runtime Reader changes were made.
+
+
+# Receipt 118 — Sidebar Folder Popup Parent-Grid Scale Correction
+
+**Date:** 30 November 2026  
+**Repository:** schuylervian-hash/Vian-World  
+**Branch:** feature/sidebar-folder-popup-grid-scale-20261130  
+**Base commit:** ac01cd1d6f4b9438694d3396d81e6ca1ad7154a6
+
+## Scope
+
+Correct the Hybrid Grid Sidebar folder popup because its 65dp cells and 49dp icon cap made its items smaller than regular Hybrid Grid elements.
+
+## Changes
+
+- Folder popup cell width and height now come from the tapped folder tile's measured dimensions, which are the same square cell dimensions used by regular Hybrid Grid elements.
+- If the anchor has not been measured, the fallback cell width is derived from the Hybrid Grid page width and configured column count.
+- Popup icons now use the same expanded sizing as regular Hybrid Grid elements: no 49dp maximum, with the icon taking the available image area.
+- The shared `item_sidebar_app` layout's 8dp inner padding remains in effect on every side.
+- Existing configured column behaviour, valid-item filtering, content-driven rows, screen-size caps and scrolling remain.
+- Existing PopupWindow focus/touch/IME flags, edge clamping, theme styling, click actions, long-press menus, outside dismissal and dim callbacks remain unchanged.
+- No new LogKeeper event was added: this is a visual sizing correction, not a new runtime action or state transition. Existing Hybrid Grid action diagnostics remain unchanged and no user content or PII is logged.
+
+## Files changed
+
+- `app/src/main/java/com/example/feature/sidebar/HybridGridPageView.kt`
+- `blueprint/BLUEPRINT.md`
+- `receipts/RECEIPTS_103.md`
+
+## Verification
+
+- Source changes are based on the latest direct-handle-gesture branch, which includes the previously passing CI run #703.
+- Static source review confirms the folder popup now uses its actual parent cell dimensions and matches normal Hybrid Grid icon sizing and padding.
+- No local Gradle build was available in this session.
+- GitHub Actions verification for this new commit is pending.
+- Physical-device QA is not performed and remains required.
+
+## Device QA
+
+1. Open a Hybrid Grid folder and compare its popup items with ordinary elements on the same page.
+2. Check one-item, partial-row and multi-row folders.
+3. Confirm icon size and 8dp padding match the parent grid's regular items.
+4. Confirm the popup remains touchable without stealing keyboard focus or hiding an already-open keyboard.
+5. Test placement near screen edges, vertical overflow/scrolling, outside dismissal, app launch, other item actions and long-press menus.
+
+## Boundaries
+
+- Only the Hybrid Grid Sidebar folder popup and its blueprint/receipt records were changed.
+- The launcher home-screen folder popup, AppsPageView folder popup, Popup Widget implementation, Firewall, Map and standalone Google AI Studio projects were not changed.
+- No PR or merge to `main` was created.

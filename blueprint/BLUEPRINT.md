@@ -566,7 +566,7 @@ Base: `feature/track-a-stability-20261128` at `0d2e29d11c2bb29a9f23a4b5801dc033f
 - [x] **Floating Trigger activation**: normal Sidebar item clicks now call `FloatingTriggerManager.handleSidebarTriggerItem()` rather than attempting to open a Sidebar container using the trigger target ID.
 - [x] **Compass page navigation**: horizontal swipes use the existing `CalculatorHorizontalSwipeDetector` and are forwarded from `:heavy:` to Main's ViewPager2 through the existing page-swipe IPC path.
 - [x] **Launcher folder previews**: ordinary child icon drawables are populated first; generated folder previews are built in a second pass so database row order cannot cache an empty preview.
-- [x] **Sidebar folder popup geometry**: popup uses compact 65dp cells with the standard 49dp icon maximum and 8dp item padding; content-driven row sizing removes unused configured rows, invalid item IDs are omitted, and popup placement is clamped to the display.
+- [x] **Sidebar folder popup geometry**: Hybrid Grid folder popups use the tapped folder tile's actual parent-cell dimensions and the same expanded icon sizing plus 8dp item padding as normal Hybrid Grid elements; content-driven row sizing removes unused configured rows, invalid item IDs are omitted, and popup placement is clamped to the display.
 - [x] **Sidebar folder popup IME focus**: popup remains touchable/clickable but is non-focusable and does not request IME adjustment, avoiding focus theft from an already-active text field.
 - [x] **App Tracker candidate discovery**: the event window is broadened to 24 hours and includes recent foreground and background lifecycle events. Installed-state, stopped-state, own-app and whitelist filtering plus both manual Force Stop entry points remain intact. This is a best-effort recent-activity candidate list, not an authoritative live-process inventory. Existing App Tracker page and Cache UI are unchanged.
 - [x] **App Tracker / Scheduler page lifecycle guard**: initial Sidebar page synchronisation now skips stale posted work if the user has already changed pages. Lifecycle tracing records page selection, holder binding/release, placeholder detach and surface state.
@@ -615,7 +615,7 @@ Base: `feature/track-a-stability-20261128` at `0d2e29d11c2bb29a9f23a4b5801dc033f
 
 ### Device verification still required
 
-- [ ] Compare the folder popup against the normal Sidebar grid: icon size, 8dp padding and compact spacing.
+- [ ] Compare the folder popup against its parent Hybrid Grid: cell dimensions, expanded icon size and 8dp item padding.
 - [ ] Check folders with one item, a partial row, multiple full rows, stale IDs and a saved popupRows value larger than the actual content.
 - [ ] With the keyboard already open, open and interact with a folder popup; verify the keyboard remains visible and the popup remains touchable.
 - [ ] Verify popup placement near each screen edge and verify app launch, long-press actions and outside dismissal.
@@ -639,3 +639,15 @@ Base: `feature/track-a-stability-20261128` at `0d2e29d11c2bb29a9f23a4b5801dc033f
 - [ ] Exercise PWA and Quick Call direct gestures.
 - [ ] Confirm Folder, Popup Widget and Android Widget are absent only from the handle direct-element picker, while remaining available in normal Sidebar editing.
 - [ ] Test all seven handle gestures and confirm no duplicate dispatch.
+
+
+## Sidebar folder popup parent-grid scale correction — 30 November 2026
+
+- [x] Replaced the fixed 65dp folder-popup cells with the actual measured width and height of the tapped folder tile. If the anchor has not been measured, derive the fallback cell width from the Hybrid Grid page width and configured column count.
+- [x] Matched the regular Hybrid Grid element icon behaviour: remove the 49dp maximum and let the icon fill the cell's available image area, retaining the shared `item_sidebar_app` layout's 8dp padding on each side.
+- [x] Kept folder column preferences, content-driven row count, stale-ID filtering, screen-size caps and scrollable overflow.
+- [x] Preserved popup focus/touch/IME configuration, placement clamping, theme, click actions, long-press menus and dim callbacks.
+- [ ] Device-check folders with one item, partial rows and multiple rows; compare the popup cells and icons directly with the parent Hybrid Grid.
+- [ ] Recheck keyboard visibility/touchability, screen-edge placement, outside dismissal, and item click/long-press actions.
+
+This supersedes the fixed 65dp sizing introduced in the 29 November compact-layout follow-up. It changes only the Hybrid Grid Sidebar folder popup; launcher home-screen folders and the separate AppsPageView popup remain untouched.

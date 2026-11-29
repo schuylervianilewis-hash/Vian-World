@@ -847,12 +847,17 @@ class HybridGridPageView(
             clipChildren = false
         }
 
-        // Keep the folder grid on the same visual scale as Sidebar app cells:
-        // 49dp icon maximum plus the item layout's existing 8dp padding on each side.
-        val cellSizePx = (65f * density).toInt().coerceAtLeast(1)
-        val maxCols = if (folder.popupColumns > 0) folder.popupColumns else prefs.getInt(getGridColsPrefKey(), 3)
-        val requestedCols = if (popupItems.isEmpty()) 1 else if (popupItems.size <= maxCols) popupItems.size else maxCols
-        val maxColsOnScreen = (screenWidth / cellSizePx).coerceAtLeast(1)
+        // Match the real Hybrid Grid cell that opened this folder. Regular Hybrid Grid
+        // elements use square cells sized from page width / column count, and their icons
+        // expand into that cell while retaining item_sidebar_app's 8dp inner padding.
+        val configuredCols = prefs.getInt(getGridColsPrefKey(), 3).coerceAtLeast(1)
+        val fallbackGridWidth = width.takeIf { it > 0 } ?: screenWidth
+        val fallbackCellWidth = (fallbackGridWidth / configuredCols).coerceAtLeast(1)
+        val cellWidthPx = anchor.width.takeIf { it > 0 } ?: fallbackCellWidth
+        val cellHeightPx = anchor.height.takeIf { it > 0 } ?: cellWidthPx
+        val maxCols = (if (folder.popupColumns > 0) folder.popupColumns else configuredCols).coerceAtLeast(1)
+        val requestedCols = if (popupItems.isEmpty()) 1 else minOf(popupItems.size, maxCols)
+        val maxColsOnScreen = (screenWidth / cellWidthPx).coerceAtLeast(1)
         val validCols = requestedCols.coerceAtLeast(1).coerceAtMost(maxColsOnScreen)
         recyclerView.layoutManager = GridLayoutManager(context, validCols)
         popupView.addView(recyclerView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -877,8 +882,8 @@ class HybridGridPageView(
         // must not reserve blank rows or clip items when the folder contents have changed.
         val displayRows = if (popupItems.isEmpty()) 1 else
             Math.ceil(popupItems.size.toDouble() / validCols).toInt().coerceAtLeast(1)
-        val totalWidth = (validCols * cellSizePx).coerceAtMost(screenWidth).coerceAtLeast(1)
-        val totalHeight = (displayRows * cellSizePx).coerceAtMost(screenHeight).coerceAtLeast(1)
+        val totalWidth = (validCols * cellWidthPx).coerceAtMost(screenWidth).coerceAtLeast(1)
+        val totalHeight = (displayRows * cellHeightPx).coerceAtMost(screenHeight).coerceAtLeast(1)
         popupView.layoutParams = ViewGroup.LayoutParams(totalWidth, totalHeight)
 
         var popupWindow: PopupWindow? = null
@@ -886,8 +891,16 @@ class HybridGridPageView(
         val adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
                 val view = android.view.LayoutInflater.from(context).inflate(com.example.R.layout.item_sidebar_app, parent, false)
-                // Keep the standard item layout's 8dp padding and 49dp icon maximum.
-                view.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, cellSizePx)
+                // Mirror normal Hybrid Grid items: fill the available cell with the icon,
+                // while retaining the shared layout's 8dp padding on every side.
+                val icon = view.findViewById<android.widget.ImageView>(com.example.R.id.app_icon)
+                icon.maxWidth = Int.MAX_VALUE
+                icon.maxHeight = Int.MAX_VALUE
+                val iconLayoutParams = icon.layoutParams as LinearLayout.LayoutParams
+                iconLayoutParams.height = 0
+                iconLayoutParams.weight = 1f
+                icon.layoutParams = iconLayoutParams
+                view.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, cellHeightPx)
                 return object : RecyclerView.ViewHolder(view) {}
             }
             override fun getItemCount() = popupItems.size
