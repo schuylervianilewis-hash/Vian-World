@@ -13,7 +13,7 @@ class ForceStopConfirmationActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val containerId = intent.getStringExtra(EXTRA_CONTAINER_ID)?.takeIf { it.isNotBlank() } ?: "sidebar"
-        val dialog = AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle("Start Force Stop Apps?")
             .setMessage("This will start the configured app sequence for this Sidebar container. Continue?")
             .setNegativeButton("Cancel") { _, _ -> finish() }
@@ -30,6 +30,7 @@ class ForceStopConfirmationActivity : Activity() {
                 finish()
             }
             .create()
+        dialog.setCanceledOnTouchOutside(true)
         dialog.setOnCancelListener { finish() }
         dialog.setOnDismissListener { if (!isFinishing) finish() }
         dialog.show()

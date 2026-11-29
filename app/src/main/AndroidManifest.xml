@@ -152,7 +152,7 @@
             android:name=".feature.sidebar.ForceStopConfirmationActivity"
             android:exported="false"
             android:excludeFromRecents="true"
-            android:theme="@android:style/Theme.Material.Dialog.Alert" />
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
             android:name=".feature.pwa.PwaListActivity"
             android:exported="false"

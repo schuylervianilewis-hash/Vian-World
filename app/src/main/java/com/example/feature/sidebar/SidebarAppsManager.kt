@@ -413,11 +413,32 @@ class SidebarAppsManager(
                     val meta = ElementMetadataStore.get(context, id)
                     val iconPath = meta?.iconPath
                     var bitmap: Bitmap? = com.example.core.IconCacheManager.getLinkIcon(context, uuid, iconPath)
-                    if (bitmap == null && meta != null && meta.target.isNotEmpty()) {
-                        val downloaded = com.example.core.FaviconFetcher.fetchAndCacheSiteIcon(context, uuid, meta.target)
-                        if (downloaded != null) {
-                            bitmap = com.example.core.IconCacheManager.getLinkIcon(context, uuid, downloaded)
-                            ElementMetadataStore.save(context, meta.copy(iconPath = downloaded))
+                    if (bitmap == null && meta != null && meta.target.isNotEmpty() &&
+                        ElementMetadataStore.tryBeginFaviconFetch(context, uuid, meta.target)
+                    ) {
+                        try {
+                            val downloaded = com.example.core.FaviconFetcher.fetchAndCacheSiteIcon(context, uuid, meta.target)
+                            if (downloaded != null) {
+                                val currentMeta = ElementMetadataStore.get(context, id)
+                                if (currentMeta != null &&
+                                    currentMeta.target == meta.target &&
+                                    currentMeta.iconPath == iconPath
+                                ) {
+                                    com.example.core.IconCacheManager.evictLinkIcon(uuid)
+                                    ElementMetadataStore.save(context, currentMeta.copy(iconPath = downloaded))
+                                    bitmap = com.example.core.IconCacheManager.getLinkIcon(context, uuid, downloaded)
+                                    context.sendBroadcast(android.content.Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
+                                        putExtra("item_id", id)
+                                        setPackage(context.packageName)
+                                    })
+                                } else {
+                                    java.io.File(downloaded).delete()
+                                }
+                            }
+                        } catch (e: Exception) {
+                            com.example.core.LogKeeper.writeLog("SidebarAppsManager", "Favicon retry failed for $id: ${e.message}")
+                        } finally {
+                            ElementMetadataStore.finishFaviconFetch(uuid, meta.target)
                         }
                     }
                     if (bitmap != null) {

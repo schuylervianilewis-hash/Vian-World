@@ -63,6 +63,28 @@ object ElementMetadataStore {
     private const val PREF_KEY_PREFIX = "elem_meta_"
     private const val MIGRATION_KEY = "element_metadata_migrated_v3"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private const val FAVICON_RETRY_INTERVAL_MS = 6 * 60 * 60 * 1000L
+    private val pendingFaviconRequests = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    fun tryBeginFaviconFetch(context: Context, uuid: String, url: String, force: Boolean = false): Boolean {
+        val requestKey = "$uuid|$url"
+        if (!pendingFaviconRequests.add(requestKey)) return false
+        val safeUuid = uuid.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val prefsKey = "link_favicon_last_attempt_${safeUuid}_${url.hashCode()}"
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val lastAttempt = prefs.getLong(prefsKey, 0L)
+        if (!force && lastAttempt > 0L && now - lastAttempt < FAVICON_RETRY_INTERVAL_MS) {
+            pendingFaviconRequests.remove(requestKey)
+            return false
+        }
+        prefs.edit().putLong(prefsKey, now).apply()
+        return true
+    }
+
+    fun finishFaviconFetch(uuid: String, url: String) {
+        pendingFaviconRequests.remove("$uuid|$url")
+    }
 
     fun get(context: Context, id: String): ElementMetadata? {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -205,7 +227,7 @@ object ElementMetadataStore {
         val legacyFile = File(IconCacheManager.getCacheDir(context), "link_$safeUuid.webp")
         val suppliedPath = iconPath?.takeIf { it.isNotBlank() }
         val customFile = IconCacheManager.getCustomIconFile(context, "link:$uuid")
-        val suppliedIsCustom = suppliedPath != null && runCatching {
+        val suppliedIsCustom = suppliedPath != null && customFile.isFile && customFile.length() > 0L && runCatching {
             File(suppliedPath).canonicalFile == customFile.canonicalFile
         }.getOrDefault(false)
         val restoredCustomExists = suppliedPath.isNullOrEmpty() && customFile.isFile && customFile.length() > 0L
@@ -239,7 +261,7 @@ object ElementMetadataStore {
         save(context, metadata)
         addSavedLinkId(context, uuid)
 
-        if (shouldFetch) {
+        if (shouldFetch && tryBeginFaviconFetch(context, uuid, url, force = true)) {
             val appContext = context.applicationContext
             scope.launch {
                 try {
@@ -257,6 +279,8 @@ object ElementMetadataStore {
                     }
                 } catch (e: Exception) {
                     LogKeeper.writeLog(TAG, "Favicon fetch failed for $url: ${e.message}")
+                } finally {
+                    finishFaviconFetch(uuid, url)
                 }
             }
         }
@@ -312,10 +336,15 @@ object ElementMetadataStore {
             val meta = get(context, "link:$uuid")
             if (meta != null) {
                 val customFile = IconCacheManager.getCustomIconFile(context, "link:$uuid")
-                val displayMeta = if (meta.iconPath.isBlank() && customFile.isFile && customFile.length() > 0L) {
-                    meta.copy(iconPath = customFile.absolutePath)
+                val normalizedMeta = if (IconCacheManager.isLegacyLinkIconPath(context, uuid, meta.iconPath)) {
+                    meta.copy(iconPath = "")
                 } else {
                     meta
+                }
+                val displayMeta = if (normalizedMeta.iconPath.isBlank() && customFile.isFile && customFile.length() > 0L) {
+                    normalizedMeta.copy(iconPath = customFile.absolutePath)
+                } else {
+                    normalizedMeta
                 }
                 results.add(displayMeta)
             }

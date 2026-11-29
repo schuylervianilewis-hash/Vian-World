@@ -165,7 +165,14 @@ object IconCacheManager {
     }
 
     fun putPwaIcon(pwaId: String, bitmap: Bitmap) {
-        val squircle = SquircleHelper.toSquircleBitmap(bitmap)
+        if (bitmap.isRecycled) return
+        val targetPx = maxOf(48, minOf(128, maxOf(bitmap.width, bitmap.height)))
+        val fitted = fitBitmapInsideSquare(bitmap, targetPx)
+        val squircle = try {
+            SquircleHelper.toSquircleBitmap(fitted)
+        } finally {
+            fitted.recycle()
+        }
         memoryCache.put("pwa:$pwaId", squircle)
     }
 
@@ -280,10 +287,21 @@ object IconCacheManager {
         }
     }
 
+    fun isLegacyLinkIconPath(context: Context, uuid: String, path: String?): Boolean {
+        if (path.isNullOrBlank()) return false
+        val safe = uuid.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val legacyFile = File(getCacheDir(context), "link_$safe.webp")
+        return runCatching { File(path).canonicalFile == legacyFile.canonicalFile }.getOrDefault(false)
+    }
+
     fun getLinkIcon(context: Context, uuid: String, iconPath: String? = null): Bitmap? {
         val cacheKey = "link:$uuid"
-        memoryCache.get(cacheKey)?.let { return it }
         val path = iconPath ?: com.example.feature.sidebar.ElementMetadataStore.get(context, cacheKey)?.iconPath
+        if (isLegacyLinkIconPath(context, uuid, path)) {
+            memoryCache.remove(cacheKey)
+            return null
+        }
+        memoryCache.get(cacheKey)?.let { return it }
         if (path.isNullOrBlank()) return null
         val file = File(path)
         if (!file.isFile || file.length() <= 0L) return null

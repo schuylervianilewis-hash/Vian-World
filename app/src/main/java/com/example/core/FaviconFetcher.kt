@@ -51,7 +51,7 @@ object FaviconFetcher {
             val hash = MessageDigest.getInstance("SHA-256").digest(pageUrl.toByteArray(Charsets.UTF_8))
                 .take(6).joinToString("") { "%02x".format(it) }
             val output = File(IconCacheManager.getCacheDir(context), "link_${safeUuid}_site_${hash}.webp")
-            val temp = File(output.parentFile, output.name + ".tmp")
+            val temp = File.createTempFile("favicon_${safeUuid}_", ".tmp", output.parentFile)
 
             for (candidate in candidates.take(MAX_CANDIDATES)) {
                 val raw = downloadIcon(candidate) ?: continue
@@ -59,7 +59,10 @@ object FaviconFetcher {
                 if (fitted !== raw) raw.recycle()
                 try {
                     val saved = FileOutputStream(temp).use { fitted.compress(Bitmap.CompressFormat.WEBP, 90, it) }
-                    if (!saved) continue
+                    if (!saved) {
+                        temp.delete()
+                        continue
+                    }
                     if (output.exists()) output.delete()
                     if (!temp.renameTo(output)) {
                         temp.copyTo(output, overwrite = true)
