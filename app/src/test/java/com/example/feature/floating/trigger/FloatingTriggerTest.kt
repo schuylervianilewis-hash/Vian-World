@@ -471,6 +471,12 @@ class FloatingTriggerTest {
             File("../app/src/main/java/com/example/feature/settings/AddElementActivity.kt")
         )
         val source = candidates.first { it.isFile }.readText()
+        val handleSettingsCandidates = listOf(
+            File("src/main/java/com/example/feature/settings/handle/HandleSettingsScreen.kt"),
+            File("app/src/main/java/com/example/feature/settings/handle/HandleSettingsScreen.kt"),
+            File("../app/src/main/java/com/example/feature/settings/handle/HandleSettingsScreen.kt")
+        )
+        val handleSettingsSource = handleSettingsCandidates.first { it.isFile }.readText()
 
         val restrictedPickerBlock = source.substringAfter(
             "if (!isFloatingTrigger && !isHandleGestureSelection) {"
@@ -491,8 +497,8 @@ class FloatingTriggerTest {
         assertTrue("Floating Trigger fallback must retain its own selection context", source.contains("putExtra(\"IS_FLOATING_TRIGGER_SELECTION\", true)"))
         assertTrue("Fallback picker must force IS_HYBRID_GRID=false", source.contains("putExtra(\"IS_HYBRID_GRID\", false)"))
         assertTrue(
-            "Handle gesture picker must use its dedicated selection context",
-            source.contains("putExtra(\"IS_HANDLE_GESTURE_SELECTION\", true)")
+            "Handle Settings must launch Add Element with its dedicated selection context",
+            handleSettingsSource.contains("putExtra(\"IS_HANDLE_GESTURE_SELECTION\", true)")
         )
         assertTrue(
             "Handle gesture picker must not hide the Floating Trigger action",
