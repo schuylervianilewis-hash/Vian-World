@@ -472,14 +472,33 @@ class FloatingTriggerTest {
         )
         val source = candidates.first { it.isFile }.readText()
 
-        assertTrue("Trigger selection must exclude Widget", source.contains("""if (!isFloatingTrigger) {
-            addItem(android.R.drawable.ic_menu_gallery, "Widget")"""))
-        assertTrue("Trigger selection must exclude Popup Widget", source.contains("""addItem(android.R.drawable.ic_menu_gallery, "Popup Widget") {
-                val intent"""))
-        assertTrue("Trigger selection must exclude Folder", source.contains("""if (!isFloatingTrigger) {
-            addItem(android.R.drawable.ic_menu_more, "Folder")"""))
-        assertTrue("Fallback picker must mark trigger-selection mode", source.contains("putExtra(\"IS_FLOATING_TRIGGER_SELECTION\", true)"))
+        val restrictedPickerBlock = source.substringAfter(
+            "if (!isFloatingTrigger && !isHandleGestureSelection) {"
+        ).substringBefore("addHeader(\"Special items\")")
+        assertTrue(
+            "Floating Trigger and handle gesture pickers must exclude Android Widget",
+            restrictedPickerBlock.contains("""addItem(android.R.drawable.ic_menu_gallery, "Widget")""")
+        )
+        assertTrue(
+            "Floating Trigger and handle gesture pickers must exclude Popup Widget",
+            restrictedPickerBlock.contains("""addItem(android.R.drawable.ic_menu_gallery, "Popup Widget")""")
+        )
+        assertTrue(
+            "Handle gesture picker must exclude Folder without changing ordinary picker eligibility",
+            source.contains("""if (!isFloatingTrigger && !isHandleGestureSelection) {
+            addItem(android.R.drawable.ic_menu_more, "Folder")""")
+        )
+        assertTrue("Floating Trigger fallback must retain its own selection context", source.contains("putExtra(\"IS_FLOATING_TRIGGER_SELECTION\", true)"))
         assertTrue("Fallback picker must force IS_HYBRID_GRID=false", source.contains("putExtra(\"IS_HYBRID_GRID\", false)"))
+        assertTrue(
+            "Handle gesture picker must use its dedicated selection context",
+            source.contains("putExtra(\"IS_HANDLE_GESTURE_SELECTION\", true)")
+        )
+        assertTrue(
+            "Handle gesture picker must not hide the Floating Trigger action",
+            source.contains("""if (!isFloatingTrigger) {
+            addItem(android.R.drawable.ic_menu_crop, "Floating Trigger")""")
+        )
         assertFalse("Adding a Floating Trigger must not activate it; activation happens only on element tap", source.contains("\"subAction\" to \"ENSURE_ACTIVE\""))
 
         val managerCandidates = listOf(

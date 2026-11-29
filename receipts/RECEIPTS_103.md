@@ -82,3 +82,16 @@ Repair the direct-element handle gesture path and scope the Add Element picker e
 - No changes to Sidebar page container dispatch, launcher gestures, Firewall, Map, Track B imports, translation/ML Kit or standalone Google AI Studio projects.
 - No PR or merge to `main`.
 - Physical-device testing remains required.
+
+
+## CI follow-up — picker eligibility assertion correction
+
+GitHub Actions run #698 failed at `FloatingTriggerTest.testAddElementActivityFullPickerFallbackAppliesSameEligibilityRules` (553 tests completed, one failure). The failure was a source-text assertion still requiring the pre-existing condition `if (!isFloatingTrigger)` directly around the Widget entry. The implementation now correctly uses the combined condition `!isFloatingTrigger && !isHandleGestureSelection` so the three exclusions apply to both direct-selection contexts while ordinary Sidebar editing remains unaffected.
+
+The test is updated to assert the intended eligibility contract explicitly:
+- Android Widget and Popup Widget are within the restricted picker block.
+- Folder uses the same restricted context.
+- Floating Trigger association still uses its separate flag and remains visible in handle-gesture selection.
+- The Floating Trigger fallback picker retains its existing non-hybrid mode and no eager activation.
+
+This is a test expectation update, not a change to runtime picker behaviour. CI must be rerun before APK assembly or test success is claimed.
