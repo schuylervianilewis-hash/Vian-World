@@ -849,16 +849,19 @@ class HybridGridPageView(
     }
 
     private fun showFolderPopup(anchor: View, folder: SidebarItem.Folder, appsManager: SidebarAppsManager) {
+        // Clear the retained state synchronously before dismissing. PopupWindow's
+        // OnDismissListener is asynchronous relative to a rapid second tap; relying on
+        // isShowing alone can therefore reopen the same folder instead of toggling it off.
         val currentPopup = activeFolderPopup
-        if (currentPopup?.isShowing == true) {
-            if (activeFolderId == folder.id) {
-                currentPopup.dismiss()
+        val sameFolderAlreadyActive = activeFolderId == folder.id
+        activeFolderPopup = null
+        activeFolderId = null
+        if (currentPopup != null) {
+            if (currentPopup.isShowing) currentPopup.dismiss()
+            if (sameFolderAlreadyActive) {
+                com.example.core.LogKeeper.writeLog("HybridGrid", "Folder popup toggled closed")
                 return
             }
-            currentPopup.dismiss()
-        } else {
-            activeFolderPopup = null
-            activeFolderId = null
         }
 
         val density = context.resources.displayMetrics.density
