@@ -1,17 +1,24 @@
 package shura.home.helpers
 
+import android.content.Context
+import android.net.Uri
+
 /**
- * Cross-module Back handoff from the launcher Activity to the optional Sidebar overlay.
- * The launcher module cannot depend on the app module, so the Sidebar coordinator registers
- * a handler here when it is initialized.
+ * Synchronous Back handoff from the launcher (:home) process to Sidebar's main process.
+ * A process-local callback cannot bridge these processes, so the app module exposes a
+ * same-UID, non-exported ContentProvider endpoint.
  */
 object SidebarBackDispatcher {
-    @Volatile
-    private var handler: (() -> Boolean)? = null
+    private val BACK_URI: Uri = Uri.parse("content://shura.el.viabhronicat.sidebar.back")
+    private const val METHOD_DISPATCH_BACK = "dispatch_back"
+    private const val EXTRA_HANDLED = "handled"
 
-    fun setHandler(handler: (() -> Boolean)?) {
-        this.handler = handler
+    fun dispatchBack(context: Context): Boolean {
+        return try {
+            context.contentResolver.call(BACK_URI, METHOD_DISPATCH_BACK, null, null)
+                ?.getBoolean(EXTRA_HANDLED, false) == true
+        } catch (_: Exception) {
+            false
+        }
     }
-
-    fun dispatchBack(): Boolean = handler?.invoke() == true
 }
