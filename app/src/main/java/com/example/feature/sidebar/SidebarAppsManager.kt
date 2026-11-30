@@ -627,7 +627,11 @@ class SidebarAppsManager(
                 } catch (e: Exception) {}
                 android.R.drawable.ic_menu_gallery
             }
-            is SidebarItem.Link -> android.R.drawable.ic_menu_set_as
+            // A generic drawable here is treated as a successful icon by bindIcon(),
+            // which skips the real saved-favicon lookup and retry path below.
+            // Return no bitmap so the Link binder can show its neutral placeholder and
+            // asynchronously load the saved site favicon.
+            is SidebarItem.Link -> 0
             is SidebarItem.Folder -> android.R.drawable.ic_menu_agenda
             else -> 0
         }
