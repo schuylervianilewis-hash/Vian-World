@@ -51,6 +51,20 @@ jobs:
         run: chmod +x ./gradlew
       - name: Run launcher, Firewall and host unit tests
         run: ./gradlew :launcher:testDebugUnitTest :firewall:testGithubDebugUnitTest :app:testDebugUnitTest --no-daemon --stacktrace
+      - name: Upload unit test reports (including failures)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vian-world-unit-test-reports
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/tests/testDebugUnitTest/
+            launcher/build/test-results/testDebugUnitTest/
+            launcher/build/reports/tests/testDebugUnitTest/
+            firewall/build/test-results/testGithubDebugUnitTest/
+            firewall/build/reports/tests/testGithubDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Assemble Vian World debug APK
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
       - name: Upload Vian World debug APK
