@@ -1,6 +1,7 @@
 package com.example.feature.sidebar
 
 interface SidebarPageControllable {
+    fun onBackPressed(): Boolean = false
     fun onEditClicked() {}
     fun onPageSelected() {}
     fun onPageUnselected() {}
