@@ -11,7 +11,18 @@ import android.net.Uri
 object SidebarBackDispatcher {
     private val BACK_URI: Uri = Uri.parse("content://shura.el.viabhronicat.sidebar.back")
     private const val METHOD_DISPATCH_BACK = "dispatch_back"
+    private const val METHOD_START_SERVICE = "start_service_if_configured"
     private const val EXTRA_HANDLED = "handled"
+    private const val EXTRA_SERVICE_REQUESTED = "service_requested"
+
+    fun ensureServiceStarted(context: Context): Boolean {
+        return try {
+            context.contentResolver.call(BACK_URI, METHOD_START_SERVICE, null, null)
+                ?.getBoolean(EXTRA_SERVICE_REQUESTED, false) == true
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     fun dispatchBack(context: Context): Boolean {
         return try {
