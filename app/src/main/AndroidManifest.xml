@@ -152,7 +152,14 @@
             android:name=".feature.sidebar.ForceStopConfirmationActivity"
             android:exported="false"
             android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="shura.el.viabhronicat.force_stop_confirmation"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <provider
+            android:name=".feature.sidebar.SidebarBackProvider"
+            android:authorities="shura.el.viabhronicat.sidebar.back"
+            android:exported="false" />
         <activity
             android:name=".feature.pwa.PwaListActivity"
             android:exported="false"
