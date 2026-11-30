@@ -107,6 +107,7 @@
             android:name=".SettingsActivity"
             android:exported="true"
             android:process=":heavy"
+            android:taskAffinity="shura.el.viabhronicat.settings"
             android:label="Settings" />
         <activity android:name=".SidebarEditActivity" android:exported="false"  android:process=":heavy"/>
         <activity android:name=".HybridGridEditActivity" android:exported="false"  android:process=":heavy"/>
