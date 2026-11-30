@@ -85,6 +85,29 @@ class SidebarView(
     private var isShiftedForKeyboard: Boolean = false
     private var globalLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
 
+    /**
+     * Gives transient UI in the selected page (for example an open folder popup) and the
+     * keyboard first refusal on Back. The coordinator closes the Sidebar only if this returns
+     * false.
+     */
+    fun dispatchBack(): Boolean {
+        if (isKeyboardActive()) {
+            hideKeyboard()
+            return true
+        }
+
+        val recyclerView = viewPager.getChildAt(0) as? RecyclerView ?: return false
+        val currentPosition = viewPager.currentItem
+        for (index in 0 until recyclerView.childCount) {
+            val child = recyclerView.getChildAt(index)
+            val holder = recyclerView.getChildViewHolder(child) as? SidebarPageViewHolder ?: continue
+            if (holder.bindingAdapterPosition != currentPosition) continue
+            if ((holder.pageView as? SidebarPageControllable)?.onBackPressed() == true) return true
+            break
+        }
+        return false
+    }
+
     fun setDimmed(dimmed: Boolean) {
         if (dimmed) {
             dimOverlay.visibility = View.VISIBLE
@@ -203,8 +226,7 @@ class SidebarView(
         isFocusableInTouchMode = true
         setOnKeyListener { _, keyCode, event ->
             if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
-                if (isKeyboardActive()) hideKeyboard()
-                onClose()
+                if (!dispatchBack()) onClose()
                 true
             } else {
                 false
