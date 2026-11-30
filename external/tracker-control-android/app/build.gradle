@@ -79,6 +79,11 @@ android {
                 showCauses true
                 showStackTraces true
             }
+            // Robolectric fetches Android framework jars itself, outside Gradle's
+            // dependency resolution. Use Maven Central's canonical endpoint rather
+            // than repo1.maven.org, which is prone to HTTP 429 rate limiting in CI.
+            systemProperty "robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2"
+            systemProperty "robolectric.dependency.repo.id", "mavenCentral"
             jvmArgs += [
                     '--add-opens=java.base/java.lang=ALL-UNNAMED',
                     '--add-opens=java.base/java.util=ALL-UNNAMED',
