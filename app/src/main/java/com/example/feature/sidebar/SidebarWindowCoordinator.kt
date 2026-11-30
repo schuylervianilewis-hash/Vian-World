@@ -122,6 +122,36 @@ class SidebarWindowCoordinator private constructor(context: Context) {
     }
 
     /**
+     * Handles a Back request delivered by the launcher process. View state is inspected and
+     * changed on the main thread; a bounded wait lets the caller preserve normal launcher Back
+     * behaviour when Sidebar is not visible.
+     */
+    fun dispatchBack(): Boolean {
+        if (Looper.myLooper() == Looper.getMainLooper()) return dispatchBackOnMain()
+
+        val completed = java.util.concurrent.CountDownLatch(1)
+        var handled = false
+        mainHandler.post {
+            handled = dispatchBackOnMain()
+            completed.countDown()
+        }
+        return try {
+            completed.await(1200, java.util.concurrent.TimeUnit.MILLISECONDS) && handled
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+    }
+
+    private fun dispatchBackOnMain(): Boolean {
+        if (!isSidebarVisible()) return false
+        val view = activeSidebarWindow?.sidebarView ?: return false
+        if (view.dispatchBack()) return true
+        closeSidebar()
+        return true
+    }
+
+    /**
      * Closes the Sidebar overlay with slide-out animation and detaches cleanly.
      */
     fun closeSidebar() {
