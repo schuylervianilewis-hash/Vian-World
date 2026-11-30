@@ -18,9 +18,17 @@ class SidebarBackProvider : ContentProvider() {
         val appContext = context?.applicationContext ?: return Bundle().apply {
             putBoolean(EXTRA_HANDLED, false)
         }
-        val handled = runCatching {
+        val handled = try {
             SidebarWindowCoordinator.getInstance(appContext).dispatchBack()
-        }.getOrDefault(false)
+        } catch (error: Exception) {
+            com.example.core.LogKeeper.log(
+                appContext,
+                "SidebarBack",
+                "Provider dispatch failed: ${error.javaClass.simpleName}"
+            )
+            false
+        }
+        com.example.core.LogKeeper.log(appContext, "SidebarBack", "Provider dispatch completed: handled=$handled")
         return Bundle().apply { putBoolean(EXTRA_HANDLED, handled) }
     }
 
