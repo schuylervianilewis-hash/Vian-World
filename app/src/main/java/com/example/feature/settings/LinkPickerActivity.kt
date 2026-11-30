@@ -159,7 +159,7 @@ fun LinkPickerScreen(
                 }
                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
-                Toast.makeText(context, "Favicon refresh failed: ${e.message ?: "unknown error"}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Favicon refresh failed", Toast.LENGTH_SHORT).show()
             } finally {
                 isRefreshingFavicons = false
             }
@@ -612,7 +612,7 @@ private fun AddEditLinkDialog(
         val uuid = initialLinkUuid
         uuid != null &&
             ElementMetadataStore.isCustomLinkIcon(context, uuid, initialMeta) &&
-            !IconCacheManager.getCustomIconFile(context, "link:$uuid").isFile
+            !ElementMetadataStore.hasUsableCustomLinkIcon(context, uuid)
     }
     var label by remember { mutableStateOf(initialMeta?.label ?: "") }
     var url by remember { mutableStateOf(initialMeta?.target ?: "https://") }

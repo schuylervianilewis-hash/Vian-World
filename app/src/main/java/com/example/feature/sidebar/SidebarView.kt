@@ -91,19 +91,21 @@ class SidebarView(
      * false.
      */
     fun dispatchBack(): Boolean {
+        val recyclerView = viewPager.getChildAt(0) as? RecyclerView
+        if (recyclerView != null) {
+            val currentPosition = viewPager.currentItem
+            for (index in 0 until recyclerView.childCount) {
+                val child = recyclerView.getChildAt(index)
+                val holder = recyclerView.getChildViewHolder(child) as? SidebarPageViewHolder ?: continue
+                if (holder.bindingAdapterPosition != currentPosition) continue
+                if ((holder.pageView as? SidebarPageControllable)?.onBackPressed() == true) return true
+                break
+            }
+        }
+
         if (isKeyboardActive()) {
             hideKeyboard()
             return true
-        }
-
-        val recyclerView = viewPager.getChildAt(0) as? RecyclerView ?: return false
-        val currentPosition = viewPager.currentItem
-        for (index in 0 until recyclerView.childCount) {
-            val child = recyclerView.getChildAt(index)
-            val holder = recyclerView.getChildViewHolder(child) as? SidebarPageViewHolder ?: continue
-            if (holder.bindingAdapterPosition != currentPosition) continue
-            if ((holder.pageView as? SidebarPageControllable)?.onBackPressed() == true) return true
-            break
         }
         return false
     }

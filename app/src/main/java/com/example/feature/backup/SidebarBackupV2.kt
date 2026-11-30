@@ -1256,7 +1256,7 @@ object SidebarBackupV2 {
         context.sendBroadcast(android.content.Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
             setPackage(context.packageName)
         })
-        ElementMetadataStore.scheduleMissingSiteFaviconRecovery(context)
+        scheduleMissingSiteFaviconRecovery(context)
 
         val metadataCount = payload.optJSONArray("elementMetadata")?.length() ?: 0
         val iconCount = payload.optJSONArray("customIcons")?.length() ?: 0
@@ -1602,6 +1602,9 @@ object SidebarBackupV2 {
                 val customFile = IconCacheManager.getCustomIconFile(context, id)
                 val hasRestoredCustomFile = isUsableIconFile(context, customFile)
                 val customIconIntent = item.optBoolean("customIcon", false)
+                if (customFile.isFile && !hasRestoredCustomFile && !customIconIntent) {
+                    customFile.delete()
+                }
                 when {
                     hasRestoredCustomFile -> {
                         ElementMetadataStore.setCustomLinkIcon(context, uuid, true)
@@ -1650,6 +1653,24 @@ object SidebarBackupV2 {
             if (type == "pwa") {
                 warnings.add("PWA metadata was restored for $id, but its PWA package and site data must be imported separately.")
             }
+        }
+    }
+
+    private fun scheduleMissingSiteFaviconRecovery(context: Context) {
+        val recoveryUri = android.net.Uri.parse(
+            "content://shura.el.viabhronicat.sidebar.favicon_recovery"
+        )
+        val scheduledInMainProcess = runCatching {
+            context.contentResolver.call(
+                recoveryUri,
+                "schedule_missing_site_favicons",
+                null,
+                null
+            )?.getBoolean("scheduled", false) == true
+        }.getOrDefault(false)
+        if (!scheduledInMainProcess) {
+            // Best-effort fallback for unusual provider/startup failures.
+            ElementMetadataStore.scheduleMissingSiteFaviconRecovery(context)
         }
     }
 

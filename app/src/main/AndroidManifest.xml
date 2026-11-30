@@ -160,6 +160,11 @@
             android:name=".feature.sidebar.SidebarBackProvider"
             android:authorities="shura.el.viabhronicat.sidebar.back"
             android:exported="false" />
+
+        <provider
+            android:name=".feature.sidebar.SidebarFaviconRecoveryProvider"
+            android:authorities="shura.el.viabhronicat.sidebar.favicon_recovery"
+            android:exported="false" />
         <activity
             android:name=".feature.pwa.PwaListActivity"
             android:exported="false"

@@ -8,6 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -115,6 +116,14 @@ object ElementMetadataStore {
         return isCustomLocation
     }
 
+    fun hasUsableCustomLinkIcon(context: Context, uuid: String): Boolean {
+        val file = IconCacheManager.getCustomIconFile(context, "link:$uuid")
+        if (!file.isFile || file.length() <= 0L) return false
+        val bitmap = IconCacheManager.decodeIconFileForDisplay(context, file) ?: return false
+        bitmap.recycle()
+        return true
+    }
+
     fun setCustomLinkIcon(context: Context, uuid: String, isCustom: Boolean) {
         if (uuid.isBlank()) return
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -178,8 +187,11 @@ object ElementMetadataStore {
                                 setPackage(appContext.packageName)
                             })
                             true
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
-                            LogKeeper.writeLog(TAG, "Manual favicon refresh failed for $url: ${e.message}")
+                            val host = runCatching { java.net.URI(url).host }.getOrNull() ?: "unknown"
+                            LogKeeper.writeLog(TAG, "Manual favicon refresh failed for host=$host (${e.javaClass.simpleName})")
                             false
                         } finally {
                             finishFaviconFetch(uuid, url)
@@ -195,7 +207,7 @@ object ElementMetadataStore {
         val appContext = context.applicationContext
         scope.launch {
             runCatching { refreshSiteFavicons(appContext, onlyMissing = true) }
-                .onFailure { LogKeeper.writeLog(TAG, "Post-restore favicon recovery failed: ${it.message}") }
+                .onFailure { LogKeeper.writeLog(TAG, "Post-restore favicon recovery failed (${it.javaClass.simpleName})") }
         }
     }
 
