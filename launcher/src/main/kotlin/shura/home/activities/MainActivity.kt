@@ -259,6 +259,11 @@ class MainActivity : SimpleActivity(), FlingListener {
 
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
+
+        // Start the resident Sidebar/handle service once for this launcher Activity
+        // instance. The app-side provider honours auto_start_on_boot and permissions.
+        shura.home.helpers.SidebarBackDispatcher.ensureServiceStarted(applicationContext)
+
         if (!isLauncherRestoreReceiverRegistered) {
             ContextCompat.registerReceiver(
                 this,
@@ -397,11 +402,6 @@ class MainActivity : SimpleActivity(), FlingListener {
 
     override fun onStart() {
         super.onStart()
-
-        // Bootstrap the resident Sidebar/handle service when the launcher becomes active.
-        // startIfConfigured honours auto_start_on_boot and the existing overlay permission
-        // checks; SettingsActivity retains its onResume retry after permission changes.
-        shura.home.helpers.SidebarBackDispatcher.ensureServiceStarted(applicationContext)
 
         // Home-only observers exist only while the genuine Home Activity is visible.
         if (!isPackageUpdateReceiverRegistered) {
