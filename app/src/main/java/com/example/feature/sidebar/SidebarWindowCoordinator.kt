@@ -132,9 +132,20 @@ class SidebarWindowCoordinator private constructor(context: Context) {
     }
 
     private fun dispatchBackOnMain(): Boolean {
-        if (!isSidebarVisible()) return false
-        val view = activeSidebarWindow?.sidebarView ?: return false
-        if (view.dispatchBack()) return true
+        if (!isSidebarVisible()) {
+            LogKeeper.log(appContext, TAG, "Back ignored: Sidebar window is not visible")
+            return false
+        }
+        val view = activeSidebarWindow?.sidebarView
+        if (view == null) {
+            LogKeeper.log(appContext, TAG, "Back ignored: visible window has no SidebarView")
+            return false
+        }
+        if (view.dispatchBack()) {
+            LogKeeper.log(appContext, TAG, "Back consumed by transient Sidebar UI")
+            return true
+        }
+        LogKeeper.log(appContext, TAG, "Back closing Sidebar")
         closeSidebar()
         return true
     }
