@@ -289,7 +289,7 @@ class SidebarView(
             }
             setOnClickListener {
                 val intent = Intent(context, com.example.SettingsActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(intent)
                 onClose()
@@ -328,7 +328,7 @@ class SidebarView(
                     }
                 } else {
                     val intent = Intent(context, com.example.SettingsActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         putExtra("start_route", "pages_${containerId}")
                     }
                     context.startActivity(intent)
@@ -421,7 +421,7 @@ class SidebarView(
                 layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, emptyH)
                 setOnClickListener {
                     val intent = Intent(context, com.example.SettingsActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         putExtra("start_route", "pages_${containerId}")
                     }
                     context.startActivity(intent)
