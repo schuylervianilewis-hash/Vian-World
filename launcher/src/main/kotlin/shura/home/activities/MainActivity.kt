@@ -559,6 +559,7 @@ class MainActivity : SimpleActivity(), FlingListener {
     }
 
     override fun onBackPressedCompat(): Boolean {
+        LogCatcher.log("MainActivity", "System Back reached launcher callback")
         if (shura.home.helpers.SidebarBackDispatcher.dispatchBack(this)) return true
         if (binding.homeScreenGrid.root.getCurrentlyOpenFolderItem() != null) {
             binding.homeScreenGrid.root.closeFolder(redraw = true)
