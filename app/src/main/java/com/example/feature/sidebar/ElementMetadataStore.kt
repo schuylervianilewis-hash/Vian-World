@@ -11,6 +11,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 
 data class ElementMetadata(
     val id: String,          // Unique element ID (e.g. "app:com.android.chrome" or "link:uuid")
@@ -57,11 +63,14 @@ data class ElementMetadata(
     }
 }
 
+data class FaviconRefreshResult(val attempted: Int, val updated: Int)
+
 object ElementMetadataStore {
     private const val TAG = "ElementMetadataStore"
     private const val PREFS_NAME = "FloatingReaderPrefs"
     private const val PREF_KEY_PREFIX = "elem_meta_"
     private const val MIGRATION_KEY = "element_metadata_migrated_v3"
+    private const val CUSTOM_LINK_ICON_IDS_KEY = "link_custom_icon_uuids"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private const val FAVICON_RETRY_INTERVAL_MS = 6 * 60 * 60 * 1000L
     private val pendingFaviconRequests = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -84,6 +93,126 @@ object ElementMetadataStore {
 
     fun finishFaviconFetch(uuid: String, url: String) {
         pendingFaviconRequests.remove("$uuid|$url")
+    }
+
+    fun isCustomLinkIcon(
+        context: Context,
+        uuid: String,
+        metadata: ElementMetadata? = get(context, "link:$uuid")
+    ): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val marked = prefs.getStringSet(CUSTOM_LINK_ICON_IDS_KEY, emptySet())?.contains(uuid) == true
+        if (marked) return true
+
+        val customFile = IconCacheManager.getCustomIconFile(context, "link:$uuid")
+        if (customFile.isFile && customFile.length() > 0L) return true
+
+        val path = metadata?.iconPath?.takeIf { it.isNotBlank() } ?: return false
+        val candidate = File(path)
+        val isCustomLocation = candidate.name == customFile.name &&
+            candidate.parentFile?.name == "custom_icons"
+        if (isCustomLocation) setCustomLinkIcon(context, uuid, true)
+        return isCustomLocation
+    }
+
+    fun setCustomLinkIcon(context: Context, uuid: String, isCustom: Boolean) {
+        if (uuid.isBlank()) return
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val ids = (prefs.getStringSet(CUSTOM_LINK_ICON_IDS_KEY, emptySet()) ?: emptySet()).toMutableSet()
+        val changed = if (isCustom) ids.add(uuid) else ids.remove(uuid)
+        if (changed) prefs.edit().putStringSet(CUSTOM_LINK_ICON_IDS_KEY, ids).apply()
+    }
+
+    fun clearCustomLinkIconMarkers(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().remove(CUSTOM_LINK_ICON_IDS_KEY).apply()
+    }
+
+    suspend fun refreshSiteFavicons(
+        context: Context,
+        onlyMissing: Boolean = false
+    ): FaviconRefreshResult = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
+        val links = getAllSavedLinks(appContext).filter { link ->
+            val uuid = link.id.removePrefix("link:").substringBefore(":")
+            uuid.isNotBlank() && link.target.isNotBlank() &&
+                !isCustomLinkIcon(appContext, uuid, link) &&
+                (!onlyMissing || !isUsableIconFile(appContext, link.iconPath))
+        }
+        val semaphore = Semaphore(3)
+        val updated = coroutineScope {
+            links.map { link ->
+                async(Dispatchers.IO) {
+                    semaphore.withPermit {
+                        val uuid = link.id.removePrefix("link:").substringBefore(":")
+                        val url = link.target
+                        if (!tryBeginFaviconFetch(appContext, uuid, url, force = true)) {
+                            return@withPermit false
+                        }
+                        try {
+                            val current = get(appContext, link.id)
+                            if (current == null || current.target != url ||
+                                isCustomLinkIcon(appContext, uuid, current)
+                            ) return@withPermit false
+
+                            val downloaded = com.example.core.FaviconFetcher.fetchAndCacheSiteIcon(
+                                appContext, uuid, url, forceNewFile = true
+                            ) ?: return@withPermit false
+
+                            val latest = get(appContext, link.id)
+                            if (latest == null || latest.target != url ||
+                                isCustomLinkIcon(appContext, uuid, latest)
+                            ) {
+                                File(downloaded).delete()
+                                return@withPermit false
+                            }
+
+                            val previousPath = latest.iconPath
+                            save(appContext, latest.copy(iconPath = downloaded))
+                            IconCacheManager.evictLinkIcon(uuid)
+                            if (previousPath != downloaded && isSiteFaviconPath(appContext, uuid, previousPath)) {
+                                File(previousPath).delete()
+                            }
+                            appContext.sendBroadcast(android.content.Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
+                                putExtra("item_id", link.id)
+                                setPackage(appContext.packageName)
+                            })
+                            true
+                        } catch (e: Exception) {
+                            LogKeeper.writeLog(TAG, "Manual favicon refresh failed for $url: ${e.message}")
+                            false
+                        } finally {
+                            finishFaviconFetch(uuid, url)
+                        }
+                    }
+                }
+            }.awaitAll()
+        }.count { it }
+        FaviconRefreshResult(attempted = links.size, updated = updated)
+    }
+
+    fun scheduleMissingSiteFaviconRecovery(context: Context) {
+        val appContext = context.applicationContext
+        scope.launch {
+            runCatching { refreshSiteFavicons(appContext, onlyMissing = true) }
+                .onFailure { LogKeeper.writeLog(TAG, "Post-restore favicon recovery failed: ${it.message}") }
+        }
+    }
+
+    private fun isUsableIconFile(context: Context, path: String): Boolean {
+        if (path.isBlank()) return false
+        val file = File(path)
+        if (!file.isFile || file.length() <= 0L) return false
+        val bitmap = IconCacheManager.decodeIconFileForDisplay(context, file) ?: return false
+        bitmap.recycle()
+        return true
+    }
+
+    private fun isSiteFaviconPath(context: Context, uuid: String, path: String): Boolean {
+        if (path.isBlank()) return false
+        val safeUuid = uuid.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val prefix = File(IconCacheManager.getCacheDir(context), "link_${safeUuid}_site_").absolutePath
+        return path.startsWith(prefix)
     }
 
     fun get(context: Context, id: String): ElementMetadata? {
@@ -220,7 +349,8 @@ object ElementMetadataStore {
         elementId: String = "link:$uuid",
         iconPath: String? = null,
         browserPackage: String? = null,
-        account: String? = null
+        account: String? = null,
+        resetCustomIcon: Boolean = false
     ): ElementMetadata {
         val previous = get(context, elementId)
         val safeUuid = uuid.replace(Regex("[^a-zA-Z0-9._-]"), "_")
@@ -240,13 +370,17 @@ object ElementMetadataStore {
             File(suppliedPath).canonicalFile == legacyFile.canonicalFile
         }.getOrDefault(false)
         val urlChanged = previous != null && previous.target != url
-        val previousWasCustom = previous?.iconPath?.let {
-            runCatching { File(it).canonicalFile == customFile.canonicalFile }.getOrDefault(false)
-        } == true
+        val previousWasCustom = !resetCustomIcon && isCustomLinkIcon(context, uuid, previous)
         val suppliedFileMissing = suppliedPath != null && !File(suppliedPath).isFile
-        val shouldFetch = customPath == null &&
-            (suppliedPath.isNullOrEmpty() || isLegacy || suppliedFileMissing || (urlChanged && !previousWasCustom))
+        val shouldFetch = customPath == null && !previousWasCustom &&
+            (suppliedPath.isNullOrEmpty() || isLegacy || suppliedFileMissing || urlChanged)
         val finalPath = customPath ?: if (shouldFetch) "" else suppliedPath.orEmpty()
+
+        when {
+            customPath != null -> setCustomLinkIcon(context, uuid, true)
+            resetCustomIcon -> setCustomLinkIcon(context, uuid, false)
+            previousWasCustom -> setCustomLinkIcon(context, uuid, true)
+        }
 
         if (shouldFetch) {
             previous?.iconPath?.takeIf { it.isNotBlank() }?.let { old ->
@@ -326,6 +460,7 @@ object ElementMetadataStore {
             prefs.edit().putString("saved_link_uuids", arr.toString()).apply()
         }
         remove(context, "link:$uuid")
+        setCustomLinkIcon(context, uuid, false)
         IconCacheManager.deleteLinkIconFiles(context, uuid)
     }
 
@@ -336,16 +471,16 @@ object ElementMetadataStore {
             val meta = get(context, "link:$uuid")
             if (meta != null) {
                 val customFile = IconCacheManager.getCustomIconFile(context, "link:$uuid")
-                val normalizedMeta = if (IconCacheManager.isLegacyLinkIconPath(context, uuid, meta.iconPath)) {
-                    meta.copy(iconPath = "")
-                } else {
-                    meta
+                val isCustom = isCustomLinkIcon(context, uuid, meta)
+                val normalizedMeta = when {
+                    isCustom && customFile.isFile && customFile.length() > 0L ->
+                        meta.copy(iconPath = customFile.absolutePath)
+                    isCustom -> meta.copy(iconPath = "")
+                    IconCacheManager.isLegacyLinkIconPath(context, uuid, meta.iconPath) ->
+                        meta.copy(iconPath = "")
+                    else -> meta
                 }
-                val displayMeta = if (normalizedMeta.iconPath.isBlank() && customFile.isFile && customFile.length() > 0L) {
-                    normalizedMeta.copy(iconPath = customFile.absolutePath)
-                } else {
-                    normalizedMeta
-                }
+                val displayMeta = normalizedMeta
                 results.add(displayMeta)
             }
         }

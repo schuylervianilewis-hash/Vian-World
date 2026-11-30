@@ -28,8 +28,12 @@ object FaviconFetcher {
     private const val TARGET_ICON_SIZE_DP = 56
     private data class PageResponse(val finalUrl: String, val html: String)
 
-    suspend fun fetchAndCacheSiteIcon(context: Context, uuid: String, siteUrl: String): String? =
-        withContext(Dispatchers.IO) {
+    suspend fun fetchAndCacheSiteIcon(
+        context: Context,
+        uuid: String,
+        siteUrl: String,
+        forceNewFile: Boolean = false
+    ): String? = withContext(Dispatchers.IO) {
             val pageUrl = normalizePageUrl(siteUrl) ?: return@withContext null
             val page = downloadPage(pageUrl)
             val baseUrl = page?.finalUrl ?: pageUrl
@@ -50,7 +54,11 @@ object FaviconFetcher {
             val safeUuid = uuid.replace(Regex("[^a-zA-Z0-9._-]"), "_")
             val hash = MessageDigest.getInstance("SHA-256").digest(pageUrl.toByteArray(Charsets.UTF_8))
                 .take(6).joinToString("") { "%02x".format(it) }
-            val output = File(IconCacheManager.getCacheDir(context), "link_${safeUuid}_site_${hash}.webp")
+            val refreshSuffix = if (forceNewFile) "_${System.nanoTime()}" else ""
+            val output = File(
+                IconCacheManager.getCacheDir(context),
+                "link_${safeUuid}_site_${hash}${refreshSuffix}.webp"
+            )
             val temp = File.createTempFile("favicon_${safeUuid}_", ".tmp", output.parentFile)
 
             for (candidate in candidates.take(MAX_CANDIDATES)) {

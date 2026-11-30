@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -137,9 +138,32 @@ fun LinkPickerScreen(
     var showAddEditDialog by remember { mutableStateOf(initialEdit != null) }
     var editingMeta by remember { mutableStateOf(initialEdit) }
     var selectedForActions by remember { mutableStateOf<ElementMetadata?>(null) }
+    var isRefreshingFavicons by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     fun refreshLinks() {
         linksList = ElementMetadataStore.getAllSavedLinks(context)
+    }
+
+    fun refreshFavicons() {
+        if (isRefreshingFavicons) return
+        scope.launch {
+            isRefreshingFavicons = true
+            try {
+                val result = ElementMetadataStore.refreshSiteFavicons(context)
+                refreshLinks()
+                val message = when {
+                    result.attempted == 0 -> "No saved site favicons to refresh"
+                    result.updated > 0 -> "Updated ${result.updated} of ${result.attempted} site favicons"
+                    else -> "No site favicons could be refreshed"
+                }
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "Favicon refresh failed: ${e.message ?: "unknown error"}", Toast.LENGTH_SHORT).show()
+            } finally {
+                isRefreshingFavicons = false
+            }
+        }
     }
 
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
@@ -190,10 +214,13 @@ fun LinkPickerScreen(
             }
         }
     ) { padding ->
-        Box(
+        PullToRefreshBox(
+            isRefreshing = isRefreshingFavicons,
+            onRefresh = { refreshFavicons() },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .testTag("links_pull_to_refresh")
         ) {
             if (linksList.isEmpty()) {
                 Column(
@@ -251,8 +278,6 @@ fun LinkPickerScreen(
         }
     }
 
-    val scope = rememberCoroutineScope()
-
     // Add / Edit Modal Dialog
     if (showAddEditDialog) {
         AddEditLinkDialog(
@@ -296,7 +321,8 @@ fun LinkPickerScreen(
                         elementId = "link:$uuid",
                         iconPath = finalIconPath,
                         browserPackage = browserPkg,
-                        account = account
+                        account = account,
+                        resetCustomIcon = resetIcon
                     )
 
                     val intent = Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
@@ -578,6 +604,16 @@ private fun AddEditLinkDialog(
     onSave: (label: String, url: String, browserPackage: String?, account: String?, customIconUri: Uri?, resetIcon: Boolean) -> Unit
 ) {
     val context = LocalContext.current
+    val initialLinkUuid = initialMeta?.id
+        ?.takeIf { it.startsWith("link:") }
+        ?.substringAfter("link:")
+        ?.substringBefore(":")
+    val customIconMissing = remember(initialMeta?.id, initialMeta?.iconPath) {
+        val uuid = initialLinkUuid
+        uuid != null &&
+            ElementMetadataStore.isCustomLinkIcon(context, uuid, initialMeta) &&
+            !IconCacheManager.getCustomIconFile(context, "link:$uuid").isFile
+    }
     var label by remember { mutableStateOf(initialMeta?.label ?: "") }
     var url by remember { mutableStateOf(initialMeta?.target ?: "https://") }
     var selectedBrowserPackage by remember { mutableStateOf(initialMeta?.browserPackage) }
@@ -746,7 +782,7 @@ private fun AddEditLinkDialog(
                             ) {
                                 Text("Change Icon", fontSize = 11.sp)
                             }
-                            if (selectedIconUri != null || (!initialMeta?.iconPath.isNullOrEmpty() && !isResettingIcon)) {
+                            if (selectedIconUri != null || (!initialMeta?.iconPath.isNullOrEmpty() && !isResettingIcon) || customIconMissing) {
                                 TextButton(
                                     onClick = {
                                         selectedIconUri = null
@@ -760,7 +796,7 @@ private fun AddEditLinkDialog(
                             }
                         }
                         Text(
-                            text = if (isResettingIcon) "Default icon will be restored" else if (selectedIconUri != null) "Custom icon selected" else if (!initialMeta?.iconPath.isNullOrEmpty()) "Custom icon active" else "Default icon",
+                            text = if (isResettingIcon) "Default site icon will be restored" else if (selectedIconUri != null) "Custom icon selected" else if (customIconMissing) "Custom icon unavailable — reset to site icon" else if (!initialMeta?.iconPath.isNullOrEmpty()) "Custom icon active" else "Default icon",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

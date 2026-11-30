@@ -458,10 +458,17 @@ object SidebarBackupV2 {
                     .put("label", metadata.label.take(200))
                 metadata.browserPackage?.takeIf { it.isNotBlank() }?.let { item.put("browserPackage", it) }
                 metadata.account?.takeIf { it.isNotBlank() }?.let { item.put("account", it) }
+                val customLinkIcon = metadata.type == "link" &&
+                    ElementMetadataStore.isCustomLinkIcon(
+                        context,
+                        metadata.id.removePrefix("link:").substringBefore(":"),
+                        metadata
+                    )
+                if (metadata.type == "link") item.put("customIcon", customLinkIcon)
                 // A target-owned custom icon is exported separately below. It takes
                 // precedence over the original package icon path, which may be evicted when
                 // the source app is uninstalled.
-                val hasIndependentCustomIcon = IconCacheManager
+                val hasIndependentCustomIcon = customLinkIcon || IconCacheManager
                     .getCustomIconFile(context, metadata.id).let { it.isFile && it.length() > 0L }
                 val iconFile = metadata.iconPath.takeIf { it.isNotBlank() }?.let(::File)
                 if (!hasIndependentCustomIcon && iconFile != null) {
@@ -1022,6 +1029,9 @@ object SidebarBackupV2 {
             require(item.optString("label").length in 1..200) { "Invalid metadata label" }
             require(item.optString("browserPackage").length <= 256) { "Invalid browser package" }
             require(item.optString("account").length <= 256) { "Invalid element account metadata" }
+            if (item.has("customIcon")) {
+                require(item.opt("customIcon") is Boolean) { "Invalid custom Link icon marker" }
+            }
             val encoded = item.optString("iconBase64")
             require(encoded.length <= 1_400_000) { "Element metadata icon is too large" }
             if (encoded.isNotBlank()) require(Base64.decode(encoded, Base64.NO_WRAP).size in 1..MAX_ICON_BYTES) {
@@ -1204,6 +1214,10 @@ object SidebarBackupV2 {
             restoredContainers++
         }
 
+        // Restore custom icon files first so Link metadata can resolve target-local paths
+        // instead of retaining absolute paths from the source device.
+        restoreCustomIconFiles(context, payload.optJSONArray("customIcons") ?: JSONArray(), exactRollback)
+
         val metadataKeysBefore = prefs.all.keys.filter { it.startsWith("elem_meta_") }.toSet()
         restoreElementMetadata(context, prefs, payload.optJSONArray("elementMetadata") ?: JSONArray(), exactRollback, warnings)
         val metadataKeysAfter = prefs.all.keys.filter { it.startsWith("elem_meta_") }.toSet()
@@ -1215,7 +1229,6 @@ object SidebarBackupV2 {
             }
         }
 
-        restoreCustomIconFiles(context, payload.optJSONArray("customIcons") ?: JSONArray(), exactRollback)
         restoreSavedLinks(context, payload.optJSONArray("savedLinkIds") ?: JSONArray(), exactRollback, bulkValues)
 
         var schedulerCount = 0
@@ -1240,6 +1253,10 @@ object SidebarBackupV2 {
         // One sync transaction updates Main and Heavy process preference caches, then refreshes
         // the active page once. This avoids a handle detach/reattach for every restored key.
         OverlaySyncManager.syncBulk(context, bulkValues, bulkRemovals)
+        context.sendBroadcast(android.content.Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
+            setPackage(context.packageName)
+        })
+        ElementMetadataStore.scheduleMissingSiteFaviconRecovery(context)
 
         val metadataCount = payload.optJSONArray("elementMetadata")?.length() ?: 0
         val iconCount = payload.optJSONArray("customIcons")?.length() ?: 0
@@ -1556,6 +1573,7 @@ object SidebarBackupV2 {
             val editor = prefs.edit()
             prefs.all.keys.filter { it.startsWith("elem_meta_") }.forEach(editor::remove)
             check(editor.commit()) { "Could not clear previous Sidebar element metadata for rollback" }
+            ElementMetadataStore.clearCustomLinkIconMarkers(context)
         }
 
         for (i in 0 until metadata.length()) {
@@ -1567,17 +1585,43 @@ object SidebarBackupV2 {
             val existing = ElementMetadataStore.get(context, id)
             var iconPath = existing?.iconPath ?: ""
             val encoded = item.optString("iconBase64")
+            var embeddedIconRestored = false
             if (encoded.isNotBlank()) {
                 val bytes = Base64.decode(encoded, Base64.NO_WRAP)
                 require(bytes.size in 1..MAX_ICON_BYTES)
                 val file = File(iconDir, safeFileName(id) + ".webp")
                 file.writeBytes(bytes)
                 iconPath = file.absolutePath
-            } else {
-                if (item.optString("iconPath").isNotBlank()) {
-                    warnings.add("Icon file for Sidebar element $id was not embedded and may need to be selected again.")
+                embeddedIconRestored = true
+            } else if (exactRollback) {
+                iconPath = ""
+            }
+
+            if (type == "link") {
+                val uuid = id.removePrefix("link:").substringBefore(":")
+                val customFile = IconCacheManager.getCustomIconFile(context, id)
+                val hasRestoredCustomFile = isUsableIconFile(context, customFile)
+                val customIconIntent = item.optBoolean("customIcon", false)
+                when {
+                    hasRestoredCustomFile -> {
+                        ElementMetadataStore.setCustomLinkIcon(context, uuid, true)
+                        iconPath = customFile.absolutePath
+                    }
+                    customIconIntent -> {
+                        // Keep the user's custom-icon intent even if the backup did not
+                        // contain the artwork. It must not silently become a site favicon.
+                        ElementMetadataStore.setCustomLinkIcon(context, uuid, true)
+                        iconPath = ""
+                    }
+                    else -> {
+                        ElementMetadataStore.setCustomLinkIcon(context, uuid, false)
+                        val candidateIsUsable = isUsableIconFile(context, File(iconPath))
+                        val existingUrlMatches = existing != null && existing.target == target
+                        if (!candidateIsUsable || (!embeddedIconRestored && !existingUrlMatches)) {
+                            iconPath = ""
+                        }
+                    }
                 }
-                if (exactRollback) iconPath = ""
             }
 
             ElementMetadataStore.save(
@@ -1607,6 +1651,13 @@ object SidebarBackupV2 {
                 warnings.add("PWA metadata was restored for $id, but its PWA package and site data must be imported separately.")
             }
         }
+    }
+
+    private fun isUsableIconFile(context: Context, file: File): Boolean {
+        if (!file.isFile || file.length() <= 0L) return false
+        val bitmap = IconCacheManager.decodeIconFileForDisplay(context, file) ?: return false
+        bitmap.recycle()
+        return true
     }
 
     private fun restoreCustomIconFiles(
