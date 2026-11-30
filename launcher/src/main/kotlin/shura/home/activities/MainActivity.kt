@@ -398,6 +398,11 @@ class MainActivity : SimpleActivity(), FlingListener {
     override fun onStart() {
         super.onStart()
 
+        // Bootstrap the resident Sidebar/handle service when the launcher becomes active.
+        // startIfConfigured honours auto_start_on_boot and the existing overlay permission
+        // checks; SettingsActivity retains its onResume retry after permission changes.
+        com.example.core.HandleService.startIfConfigured(applicationContext)
+
         // Home-only observers exist only while the genuine Home Activity is visible.
         if (!isPackageUpdateReceiverRegistered) {
             val packageFilter = IntentFilter().apply {
