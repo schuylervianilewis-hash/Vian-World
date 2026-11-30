@@ -43,6 +43,8 @@ class HybridGridPageView(
 ) : FrameLayout(context), SidebarPageControllable {
 
     private val prefs = context.getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
+    private var activeFolderPopup: PopupWindow? = null
+    private var activeFolderId: String? = null
 
     private val appsManagerKey = run {
         val isolated = "hg_${containerId}_${pageId}"
@@ -125,6 +127,17 @@ class HybridGridPageView(
         } catch (e: Exception) {}
         appsManager.destroy()
         gridLayout.removeAllViews()
+    }
+
+    override fun onBackPressed(): Boolean {
+        val popup = activeFolderPopup
+        if (popup?.isShowing == true) {
+            popup.dismiss()
+            return true
+        }
+        activeFolderPopup = null
+        activeFolderId = null
+        return false
     }
 
     override fun onPageSelected() {
@@ -836,6 +849,18 @@ class HybridGridPageView(
     }
 
     private fun showFolderPopup(anchor: View, folder: SidebarItem.Folder, appsManager: SidebarAppsManager) {
+        val currentPopup = activeFolderPopup
+        if (currentPopup?.isShowing == true) {
+            if (activeFolderId == folder.id) {
+                currentPopup.dismiss()
+                return
+            }
+            currentPopup.dismiss()
+        } else {
+            activeFolderPopup = null
+            activeFolderId = null
+        }
+
         val density = context.resources.displayMetrics.density
         val popupView = FrameLayout(context)
         val screenWidth = context.resources.displayMetrics.widthPixels
@@ -1163,9 +1188,15 @@ class HybridGridPageView(
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
             isOutsideTouchable = true
             setOnDismissListener {
+                if (activeFolderPopup === popupWindow) {
+                    activeFolderPopup = null
+                    activeFolderId = null
+                }
                 onDimSidebar?.invoke(false)
             }
         }
+        activeFolderPopup = popupWindow
+        activeFolderId = folder.id
 
         val location = IntArray(2)
         anchor.getLocationOnScreen(location)
