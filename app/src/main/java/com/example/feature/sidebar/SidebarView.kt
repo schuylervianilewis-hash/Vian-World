@@ -210,7 +210,7 @@ class SidebarView(
             heightPx,
             windowType,
             WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or
-                    WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                     WindowManager.LayoutParams.FLAG_DIM_BEHIND or
                     WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT
@@ -906,8 +906,8 @@ class SidebarView(
     
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.action == MotionEvent.ACTION_OUTSIDE) {
-            // The touch-modal Sidebar consumes the outside tap so it cannot activate the
-            // underlying app or type into an IME key on the same tap.
+            // Defensive fallback. Normal outside taps are consumed by the full-screen
+            // transparent touch shield behind Sidebar.
             com.example.core.LogKeeper.writeLog("Sidebar", "Outside touch consumed; closing Sidebar")
             onClose()
             return true

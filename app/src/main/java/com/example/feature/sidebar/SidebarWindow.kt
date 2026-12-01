@@ -29,7 +29,8 @@ class SidebarWindow(
     val containerId: String = "sidebar",
     private val pageConfigs: List<SidebarPage>? = null,
     private val defaultPageIndex: Int = 0,
-    private val onCloseRequested: () -> Unit
+    private val onCloseRequested: () -> Unit,
+    private val onImeLayerChanged: (Boolean) -> Unit = {}
 ) : FloatingWindow(windowId, context, TYPE_PAGE) {
 
     var sidebarView: SidebarView? = null
@@ -55,7 +56,7 @@ class SidebarWindow(
         else
             Gravity.START or Gravity.BOTTOM
         layoutParams.flags = WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or
-                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_DIM_BEHIND or
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
         layoutParams.dimAmount = 0.07f
@@ -79,7 +80,10 @@ class SidebarWindow(
                 pageConfigs = pages,
                 defaultPageIndex = defaultPageIndex,
                 onClose = onCloseRequested,
-                onWindowFlagsChanged = { flags -> layoutParams.flags = flags }
+                onWindowFlagsChanged = { flags ->
+                    layoutParams.flags = flags
+                    onImeLayerChanged(flags and WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM != 0)
+                }
             )
             sidebarView = sv
             val svParams = sv.sidebarLayoutParams
