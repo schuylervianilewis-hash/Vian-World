@@ -77,7 +77,8 @@ class SidebarWindow(
                 containerId = containerId,
                 pageConfigs = pages,
                 defaultPageIndex = defaultPageIndex,
-                onClose = onCloseRequested
+                onClose = onCloseRequested,
+                onWindowFlagsChanged = { flags -> layoutParams.flags = flags }
             )
             sidebarView = sv
             val svParams = sv.sidebarLayoutParams
