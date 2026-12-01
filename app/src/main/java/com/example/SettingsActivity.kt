@@ -246,8 +246,8 @@ fun MainSettingsScreen(
             }
             item {
                 ListItem(
-                    headlineContent = { Text("Overlay Exclusions") },
-                    supportingContent = { Text("Choose which apps can show Vian visual overlays") },
+                    headlineContent = { Text("Privacy Mode") },
+                    supportingContent = { Text("Automatically hide Vian visual overlays in selected sensitive apps") },
                     modifier = Modifier.clickable { onNavigateToOverlayExclusions() }
                         .testTag("settings_item_overlay_exclusions")
                 )
