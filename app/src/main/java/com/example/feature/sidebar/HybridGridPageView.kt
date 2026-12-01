@@ -930,7 +930,8 @@ class HybridGridPageView(
         popupView.layoutParams = ViewGroup.LayoutParams(totalWidth, totalHeight)
 
         var popupWindow: PopupWindow? = null
-        
+        var dismissedByOutsideTouch = false
+
         val adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
                 val view = android.view.LayoutInflater.from(context).inflate(com.example.R.layout.item_sidebar_app, parent, false)
@@ -1205,11 +1206,19 @@ class HybridGridPageView(
             }
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
             isOutsideTouchable = true
+            setTouchInterceptor { _, event ->
+                if (event.action == android.view.MotionEvent.ACTION_OUTSIDE) {
+                    dismissedByOutsideTouch = true
+                }
+                false
+            }
             setOnDismissListener {
                 if (activeFolderPopup === popupWindow) {
                     activeFolderPopup = null
                     folderPopupToggleState.onPopupDismissed(folder.id)
-                    folderPopupDismissTapGuard.recordDismissed(folder.id, android.os.SystemClock.uptimeMillis())
+                    if (dismissedByOutsideTouch) {
+                        folderPopupDismissTapGuard.recordDismissed(folder.id, android.os.SystemClock.uptimeMillis())
+                    }
                     onDimSidebar?.invoke(false)
                 }
             }
