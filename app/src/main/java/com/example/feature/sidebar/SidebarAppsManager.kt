@@ -412,8 +412,9 @@ class SidebarAppsManager(
                 coroutineScope.launch {
                     val meta = ElementMetadataStore.get(context, id)
                     val iconPath = meta?.iconPath
+                    val isCustomIcon = ElementMetadataStore.isCustomLinkIcon(context, uuid, meta)
                     var bitmap: Bitmap? = com.example.core.IconCacheManager.getLinkIcon(context, uuid, iconPath)
-                    if (bitmap == null && meta != null && meta.target.isNotEmpty() &&
+                    if (bitmap == null && !isCustomIcon && meta != null && meta.target.isNotEmpty() &&
                         ElementMetadataStore.tryBeginFaviconFetch(context, uuid, meta.target)
                     ) {
                         try {
@@ -422,7 +423,8 @@ class SidebarAppsManager(
                                 val currentMeta = ElementMetadataStore.get(context, id)
                                 if (currentMeta != null &&
                                     currentMeta.target == meta.target &&
-                                    currentMeta.iconPath == iconPath
+                                    currentMeta.iconPath == iconPath &&
+                                    !ElementMetadataStore.isCustomLinkIcon(context, uuid, currentMeta)
                                 ) {
                                     com.example.core.IconCacheManager.evictLinkIcon(uuid)
                                     ElementMetadataStore.save(context, currentMeta.copy(iconPath = downloaded))
@@ -538,7 +540,22 @@ class SidebarAppsManager(
         val customIcon = com.example.core.IconCacheManager.getCustomIcon(context, id)
         if (customIcon != null) return customIcon
 
-        iconCache.get(id)?.let { return it }
+        if (id.startsWith("link:")) {
+            val uuid = id.substringAfter("link:").substringBefore(":")
+            val meta = ElementMetadataStore.get(context, id)
+            if (ElementMetadataStore.isCustomLinkIcon(context, uuid, meta)) {
+                iconCache.remove(id)
+                return null
+            }
+            val linkBitmap = com.example.core.IconCacheManager.getLinkIcon(context, uuid, meta?.iconPath)
+            if (linkBitmap != null) {
+                iconCache.put(id, linkBitmap)
+                return linkBitmap
+            }
+            iconCache.remove(id)
+        } else {
+            iconCache.get(id)?.let { return it }
+        }
 
         if (id.startsWith("pwa:")) {
             val pwaId = id.substringAfter("pwa:").substringBefore(":")
@@ -547,17 +564,12 @@ class SidebarAppsManager(
                 iconCache.put(id, bmp)
                 return bmp
             }
-        } else if (id.startsWith("link:")) {
-            val uuid = id.substringAfter("link:").substringBefore(":")
-            val bmp = com.example.core.IconCacheManager.getLinkIcon(context, uuid)
-            if (bmp != null) {
-                iconCache.put(id, bmp)
-                return bmp
-            }
         }
 
         val meta = ElementMetadataStore.get(context, id)
-        if (meta != null && meta.iconPath.isNotEmpty()) {
+        if (meta != null && meta.iconPath.isNotEmpty() &&
+            IconMetadataFallbackPolicy.shouldDecodeGenericMetadataPath(id, meta.type)
+        ) {
             val iconFile = java.io.File(meta.iconPath)
             if (iconFile.exists() && iconFile.length() > 0) {
                 try {

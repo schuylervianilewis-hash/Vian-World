@@ -55,9 +55,10 @@ class SidebarWindow(
         else
             Gravity.START or Gravity.BOTTOM
         layoutParams.flags = WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+                WindowManager.LayoutParams.FLAG_DIM_BEHIND or
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+        layoutParams.dimAmount = 0.07f
         layoutParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED or
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
         layoutParams.x = 0
@@ -86,6 +87,7 @@ class SidebarWindow(
             layoutParams.height = svParams.height
             layoutParams.gravity = svParams.gravity
             layoutParams.flags = svParams.flags
+            layoutParams.dimAmount = svParams.dimAmount
             layoutParams.softInputMode = svParams.softInputMode
         }
         return sidebarView!!

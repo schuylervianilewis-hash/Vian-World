@@ -44,7 +44,7 @@ class HybridGridPageView(
 
     private val prefs = context.getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
     private var activeFolderPopup: PopupWindow? = null
-    private var activeFolderId: String? = null
+    private val folderPopupToggleState = FolderPopupToggleState()
 
     private val appsManagerKey = run {
         val isolated = "hg_${containerId}_${pageId}"
@@ -121,6 +121,7 @@ class HybridGridPageView(
     }
 
     override fun onDetachedFromWindow() {
+        dismissActiveFolderPopup()
         super.onDetachedFromWindow()
         try {
             context.unregisterReceiver(receiver)
@@ -131,12 +132,11 @@ class HybridGridPageView(
 
     override fun onBackPressed(): Boolean {
         val popup = activeFolderPopup
-        if (popup?.isShowing == true) {
-            popup.dismiss()
+        if (popup?.isShowing == true || folderPopupToggleState.activeFolderId != null) {
+            dismissActiveFolderPopup()
             return true
         }
         activeFolderPopup = null
-        activeFolderId = null
         return false
     }
 
@@ -184,7 +184,7 @@ class HybridGridPageView(
     }
 
     override fun onPageUnselected() {
-        // Keeps memory lightweight when navigated away
+        dismissActiveFolderPopup()
     }
 
     private fun getGridPrefKey(): String {
@@ -848,20 +848,29 @@ class HybridGridPageView(
             onHeightChanged(finalH)
     }
 
-    private fun showFolderPopup(anchor: View, folder: SidebarItem.Folder, appsManager: SidebarAppsManager) {
-        // Clear the retained state synchronously before dismissing. PopupWindow's
-        // OnDismissListener is asynchronous relative to a rapid second tap; relying on
-        // isShowing alone can therefore reopen the same folder instead of toggling it off.
-        val currentPopup = activeFolderPopup
-        val sameFolderAlreadyActive = activeFolderId == folder.id
+    private fun dismissActiveFolderPopup() {
+        val popup = activeFolderPopup
+        val hadPopupState = popup != null || folderPopupToggleState.activeFolderId != null
         activeFolderPopup = null
-        activeFolderId = null
+        folderPopupToggleState.clear()
+        if (popup?.isShowing == true) popup.dismiss()
+        if (hadPopupState) onDimSidebar?.invoke(false)
+    }
+
+    private fun showFolderPopup(anchor: View, folder: SidebarItem.Folder, appsManager: SidebarAppsManager) {
+        val tapAction = folderPopupToggleState.onFolderTapped(folder.id)
+        val currentPopup = activeFolderPopup
+        if (tapAction == FolderPopupTapAction.CLOSE) {
+            activeFolderPopup = null
+            if (currentPopup?.isShowing == true) currentPopup.dismiss()
+            onDimSidebar?.invoke(false)
+            com.example.core.LogKeeper.writeLog("HybridGrid", "Folder popup toggled closed")
+            return
+        }
         if (currentPopup != null) {
+            activeFolderPopup = null
             if (currentPopup.isShowing) currentPopup.dismiss()
-            if (sameFolderAlreadyActive) {
-                com.example.core.LogKeeper.writeLog("HybridGrid", "Folder popup toggled closed")
-                return
-            }
+            if (tapAction != FolderPopupTapAction.SWITCH) onDimSidebar?.invoke(false)
         }
 
         val density = context.resources.displayMetrics.density
@@ -1179,6 +1188,11 @@ class HybridGridPageView(
             // Keep clicks enabled without stealing focus from the current IME target.
             isFocusable = false
             isTouchable = true
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                setTouchModal(true)
+            } else {
+                isFocusable = true
+            }
             inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
             softInputMode = android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED or
                 android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
@@ -1193,13 +1207,12 @@ class HybridGridPageView(
             setOnDismissListener {
                 if (activeFolderPopup === popupWindow) {
                     activeFolderPopup = null
-                    activeFolderId = null
+                    folderPopupToggleState.onPopupDismissed(folder.id)
+                    onDimSidebar?.invoke(false)
                 }
-                onDimSidebar?.invoke(false)
             }
         }
         activeFolderPopup = popupWindow
-        activeFolderId = folder.id
 
         val location = IntArray(2)
         anchor.getLocationOnScreen(location)

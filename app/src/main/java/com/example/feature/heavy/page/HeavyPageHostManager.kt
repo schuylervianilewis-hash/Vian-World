@@ -233,7 +233,9 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                             },
                             onDimSidebar = { dimmed ->
                                 LogKeeper.log(context, TAG, "HybridGrid requested onDimSidebar($dimmed) from :heavy")
-                                HeavyProcessHost.getInstance(context).requestSetDimmed(dimmed, containerId)
+                                mainHandler.post {
+                                    HeavyProcessHost.getInstance(context).requestSetDimmed(dimmed, containerId)
+                                }
                             },
                             onHeightChanged = { newH ->
                                 reportDesiredPageHeight(pageId, newH)
@@ -269,7 +271,9 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                             },
                             onDimSidebar = { dimmed ->
                                 LogKeeper.log(context, TAG, "AppsPageView requested onDimSidebar($dimmed) from :heavy")
-                                HeavyProcessHost.getInstance(context).requestSetDimmed(dimmed, containerId)
+                                mainHandler.post {
+                                    HeavyProcessHost.getInstance(context).requestSetDimmed(dimmed, containerId)
+                                }
                             },
                             onHeightChanged = { newH ->
                                 reportDesiredPageHeight(pageId, newH)
@@ -501,6 +505,46 @@ class HeavyPageHostManager private constructor(private val context: Context) {
         return IpcResult.success("Bounds updated")
     }
 
+    /**
+     * Delivers Back to the active Heavy-owned page on Heavy's main thread and returns
+     * whether that page consumed it. The bounded wait keeps Main's Back path deterministic.
+     */
+    fun dispatchBack(command: HeavyCommand): IpcResult {
+        val pageId = command.payload["pageId"] ?: command.targetId.orEmpty()
+        if (pageId.isBlank()) {
+            return IpcResult.error(IpcErrorCode.MARSHAL_ERROR, "Missing Heavy page ID for Back dispatch")
+        }
+        var consumed = false
+        val completed = CountDownLatch(1)
+        val dispatch = Runnable {
+            try {
+                val pageView = activeEmbeddedHosts[pageId]?.pageView
+                    ?: activeWindows[pageId]?.containerView?.getChildAt(0)
+                consumed = (pageView as? com.example.feature.sidebar.SidebarPageControllable)?.onBackPressed() == true
+                LogKeeper.log(context, TAG, "Back dispatched to Heavy page '$pageId'; consumed=$consumed")
+            } catch (e: Throwable) {
+                LogKeeper.logCrash(context, TAG, e)
+            } finally {
+                completed.countDown()
+            }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            dispatch.run()
+        } else {
+            mainHandler.post(dispatch)
+            val finished = try {
+                completed.await(500L, TimeUnit.MILLISECONDS)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                false
+            }
+            if (!finished) {
+                return IpcResult.error(IpcErrorCode.TIMEOUT, "Timed out dispatching Back to Heavy page '$pageId'")
+            }
+        }
+        return IpcResult.success(if (consumed) "BACK_CONSUMED" else "BACK_NOT_CONSUMED")
+    }
+
     private fun updateBoundsInternal(holder: PageWindowHolder, x: Int, y: Int, width: Int, height: Int, readyToShow: Boolean): Boolean {
         if (!holder.isAttached) return false
         return try {
@@ -641,7 +685,9 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                             },
                             onDimSidebar = { dimmed ->
                                 LogKeeper.log(context, TAG, "HybridGrid requested onDimSidebar($dimmed) from :heavy")
-                                HeavyProcessHost.getInstance(context).requestSetDimmed(dimmed, containerId)
+                                mainHandler.post {
+                                    HeavyProcessHost.getInstance(context).requestSetDimmed(dimmed, containerId)
+                                }
                             },
                             onHeightChanged = { newH ->
                                 reportDesiredPageHeight(pageId, newH)
@@ -682,7 +728,9 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                             },
                             onDimSidebar = { dimmed ->
                                 LogKeeper.log(context, TAG, "AppsPageView requested onDimSidebar($dimmed) from :heavy")
-                                HeavyProcessHost.getInstance(context).requestSetDimmed(dimmed, containerId)
+                                mainHandler.post {
+                                    HeavyProcessHost.getInstance(context).requestSetDimmed(dimmed, containerId)
+                                }
                             },
                             onHeightChanged = { newH ->
                                 reportDesiredPageHeight(pageId, newH)

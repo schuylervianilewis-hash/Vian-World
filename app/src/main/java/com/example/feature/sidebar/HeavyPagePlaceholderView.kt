@@ -312,6 +312,22 @@ class HeavyPagePlaceholderView(
         }
     }
 
+    override fun onBackPressed(): Boolean {
+        if (!isSelected || !connectionManager.isConnected) return false
+        val result = connectionManager.sendCommand(
+            HeavyCommand(
+                commandId = "back_${config.id}_${System.currentTimeMillis()}",
+                type = HeavyCommandType.DISPATCH_PAGE_BACK,
+                targetId = config.id,
+                payload = mapOf("pageId" to config.id)
+            ),
+            autoConnect = false
+        )
+        val consumed = result.success && result.message == "BACK_CONSUMED"
+        LogKeeper.log(context, TAG, "Back request for Heavy page '${config.id}' consumed=$consumed resultSuccess=${result.success}")
+        return consumed
+    }
+
     override fun onPageUnselected() {
         if (!isSelected && !isMountRequested) return
         isSelected = false

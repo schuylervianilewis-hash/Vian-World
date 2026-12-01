@@ -301,10 +301,16 @@ object IconCacheManager {
             memoryCache.remove(cacheKey)
             return null
         }
-        memoryCache.get(cacheKey)?.let { return it }
-        if (path.isNullOrBlank()) return null
+        if (path.isNullOrBlank()) {
+            memoryCache.remove(cacheKey)
+            return null
+        }
         val file = File(path)
-        if (!file.isFile || file.length() <= 0L) return null
+        if (!file.isFile || file.length() <= 0L) {
+            memoryCache.remove(cacheKey)
+            return null
+        }
+        memoryCache.get(cacheKey)?.let { return it }
         return try {
             val density = context.resources.displayMetrics.density
             val targetPx = Math.round(TARGET_ICON_SIZE_DP * density).coerceIn(48, 144)

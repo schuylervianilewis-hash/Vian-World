@@ -284,10 +284,30 @@ class AppsPageView(
     }
 
     private var currentFolderPopup: android.widget.PopupWindow? = null
+    private val folderPopupToggleState = FolderPopupToggleState()
 
+    private fun dismissCurrentPopup(clearFolderState: Boolean = true, notifyDim: Boolean = true) {
+        val popup = currentFolderPopup
+        currentFolderPopup = null
+        if (clearFolderState) folderPopupToggleState.clear()
+        if (popup?.isShowing == true) popup.dismiss()
+        if (notifyDim) onDimSidebar?.invoke(false)
+    }
+
+    override fun onBackPressed(): Boolean {
+        if (currentFolderPopup?.isShowing == true || folderPopupToggleState.activeFolderId != null) {
+            dismissCurrentPopup()
+            return true
+        }
+        return false
+    }
+
+    override fun onPageUnselected() {
+        dismissCurrentPopup()
+    }
 
     private fun showWidgetPopup(anchor: View, widgetId: Int) {
-        currentFolderPopup?.dismiss()
+        dismissCurrentPopup()
         val density = context.resources.displayMetrics.density
         val popupView = FrameLayout(context)
         
@@ -326,6 +346,7 @@ class AppsPageView(
                 
                 popupView.addView(widgetView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
                 
+                var popupWindowRef: android.widget.PopupWindow? = null
                 val popupWindow = android.widget.PopupWindow(
                     popupView,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -341,10 +362,15 @@ class AppsPageView(
                     setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
                     isOutsideTouchable = true
                     setOnDismissListener {
-                        onDimSidebar?.invoke(false)
+                        if (currentFolderPopup === popupWindowRef) {
+                            currentFolderPopup = null
+                            folderPopupToggleState.clear()
+                            onDimSidebar?.invoke(false)
+                        }
                     }
                 }
-                
+                popupWindowRef = popupWindow
+
                 currentFolderPopup = popupWindow
                 
                 val location = IntArray(2)
@@ -380,9 +406,16 @@ class AppsPageView(
     }
 
     private fun showFolderPopup(anchor: View, folder: SidebarItem.Folder) {
-        currentFolderPopup?.dismiss()
-        
-        com.example.core.LogKeeper.writeLog("Sidebar", "Folder opened: ${folder.label}")
+        val tapAction = folderPopupToggleState.onFolderTapped(folder.id)
+        if (tapAction == FolderPopupTapAction.CLOSE) {
+            dismissCurrentPopup(clearFolderState = false)
+            return
+        }
+        if (currentFolderPopup != null) {
+            dismissCurrentPopup(clearFolderState = false, notifyDim = false)
+        }
+
+        com.example.core.LogKeeper.writeLog("Sidebar", "Folder popup opened")
         
         val density = context.resources.displayMetrics.density
         val popupView = FrameLayout(context)
@@ -436,6 +469,7 @@ class AppsPageView(
         
         popupView.layoutParams = ViewGroup.LayoutParams(totalWidth, totalHeight)
         
+        var popupWindowRef: android.widget.PopupWindow? = null
         val popupWindow = android.widget.PopupWindow(
             popupView,
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -450,10 +484,18 @@ class AppsPageView(
             }
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
             isOutsideTouchable = true
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                setTouchModal(true)
+            }
             setOnDismissListener {
-                onDimSidebar?.invoke(false)
+                if (currentFolderPopup === popupWindowRef) {
+                    currentFolderPopup = null
+                    folderPopupToggleState.onPopupDismissed(folder.id)
+                    onDimSidebar?.invoke(false)
+                }
             }
         }
+        popupWindowRef = popupWindow
 
         val location = IntArray(2)
         anchor.getLocationOnScreen(location)
@@ -477,9 +519,9 @@ class AppsPageView(
         val desiredY = anchorY - (totalHeight / 2) + (anchor.height / 2)
         val y = desiredY.coerceIn(topBound, maxOf(topBound, bottomBound - totalHeight))
 
+        currentFolderPopup = popupWindow
         onDimSidebar?.invoke(true)
         popupWindow.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)
-        currentFolderPopup = popupWindow
     }
 
 
@@ -511,6 +553,7 @@ class AppsPageView(
     }
 
     override fun onDetachedFromWindow() {
+        dismissCurrentPopup()
         super.onDetachedFromWindow()
         manager.removeUpdateListener(onManagerUpdatedListener)
         manager.releaseHeavyConnection()

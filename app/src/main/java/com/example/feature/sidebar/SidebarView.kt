@@ -210,11 +210,12 @@ class SidebarView(
             heightPx,
             windowType,
             WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                     WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+                    WindowManager.LayoutParams.FLAG_DIM_BEHIND or
                     WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT
         ).apply {
+            dimAmount = 0.07f
             gravity = gravityEdge or gravityVertical
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED or
                     WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
@@ -905,9 +906,9 @@ class SidebarView(
     
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.action == MotionEvent.ACTION_OUTSIDE) {
-            // The first tap on an IME key may be delivered here and used to dismiss Sidebar.
-            // The user can tap the key again after Sidebar closes to enter the character.
-            com.example.core.LogKeeper.writeLog("Sidebar", "Outside touch detected, closing sidebar")
+            // The touch-modal Sidebar consumes the outside tap so it cannot activate the
+            // underlying app or type into an IME key on the same tap.
+            com.example.core.LogKeeper.writeLog("Sidebar", "Outside touch consumed; closing Sidebar")
             onClose()
             return true
         }
@@ -916,8 +917,7 @@ class SidebarView(
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-            if (event.action == KeyEvent.ACTION_UP) {
-                if (isKeyboardActive()) hideKeyboard()
+            if (event.action == KeyEvent.ACTION_UP && !dispatchBack()) {
                 onClose()
             }
             return true

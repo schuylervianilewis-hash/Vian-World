@@ -17,6 +17,7 @@ enum class HeavyCommandType {
     MOUNT_PAGE,
     UNMOUNT_PAGE,
     UPDATE_PAGE_BOUNDS,
+    DISPATCH_PAGE_BACK,
     CUSTOM
 }
 

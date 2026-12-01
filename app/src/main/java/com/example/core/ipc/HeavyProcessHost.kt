@@ -92,6 +92,11 @@ open class HeavyProcessHost internal constructor(private val context: Context? =
             val ctx = context ?: return@registerCommandHandler IpcResult.error(IpcErrorCode.UNKNOWN_ERROR, "No context")
             com.example.feature.heavy.page.HeavyPageHostManager.getInstance(ctx).updatePageBounds(cmd)
         }
+        registerCommandHandler(HeavyCommandType.DISPATCH_PAGE_BACK) { cmd ->
+            safeLog("HeavyProcessHost", "Routing DISPATCH_PAGE_BACK to HeavyPageHostManager")
+            val ctx = context ?: return@registerCommandHandler IpcResult.error(IpcErrorCode.UNKNOWN_ERROR, "No context")
+            com.example.feature.heavy.page.HeavyPageHostManager.getInstance(ctx).dispatchBack(cmd)
+        }
     }
 
     fun getModuleManager(): com.example.feature.heavy.module.HeavyModuleManager {
