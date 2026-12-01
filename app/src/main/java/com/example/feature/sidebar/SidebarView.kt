@@ -46,7 +46,8 @@ class SidebarView(
     val containerId: String,
     pageConfigs: List<SidebarPage>,
     private val defaultPageIndex: Int,
-    private val onClose: () -> Unit
+    private val onClose: () -> Unit,
+    private val onWindowFlagsChanged: (Int) -> Unit = {}
 ) : FrameLayout(context) {
 
     private val pageConfigs: List<SidebarPage> = pageConfigs
@@ -972,11 +973,12 @@ class SidebarView(
         val updatedFlags = if (aboveIme) layoutParams.flags or flag else layoutParams.flags and flag.inv()
         if (updatedFlags == layoutParams.flags) return
         layoutParams.flags = updatedFlags
+        onWindowFlagsChanged(updatedFlags)
         if (isAttached) {
             try {
                 windowManager.updateViewLayout(this, layoutParams)
             } catch (e: Exception) {
-                com.example.core.LogKeeper.logError("Sidebar", "Could not update Sidebar IME layering", e)
+                com.example.core.LogKeeper.writeLog("Sidebar", "Could not update Sidebar IME layering: ${e.message}")
             }
         }
     }
