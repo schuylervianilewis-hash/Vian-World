@@ -208,7 +208,8 @@ class SidebarView(
             widthPx,
             heightPx,
             windowType,
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                     WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
                     WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT
@@ -959,11 +960,35 @@ class SidebarView(
         }
         clearFocus()
         isKeyboardOpen = false
-        // Sidebar stays focusable while visible; closing it returns input to the app underneath.
+        setSidebarAboveIme(true)
+    }
+
+    /**
+     * With no Sidebar editor focused, keep the Sidebar above the IME. When one of its
+     * EditTexts receives focus, allow the IME to target this window so typing still works.
+     */
+    private fun setSidebarAboveIme(aboveIme: Boolean) {
+        val flag = WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+        val updatedFlags = if (aboveIme) layoutParams.flags or flag else layoutParams.flags and flag.inv()
+        if (updatedFlags == layoutParams.flags) return
+        layoutParams.flags = updatedFlags
+        if (isAttached) {
+            try {
+                windowManager.updateViewLayout(this, layoutParams)
+            } catch (e: Exception) {
+                com.example.core.LogKeeper.logError("Sidebar", "Could not update Sidebar IME layering", e)
+            }
+        }
     }
 
     private fun setupKeyboardHandling() {
-        // Focusability is a Sidebar-window policy, not an EditText-only toggle.
+        viewTreeObserver.addOnGlobalFocusChangeListener { _, newFocus ->
+            if (newFocus is EditText) {
+                setSidebarAboveIme(false)
+            } else if (findFocus() !is EditText) {
+                setSidebarAboveIme(true)
+            }
+        }
         globalLayoutListener = ViewTreeObserver.OnGlobalLayoutListener {
             if (!isAttached) return@OnGlobalLayoutListener
             val rect = Rect()
