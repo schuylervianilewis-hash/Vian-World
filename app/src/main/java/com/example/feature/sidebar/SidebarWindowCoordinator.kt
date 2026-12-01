@@ -109,9 +109,18 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                             when (newState) {
                                 WindowState.VISIBLE -> touchShield.setVisible(true)
                                 WindowState.DESTROYED -> {
-                                    touchShield.detach()
-                                    if (activeTouchShield === touchShield) {
-                                        activeTouchShield = null
+                                    if (window.isAttached) {
+                                        // WindowManager teardown failed; keep blocking click-through.
+                                        touchShield.setVisible(true)
+                                    } else {
+                                        touchShield.detach()
+                                        if (activeTouchShield === touchShield) {
+                                            activeTouchShield = null
+                                        }
+                                        if (activeSidebarWindow === window) {
+                                            activeSidebarWindow = null
+                                            activeEdge = null
+                                        }
                                     }
                                 }
                                 else -> touchShield.setVisible(false)
