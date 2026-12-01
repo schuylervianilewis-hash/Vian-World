@@ -398,7 +398,9 @@ class SidebarAppsManager(
             }
         } else if (parsed is SidebarItem.Link) {
             val uuid = id.substringAfter("link:").substringBefore(":")
-            val cached = getIconBitmap(id) ?: com.example.core.IconCacheManager.getLinkIcon(context, uuid)
+            // getIconBitmap already performs Link-specific validation and preserves custom-icon intent.
+            // A second unconditional cache lookup here could bypass that custom-icon guard.
+            val cached = getIconBitmap(id)
             if (cached != null) {
                 icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 icon.clearColorFilter()
