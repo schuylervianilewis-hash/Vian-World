@@ -66,6 +66,15 @@ internal class SidebarTouchShield(
         val view = shieldView ?: return
         trackingGesture = false
 
+        // Change the view visibility before updating flags so a hidden shield never
+        // briefly remains a visible, NOT_TOUCHABLE overlay on Android 12+.
+        if (visible) {
+            closeRequested = false
+            view.visibility = View.VISIBLE
+        } else {
+            view.visibility = View.GONE
+        }
+
         val params = shieldParams
         if (params != null) {
             val notTouchableFlag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
@@ -84,13 +93,6 @@ internal class SidebarTouchShield(
                     }
                 }
             }
-        }
-
-        if (visible) {
-            closeRequested = false
-            view.visibility = View.VISIBLE
-        } else {
-            view.visibility = View.GONE
         }
     }
 
