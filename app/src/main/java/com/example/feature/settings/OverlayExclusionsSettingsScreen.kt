@@ -1,5 +1,7 @@
 package com.example.feature.settings
 
+import android.content.Intent
+import android.provider.Settings
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
@@ -18,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -100,7 +103,7 @@ fun OverlayExclusionsSettingsScreen(onBack: () -> Unit) {
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("Overlay Exclusions") },
+            title = { Text("Privacy Mode") },
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
@@ -116,10 +119,18 @@ fun OverlayExclusionsSettingsScreen(onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    "Foreground detection uses Vian's Accessibility service. Call sensing, Internet Speed Monitor and Firewall protection remain active.",
+                    "Foreground detection uses Vian's Accessibility service. Enable it in Android settings for automatic activation. Call sensing, Internet Speed Monitor and Firewall protection remain active.",
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 6.dp)
                 )
+                Button(
+                    onClick = {
+                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+                ) {
+                    Text("Open Accessibility Settings")
+                }
                 OutlinedTextField(
                     value = query, onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
