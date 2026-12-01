@@ -67,6 +67,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
     private val hostScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val activeWindows = ConcurrentHashMap<String, PageWindowHolder>()
     private val activeEmbeddedHosts = ConcurrentHashMap<String, EmbeddedHostHolder>()
+    private val activePopupPageIds = ConcurrentHashMap<String, Boolean>()
     private val lastReportedHeights = ConcurrentHashMap<String, Int>()
 
     private val syncReceiver = object : BroadcastReceiver() {
@@ -232,6 +233,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                                 HeavyProcessHost.getInstance(context).requestCloseSidebar(containerId)
                             },
                             onDimSidebar = { dimmed ->
+                                if (dimmed) activePopupPageIds[pageId] = true else activePopupPageIds.remove(pageId)
                                 LogKeeper.log(context, TAG, "HybridGrid requested onDimSidebar($dimmed) from :heavy")
                                 mainHandler.post {
                                     HeavyProcessHost.getInstance(context).requestSetDimmed(dimmed, containerId)
@@ -270,6 +272,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                                 HeavyProcessHost.getInstance(context).requestCloseSidebar(containerId)
                             },
                             onDimSidebar = { dimmed ->
+                                if (dimmed) activePopupPageIds[pageId] = true else activePopupPageIds.remove(pageId)
                                 LogKeeper.log(context, TAG, "AppsPageView requested onDimSidebar($dimmed) from :heavy")
                                 mainHandler.post {
                                     HeavyProcessHost.getInstance(context).requestSetDimmed(dimmed, containerId)
@@ -514,6 +517,11 @@ class HeavyPageHostManager private constructor(private val context: Context) {
         if (pageId.isBlank()) {
             return IpcResult.error(IpcErrorCode.MARSHAL_ERROR, "Missing Heavy page ID for Back dispatch")
         }
+        // Avoid posting to Heavy's UI thread for every Back press when this page has no
+        // transient popup. The set is updated synchronously by the page's dim callback.
+        if (!activePopupPageIds.containsKey(pageId)) {
+            return IpcResult.success("BACK_NOT_CONSUMED")
+        }
         var consumed = false
         val completed = CountDownLatch(1)
         val dispatch = Runnable {
@@ -627,6 +635,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
         }
 
         // If host already exists for pageId, release the stale host before binding to the new hostToken
+        activePopupPageIds.remove(pageId)
         val existing = activeEmbeddedHosts.remove(pageId)
         if (existing != null) {
             LogKeeper.log(context, TAG, "Releasing previous embedded host for '$pageId' before creating fresh SurfaceControlViewHost with new hostToken")
@@ -684,6 +693,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                                 HeavyProcessHost.getInstance(context).requestCloseSidebar(containerId)
                             },
                             onDimSidebar = { dimmed ->
+                                if (dimmed) activePopupPageIds[pageId] = true else activePopupPageIds.remove(pageId)
                                 LogKeeper.log(context, TAG, "HybridGrid requested onDimSidebar($dimmed) from :heavy")
                                 mainHandler.post {
                                     HeavyProcessHost.getInstance(context).requestSetDimmed(dimmed, containerId)
@@ -727,6 +737,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                                 HeavyProcessHost.getInstance(context).requestCloseSidebar(containerId)
                             },
                             onDimSidebar = { dimmed ->
+                                if (dimmed) activePopupPageIds[pageId] = true else activePopupPageIds.remove(pageId)
                                 LogKeeper.log(context, TAG, "AppsPageView requested onDimSidebar($dimmed) from :heavy")
                                 mainHandler.post {
                                     HeavyProcessHost.getInstance(context).requestSetDimmed(dimmed, containerId)
@@ -1044,6 +1055,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
      */
     fun releaseSurfaceHost(pageId: String): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        activePopupPageIds.remove(pageId)
         val holder = activeEmbeddedHosts.remove(pageId) ?: return false
         lastReportedHeights.remove(pageId)
 
@@ -1093,6 +1105,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
     }
 
     private fun unmountPageInternal(pageId: String) {
+        activePopupPageIds.remove(pageId)
         lastReportedHeights.remove(pageId)
         val holder = activeWindows.remove(pageId) ?: return
         if (holder.isAttached) {
