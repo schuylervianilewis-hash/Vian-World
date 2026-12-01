@@ -958,7 +958,7 @@ class SidebarView(
             focused.clearFocus()
         }
         clearFocus()
-                isKeyboardOpen = false
+        isKeyboardOpen = false
         // Sidebar stays focusable while visible; closing it returns input to the app underneath.
     }
 
@@ -977,7 +977,7 @@ class SidebarView(
                 com.example.core.LogKeeper.writeLog("Sidebar", "Keyboard visible (height=$keypadHeight)")
             } else if (!keyboardCurrentlyVisible && isKeyboardOpen) {
                 isKeyboardOpen = false
-                                com.example.core.LogKeeper.writeLog("Sidebar", "Keyboard hidden")
+                com.example.core.LogKeeper.writeLog("Sidebar", "Keyboard hidden")
             }
         }
         viewTreeObserver.addOnGlobalLayoutListener(globalLayoutListener)
