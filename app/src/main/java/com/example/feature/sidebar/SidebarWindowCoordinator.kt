@@ -92,7 +92,7 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                         closeSidebar()
                     },
                     onImeLayerChanged = { aboveIme ->
-                        activeTouchShield?.setAboveIme(aboveIme)
+                        touchShield.setAboveIme(aboveIme)
                     }
                 )
                 window.addLifecycleListener(object : WindowLifecycleListener {
@@ -103,12 +103,14 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                     ) {
                         runOnMain {
                             when (newState) {
-                                WindowState.VISIBLE -> activeTouchShield?.setVisible(true)
+                                WindowState.VISIBLE -> touchShield.setVisible(true)
                                 WindowState.DESTROYED -> {
-                                    activeTouchShield?.detach()
-                                    activeTouchShield = null
+                                    touchShield.detach()
+                                    if (activeTouchShield === touchShield) {
+                                        activeTouchShield = null
+                                    }
                                 }
-                                else -> activeTouchShield?.setVisible(false)
+                                else -> touchShield.setVisible(false)
                             }
                         }
                     }
