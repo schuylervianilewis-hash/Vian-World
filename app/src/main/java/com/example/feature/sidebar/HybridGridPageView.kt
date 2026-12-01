@@ -45,6 +45,7 @@ class HybridGridPageView(
     private val prefs = context.getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
     private var activeFolderPopup: PopupWindow? = null
     private val folderPopupToggleState = FolderPopupToggleState()
+    private val folderPopupDismissTapGuard = FolderPopupDismissTapGuard()
 
     private val appsManagerKey = run {
         val isolated = "hg_${containerId}_${pageId}"
@@ -853,11 +854,16 @@ class HybridGridPageView(
         val hadPopupState = popup != null || folderPopupToggleState.activeFolderId != null
         activeFolderPopup = null
         folderPopupToggleState.clear()
+        folderPopupDismissTapGuard.clear()
         if (popup?.isShowing == true) popup.dismiss()
         if (hadPopupState) onDimSidebar?.invoke(false)
     }
 
     private fun showFolderPopup(anchor: View, folder: SidebarItem.Folder, appsManager: SidebarAppsManager) {
+        if (folderPopupDismissTapGuard.consumePassThroughTap(folder.id, android.os.SystemClock.uptimeMillis())) {
+            com.example.core.LogKeeper.writeLog("HybridGrid", "Consumed same-folder pass-through tap after popup dismissal")
+            return
+        }
         val tapAction = folderPopupToggleState.onFolderTapped(folder.id)
         val currentPopup = activeFolderPopup
         if (tapAction == FolderPopupTapAction.CLOSE) {
@@ -1188,11 +1194,6 @@ class HybridGridPageView(
             // Keep clicks enabled without stealing focus from the current IME target.
             isFocusable = false
             isTouchable = true
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                setTouchModal(true)
-            } else {
-                isFocusable = true
-            }
             inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
             softInputMode = android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED or
                 android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
@@ -1208,6 +1209,7 @@ class HybridGridPageView(
                 if (activeFolderPopup === popupWindow) {
                     activeFolderPopup = null
                     folderPopupToggleState.onPopupDismissed(folder.id)
+                    folderPopupDismissTapGuard.recordDismissed(folder.id, android.os.SystemClock.uptimeMillis())
                     onDimSidebar?.invoke(false)
                 }
             }
