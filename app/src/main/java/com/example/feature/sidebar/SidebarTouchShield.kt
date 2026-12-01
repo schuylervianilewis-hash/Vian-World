@@ -50,6 +50,13 @@ internal class SidebarTouchShield(
             view.visibility = View.VISIBLE
             true
         } catch (e: Exception) {
+            if (view.isAttachedToWindow) {
+                try {
+                    windowManager.removeViewImmediate(view)
+                } catch (_: Exception) {}
+            }
+            shieldView = null
+            shieldParams = null
             LogKeeper.logError(appContext, TAG, "Could not attach Sidebar touch shield", e)
             false
         }
