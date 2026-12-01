@@ -366,8 +366,6 @@ class SidebarAppsManager(
             if (cached != null) {
                 icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 icon.setImageBitmap(cached)
-            } else {
-                icon.setImageDrawable(null)
             }
         } else if (parsed is SidebarItem.QuickTile) {
             icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
