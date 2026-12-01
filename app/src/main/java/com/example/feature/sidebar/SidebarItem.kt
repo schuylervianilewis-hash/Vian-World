@@ -323,6 +323,8 @@ val ALL_SETTINGS_SHORTCUTS = listOf(
     // Battery & Storage
     SidebarItem.SettingsShortcut("battery_saver", "Battery Saver", android.R.drawable.ic_lock_idle_low_battery),
     SidebarItem.SettingsShortcut("storage", "Storage", android.R.drawable.ic_menu_save),
+    // Vian Privacy Mode uses the shared overlay-exclusion policy.
+    SidebarItem.SettingsShortcut("vian_privacy_mode", "Privacy Mode", android.R.drawable.ic_lock_lock),
     // Privacy & Security
     SidebarItem.SettingsShortcut("privacy", "Privacy", android.R.drawable.ic_menu_preferences),
     SidebarItem.SettingsShortcut("biometrics", "Biometrics & Screen Lock", android.R.drawable.ic_lock_power_off),
