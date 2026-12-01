@@ -335,6 +335,9 @@ object ElementActionDispatcher {
 
     private fun handleSettingsShortcut(context: Context, action: String): Boolean {
         val settingsIntent = when (action) {
+            "vian_privacy_mode" -> Intent(context, com.example.SettingsActivity::class.java).apply {
+                putExtra("start_route", "overlay_exclusions")
+            }
             "call_recorder" -> Intent(context, com.example.SettingsActivity::class.java).apply {
                 putExtra("start_route", "call_recorder")
             }
