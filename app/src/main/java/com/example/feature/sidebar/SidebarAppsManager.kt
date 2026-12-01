@@ -247,11 +247,17 @@ class SidebarAppsManager(
     }
 
     fun bindIcon(id: String, icon: android.widget.ImageView, prefs: android.content.SharedPreferences, coroutineScope: kotlinx.coroutines.CoroutineScope, onUpdate: () -> Unit) {
-        val parsed = parseId(id) ?: return
         // A recycled ImageView may still have an icon load in flight for its previous item.
         // Every bind gets a unique token so only the latest bind can update this view.
         val bindingToken = Any()
         icon.setTag(com.example.R.id.sidebar_icon_binding_token, bindingToken)
+        icon.clearColorFilter()
+        icon.alpha = 1.0f
+        icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        val parsed = parseId(id) ?: run {
+            icon.setImageDrawable(null)
+            return
+        }
         val customIcon = com.example.core.IconCacheManager.getCustomIcon(context, id)
         if (customIcon != null) {
             icon.setImageDrawable(null)
@@ -360,6 +366,8 @@ class SidebarAppsManager(
             if (cached != null) {
                 icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 icon.setImageBitmap(cached)
+            } else {
+                icon.setImageDrawable(null)
             }
         } else if (parsed is SidebarItem.QuickTile) {
             icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
