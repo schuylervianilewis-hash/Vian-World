@@ -70,6 +70,10 @@ class SidebarWindowCoordinator private constructor(context: Context) {
 
             // If edge changed or previously attached, detach cleanly first to avoid duplicate windows
             detachSidebarImmediate()
+            if (activeSidebarWindow != null) {
+                LogKeeper.logError(appContext, TAG, "Previous Sidebar window is still attached; refusing to create a duplicate")
+                return@runOnMain
+            }
 
             try {
                 val touchShield = SidebarTouchShield(appContext) { closeSidebar() }
@@ -132,15 +136,21 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                 LogKeeper.log(appContext, TAG, "SidebarWindow attached successfully via FloatingWindowManager for container=${state.containerId}, edge=$edge")
             } catch (e: Exception) {
                 LogKeeper.logError(appContext, TAG, "Failed to attach SidebarWindow overlay", e)
-                activeSidebarWindow?.let { failedWindow ->
+                val failedWindow = activeSidebarWindow
+                if (failedWindow != null) {
                     try {
                         floatingWindowManager.unregisterWindow(failedWindow.windowId)
                     } catch (_: Exception) {}
                 }
-                activeSidebarWindow = null
-                activeEdge = null
-                activeTouchShield?.detach()
-                activeTouchShield = null
+                if (failedWindow == null || !failedWindow.isAttached) {
+                    activeSidebarWindow = null
+                    activeEdge = null
+                    activeTouchShield?.detach()
+                    activeTouchShield = null
+                } else {
+                    LogKeeper.logError(appContext, TAG, "SidebarWindow remains attached after failed show; retaining touch shield")
+                    activeTouchShield?.setVisible(true)
+                }
             }
         }
     }
@@ -249,19 +259,35 @@ class SidebarWindowCoordinator private constructor(context: Context) {
     fun detachSidebarImmediate() {
         runOnMain {
             val window = activeSidebarWindow
-            if (window != null) {
-                try {
-                    com.example.feature.element.ElementRuntimeResolver.getInstance(appContext).releaseAll()
-                    floatingWindowManager.unregisterWindow(window.windowId)
-                    LogKeeper.log(appContext, TAG, "SidebarWindow unregistered from FloatingWindowManager.")
-                } catch (e: Exception) {
-                    LogKeeper.logError(appContext, TAG, "Failed to unregister SidebarWindow", e)
-                }
+            if (window == null) {
+                activeTouchShield?.detach()
+                activeTouchShield = null
+                return@runOnMain
+            }
+
+            try {
+                com.example.feature.element.ElementRuntimeResolver.getInstance(appContext).releaseAll()
+            } catch (e: Exception) {
+                LogKeeper.logError(appContext, TAG, "Failed to release Sidebar element runtime state", e)
+            }
+
+            try {
+                floatingWindowManager.unregisterWindow(window.windowId)
+                LogKeeper.log(appContext, TAG, "SidebarWindow unregistered from FloatingWindowManager.")
+            } catch (e: Exception) {
+                LogKeeper.logError(appContext, TAG, "Failed to unregister SidebarWindow", e)
+            }
+
+            if (!window.isAttached) {
                 activeSidebarWindow = null
                 activeEdge = null
+                activeTouchShield?.detach()
+                activeTouchShield = null
+            } else {
+                // Never leave a still-visible Sidebar with its outside-touch shield removed.
+                LogKeeper.logError(appContext, TAG, "SidebarWindow is still attached; keeping its touch shield active")
+                activeTouchShield?.setVisible(true)
             }
-            activeTouchShield?.detach()
-            activeTouchShield = null
         }
     }
 
