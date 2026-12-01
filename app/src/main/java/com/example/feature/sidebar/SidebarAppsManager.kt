@@ -248,6 +248,10 @@ class SidebarAppsManager(
 
     fun bindIcon(id: String, icon: android.widget.ImageView, prefs: android.content.SharedPreferences, coroutineScope: kotlinx.coroutines.CoroutineScope, onUpdate: () -> Unit) {
         val parsed = parseId(id) ?: return
+        // A recycled ImageView may still have an icon load in flight for its previous item.
+        // Every bind gets a unique token so only the latest bind can update this view.
+        val bindingToken = Any()
+        icon.setTag(com.example.R.id.sidebar_icon_binding_token, bindingToken)
         val customIcon = com.example.core.IconCacheManager.getCustomIcon(context, id)
         if (customIcon != null) {
             icon.setImageDrawable(null)
@@ -286,7 +290,9 @@ class SidebarAppsManager(
                         val bitmap = loadIcon(customIconStr)
                         if (bitmap != null) {
                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                icon.setImageBitmap(bitmap)
+                                if (icon.getTag(com.example.R.id.sidebar_icon_binding_token) === bindingToken) {
+                                    icon.setImageBitmap(bitmap)
+                                }
                             }
                         }
                     }
@@ -301,12 +307,17 @@ class SidebarAppsManager(
                 icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 icon.setImageBitmap(cached)
             } else {
+                icon.setImageDrawable(null)
+                icon.clearColorFilter()
+                icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 coroutineScope.launch {
                     val bitmap = loadIcon(parsed.packageName)
                     if (bitmap != null) {
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                            icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                            icon.setImageBitmap(bitmap)
+                            if (icon.getTag(com.example.R.id.sidebar_icon_binding_token) === bindingToken) {
+                                icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                icon.setImageBitmap(bitmap)
+                            }
                         }
                     }
                 }
@@ -320,6 +331,9 @@ class SidebarAppsManager(
                 icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 icon.setImageBitmap(cached)
             } else {
+                icon.setImageDrawable(null)
+                icon.clearColorFilter()
+                icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 coroutineScope.launch {
                     var customIconBitmap: android.graphics.Bitmap? = null
                     if (parsed.iconPath != null) {
@@ -333,8 +347,10 @@ class SidebarAppsManager(
                     val bitmap = customIconBitmap ?: loadIcon(pkg)
                     if (bitmap != null) {
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                            icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                            icon.setImageBitmap(bitmap)
+                            if (icon.getTag(com.example.R.id.sidebar_icon_binding_token) === bindingToken) {
+                                icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                icon.setImageBitmap(bitmap)
+                            }
                         }
                     }
                 }
@@ -406,11 +422,11 @@ class SidebarAppsManager(
                 icon.clearColorFilter()
                 icon.setImageBitmap(cached)
             } else {
+                icon.setImageDrawable(null)
+                icon.clearColorFilter()
                 icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                if (icon.drawable == null) {
-                    icon.setImageResource(com.example.R.drawable.ic_language)
-                    icon.setColorFilter(android.graphics.Color.WHITE)
-                }
+                icon.setImageResource(com.example.R.drawable.ic_language)
+                icon.setColorFilter(android.graphics.Color.WHITE)
                 coroutineScope.launch {
                     val meta = ElementMetadataStore.get(context, id)
                     val iconPath = meta?.iconPath
@@ -448,8 +464,10 @@ class SidebarAppsManager(
                     if (bitmap != null) {
                         iconCache.put(id, bitmap)
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                            icon.clearColorFilter()
-                            icon.setImageBitmap(bitmap)
+                            if (icon.getTag(com.example.R.id.sidebar_icon_binding_token) === bindingToken) {
+                                icon.clearColorFilter()
+                                icon.setImageBitmap(bitmap)
+                            }
                         }
                     }
                 }
@@ -461,11 +479,11 @@ class SidebarAppsManager(
                 icon.clearColorFilter()
                 icon.setImageBitmap(cached)
             } else {
+                icon.setImageDrawable(null)
+                icon.clearColorFilter()
                 icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                if (icon.drawable == null) {
-                    icon.setImageResource(com.example.R.drawable.ic_language)
-                    icon.setColorFilter(android.graphics.Color.WHITE)
-                }
+                icon.setImageResource(com.example.R.drawable.ic_language)
+                icon.setColorFilter(android.graphics.Color.WHITE)
                 coroutineScope.launch(Dispatchers.IO) {
                     val pwaId = parsed.pwaId
                     var bitmap: Bitmap? = com.example.core.IconCacheManager.getPwaIcon(context, pwaId, parsed.iconPath)
@@ -478,8 +496,10 @@ class SidebarAppsManager(
                     if (bitmap != null) {
                         iconCache.put(id, bitmap)
                         withContext(Dispatchers.Main) {
-                            icon.clearColorFilter()
-                            icon.setImageBitmap(bitmap)
+                            if (icon.getTag(com.example.R.id.sidebar_icon_binding_token) === bindingToken) {
+                                icon.clearColorFilter()
+                                icon.setImageBitmap(bitmap)
+                            }
                         }
                     }
                 }
@@ -515,7 +535,9 @@ class SidebarAppsManager(
                     }
                     if (newlyLoaded) {
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                            onUpdate()
+                            if (icon.getTag(com.example.R.id.sidebar_icon_binding_token) === bindingToken) {
+                                onUpdate()
+                            }
                         }
                     }
                 }
