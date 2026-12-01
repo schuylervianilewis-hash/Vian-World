@@ -288,10 +288,11 @@ class AppsPageView(
 
     private fun dismissCurrentPopup(clearFolderState: Boolean = true, notifyDim: Boolean = true) {
         val popup = currentFolderPopup
+        val hadPopupState = popup != null || folderPopupToggleState.activeFolderId != null
         currentFolderPopup = null
         if (clearFolderState) folderPopupToggleState.clear()
         if (popup?.isShowing == true) popup.dismiss()
-        if (notifyDim) onDimSidebar?.invoke(false)
+        if (notifyDim && hadPopupState) onDimSidebar?.invoke(false)
     }
 
     override fun onBackPressed(): Boolean {
@@ -408,7 +409,8 @@ class AppsPageView(
     private fun showFolderPopup(anchor: View, folder: SidebarItem.Folder) {
         val tapAction = folderPopupToggleState.onFolderTapped(folder.id)
         if (tapAction == FolderPopupTapAction.CLOSE) {
-            dismissCurrentPopup(clearFolderState = false)
+            dismissCurrentPopup(clearFolderState = false, notifyDim = false)
+            onDimSidebar?.invoke(false)
             return
         }
         if (currentFolderPopup != null) {
