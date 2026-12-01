@@ -248,6 +248,11 @@ class AddElementActivity : ComponentActivity() {
 
         addHeader("Special items")
         if (!isFloatingTrigger && !isHandleGestureSelection) {
+            addItem(android.R.drawable.ic_lock_lock, "Privacy Mode") {
+                handleElementSelected("settings_shortcut:vian_privacy_mode", "Privacy Mode")
+            }
+        }
+        if (!isFloatingTrigger && !isHandleGestureSelection) {
             addItem(android.R.drawable.ic_menu_more, "Folder") {
                 if (intent.getBooleanExtra("SIDEBAR_HOME_PICKER", false)) {
                     // This picker is hosted by the launcher. Ask it to create its native
