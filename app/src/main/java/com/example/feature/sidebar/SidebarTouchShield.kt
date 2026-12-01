@@ -58,6 +58,27 @@ internal class SidebarTouchShield(
     fun setVisible(visible: Boolean) {
         val view = shieldView ?: return
         trackingGesture = false
+
+        val params = shieldParams
+        if (params != null) {
+            val notTouchableFlag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            val updatedFlags = if (visible) {
+                params.flags and notTouchableFlag.inv()
+            } else {
+                params.flags or notTouchableFlag
+            }
+            if (updatedFlags != params.flags) {
+                params.flags = updatedFlags
+                if (view.isAttachedToWindow) {
+                    try {
+                        windowManager.updateViewLayout(view, params)
+                    } catch (e: Exception) {
+                        LogKeeper.logError(appContext, TAG, "Could not update Sidebar touch shield visibility", e)
+                    }
+                }
+            }
+        }
+
         if (visible) {
             closeRequested = false
             view.visibility = View.VISIBLE

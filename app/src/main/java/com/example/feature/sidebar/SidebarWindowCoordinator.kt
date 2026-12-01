@@ -61,6 +61,7 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                     if (!currentWindow.isVisible) {
                         floatingWindowManager.showWindow(SidebarWindow.WINDOW_ID)
                     } else {
+                        activeTouchShield?.setVisible(true)
                         floatingWindowManager.bringToFront(SidebarWindow.WINDOW_ID)
                     }
                     return@runOnMain
