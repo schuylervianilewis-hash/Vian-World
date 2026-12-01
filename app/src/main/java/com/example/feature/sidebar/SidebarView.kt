@@ -9,7 +9,6 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
-import android.os.SystemClock
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -80,7 +79,6 @@ class SidebarView(
 
     // Keyboard and IME interaction state
     private var isKeyboardOpen: Boolean = false
-    private var lastKeyboardCloseTime: Long = 0L
     private var originalYBeforeKeyboard: Int = 0
     private var isShiftedForKeyboard: Boolean = false
     private var globalLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
@@ -210,8 +208,7 @@ class SidebarView(
             widthPx,
             heightPx,
             windowType,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                     WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
                     WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT
@@ -906,14 +903,8 @@ class SidebarView(
     
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.action == MotionEvent.ACTION_OUTSIDE) {
-            if (isKeyboardActive()) {
-                com.example.core.LogKeeper.writeLog("Sidebar", "Outside touch ignored because keyboard/input is active")
-                return true
-            }
-            if (SystemClock.uptimeMillis() - lastKeyboardCloseTime < 500L) {
-                com.example.core.LogKeeper.writeLog("Sidebar", "Outside touch ignored during keyboard dismissal transition")
-                return true
-            }
+            // The first tap on an IME key may be delivered here and used to dismiss Sidebar.
+            // The user can tap the key again after Sidebar closes to enter the character.
             com.example.core.LogKeeper.writeLog("Sidebar", "Outside touch detected, closing sidebar")
             onClose()
             return true
@@ -967,50 +958,12 @@ class SidebarView(
             focused.clearFocus()
         }
         clearFocus()
-        lastKeyboardCloseTime = SystemClock.uptimeMillis()
-        isKeyboardOpen = false
-        if ((layoutParams.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0) {
-            layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-            if (isAttached) {
-                try {
-                    windowManager.updateViewLayout(this@SidebarView, layoutParams)
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-        }
+                isKeyboardOpen = false
+        // Sidebar stays focusable while visible; closing it returns input to the app underneath.
     }
 
     private fun setupKeyboardHandling() {
-        viewTreeObserver.addOnGlobalFocusChangeListener { _, newFocus ->
-            if (newFocus is EditText) {
-                if ((layoutParams.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0) {
-                    layoutParams.flags = layoutParams.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
-                    if (isAttached) {
-                        try {
-                            windowManager.updateViewLayout(this, layoutParams)
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                        }
-                    }
-                }
-            } else {
-                val currentFocus = findFocus()
-                if (currentFocus !is EditText) {
-                    if ((layoutParams.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0) {
-                        layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        if (isAttached) {
-                            try {
-                                windowManager.updateViewLayout(this, layoutParams)
-                            } catch (e: Exception) {
-                                e.printStackTrace()
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
+        // Focusability is a Sidebar-window policy, not an EditText-only toggle.
         globalLayoutListener = ViewTreeObserver.OnGlobalLayoutListener {
             if (!isAttached) return@OnGlobalLayoutListener
             val rect = Rect()
@@ -1024,8 +977,7 @@ class SidebarView(
                 com.example.core.LogKeeper.writeLog("Sidebar", "Keyboard visible (height=$keypadHeight)")
             } else if (!keyboardCurrentlyVisible && isKeyboardOpen) {
                 isKeyboardOpen = false
-                lastKeyboardCloseTime = SystemClock.uptimeMillis()
-                com.example.core.LogKeeper.writeLog("Sidebar", "Keyboard hidden")
+                                com.example.core.LogKeeper.writeLog("Sidebar", "Keyboard hidden")
             }
         }
         viewTreeObserver.addOnGlobalLayoutListener(globalLayoutListener)
