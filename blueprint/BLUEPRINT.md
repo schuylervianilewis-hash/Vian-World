@@ -651,3 +651,32 @@ Base: `feature/track-a-stability-20261128` at `0d2e29d11c2bb29a9f23a4b5801dc033f
 - [ ] Recheck keyboard visibility/touchability, screen-edge placement, outside dismissal, and item click/long-press actions.
 
 This supersedes the fixed 65dp sizing introduced in the 29 November compact-layout follow-up. It changes only the Hybrid Grid Sidebar folder popup; launcher home-screen folders and the separate AppsPageView popup remain untouched.
+
+## Sidebar Back, folder popup and Link icon regression repair — 2 December 2026
+
+- [x] Route the direct Sidebar Back-key path through the same page-first `dispatchBack()` logic used by the other Back entry point. A page popup gets first refusal; keyboard dismissal remains next; Sidebar closes only when neither consumes Back.
+- [x] Add a bounded `:heavy` page Back IPC command. The Main-process placeholder asks the active Heavy-owned page to consume Back; the Heavy process dispatches on its UI thread and returns whether a transient popup was dismissed. Popup dim callbacks are posted asynchronously to avoid reverse-Binder re-entry while Main waits for the response.
+- [x] Make App Grid and Hybrid Grid folder popup state explicit and keyed by stable folder ID. Same-folder taps close; different-folder taps switch where the existing non-focusable Hybrid popup allows click-through. A short 180ms guard consumes only the same-folder pass-through tap after outside dismissal; taps on another folder remain available.
+- [x] Keep Hybrid Grid's popup non-focusable and retain its existing IME soft-input configuration. Do not use a focusable fallback that could steal keyboard focus.
+- [x] Dismiss tracked popups on Back, page unselection and view detach. AppsPageView also cleans up its tracked widget popup.
+- [x] Make the Sidebar window touch-modal by removing `FLAG_NOT_TOUCH_MODAL` while retaining `FLAG_WATCH_OUTSIDE_TOUCH`. The first outside tap is consumed and closes Sidebar instead of activating the underlying app or typing into an IME key on that same tap.
+- [x] Add `FLAG_DIM_BEHIND` with `dimAmount = 0.07f` for a subtle underlying-screen dim while Sidebar is visible. The dim amount is copied from SidebarView into SidebarWindow's actual WindowManager params.
+- [x] Route Link IDs through Link-specific icon validation before consulting generic element caches. Legacy/missing Link icon paths invalidate stale memory entries and no longer fall through to generic metadata decoding, allowing the existing favicon recovery path to run.
+- [x] Preserve custom-Link-icon intent: missing/corrupt custom artwork is not silently replaced by a site favicon, and a custom icon selected during an in-flight fetch is not overwritten.
+- [x] Leave App/PWA generic icon paths, Widget Grid implementation, floating mini-app windows, RF Radar implementation, Firewall and the standalone Google AI Studio projects unchanged.
+- [x] Add focused unit tests for folder toggle state, same-folder pass-through suppression, Link metadata fallback policy and Heavy Back command serialization.
+
+### Verification still required
+
+- [ ] GitHub Actions: run launcher, Firewall and app unit tests; assemble the Vian World debug APK; verify the uploaded artifact.
+- [ ] Main resident Hybrid Grid: open a folder, tap the same folder to close, tap it again to reopen, and tap a different folder to switch in one tap.
+- [ ] Heavy App Grid and secondary Hybrid Grid: repeat folder toggle/switch tests and verify first Back dismisses the popup while the next Back closes Sidebar when the keyboard is not active.
+- [ ] Widget Grid: confirm no regression despite no Widget Grid source changes.
+- [ ] With the keyboard visible from the underlying app, tap an IME key outside Sidebar. The first tap should close Sidebar and must not type the character. Also verify the existing Sidebar-owned text-entry flow still works.
+- [ ] Tap outside Sidebar over another app. Confirm Sidebar closes, the underlying app does not receive that tap, and the screen dim disappears after close.
+- [ ] Confirm the 7% dim is subtle and does not leave a dim layer after repeated open/close cycles.
+- [ ] Import or open Links with missing/legacy generic icons. Confirm site favicons recover in App Grid, Hybrid Grid and folder items; verify custom icons remain unchanged and App/PWA icons still render.
+- [ ] Verify popup cleanup after Back, page navigation, Sidebar close and process/page recreation.
+- [ ] Check API 26+ device behaviour, including the PopupWindow outside-touch interceptor and the IME-neutral non-focusable Hybrid popup.
+
+No floating mini-app window flags or lifecycle code are changed. No RF Radar implementation is included; its To-Do entry remains deferred until Sidebar is stable.
