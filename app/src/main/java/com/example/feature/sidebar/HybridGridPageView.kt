@@ -227,10 +227,6 @@ class HybridGridPageView(
         background = bgDrawable
     }
 
-    override fun onPageUnselected() {
-        dismissActiveFolderPopup()
-    }
-
     private fun getGridPrefKey(): String {
         val isolatedKey = "handle_${containerId}_hybrid_grid_$pageId"
         if (prefs.contains(isolatedKey)) return isolatedKey
