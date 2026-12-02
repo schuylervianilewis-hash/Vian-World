@@ -204,6 +204,12 @@ class HeavyPagePlaceholderView(
         LogKeeper.log(context, TAG, "Requesting embedded SurfacePackage asynchronously for '${config.id}' size ${width}x${height} request=$requestId")
 
         SURFACE_REQUEST_EXECUTOR.execute {
+            if (requestId != surfaceRequestGeneration || !isSelected || !isMountRequested || !isSurfaceReady) {
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    if (requestId == surfaceRequestGeneration) isSurfaceCreationPending = false
+                }
+                return@execute
+            }
             val reply = try {
                 connectionManager.createSurfacePackage(params)
             } catch (e: Throwable) {
@@ -410,9 +416,8 @@ class HeavyPagePlaceholderView(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             isSurfaceCreationPending = false
             detachEmbeddedSurface()
-            val unselectedGeneration = surfaceRequestGeneration
             // Serialize Binder teardown behind any in-flight createSurfacePackage request.
-            // Keep the Heavy consumer if this placeholder is selected again before teardown runs.
+            // The selection owns a unique consumer token, so a rapid reselect cannot be released.
             SURFACE_REQUEST_EXECUTOR.execute {
                 connectionManager.releaseSurfaceHost(config.id)
                 connectionManager.releaseConsumer(consumerToRelease)
