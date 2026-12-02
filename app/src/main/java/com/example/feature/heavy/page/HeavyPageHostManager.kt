@@ -48,6 +48,8 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * HeavyPageHostManager: Heavy-process runtime manager for hosting non-home Sidebar page views.
@@ -203,7 +205,11 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     return@post
                 }
 
-                val container = FrameLayout(context).apply {
+                val container = HeavyPageSwipeFrameLayout(
+                    context = context,
+                    swipeEnabled = shouldForwardSwipeForPageType(pageType),
+                    onSwipe = { direction -> reportHorizontalPageSwipe(pageId, direction) }
+                ).apply {
                     layoutParams = FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.MATCH_PARENT,
                         FrameLayout.LayoutParams.MATCH_PARENT
@@ -289,7 +295,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     "widgets_grid", "widgets" -> {
                         val containerId = command.payload["containerId"] ?: "sidebar"
                         LogKeeper.log(context, TAG, "Instantiating WidgetsGridPageView in :heavy for pageId='$pageId', containerId='$containerId'")
-                        AppWidgetHelper.startListening(context)
+                        AppWidgetHelper.acquireListening(context, widgetConsumerTag(pageId))
                         WidgetsGridPageView(
                             context = context,
                             pageId = pageId,
@@ -306,7 +312,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     }
                     "widget", "single_widget" -> {
                         LogKeeper.log(context, TAG, "Instantiating WidgetPageView in :heavy for pageId='$pageId'")
-                        AppWidgetHelper.startListening(context)
+                        AppWidgetHelper.acquireListening(context, widgetConsumerTag(pageId))
                         WidgetPageView(
                             context = context,
                             widgetIdStr = pageId,
@@ -401,7 +407,13 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     }
                 }
 
-                container.addView(pageView)
+                container.addView(
+                    pageView,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+                )
 
                 val windowType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -453,6 +465,18 @@ class HeavyPageHostManager private constructor(private val context: Context) {
      * Reports real content height calculated by a Heavy page back to Main across Binder.
      */
     /** Forwards a completed Calculator swipe to Main, where the owning ViewPager2 lives. */
+    private fun shouldForwardSwipeForPageType(pageType: String, isMiniApp: Boolean = false): Boolean {
+        if (isMiniApp) return false
+        return pageType !in setOf(
+            "calculator", "compass",
+            "hybrid_grid", "default_hybrid", "tools",
+            "apps", "apps_grid",
+            "widgets_grid", "widgets", "widget", "single_widget"
+        )
+    }
+
+    private fun widgetConsumerTag(pageId: String): String = "heavy-page-widget-host:" + pageId
+
     private fun reportHorizontalPageSwipe(pageId: String, direction: Int) {
         if (direction != -1 && direction != 1) return
         val event = HeavyEvent(
@@ -465,7 +489,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                 "direction" to direction.toString()
             )
         )
-        LogKeeper.log(context, TAG, "Forwarding Calculator page swipe pageId=$pageId direction=$direction to Main")
+        LogKeeper.log(context, TAG, "Forwarding Heavy page swipe pageId=$pageId direction=$direction to Main")
         HeavyProcessHost.getInstance(context).reportEvent(event)
     }
 
@@ -660,13 +684,18 @@ class HeavyPageHostManager private constructor(private val context: Context) {
 
         var resultBundle: Bundle? = null
         val latch = CountDownLatch(1)
+        val requestExpired = AtomicBoolean(false)
+        val createdHolder = AtomicReference<EmbeddedHostHolder?>(null)
+        val createdHost = AtomicReference<android.view.SurfaceControlViewHost?>(null)
 
         mainHandler.post {
             try {
+                if (requestExpired.get()) return@post
                 val tHostStart = SystemClock.elapsedRealtime()
                 LogKeeper.log(context, "FloatingMiniAppTiming", "HEAVY_HOST_CREATION_START id=$pageId elapsedRealtime=$tHostStart")
                 LogKeeper.log(context, TAG, "Creating SurfaceControlViewHost for '$pageId' ($pageType) size ${width}x$height in :heavy")
                 val host = android.view.SurfaceControlViewHost(context, display, hostToken)
+                createdHost.set(host)
                 val tHostDone = SystemClock.elapsedRealtime()
                 LogKeeper.log(context, "FloatingMiniAppTiming", "HEAVY_HOST_CREATION_DONE id=$pageId elapsedRealtime=$tHostDone durationMs=${tHostDone - tHostStart}")
                 val pageView: View = when (pageType) {
@@ -757,7 +786,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     "widgets_grid", "widgets" -> {
                         val containerId = params.getString("containerId") ?: "sidebar"
                         LogKeeper.log(context, TAG, "Instantiating WidgetsGridPageView in :heavy for pageId='$pageId', containerId='$containerId'")
-                        AppWidgetHelper.startListening(context)
+                        AppWidgetHelper.acquireListening(context, widgetConsumerTag(pageId))
                         WidgetsGridPageView(
                             context = context,
                             pageId = pageId,
@@ -778,7 +807,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     }
                     "widget", "single_widget" -> {
                         LogKeeper.log(context, TAG, "Instantiating WidgetPageView in :heavy for pageId='$pageId'")
-                        AppWidgetHelper.startListening(context)
+                        AppWidgetHelper.acquireListening(context, widgetConsumerTag(pageId))
                         WidgetPageView(
                             context = context,
                             widgetIdStr = pageId,
@@ -962,7 +991,20 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     if (desiredH > 0) desiredH else height
                 }
 
-                host.setView(pageView, width, finalHostHeight)
+                val hostedContent = HeavyPageSwipeFrameLayout(
+                    context = context,
+                    swipeEnabled = shouldForwardSwipeForPageType(pageType, isMiniApp),
+                    onSwipe = { direction -> reportHorizontalPageSwipe(pageId, direction) }
+                ).apply {
+                    addView(
+                        pageView,
+                        FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT
+                        )
+                    )
+                }
+                host.setView(hostedContent, width, finalHostHeight)
                 if (isMiniApp) {
                     val tHostSet = SystemClock.elapsedRealtime()
                     LogKeeper.log(
@@ -1004,6 +1046,14 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     LogKeeper.log(context, "FloatingMiniAppTiming", "HEAVY_SURFACE_PACKAGE_DELIVERY id=$pageId elapsedRealtime=$tDelivery")
                 }
                 val holder = EmbeddedHostHolder(pageId, pageType, host, pageView, width, finalHostHeight)
+                createdHolder.set(holder)
+                if (requestExpired.get()) {
+                    (pageView as? com.example.feature.sidebar.SidebarPageControllable)?.onPageUnselected()
+                    host.release()
+                    createdHolder.set(null)
+                    createdHost.set(null)
+                    return@post
+                }
                 activeEmbeddedHosts[pageId] = holder
 
                 resultBundle = Bundle().apply {
@@ -1019,10 +1069,35 @@ class HeavyPageHostManager private constructor(private val context: Context) {
             }
         }
 
-        try {
+        val completed = try {
             latch.await(1500L, TimeUnit.MILLISECONDS)
         } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
             LogKeeper.logCrash(context, TAG, e)
+            false
+        }
+        if (!completed) {
+            requestExpired.set(true)
+            mainHandler.post {
+                val holder = createdHolder.getAndSet(null)
+                if (holder != null) {
+                    activeEmbeddedHosts.remove(pageId, holder)
+                    try {
+                        (holder.pageView as? com.example.feature.sidebar.SidebarPageControllable)?.onPageUnselected()
+                        (holder.host as? android.view.SurfaceControlViewHost)?.release()
+                    } catch (e: Throwable) {
+                        LogKeeper.logCrash(context, TAG, e)
+                    }
+                } else {
+                    try {
+                        createdHost.getAndSet(null)?.release()
+                    } catch (e: Throwable) {
+                        LogKeeper.logCrash(context, TAG, e)
+                    }
+                }
+            }
+            LogKeeper.log(context, TAG, "SurfacePackage request timed out for '$pageId'; scheduled late-host cleanup")
+            return null
         }
 
         return resultBundle
@@ -1050,14 +1125,30 @@ class HeavyPageHostManager private constructor(private val context: Context) {
         return true
     }
 
+    /** Forwards Android memory pressure to active Heavy-owned Sidebar page views. */
+    fun onTrimMemory(level: Int) {
+        mainHandler.post {
+            activeEmbeddedHosts.values.forEach { holder ->
+                (holder.pageView as? com.example.feature.sidebar.SidebarPageControllable)?.onTrimMemory(level)
+            }
+            activeWindows.values.forEach { holder ->
+                (holder.containerView.getChildAt(0) as? com.example.feature.sidebar.SidebarPageControllable)?.onTrimMemory(level)
+            }
+        }
+    }
+
     /**
      * Releases an active SurfaceControlViewHost and tears down its View hierarchy.
      */
     fun releaseSurfaceHost(pageId: String): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
         activePopupPageIds.remove(pageId)
-        val holder = activeEmbeddedHosts.remove(pageId) ?: return false
+        val holder = activeEmbeddedHosts.remove(pageId)
         lastReportedHeights.remove(pageId)
+        if (holder == null) {
+            mainHandler.post { AppWidgetHelper.releaseListening(widgetConsumerTag(pageId)) }
+            return false
+        }
 
         mainHandler.post {
             try {
@@ -1071,6 +1162,8 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                 (holder.host as? android.view.SurfaceControlViewHost)?.release()
             } catch (e: Throwable) {
                 LogKeeper.logCrash(context, TAG, e)
+            } finally {
+                AppWidgetHelper.releaseListening(widgetConsumerTag(pageId))
             }
         }
         return true
@@ -1107,6 +1200,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
     private fun unmountPageInternal(pageId: String) {
         activePopupPageIds.remove(pageId)
         lastReportedHeights.remove(pageId)
+        AppWidgetHelper.releaseListening(widgetConsumerTag(pageId))
         val holder = activeWindows.remove(pageId) ?: return
         if (holder.isAttached) {
             try {
