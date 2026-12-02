@@ -50,6 +50,7 @@ class HybridGridPageView(
     private var widgetListeningAcquired = false
     private var isPageSelected = true
     private var renderPosted = false
+    private var gridReceiverRegistered = false
     private var forceRenderPending = false
     private var hasRenderedGrid = false
     private var lastRenderedItems: List<GridWidgetItem>? = null
@@ -125,22 +126,37 @@ class HybridGridPageView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        registerGridReceiver()
         loadWidgets()
-        val filter = IntentFilter()
-        filter.addAction("ELEMENT_ADDED_TO_HYBRID")
-        filter.addAction("UPDATE_GRID")
-        filter.addAction("com.example.UPDATE_SIDEBAR_ICONS")
-        context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
     }
 
     override fun onDetachedFromWindow() {
         onPageUnselected()
+        unregisterGridReceiver()
         super.onDetachedFromWindow()
-        try {
-            context.unregisterReceiver(receiver)
-        } catch (e: Exception) {}
         appsManager.destroy()
         gridLayout.removeAllViews()
+    }
+
+    private fun registerGridReceiver() {
+        if (!isPageSelected || gridReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction("ELEMENT_ADDED_TO_HYBRID")
+            addAction("UPDATE_GRID")
+            addAction("com.example.UPDATE_SIDEBAR_ICONS")
+        }
+        try {
+            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            gridReceiverRegistered = true
+        } catch (_: Exception) {}
+    }
+
+    private fun unregisterGridReceiver() {
+        if (!gridReceiverRegistered) return
+        try {
+            context.unregisterReceiver(receiver)
+        } catch (_: Exception) {}
+        gridReceiverRegistered = false
     }
 
     override fun onBackPressed(): Boolean {
@@ -155,6 +171,7 @@ class HybridGridPageView(
 
     override fun onPageSelected() {
         isPageSelected = true
+        registerGridReceiver()
         syncWidgetHostListening()
         if (!hasRenderedGrid) {
             loadWidgets(force = true)
@@ -167,11 +184,13 @@ class HybridGridPageView(
     override fun onPageUnselected() {
         if (!isPageSelected) {
             dismissActiveFolderPopup()
+            unregisterGridReceiver()
             syncWidgetHostListening()
             return
         }
         isPageSelected = false
         dismissActiveFolderPopup()
+        unregisterGridReceiver()
         savedScrollY = scrollView.scrollY
         // AppWidgetHostViews and rendered elements are expensive; release them off-screen.
         gridLayout.removeAllViews()

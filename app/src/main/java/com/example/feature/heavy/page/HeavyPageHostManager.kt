@@ -451,6 +451,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                 }
 
                 windowManager.addView(container, lp)
+                (pageView as? com.example.feature.sidebar.SidebarPageControllable)?.onPageSelected()
                 val holder = PageWindowHolder(pageId, pageType, container, lp, isAttached = true, isRevealed = readyToShow)
                 activeWindows[pageId] = holder
                 if (readyToShow) {
