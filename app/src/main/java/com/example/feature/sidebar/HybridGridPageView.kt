@@ -96,7 +96,7 @@ class HybridGridPageView(
                     loadWidgets(force = true)
                 }
             } else if (intent?.action == "com.example.UPDATE_SIDEBAR_ICONS") {
-                loadWidgets(force = true)
+                refreshElementIconsOnly()
             }
         }
     }
@@ -652,6 +652,7 @@ class HybridGridPageView(
                         val parsed = appsManager.parseId(item.id)
                         if (parsed != null) {
                             val elementView = android.view.LayoutInflater.from(context).inflate(com.example.R.layout.item_sidebar_app, null, false)
+                            elementView.tag = item.id
                             val icon = elementView.findViewById<android.widget.ImageView>(com.example.R.id.app_icon)
                             val label = elementView.findViewById<android.widget.TextView>(com.example.R.id.app_label)
                             icon.maxWidth = Int.MAX_VALUE
@@ -927,6 +928,21 @@ class HybridGridPageView(
             OverlaySyncManager.syncInt(context, heightKey, finalH)
             onHeightChanged(finalH)
         }
+
+    /**
+     * Icon broadcasts update the already-rendered element views in place. Structural grid
+     * changes still go through the coalesced render path; an off-screen grid is rebuilt on
+     * selection and therefore does not need an icon-only pass while its children are released.
+     */
+    private fun refreshElementIconsOnly() {
+        if (!isPageSelected) return
+        for (index in 0 until gridLayout.childCount) {
+            val child = gridLayout.getChildAt(index)
+            val itemId = child.tag as? String ?: continue
+            val icon = child.findViewById<android.widget.ImageView>(com.example.R.id.app_icon) ?: continue
+            appsManager.bindIcon(itemId, icon, prefs, scope) {}
+        }
+    }
 
     private fun dismissActiveFolderPopup() {
         val popup = activeFolderPopup
