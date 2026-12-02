@@ -350,7 +350,9 @@ class AppsPageView(
     private fun syncWidgetHostListening() {
         val hasWidgetItems = sourceApps.any { item ->
             item is SidebarItem.PopupWidget ||
-                (item is SidebarItem.Folder && item.items.any { childId -> childId.startsWith("widget:") })
+                (item is SidebarItem.Folder && item.items.any { childId ->
+                    childId.startsWith("widget:") || childId.startsWith("popup_widget:")
+                })
         }
         val shouldListen = isPageSelected && hasWidgetItems
         if (shouldListen && !widgetListeningAcquired) {

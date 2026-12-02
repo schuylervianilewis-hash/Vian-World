@@ -175,7 +175,9 @@ class HybridGridPageView(
     }
 
     private fun syncWidgetHostListening() {
-        val needsWidgetHost = isPageSelected && getWidgetItems().any { it.id.startsWith("widget:") }
+        val needsWidgetHost = isPageSelected && getWidgetItems().any {
+            it.id.startsWith("widget:") || it.id.startsWith("popup_widget:")
+        }
         if (needsWidgetHost && !widgetListeningAcquired) {
             AppWidgetHelper.acquireListening(context, widgetConsumerTag)
             widgetListeningAcquired = true
