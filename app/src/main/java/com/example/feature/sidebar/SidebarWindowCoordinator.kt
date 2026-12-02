@@ -76,7 +76,21 @@ class SidebarWindowCoordinator private constructor(context: Context) {
             }
 
             try {
-                val touchShield = SidebarTouchShield(appContext) { closeSidebar() }
+                val touchShield = SidebarTouchShield(
+                    context = appContext,
+                    onOutsideGestureStarted = {
+                        activeSidebarWindow?.sidebarView?.hasDismissibleTransientUi() == true
+                    },
+                    onOutsideTap = { popupWasOpenAtGestureStart ->
+                        val sidebarView = activeSidebarWindow?.sidebarView
+                        if (popupWasOpenAtGestureStart) {
+                            sidebarView?.dismissPageTransientUi()
+                            LogKeeper.log(appContext, TAG, "Outside tap dismissed page transient UI; Sidebar remains open")
+                        } else {
+                            closeSidebar()
+                        }
+                    }
+                )
                 activeTouchShield = touchShield
                 if (!touchShield.attach()) {
                     activeTouchShield = null
@@ -250,6 +264,13 @@ class SidebarWindowCoordinator private constructor(context: Context) {
             view.closeWithAnimation {
                 detachSidebarImmediate()
             }
+        }
+    }
+
+    /** Forward Android memory pressure to the resident Sidebar page views. */
+    fun onTrimMemory(level: Int) {
+        runOnMain {
+            activeSidebarWindow?.sidebarView?.onTrimMemory(level)
         }
     }
 

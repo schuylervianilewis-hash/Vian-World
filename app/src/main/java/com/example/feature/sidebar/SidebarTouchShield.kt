@@ -21,7 +21,8 @@ import com.example.core.LogKeeper
  */
 internal class SidebarTouchShield(
     context: Context,
-    private val onOutsideTap: () -> Unit
+    private val onOutsideGestureStarted: () -> Boolean,
+    private val onOutsideTap: (popupWasOpenAtGestureStart: Boolean) -> Unit
 ) {
     private val appContext = context.applicationContext
     private val windowManager =
@@ -30,6 +31,7 @@ internal class SidebarTouchShield(
     private var shieldView: FrameLayout? = null
     private var shieldParams: WindowManager.LayoutParams? = null
     private var trackingGesture = false
+    private var popupWasOpenAtGestureStart = false
     private var closeRequested = false
 
     val isAttached: Boolean
@@ -134,6 +136,7 @@ internal class SidebarTouchShield(
         shieldView = null
         shieldParams = null
         trackingGesture = false
+        popupWasOpenAtGestureStart = false
         closeRequested = false
     }
 
@@ -146,22 +149,26 @@ internal class SidebarTouchShield(
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         trackingGesture = true
+                        popupWasOpenAtGestureStart = onOutsideGestureStarted()
                         true
                     }
                     MotionEvent.ACTION_MOVE,
                     MotionEvent.ACTION_POINTER_DOWN,
                     MotionEvent.ACTION_POINTER_UP -> true
                     MotionEvent.ACTION_UP -> {
-                        val shouldClose = trackingGesture
+                        val shouldRoute = trackingGesture
+                        val popupWasOpen = popupWasOpenAtGestureStart
                         trackingGesture = false
-                        if (shouldClose && !closeRequested) {
-                            closeRequested = true
-                            onOutsideTap()
+                        popupWasOpenAtGestureStart = false
+                        if (shouldRoute && !closeRequested) {
+                            onOutsideTap(popupWasOpen)
+                            closeRequested = !popupWasOpen
                         }
                         true
                     }
                     MotionEvent.ACTION_CANCEL -> {
                         trackingGesture = false
+                        popupWasOpenAtGestureStart = false
                         true
                     }
                     else -> true

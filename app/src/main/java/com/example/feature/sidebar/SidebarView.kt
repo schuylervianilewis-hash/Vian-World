@@ -80,6 +80,7 @@ class SidebarView(
 
     // Keyboard and IME interaction state
     private var isKeyboardOpen: Boolean = false
+    private var isSidebarDimmed: Boolean = false
     private var originalYBeforeKeyboard: Int = 0
     private var isShiftedForKeyboard: Boolean = false
     private var globalLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
@@ -109,7 +110,38 @@ class SidebarView(
         return false
     }
 
+    private fun selectedPageControl(): SidebarPageControllable? {
+        val recyclerView = viewPager.getChildAt(0) as? RecyclerView ?: return null
+        val currentPosition = viewPager.currentItem
+        for (index in 0 until recyclerView.childCount) {
+            val child = recyclerView.getChildAt(index)
+            val holder = recyclerView.getChildViewHolder(child) as? SidebarPageViewHolder ?: continue
+            if (holder.bindingAdapterPosition == currentPosition) {
+                return holder.pageView as? SidebarPageControllable
+            }
+        }
+        return null
+    }
+
+    fun hasDismissibleTransientUi(): Boolean {
+        return isSidebarDimmed || selectedPageControl()?.hasDismissibleTransientUi() == true
+    }
+
+    fun dismissPageTransientUi() {
+        selectedPageControl()?.dismissTransientUi()
+    }
+
+    fun onTrimMemory(level: Int) {
+        val recyclerView = viewPager.getChildAt(0) as? RecyclerView ?: return
+        for (index in 0 until recyclerView.childCount) {
+            val child = recyclerView.getChildAt(index)
+            val holder = recyclerView.getChildViewHolder(child) as? SidebarPageViewHolder ?: continue
+            (holder.pageView as? SidebarPageControllable)?.onTrimMemory(level)
+        }
+    }
+
     fun setDimmed(dimmed: Boolean) {
+        isSidebarDimmed = dimmed
         if (dimmed) {
             dimOverlay.visibility = View.VISIBLE
             dimOverlay.animate().alpha(0.5f).setDuration(180).start()
@@ -473,8 +505,6 @@ class SidebarView(
                         editButton.visibility = View.VISIBLE
                     }
                     
-                    AppWidgetHelper.startListening(context)
-
                     // Synchronize active page selection with SidebarManager and persistence
                     pageConfig?.let {
                         SidebarManager.getInstance(context).selectPage(actualPosition)
@@ -831,7 +861,6 @@ class SidebarView(
     fun attach() {
         if (!isAttached) {
             com.example.core.LogKeeper.writeLog("Sidebar", "Attached sidebar for containerId: $containerId")
-            AppWidgetHelper.startListening(context)
             
             try {
                 if (parent == null) {
@@ -1036,7 +1065,6 @@ class SidebarView(
             viewPager.adapter = null
             container.removeAllViews()
 
-            AppWidgetHelper.stopListening()
             pageFactory.destroy()
 
             dots.clear()
