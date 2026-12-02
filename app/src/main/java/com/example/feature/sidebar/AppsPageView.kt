@@ -182,6 +182,7 @@ class AppsPageView(
         sourceApps = apps
         refreshList()
         syncWidgetHostListening()
+        restoreAppsGridScrollIfReady()
     }
 
     fun getDisplayedItems(): List<SidebarItem> = displayedItems
@@ -292,6 +293,11 @@ class AppsPageView(
     private var appsRequestInFlight = false
     private var iconReceiverRegistered = false
     private var managerListenerRegistered = false
+    private val scrollPositionKey = "handle_${containerId}_page_${pageConfig?.id ?: "unknown"}_apps_scroll_position"
+    private val scrollOffsetKey = "handle_${containerId}_page_${pageConfig?.id ?: "unknown"}_apps_scroll_offset"
+    private var hasPendingScrollRestore = true
+    private var scrollRestorePosted = false
+    private var scrollRestoreGeneration = 0
 
     private fun dismissCurrentPopup(clearFolderState: Boolean = true, notifyDim: Boolean = true) {
         val popup = currentFolderPopup
@@ -331,14 +337,26 @@ class AppsPageView(
     }
 
     override fun onPageUnselected() {
+        if (!isPageSelected) {
+            dismissCurrentPopup()
+            syncWidgetHostListening()
+            return
+        }
+        saveAppsGridScroll()
         isPageSelected = false
+        hasPendingScrollRestore = true
+        scrollRestoreGeneration += 1
+        scrollRestorePosted = false
         dismissCurrentPopup()
         if (managerListenerRegistered) {
             manager.removeUpdateListener(onManagerUpdatedListener)
             managerListenerRegistered = false
         }
         unregisterIconUpdateReceiver()
-        recyclerView?.let { if (it.adapter === adapter) it.adapter = null }
+        recyclerView?.let {
+            if (it.adapter === adapter) it.adapter = null
+            it.recycledViewPool.clear()
+        }
         manager.releaseHeavyConnection()
         syncWidgetHostListening()
     }
@@ -361,6 +379,37 @@ class AppsPageView(
         } else if (!shouldListen && widgetListeningAcquired) {
             AppWidgetHelper.releaseListening(widgetConsumerTag)
             widgetListeningAcquired = false
+        }
+    }
+
+    private fun saveAppsGridScroll() {
+        if (hasPendingScrollRestore || adapter.itemCount <= 0) return
+        val layoutManager = recyclerView?.layoutManager as? GridLayoutManager ?: return
+        val position = layoutManager.findFirstVisibleItemPosition()
+        if (position == RecyclerView.NO_POSITION) return
+        val offset = layoutManager.findViewByPosition(position)?.top ?: 0
+        prefs.edit()
+            .putInt(scrollPositionKey, position)
+            .putInt(scrollOffsetKey, offset)
+            .apply()
+    }
+
+    private fun restoreAppsGridScrollIfReady() {
+        if (!isPageSelected || !hasPendingScrollRestore || scrollRestorePosted || adapter.itemCount <= 0) return
+        val rv = recyclerView ?: return
+        val generation = scrollRestoreGeneration
+        scrollRestorePosted = true
+        rv.post {
+            if (generation != scrollRestoreGeneration) return@post
+            scrollRestorePosted = false
+            if (!isPageSelected || !hasPendingScrollRestore) return@post
+            val layoutManager = rv.layoutManager as? GridLayoutManager ?: return@post
+            val count = adapter.itemCount
+            if (count <= 0) return@post
+            val position = prefs.getInt(scrollPositionKey, 0).coerceIn(0, count - 1)
+            val offset = prefs.getInt(scrollOffsetKey, 0)
+            layoutManager.scrollToPositionWithOffset(position, offset)
+            hasPendingScrollRestore = false
         }
     }
 

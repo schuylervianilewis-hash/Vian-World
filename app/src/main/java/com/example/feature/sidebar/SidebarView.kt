@@ -79,6 +79,8 @@ class SidebarView(
 
     // Transient popup state is mirrored from the selected page's dim callback.
     private var isTransientUiDimmed: Boolean = false
+    private val outsideDismissGrace = TransientUiDismissGrace()
+    private var lastSelectedPosition = -1
 
     // Keyboard and IME interaction state
     private var isKeyboardOpen: Boolean = false
@@ -104,14 +106,20 @@ class SidebarView(
     }
 
     /** True while the selected page reports a transient popup/dim layer. */
-    fun hasTransientUiForOutsideTap(): Boolean = isTransientUiDimmed
+    fun hasTransientUiForOutsideTap(): Boolean =
+        isTransientUiDimmed || outsideDismissGrace.isRecent(android.os.SystemClock.uptimeMillis())
 
     /**
      * Dismisses only page-owned transient UI. Unlike Back, this never hides the keyboard.
      * The shield supplies the popup state captured at ACTION_DOWN so PopupWindow's own
      * outside dismissal cannot make the same gesture close Sidebar as well.
      */
-    fun dismissTransientUiForOutsideTap(): Boolean = dispatchSelectedPageBack()
+    fun dismissTransientUiForOutsideTap(): Boolean {
+        // PopupWindow normally dismisses itself on outside touch. Avoid synchronous Heavy IPC
+        // when its onDismiss callback has already run before the shield handles ACTION_UP.
+        if (!isTransientUiDimmed) return true
+        return dispatchSelectedPageBack()
+    }
 
     fun dispatchBack(): Boolean {
         if (dispatchSelectedPageBack()) return true
@@ -123,7 +131,15 @@ class SidebarView(
     }
 
     fun setDimmed(dimmed: Boolean) {
-        isTransientUiDimmed = dimmed
+        if (dimmed) {
+            isTransientUiDimmed = true
+            outsideDismissGrace.clear()
+        } else {
+            if (isTransientUiDimmed) {
+                outsideDismissGrace.markDismissed(android.os.SystemClock.uptimeMillis())
+            }
+            isTransientUiDimmed = false
+        }
         if (dimmed) {
             dimOverlay.visibility = View.VISIBLE
             dimOverlay.animate().alpha(0.5f).setDuration(180).start()
@@ -476,6 +492,10 @@ class SidebarView(
         val callback = object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 super.onPageSelected(position)
+                if (lastSelectedPosition != -1 && lastSelectedPosition != position) {
+                    outsideDismissGrace.clear()
+                }
+                lastSelectedPosition = position
                 LogKeeper.log(context, "SidebarLifecycle", "ViewPager selected adapterPosition=$position currentItem=${viewPager.currentItem} looping=$isLooping pageCount=${pageConfigs.size}")
                 if (pageConfigs.isNotEmpty()) {
                     val actualPosition = if (isLooping) position % pageConfigs.size else position
@@ -1032,6 +1052,7 @@ class SidebarView(
 
     fun detach() {
         isTransientUiDimmed = false
+        outsideDismissGrace.clear()
         if (isAttached) {
             com.example.core.LogKeeper.writeLog("Sidebar", "Detached sidebar for containerId: $containerId")
             animate().cancel()

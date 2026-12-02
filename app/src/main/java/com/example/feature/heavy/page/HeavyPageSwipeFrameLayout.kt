@@ -80,7 +80,8 @@ internal class HeavyPageSwipeFrameLayout(
     private fun isInteractiveTargetAt(rawX: Float, rawY: Float): Boolean {
         var target: View? = findDeepestTarget(this, rawX, rawY)
         while (target != null && target !== this) {
-            if (target.isClickable || target.isLongClickable || target.isFocusable ||
+            if (target.isClickable || target.isLongClickable ||
+                (target.isFocusable && target !is ViewGroup) ||
                 target is EditText || target is SeekBar || target is AppWidgetHostView ||
                 target is HorizontalScrollView || target is ViewPager2 ||
                 (target is TextView && target.isTextSelectable) ||

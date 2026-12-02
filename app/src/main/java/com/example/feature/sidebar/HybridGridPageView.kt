@@ -56,7 +56,8 @@ class HybridGridPageView(
     private var lastRenderedItems: List<GridWidgetItem>? = null
     private var lastRenderedWidth = -1
     private var lastRenderedColumns = -1
-    private var savedScrollY = 0
+    private val scrollPositionPrefKey = "handle_${containerId}_page_${pageId}_hybrid_scroll_y"
+    private var savedScrollY = prefs.getInt(scrollPositionPrefKey, 0)
 
     private val appsManagerKey = run {
         val isolated = "hg_${containerId}_${pageId}"
@@ -191,7 +192,10 @@ class HybridGridPageView(
         isPageSelected = false
         dismissActiveFolderPopup()
         unregisterGridReceiver()
-        savedScrollY = scrollView.scrollY
+        if (hasRenderedGrid) {
+            savedScrollY = scrollView.scrollY
+            prefs.edit().putInt(scrollPositionPrefKey, savedScrollY).apply()
+        }
         // AppWidgetHostViews and rendered elements are expensive; release them off-screen.
         gridLayout.removeAllViews()
         hasRenderedGrid = false
@@ -490,7 +494,9 @@ class HybridGridPageView(
             lastRenderedWidth = effectiveWidth
             lastRenderedColumns = totalCols
             lastRenderedItems = items
-            scrollView.post { scrollView.scrollTo(0, 0); savedScrollY = 0 }
+            savedScrollY = 0
+            prefs.edit().putInt(scrollPositionPrefKey, 0).apply()
+            scrollView.post { if (isPageSelected) scrollView.scrollTo(0, 0) }
             val density = context.resources.displayMetrics.density
             val emptyHeight = (140 * density).toInt()
             gridLayout.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, emptyHeight)
@@ -939,9 +945,8 @@ class HybridGridPageView(
             lastRenderedColumns = totalCols
             lastRenderedItems = items
             scrollView.post {
-                if (isPageSelected) {
+                if (isPageSelected && hasRenderedGrid) {
                     scrollView.scrollTo(0, savedScrollY)
-                    savedScrollY = 0
                 }
             }
             val finalH = getCurrentHeightPx()
