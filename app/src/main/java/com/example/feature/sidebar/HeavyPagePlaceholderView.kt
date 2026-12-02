@@ -83,6 +83,8 @@ class HeavyPagePlaceholderView(
     private var surfaceRequestGeneration = 0
     private var surfaceCreationRetryCount = 0
     private var releaseConsumerAfterRequest = false
+    private var pendingReleaseAfterScrollIdle = false
+    private var pendingUnmountWasMounted = false
     private var currentSurfacePackage: Any? = null
     private var currentHostWidth = 0
     private var currentHostHeight = 0
@@ -312,6 +314,9 @@ class HeavyPagePlaceholderView(
         if (isSelected || isMountRequested) {
             onPageUnselected()
         }
+        if (pendingReleaseAfterScrollIdle) {
+            finalizeUnselectedResources()
+        }
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -342,6 +347,8 @@ class HeavyPagePlaceholderView(
             return
         }
         if (!isSelected) surfaceCreationRetryCount = 0
+        pendingReleaseAfterScrollIdle = false
+        pendingUnmountWasMounted = false
         isSelected = true
         releaseConsumerAfterRequest = false
         isMountRequested = true
@@ -400,30 +407,43 @@ class HeavyPagePlaceholderView(
         if (!isSelected && !isMountRequested) return
         isSelected = false
         isMountRequested = false
-        val wasMounted = isMounted
+        pendingUnmountWasMounted = isMounted
         isMounted = false
         isRevealed = false
         hasReceivedDesiredHeight = false
         isFallbackRevealTriggered = false
         desiredHeightPx = -1
         pendingDesiredHeightPx = -1
-        LogKeeper.log(context, TAG, "Placeholder onPageUnselected for '${config.id}' in Main (wasMounted=$wasMounted, attached=$isAttachedToWindow, surfaceReady=$isSurfaceReady, embedded=$isEmbeddedAttached)")
+        pendingReleaseAfterScrollIdle = true
+        LogKeeper.log(context, TAG, "Placeholder unselected for '${config.id}'; defer Heavy teardown until pager idle (scrollIdle=$isScrollIdle, embedded=$isEmbeddedAttached)")
 
         cancelPendingStableUpdate()
         cancelFallbackReveal()
         removeLayoutMonitoring()
 
+        if (isScrollIdle) {
+            finalizeUnselectedResources()
+        }
+    }
+
+    private fun finalizeUnselectedResources() {
+        if (!pendingReleaseAfterScrollIdle || isSelected) return
+        pendingReleaseAfterScrollIdle = false
+        LogKeeper.log(context, TAG, "Finalizing Heavy page release for '${config.id}' after pager idle")
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // Invalidate any outstanding request only when the swipe is finished. If the user
+            // reverses the swipe before IDLE, the in-flight request/surface can still be reused.
             surfaceRequestGeneration++
             detachEmbeddedSurface()
             if (!isSurfaceCreationPending) {
                 connectionManager.releaseSurfaceHost(config.id)
             }
-        } else {
-            if (wasMounted) {
-                dispatchUnmountCommand()
-            }
+        } else if (pendingUnmountWasMounted) {
+            dispatchUnmountCommand()
         }
+
+        pendingUnmountWasMounted = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && isSurfaceCreationPending) {
             releaseConsumerAfterRequest = true
         } else {
@@ -434,12 +454,11 @@ class HeavyPagePlaceholderView(
     override fun onPageScrollStateChanged(state: Int) {
         val idle = (state == ViewPager2.SCROLL_STATE_IDLE)
         isScrollIdle = idle
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // Embedded surface moves with ViewPager2 natively via SurfaceControl
-        } else {
-            if (idle && isSelected) {
-                scheduleStableMountOrUpdate(debounceMs = 40L)
-            }
+        if (idle && pendingReleaseAfterScrollIdle && !isSelected) {
+            finalizeUnselectedResources()
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && idle && isSelected) {
+            scheduleStableMountOrUpdate(debounceMs = 40L)
         }
     }
 
