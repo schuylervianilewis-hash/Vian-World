@@ -1087,6 +1087,8 @@ class HeavyPageHostManager private constructor(private val context: Context) {
      * Releases an active SurfaceControlViewHost and tears down its View hierarchy.
      */
     private fun releaseEmbeddedHost(holder: EmbeddedHostHolder) {
+        activePopupPageIds.remove(holder.pageId)
+        lastReportedHeights.remove(holder.pageId)
         try {
             LogKeeper.log(context, TAG, "Releasing SurfaceControlViewHost for '${holder.pageId}' in :heavy")
             val contentView = (holder.pageView as? HeavyPageSwipeContainer)?.contentView ?: holder.pageView
