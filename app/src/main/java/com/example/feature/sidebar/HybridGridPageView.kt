@@ -483,7 +483,11 @@ class HybridGridPageView(
         val renderStartedAt = android.os.SystemClock.elapsedRealtime()
         val totalCols = prefs.getInt(getGridColsPrefKey(), 3)
         val items = getWidgetItems()
-        val signature = effectiveWidth.toString() + "|" + totalCols + "|" + items.joinToString(";") { it.id }
+        val signature = effectiveWidth.toString() + "|" + totalCols + "|" +
+            items.joinToString(";") {
+                it.id + ":" + it.cols + ":" + it.rows + ":" + it.x + ":" + it.y + ":" +
+                    (appsManager.parseId(it.id)?.label ?: "")
+            }
         if (!force && hasRenderedContent && signature == lastRenderSignature) {
             LogKeeper.log(context, "SidebarPerformance", "HYBRID_GRID_RENDER_SKIPPED pageId=$pageId width=$effectiveWidth items=${items.size}")
             return

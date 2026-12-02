@@ -45,6 +45,12 @@ internal class HeavyPageSwipeContainer(
         addView(contentView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
+    override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
+        // Children can request interception suppression during vertical scroll. This wrapper
+        // still arbitrates by axis; horizontal controls are explicitly excluded below.
+        super.requestDisallowInterceptTouchEvent(false)
+    }
+
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
