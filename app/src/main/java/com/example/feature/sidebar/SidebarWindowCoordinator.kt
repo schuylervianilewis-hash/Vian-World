@@ -76,7 +76,15 @@ class SidebarWindowCoordinator private constructor(context: Context) {
             }
 
             try {
-                val touchShield = SidebarTouchShield(appContext) { closeSidebar() }
+                val touchShield = SidebarTouchShield(
+                    context = appContext,
+                    onOutsideGestureStarted = {
+                        activeSidebarWindow?.sidebarView?.hasTransientUiForOutsideTap() == true
+                    },
+                    onOutsideTap = { popupWasOpen ->
+                        handleOutsideTap(popupWasOpen)
+                    }
+                )
                 activeTouchShield = touchShield
                 if (!touchShield.attach()) {
                     activeTouchShield = null
@@ -227,6 +235,29 @@ class SidebarWindowCoordinator private constructor(context: Context) {
         LogKeeper.log(appContext, TAG, "Back closing Sidebar")
         closeSidebar()
         return true
+    }
+
+    /**
+     * Popup-first outside dismissal. The popup state was captured at ACTION_DOWN because
+     * PopupWindow can auto-dismiss before ACTION_UP reaches the full-screen touch shield.
+     */
+    private fun handleOutsideTap(popupWasOpenAtGestureStart: Boolean) {
+        runOnMain {
+            val view = activeSidebarWindow?.sidebarView
+            if (popupWasOpenAtGestureStart) {
+                view?.dismissTransientUiForOutsideTap()
+                LogKeeper.log(appContext, TAG, "Outside gesture consumed by page transient UI; Sidebar remains open")
+                return@runOnMain
+            }
+            closeSidebar()
+        }
+    }
+
+    /** Forwards Android memory pressure to the active Sidebar page views. */
+    fun onTrimMemory(level: Int) {
+        runOnMain {
+            activeSidebarWindow?.sidebarView?.onTrimMemory(level)
+        }
     }
 
     /**

@@ -285,6 +285,8 @@ class AppsPageView(
 
     private var currentFolderPopup: android.widget.PopupWindow? = null
     private val folderPopupToggleState = FolderPopupToggleState()
+    private val widgetConsumerTag = "apps-page:" + containerId + ":" + (pageConfig?.id ?: "unknown")
+    private var widgetListeningAcquired = false
 
     private fun dismissCurrentPopup(clearFolderState: Boolean = true, notifyDim: Boolean = true) {
         val popup = currentFolderPopup
@@ -303,8 +305,23 @@ class AppsPageView(
         return false
     }
 
+    override fun onPageSelected() {
+        if (!widgetListeningAcquired) {
+            AppWidgetHelper.acquireListening(context, widgetConsumerTag)
+            widgetListeningAcquired = true
+        }
+    }
+
     override fun onPageUnselected() {
         dismissCurrentPopup()
+        if (widgetListeningAcquired) {
+            AppWidgetHelper.releaseListening(widgetConsumerTag)
+            widgetListeningAcquired = false
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        manager.trimMemory(level)
     }
 
     private fun showWidgetPopup(anchor: View, widgetId: Int) {
@@ -555,6 +572,7 @@ class AppsPageView(
     }
 
     override fun onDetachedFromWindow() {
+        onPageUnselected()
         dismissCurrentPopup()
         super.onDetachedFromWindow()
         manager.removeUpdateListener(onManagerUpdatedListener)

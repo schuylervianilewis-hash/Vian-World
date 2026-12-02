@@ -29,7 +29,6 @@ import androidx.viewpager2.widget.ViewPager2
 import com.example.core.LogKeeper
 import com.example.core.SidebarPage
 import com.example.util.AppLogger
-import com.example.core.AppWidgetHelper
 import kotlin.math.max
 
 import kotlinx.coroutines.CoroutineScope
@@ -78,6 +77,9 @@ class SidebarView(
     }
     private val pageHeights = mutableMapOf<String, Int>()
 
+    // Transient popup state is mirrored from the selected page's dim callback.
+    private var isTransientUiDimmed: Boolean = false
+
     // Keyboard and IME interaction state
     private var isKeyboardOpen: Boolean = false
     private var originalYBeforeKeyboard: Int = 0
@@ -89,19 +91,30 @@ class SidebarView(
      * keyboard first refusal on Back. The coordinator closes the Sidebar only if this returns
      * false.
      */
-    fun dispatchBack(): Boolean {
-        val recyclerView = viewPager.getChildAt(0) as? RecyclerView
-        if (recyclerView != null) {
-            val currentPosition = viewPager.currentItem
-            for (index in 0 until recyclerView.childCount) {
-                val child = recyclerView.getChildAt(index)
-                val holder = recyclerView.getChildViewHolder(child) as? SidebarPageViewHolder ?: continue
-                if (holder.bindingAdapterPosition != currentPosition) continue
-                if ((holder.pageView as? SidebarPageControllable)?.onBackPressed() == true) return true
-                break
-            }
+    private fun dispatchSelectedPageBack(): Boolean {
+        val recyclerView = viewPager.getChildAt(0) as? RecyclerView ?: return false
+        val currentPosition = viewPager.currentItem
+        for (index in 0 until recyclerView.childCount) {
+            val child = recyclerView.getChildAt(index)
+            val holder = recyclerView.getChildViewHolder(child) as? SidebarPageViewHolder ?: continue
+            if (holder.bindingAdapterPosition != currentPosition) continue
+            return (holder.pageView as? SidebarPageControllable)?.onBackPressed() == true
         }
+        return false
+    }
 
+    /** True while the selected page reports a transient popup/dim layer. */
+    fun hasTransientUiForOutsideTap(): Boolean = isTransientUiDimmed
+
+    /**
+     * Dismisses only page-owned transient UI. Unlike Back, this never hides the keyboard.
+     * The shield supplies the popup state captured at ACTION_DOWN so PopupWindow's own
+     * outside dismissal cannot make the same gesture close Sidebar as well.
+     */
+    fun dismissTransientUiForOutsideTap(): Boolean = dispatchSelectedPageBack()
+
+    fun dispatchBack(): Boolean {
+        if (dispatchSelectedPageBack()) return true
         if (isKeyboardActive()) {
             hideKeyboard()
             return true
@@ -110,6 +123,7 @@ class SidebarView(
     }
 
     fun setDimmed(dimmed: Boolean) {
+        isTransientUiDimmed = dimmed
         if (dimmed) {
             dimOverlay.visibility = View.VISIBLE
             dimOverlay.animate().alpha(0.5f).setDuration(180).start()
@@ -473,8 +487,6 @@ class SidebarView(
                         editButton.visibility = View.VISIBLE
                     }
                     
-                    AppWidgetHelper.startListening(context)
-
                     // Synchronize active page selection with SidebarManager and persistence
                     pageConfig?.let {
                         SidebarManager.getInstance(context).selectPage(actualPosition)
@@ -831,8 +843,6 @@ class SidebarView(
     fun attach() {
         if (!isAttached) {
             com.example.core.LogKeeper.writeLog("Sidebar", "Attached sidebar for containerId: $containerId")
-            AppWidgetHelper.startListening(context)
-            
             try {
                 if (parent == null) {
                     windowManager.addView(this, layoutParams)
@@ -1010,7 +1020,18 @@ class SidebarView(
         viewTreeObserver.addOnGlobalLayoutListener(globalLayoutListener)
     }
 
+    /** Forwards process memory pressure to all currently instantiated page views. */
+    fun onTrimMemory(level: Int) {
+        val recyclerView = viewPager.getChildAt(0) as? RecyclerView ?: return
+        for (index in 0 until recyclerView.childCount) {
+            val child = recyclerView.getChildAt(index)
+            val holder = recyclerView.getChildViewHolder(child) as? SidebarPageViewHolder ?: continue
+            (holder.pageView as? SidebarPageControllable)?.onTrimMemory(level)
+        }
+    }
+
     fun detach() {
+        isTransientUiDimmed = false
         if (isAttached) {
             com.example.core.LogKeeper.writeLog("Sidebar", "Detached sidebar for containerId: $containerId")
             animate().cancel()
@@ -1036,7 +1057,6 @@ class SidebarView(
             viewPager.adapter = null
             container.removeAllViews()
 
-            AppWidgetHelper.stopListening()
             pageFactory.destroy()
 
             dots.clear()

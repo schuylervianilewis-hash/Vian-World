@@ -21,7 +21,8 @@ import com.example.core.LogKeeper
  */
 internal class SidebarTouchShield(
     context: Context,
-    private val onOutsideTap: () -> Unit
+    private val onOutsideGestureStarted: () -> Boolean,
+    private val onOutsideTap: (transientUiWasOpen: Boolean) -> Unit
 ) {
     private val appContext = context.applicationContext
     private val windowManager =
@@ -30,6 +31,7 @@ internal class SidebarTouchShield(
     private var shieldView: FrameLayout? = null
     private var shieldParams: WindowManager.LayoutParams? = null
     private var trackingGesture = false
+    private val outsideGestureSnapshot = SidebarOutsideGestureSnapshot()
     private var closeRequested = false
 
     val isAttached: Boolean
@@ -65,6 +67,7 @@ internal class SidebarTouchShield(
     fun setVisible(visible: Boolean) {
         val view = shieldView ?: return
         trackingGesture = false
+        outsideGestureSnapshot.cancel()
 
         // Change the view visibility before updating flags so a hidden shield never
         // briefly remains a visible, NOT_TOUCHABLE overlay on Android 12+.
@@ -134,6 +137,7 @@ internal class SidebarTouchShield(
         shieldView = null
         shieldParams = null
         trackingGesture = false
+        outsideGestureSnapshot.cancel()
         closeRequested = false
     }
 
@@ -146,22 +150,28 @@ internal class SidebarTouchShield(
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         trackingGesture = true
+                        // Snapshot before PopupWindow's own outside-touch dismissal can run.
+                        outsideGestureSnapshot.begin(
+                            try { onOutsideGestureStarted() } catch (_: Throwable) { false }
+                        )
                         true
                     }
                     MotionEvent.ACTION_MOVE,
                     MotionEvent.ACTION_POINTER_DOWN,
                     MotionEvent.ACTION_POINTER_UP -> true
                     MotionEvent.ACTION_UP -> {
-                        val shouldClose = trackingGesture
+                        val shouldHandle = trackingGesture
+                        val popupWasOpen = outsideGestureSnapshot.finish()
                         trackingGesture = false
-                        if (shouldClose && !closeRequested) {
+                        if (shouldHandle && !closeRequested) {
                             closeRequested = true
-                            onOutsideTap()
+                            onOutsideTap(popupWasOpen)
                         }
                         true
                     }
                     MotionEvent.ACTION_CANCEL -> {
                         trackingGesture = false
+                        outsideGestureSnapshot.cancel()
                         true
                     }
                     else -> true

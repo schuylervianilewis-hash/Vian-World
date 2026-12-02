@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Process
 import android.provider.Settings
 import com.example.core.FloatingWindowManager
+import com.example.feature.sidebar.SidebarWindowCoordinator
 import com.example.feature.language.LanguageFeatureSettings
 import com.example.core.LogKeeper
 import com.example.core.OverlayAccessPolicy
@@ -158,9 +159,13 @@ class App : FossifyApp() {
                 // The launcher owns its own Home lifecycle/cache cleanup.
             }
             isProcess(":heavy") -> {
+                com.example.feature.heavy.page.HeavyPageHostManager.getInstance(this).onTrimMemory(level)
                 com.example.feature.floating.HeavyFloatingHost.getInstance(this).onTrimMemory(level)
             }
             else -> {
+                if (getProcessNameCompat() == packageName) {
+                    SidebarWindowCoordinator.getInstance(this).onTrimMemory(level)
+                }
                 FloatingWindowManager.getInstance(this).onTrimMemory(level)
             }
         }
