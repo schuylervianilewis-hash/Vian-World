@@ -408,7 +408,6 @@ class HeavyPagePlaceholderView(
         isSelected = false
         isMountRequested = false
         pendingUnmountWasMounted = isMounted
-        isMounted = false
         isRevealed = false
         hasReceivedDesiredHeight = false
         isFallbackRevealTriggered = false
@@ -443,6 +442,7 @@ class HeavyPagePlaceholderView(
             dispatchUnmountCommand()
         }
 
+        isMounted = false
         pendingUnmountWasMounted = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && isSurfaceCreationPending) {
             releaseConsumerAfterRequest = true
