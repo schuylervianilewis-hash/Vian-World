@@ -124,7 +124,10 @@ class SidebarView(
     }
 
     fun hasDismissibleTransientUi(): Boolean {
-        return isSidebarDimmed || selectedPageControl()?.hasDismissibleTransientUi() == true
+        // PopupWindow may deliver its outside-dismiss callback just before the shield's ACTION_DOWN.
+        // Keep the fading dim layer as a short-lived signal for that same gesture.
+        return isSidebarDimmed || dimOverlay.visibility == View.VISIBLE ||
+            selectedPageControl()?.hasDismissibleTransientUi() == true
     }
 
     fun dismissPageTransientUi() {
