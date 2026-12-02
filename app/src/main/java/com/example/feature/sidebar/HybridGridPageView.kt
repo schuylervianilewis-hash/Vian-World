@@ -210,6 +210,7 @@ class HybridGridPageView(
         releaseAfterScrollIdle = true
         dismissActiveFolderPopup()
         stopWidgetHostListeningIfNeeded()
+        appsManager.releaseHeavyConnection()
         if (scrollState == androidx.viewpager2.widget.ViewPager2.SCROLL_STATE_IDLE) {
             releaseRenderedGrid()
         }
@@ -478,10 +479,14 @@ class HybridGridPageView(
             pendingRender = true
             return
         }
+        val renderStartedAt = android.os.SystemClock.elapsedRealtime()
         val totalCols = prefs.getInt(getGridColsPrefKey(), 3)
         val items = getWidgetItems()
         val signature = effectiveWidth.toString() + "|" + totalCols + "|" + items.joinToString(";") { it.id }
-        if (!force && hasRenderedContent && signature == lastRenderSignature) return
+        if (!force && hasRenderedContent && signature == lastRenderSignature) {
+            LogKeeper.log(context, "SidebarPerformance", "HYBRID_GRID_RENDER_SKIPPED pageId=$pageId width=$effectiveWidth items=${items.size}")
+            return
+        }
         gridLayout.removeAllViews()
         hasRenderedContent = true
         lastRenderSignature = signature
@@ -498,6 +503,7 @@ class HybridGridPageView(
             OverlaySyncManager.syncInt(context, heightKey, emptyHeight)
             onHeightChanged(emptyHeight)
             gridScrollView?.post { gridScrollView?.scrollTo(0, savedScrollY) }
+            LogKeeper.log(context, "SidebarPerformance", "HYBRID_GRID_RENDER_DONE pageId=$pageId width=$effectiveWidth items=0 durationMs=${android.os.SystemClock.elapsedRealtime() - renderStartedAt}")
             return
         }
         val appWidgetManager = AppWidgetManager.getInstance(context)
@@ -939,6 +945,7 @@ class HybridGridPageView(
             OverlaySyncManager.syncInt(context, heightKey, finalH)
             onHeightChanged(finalH)
             gridScrollView?.post { gridScrollView?.scrollTo(0, savedScrollY) }
+            LogKeeper.log(context, "SidebarPerformance", "HYBRID_GRID_RENDER_DONE pageId=$pageId width=$effectiveWidth items=${items.size} durationMs=${android.os.SystemClock.elapsedRealtime() - renderStartedAt}")
     }
 
     private fun dismissActiveFolderPopup() {

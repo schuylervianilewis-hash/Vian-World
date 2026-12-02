@@ -47,6 +47,11 @@ class SidebarAppsManager(
         }
     }
 
+    private val heavyConnectionLock = Any()
+    private var heavyConnectionAcquired = false
+    private var activeHeavyRequests = 0
+    private var releaseHeavyWhenIdle = false
+
     fun loadAppsFromHeavy(
         containerId: String,
         pageId: String? = null,
@@ -64,8 +69,15 @@ class SidebarAppsManager(
             return
         }
         val connMgr = com.example.core.ipc.HeavyProcessConnectionManager.getInstance(context)
-        connMgr.acquireConsumer("apps_manager_${prefKey}")
-        coroutineScope.launch(Dispatchers.IO) {
+        synchronized(heavyConnectionLock) {
+            if (!heavyConnectionAcquired) {
+                connMgr.acquireConsumer("apps_manager_${prefKey}")
+                heavyConnectionAcquired = true
+            }
+            releaseHeavyWhenIdle = false
+            activeHeavyRequests++
+        }
+        val job = coroutineScope.launch(Dispatchers.IO) {
             val cmd = com.example.core.ipc.HeavyCommand(
                 commandId = "apps_req_${System.currentTimeMillis()}",
                 type = com.example.core.ipc.HeavyCommandType.GET_APPS_DATA,
@@ -92,12 +104,29 @@ class SidebarAppsManager(
                 onComplete?.invoke(apps)
             }
         }
+        job.invokeOnCompletion {
+            synchronized(heavyConnectionLock) {
+                if (activeHeavyRequests > 0) activeHeavyRequests--
+                if (releaseHeavyWhenIdle && activeHeavyRequests == 0) {
+                    releaseHeavyConnectionLocked()
+                }
+            }
+        }
     }
 
     fun releaseHeavyConnection() {
         if (com.example.core.LogKeeper.getProcessName(context).endsWith(":heavy")) return
+        synchronized(heavyConnectionLock) {
+            releaseHeavyWhenIdle = true
+            if (activeHeavyRequests == 0) releaseHeavyConnectionLocked()
+        }
+    }
+
+    private fun releaseHeavyConnectionLocked() {
+        if (!heavyConnectionAcquired) return
         val connMgr = com.example.core.ipc.HeavyProcessConnectionManager.getInstance(context)
         connMgr.releaseConsumer("apps_manager_${prefKey}")
+        heavyConnectionAcquired = false
     }
 
     private fun parseAppsJson(jsonStr: String?): List<AppInfo> {

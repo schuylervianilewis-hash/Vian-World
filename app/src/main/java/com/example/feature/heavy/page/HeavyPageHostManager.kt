@@ -34,7 +34,6 @@ import com.example.feature.sidebar.CalculatorPageView
 import com.example.feature.sidebar.CompassPageView
 import com.example.feature.sidebar.HybridGridPageView
 import com.example.feature.sidebar.HeavyPageSwipeContainer
-import com.example.feature.sidebar.HeavyPageSwipeContainer
 import com.example.feature.sidebar.MediaPlayerPageView
 import com.example.feature.sidebar.NotificationPageView
 import com.example.feature.sidebar.ResourcesTrackerPageView
@@ -653,11 +652,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
         if (existing != null) {
             LogKeeper.log(context, TAG, "Releasing previous embedded host for '$pageId' before creating fresh SurfaceControlViewHost with new hostToken")
             mainHandler.post {
-                try {
-                    (existing.host as? android.view.SurfaceControlViewHost)?.release()
-                } catch (e: Throwable) {
-                    LogKeeper.logCrash(context, TAG, e)
-                }
+                releaseEmbeddedHost(existing)
             }
         }
 
