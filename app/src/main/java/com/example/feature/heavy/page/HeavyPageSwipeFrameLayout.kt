@@ -5,6 +5,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.appwidget.AppWidgetHostView
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -80,7 +81,7 @@ internal class HeavyPageSwipeFrameLayout(
         var target: View? = findDeepestTarget(this, rawX, rawY)
         while (target != null && target !== this) {
             if (target.isClickable || target.isLongClickable || target.isFocusable ||
-                target is EditText || target is SeekBar ||
+                target is EditText || target is SeekBar || target is AppWidgetHostView ||
                 target is HorizontalScrollView || target is ViewPager2 ||
                 (target is TextView && target.isTextSelectable) ||
                 (target is RecyclerView && target.layoutManager?.canScrollHorizontally() == true) ||

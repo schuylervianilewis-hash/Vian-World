@@ -464,14 +464,11 @@ class HeavyPageHostManager private constructor(private val context: Context) {
     /**
      * Reports real content height calculated by a Heavy page back to Main across Binder.
      */
-    /** Forwards a completed Calculator swipe to Main, where the owning ViewPager2 lives. */
+    /** Forwards an eligible Heavy-page swipe to Main, where the owning ViewPager2 lives. */
     private fun shouldForwardSwipeForPageType(pageType: String, isMiniApp: Boolean = false): Boolean {
         if (isMiniApp) return false
         return pageType !in setOf(
             "calculator", "compass",
-            "hybrid_grid", "default_hybrid", "tools",
-            "apps", "apps_grid",
-            "widgets_grid", "widgets", "widget", "single_widget",
             "test_notes", "work_notes", "reader", "dictionary", "translation", "test_app", "generic", "note"
         )
     }
