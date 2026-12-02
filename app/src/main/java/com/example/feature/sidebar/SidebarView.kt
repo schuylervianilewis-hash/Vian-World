@@ -29,7 +29,6 @@ import androidx.viewpager2.widget.ViewPager2
 import com.example.core.LogKeeper
 import com.example.core.SidebarPage
 import com.example.util.AppLogger
-import com.example.core.AppWidgetHelper
 import kotlin.math.max
 
 import kotlinx.coroutines.CoroutineScope

@@ -23,7 +23,6 @@ import com.example.core.ipc.HeavyCommand
 import com.example.core.ipc.HeavyEvent
 import com.example.core.ipc.HeavyEventType
 import com.example.core.ipc.HeavyProcessHost
-import com.example.core.AppWidgetHelper
 import com.example.core.PageManager
 import com.example.core.SidebarPage
 import com.example.core.ipc.IpcErrorCode
@@ -290,7 +289,6 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     "widgets_grid", "widgets" -> {
                         val containerId = command.payload["containerId"] ?: "sidebar"
                         LogKeeper.log(context, TAG, "Instantiating WidgetsGridPageView in :heavy for pageId='$pageId', containerId='$containerId'")
-                        AppWidgetHelper.startListening(context)
                         WidgetsGridPageView(
                             context = context,
                             pageId = pageId,
@@ -307,7 +305,6 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     }
                     "widget", "single_widget" -> {
                         LogKeeper.log(context, TAG, "Instantiating WidgetPageView in :heavy for pageId='$pageId'")
-                        AppWidgetHelper.startListening(context)
                         WidgetPageView(
                             context = context,
                             widgetIdStr = pageId,
@@ -768,7 +765,6 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     "widgets_grid", "widgets" -> {
                         val containerId = params.getString("containerId") ?: "sidebar"
                         LogKeeper.log(context, TAG, "Instantiating WidgetsGridPageView in :heavy for pageId='$pageId', containerId='$containerId'")
-                        AppWidgetHelper.startListening(context)
                         WidgetsGridPageView(
                             context = context,
                             pageId = pageId,
@@ -789,7 +785,6 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     }
                     "widget", "single_widget" -> {
                         LogKeeper.log(context, TAG, "Instantiating WidgetPageView in :heavy for pageId='$pageId'")
-                        AppWidgetHelper.startListening(context)
                         WidgetPageView(
                             context = context,
                             widgetIdStr = pageId,
