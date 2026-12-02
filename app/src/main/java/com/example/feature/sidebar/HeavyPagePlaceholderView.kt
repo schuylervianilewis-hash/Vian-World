@@ -7,6 +7,8 @@ import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -63,6 +65,7 @@ class HeavyPagePlaceholderView(
 ) : FrameLayout(context), SidebarPageControllable, HeavyConnectionListener {
 
     private val connectionManager = HeavyProcessConnectionManager.getInstance(context)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val consumerTag = "HeavyPage_${config.id}_${UUID.randomUUID().toString().take(6)}"
 
     private var isSelected = false
@@ -195,7 +198,7 @@ class HeavyPagePlaceholderView(
                 null
             }
             val durationMs = System.currentTimeMillis() - requestStartedAt
-            post {
+            mainHandler.post {
                 var releaseStaleHost = false
                 var attached = false
                 try {
@@ -242,7 +245,7 @@ class HeavyPagePlaceholderView(
                             try {
                                 connectionManager.releaseSurfaceHost(config.id)
                             } finally {
-                                post {
+                                mainHandler.post {
                                     isSurfaceCreationPending = false
                                     retrySurfaceCreationIfNeeded()
                                 }
@@ -273,7 +276,7 @@ class HeavyPagePlaceholderView(
             if (isSelected && isMountRequested && isSurfaceReady && !isEmbeddedAttached && !isSurfaceCreationPending) {
                 requestEmbeddedSurfaceCreation()
             }
-        }, SURFACE_CRETRY_DELAY_MS)
+        }, SURFACE_RETRY_DELAY_MS)
     }
 
     private fun detachEmbeddedSurface() {
@@ -440,6 +443,7 @@ class HeavyPagePlaceholderView(
     override fun onHeavyProcessDied() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             surfaceRequestGeneration++
+            surfaceCreationRetryCount = 0
             detachEmbeddedSurface()
         }
     }
@@ -775,6 +779,6 @@ class HeavyPagePlaceholderView(
     companion object {
         private const val TAG = "HeavyPagePlaceholder"
         private const val MAX_SURFACE_CREATION_ATTEMPTS = 3
-        private const val SURFACE_CRETRY_DELAY_MS = 350L
+        private const val SURFACE_RETRY_DELAY_MS = 350L
     }
 }

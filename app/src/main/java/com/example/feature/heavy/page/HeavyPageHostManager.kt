@@ -33,6 +33,7 @@ import com.example.feature.sidebar.AppsPageView
 import com.example.feature.sidebar.CalculatorPageView
 import com.example.feature.sidebar.CompassPageView
 import com.example.feature.sidebar.HybridGridPageView
+import com.example.feature.sidebar.HeavyPageSwipeContainer
 import com.example.feature.sidebar.MediaPlayerPageView
 import com.example.feature.sidebar.NotificationPageView
 import com.example.feature.sidebar.ResourcesTrackerPageView
