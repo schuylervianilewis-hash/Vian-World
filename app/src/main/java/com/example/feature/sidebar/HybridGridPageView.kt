@@ -59,7 +59,7 @@ class HybridGridPageView(
     }
 
     private val appsManager = SidebarAppsManager(context, prefs, scope, appsManagerKey) {
-        post { loadWidgets() }
+        loadWidgets(force = true)
     }
 
     private val gridLayout = FrameLayout(context).apply {
@@ -67,6 +67,14 @@ class HybridGridPageView(
         clipChildren = false
         clipToPadding = false
     }
+    private var gridScrollView: ScrollView? = null
+    private var isPageSelected = true
+    private var isWidgetHostListening = false
+    private var renderPosted = false
+    private var pendingRender = false
+    private var forceRenderPending = false
+    private var savedScrollY = 0
+    private var lastRenderSignature: String? = null
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -82,10 +90,10 @@ class HybridGridPageView(
                     if (elementId != null) {
                         addElementIdToPrefs(elementId)
                     }
-                    loadWidgets()
+                    loadWidgets(force = true)
                 }
             } else if (intent?.action == "com.example.UPDATE_SIDEBAR_ICONS") {
-                loadWidgets()
+                loadWidgets(force = true)
             }
         }
     }
@@ -101,6 +109,7 @@ class HybridGridPageView(
             clipToPadding = false
             addView(gridLayout)
         }
+        gridScrollView = scrollView
         addView(scrollView)
     }
 
@@ -113,7 +122,8 @@ class HybridGridPageView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        post { loadWidgets() }
+        startWidgetHostListeningIfNeeded()
+        loadWidgets()
         val filter = IntentFilter()
         filter.addAction("ELEMENT_ADDED_TO_HYBRID")
         filter.addAction("UPDATE_GRID")
@@ -127,8 +137,10 @@ class HybridGridPageView(
         try {
             context.unregisterReceiver(receiver)
         } catch (e: Exception) {}
+        stopWidgetHostListeningIfNeeded()
         appsManager.destroy()
         gridLayout.removeAllViews()
+        gridScrollView = null
     }
 
     override fun onBackPressed(): Boolean {
@@ -141,14 +153,18 @@ class HybridGridPageView(
         return false
     }
 
+    override fun hasDismissibleTransientUi(): Boolean {
+        return activeFolderPopup?.isShowing == true || folderPopupToggleState.activeFolderId != null
+    }
+
     override fun onPageSelected() {
-        if (gridLayout.childCount == 0) {
-            loadWidgets()
+        isPageSelected = true
+        startWidgetHostListeningIfNeeded()
+        if (gridLayout.childCount == 0 || pendingRender) {
+            loadWidgets(force = pendingRender)
         } else {
             val h = getCurrentHeightPx()
-            if (h > 0) {
-                onHeightChanged(h)
-            }
+            if (h > 0) onHeightChanged(h)
         }
     }
 
@@ -185,7 +201,37 @@ class HybridGridPageView(
     }
 
     override fun onPageUnselected() {
+        isPageSelected = false
+        pendingRender = true
+        savedScrollY = gridScrollView?.scrollY ?: savedScrollY
         dismissActiveFolderPopup()
+        stopWidgetHostListeningIfNeeded()
+        gridLayout.removeAllViews()
+        lastRenderSignature = null
+    }
+
+    override fun onTrimMemory(level: Int) {
+        appsManager.trimMemory(level)
+        if (!isPageSelected || level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            savedScrollY = gridScrollView?.scrollY ?: savedScrollY
+            gridLayout.removeAllViews()
+            lastRenderSignature = null
+            pendingRender = true
+        }
+    }
+
+    private fun startWidgetHostListeningIfNeeded() {
+        if (isPageSelected && isAttachedToWindow && !isWidgetHostListening) {
+            AppWidgetHelper.startListening(context)
+            isWidgetHostListening = true
+        }
+    }
+
+    private fun stopWidgetHostListeningIfNeeded() {
+        if (isWidgetHostListening) {
+            AppWidgetHelper.stopListening()
+            isWidgetHostListening = false
+        }
     }
 
     private fun getGridPrefKey(): String {
@@ -385,20 +431,43 @@ class HybridGridPageView(
         return gridLayout.measuredHeight
     }
 
-    fun loadWidgets() {
-        val effectiveWidth = if (width > 0) width else layoutParams?.width?.takeIf { it > 0 } ?: measuredWidth.takeIf { it > 0 } ?: 0
-        if (effectiveWidth <= 0) {
-            post { loadWidgets() }
+    fun loadWidgets(force: Boolean = false) {
+        if (force) forceRenderPending = true
+        if (!isPageSelected) {
+            pendingRender = true
             return
         }
-        gridLayout.removeAllViews()
+        if (renderPosted) return
+        renderPosted = true
+        post {
+            renderPosted = false
+            if (!isPageSelected || !isAttachedToWindow) {
+                pendingRender = true
+                return@post
+            }
+            val shouldForce = forceRenderPending || pendingRender
+            forceRenderPending = false
+            pendingRender = false
+            renderWidgets(shouldForce)
+        }
+    }
+
+    private fun renderWidgets(force: Boolean) {
+        val effectiveWidth = if (width > 0) width else layoutParams?.width?.takeIf { it > 0 } ?: measuredWidth.takeIf { it > 0 } ?: 0
+        if (effectiveWidth <= 0) {
+            postDelayed({ loadWidgets(force) }, 50L)
+            return
+        }
         val totalCols = prefs.getInt(getGridColsPrefKey(), 3)
-        
+        val items = getWidgetItems()
+        val signature = effectiveWidth.toString() + "|" + totalCols + "|" + items.hashCode()
+        if (!force && gridLayout.childCount > 0 && signature == lastRenderSignature) return
+        gridLayout.removeAllViews()
+        lastRenderSignature = signature
+
         val gridWidth = effectiveWidth
         val cellWidth = gridWidth / totalCols
-        val cellHeight = cellWidth 
-        
-        val items = getWidgetItems()
+        val cellHeight = cellWidth
         if (items.isEmpty()) {
             val density = context.resources.displayMetrics.density
             val emptyHeight = (140 * density).toInt()
@@ -407,6 +476,7 @@ class HybridGridPageView(
             prefs.edit().putInt(heightKey, emptyHeight).apply()
             OverlaySyncManager.syncInt(context, heightKey, emptyHeight)
             onHeightChanged(emptyHeight)
+            gridScrollView?.post { gridScrollView?.scrollTo(0, savedScrollY) }
             return
         }
         val appWidgetManager = AppWidgetManager.getInstance(context)
@@ -847,6 +917,7 @@ class HybridGridPageView(
             prefs.edit().putInt(heightKey, finalH).apply()
             OverlaySyncManager.syncInt(context, heightKey, finalH)
             onHeightChanged(finalH)
+            gridScrollView?.post { gridScrollView?.scrollTo(0, savedScrollY) }
     }
 
     private fun dismissActiveFolderPopup() {

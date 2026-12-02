@@ -54,6 +54,11 @@ class WidgetPageView(
         AppWidgetHelper.startListening(context)
     }
 
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        AppWidgetHelper.stopListening()
+    }
+
     init {
         try {
             // id is like "widget:123" or "widget_123" or "single_widget_123"

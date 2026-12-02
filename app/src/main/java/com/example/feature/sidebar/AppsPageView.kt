@@ -295,6 +295,10 @@ class AppsPageView(
         if (notifyDim && hadPopupState) onDimSidebar?.invoke(false)
     }
 
+    override fun hasDismissibleTransientUi(): Boolean {
+        return currentFolderPopup?.isShowing == true || folderPopupToggleState.activeFolderId != null
+    }
+
     override fun onBackPressed(): Boolean {
         if (currentFolderPopup?.isShowing == true || folderPopupToggleState.activeFolderId != null) {
             dismissCurrentPopup()

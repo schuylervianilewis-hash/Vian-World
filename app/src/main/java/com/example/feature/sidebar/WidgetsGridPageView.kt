@@ -155,6 +155,7 @@ class WidgetsGridPageView(
         try {
             context.unregisterReceiver(receiver)
         } catch (e: Exception) {}
+        AppWidgetHelper.stopListening()
     }
 
     private fun getWidgetsPrefKey(): String {

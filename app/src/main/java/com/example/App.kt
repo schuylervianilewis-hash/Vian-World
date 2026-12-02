@@ -159,9 +159,11 @@ class App : FossifyApp() {
             }
             isProcess(":heavy") -> {
                 com.example.feature.floating.HeavyFloatingHost.getInstance(this).onTrimMemory(level)
+                com.example.feature.heavy.page.HeavyPageHostManager.getInstance(this).onTrimMemory(level)
             }
             else -> {
                 FloatingWindowManager.getInstance(this).onTrimMemory(level)
+                com.example.feature.sidebar.SidebarWindowCoordinator.getInstance(this).onTrimMemory(level)
             }
         }
     }
