@@ -156,7 +156,7 @@ class HybridGridPageView(
     override fun onPageSelected() {
         isPageSelected = true
         syncWidgetHostListening()
-        if (!hasRenderedGrid || gridLayout.childCount == 0) {
+        if (!hasRenderedGrid) {
             loadWidgets(force = true)
         } else {
             val h = getCurrentHeightPx()
