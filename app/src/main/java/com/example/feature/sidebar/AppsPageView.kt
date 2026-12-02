@@ -375,6 +375,10 @@ class AppsPageView(
                         if (currentFolderPopup === popupWindowRef) {
                             currentFolderPopup = null
                             folderPopupToggleState.clear()
+                            if (widgetPopupListening) {
+                                com.example.core.AppWidgetHelper.stopListening()
+                                widgetPopupListening = false
+                            }
                             onDimSidebar?.invoke(false)
                         }
                     }

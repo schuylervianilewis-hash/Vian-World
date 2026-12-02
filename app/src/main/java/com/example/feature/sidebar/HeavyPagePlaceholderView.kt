@@ -472,7 +472,7 @@ class HeavyPagePlaceholderView(
                     LogKeeper.log(
                         context,
                         TAG,
-                        "Applying Heavy Calculator swipe to ViewPager2 pageId=${config.id} target=$target direction=$direction"
+                        "Applying Heavy page swipe to ViewPager2 pageId=${config.id} target=$target direction=$direction"
                     )
                     pager.setCurrentItem(target, true)
                 }

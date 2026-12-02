@@ -401,7 +401,14 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     }
                 }
 
-                container.addView(pageView)
+                val hostedPageView: View = if (isSwipeForwardablePage(pageType)) {
+                    HeavyPageSwipeContainer(context, pageView) { direction ->
+                        reportHorizontalPageSwipe(pageId, direction)
+                    }
+                } else {
+                    pageView
+                }
+                container.addView(hostedPageView)
 
                 val windowType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -467,6 +474,10 @@ class HeavyPageHostManager private constructor(private val context: Context) {
         )
         LogKeeper.log(context, TAG, "Forwarding Calculator page swipe pageId=$pageId direction=$direction to Main")
         HeavyProcessHost.getInstance(context).reportEvent(event)
+    }
+
+    private fun isSwipeForwardablePage(pageType: String): Boolean {
+        return pageType in SWIPE_FORWARDING_PAGE_TYPES
     }
 
     private fun reportDesiredPageHeight(pageId: String, newHeight: Int) {
@@ -965,7 +976,14 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     if (desiredH > 0) desiredH else height
                 }
 
-                host.setView(pageView, width, finalHostHeight)
+                val hostedPageView: View = if (!isMiniApp && isSwipeForwardablePage(pageType)) {
+                    HeavyPageSwipeContainer(context, pageView) { direction ->
+                        reportHorizontalPageSwipe(pageId, direction)
+                    }
+                } else {
+                    pageView
+                }
+                host.setView(hostedPageView, width, finalHostHeight)
                 if (isMiniApp) {
                     val tHostSet = SystemClock.elapsedRealtime()
                     LogKeeper.log(
@@ -1000,13 +1018,13 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                         }
                     }
                 }
-                (pageView as? com.example.feature.sidebar.SidebarPageControllable)?.onPageSelected()
+                (hostedPageView as? com.example.feature.sidebar.SidebarPageControllable)?.onPageSelected()
                 val surfacePackage = host.surfacePackage
                 val tDelivery = SystemClock.elapsedRealtime()
                 if (isMiniApp) {
                     LogKeeper.log(context, "FloatingMiniAppTiming", "HEAVY_SURFACE_PACKAGE_DELIVERY id=$pageId elapsedRealtime=$tDelivery")
                 }
-                val holder = EmbeddedHostHolder(pageId, pageType, host, pageView, width, finalHostHeight)
+                val holder = EmbeddedHostHolder(pageId, pageType, host, hostedPageView, width, finalHostHeight)
                 createdHolder.set(holder)
                 activeEmbeddedHosts[pageId] = holder
                 if (timedOut.get()) {
@@ -1079,11 +1097,12 @@ class HeavyPageHostManager private constructor(private val context: Context) {
     private fun releaseEmbeddedHost(holder: EmbeddedHostHolder) {
         try {
             LogKeeper.log(context, TAG, "Releasing SurfaceControlViewHost for '${holder.pageId}' in :heavy")
-            (holder.pageView as? CompassPageView)?.stopListening()
-            (holder.pageView as? SchedulerPageView)?.cleanup()
-            (holder.pageView as? AppTrackerPageView)?.cleanup()
-            (holder.pageView as? MediaPlayerPageView)?.cleanup()
-            (holder.pageView as? ResourcesTrackerPageView)?.cleanup()
+            val contentView = (holder.pageView as? HeavyPageSwipeContainer)?.contentView ?: holder.pageView
+            (contentView as? CompassPageView)?.stopListening()
+            (contentView as? SchedulerPageView)?.cleanup()
+            (contentView as? AppTrackerPageView)?.cleanup()
+            (contentView as? MediaPlayerPageView)?.cleanup()
+            (contentView as? ResourcesTrackerPageView)?.cleanup()
             (holder.pageView as? com.example.feature.sidebar.SidebarPageControllable)?.onPageUnselected()
             (holder.host as? android.view.SurfaceControlViewHost)?.release()
         } catch (e: Throwable) {
@@ -1146,12 +1165,14 @@ class HeavyPageHostManager private constructor(private val context: Context) {
         val holder = activeWindows.remove(pageId) ?: return
         if (holder.isAttached) {
             try {
-                (holder.containerView.getChildAt(0) as? CompassPageView)?.stopListening()
-                (holder.containerView.getChildAt(0) as? SchedulerPageView)?.cleanup()
-                (holder.containerView.getChildAt(0) as? AppTrackerPageView)?.cleanup()
-                (holder.containerView.getChildAt(0) as? MediaPlayerPageView)?.cleanup()
-                (holder.containerView.getChildAt(0) as? ResourcesTrackerPageView)?.cleanup()
-                (holder.containerView.getChildAt(0) as? com.example.feature.sidebar.SidebarPageControllable)?.onPageUnselected()
+                val hostedPageView = holder.containerView.getChildAt(0)
+                val contentView = (hostedPageView as? HeavyPageSwipeContainer)?.contentView ?: hostedPageView
+                (contentView as? CompassPageView)?.stopListening()
+                (contentView as? SchedulerPageView)?.cleanup()
+                (contentView as? AppTrackerPageView)?.cleanup()
+                (contentView as? MediaPlayerPageView)?.cleanup()
+                (contentView as? ResourcesTrackerPageView)?.cleanup()
+                (hostedPageView as? com.example.feature.sidebar.SidebarPageControllable)?.onPageUnselected()
                 windowManager.removeViewImmediate(holder.containerView)
                 holder.isAttached = false
                 LogKeeper.log(context, TAG, "Unmounted page window '$pageId' in :heavy")
@@ -1165,6 +1186,10 @@ class HeavyPageHostManager private constructor(private val context: Context) {
         private const val TAG = "HeavyPageHostManager"
         const val ACTION_PAGE_HEIGHT_CHANGED = "page_height_changed"
         const val ACTION_PAGE_HORIZONTAL_SWIPE = "page_horizontal_swipe"
+        private val SWIPE_FORWARDING_PAGE_TYPES = setOf(
+            "hybrid_grid", "default_hybrid", "tools",
+            "apps", "apps_grid", "widgets_grid", "widget"
+        )
 
         @Volatile
         private var instance: HeavyPageHostManager? = null
