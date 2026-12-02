@@ -77,6 +77,8 @@ class HeavyPagePlaceholderView(
     private var isSurfaceReady = false
     private var isEmbeddedAttached = false
     private var isSurfaceCreationPending = false
+    private var surfaceRequestGeneration = 0
+    private var surfaceRetryCount = 0
     private var currentSurfacePackage: Any? = null
     private var currentHostWidth = 0
     private var currentHostHeight = 0
@@ -135,6 +137,7 @@ class HeavyPagePlaceholderView(
             override fun surfaceDestroyed(holder: SurfaceHolder) {
                 LogKeeper.log(context, TAG, "Embedded SurfaceView destroyed for '${config.id}'")
                 isSurfaceReady = false
+                surfaceRequestGeneration += 1
                 isSurfaceCreationPending = false
                 detachEmbeddedSurface()
             }
@@ -158,84 +161,115 @@ class HeavyPagePlaceholderView(
         val height = sv.height.takeIf { it > 0 } ?: measuredHeight.takeIf { it > 0 } ?: return
         val displayId = sv.display?.displayId ?: android.view.Display.DEFAULT_DISPLAY
 
-        if (isEmbeddedAttached) {
-            connectionManager.relayoutSurfaceHost(config.id, width, height)
-            return
+        val prefs = context.getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
+        val opacity = if (config.useCustomSettings) config.transparency else prefs.getFloat("handle_${containerId}_sidebar_transparency", prefs.getFloat("sidebar_transparency", 0.9f))
+        val alphaInt = (opacity * 255).toInt().coerceIn(0, 255)
+        val colorHex = prefs.getString("handle_${containerId}_sidebar_color", prefs.getString("sidebar_color", "#1E1E2E")) ?: "#1E1E2E"
+        val baseColor = try { Color.parseColor(colorHex) } catch (e: Exception) { Color.parseColor("#1E1E2E") }
+        val r = Color.red(baseColor)
+        val g = Color.green(baseColor)
+        val b = Color.blue(baseColor)
+        val backgroundColor = Color.argb(alphaInt, r, g, b)
+
+        val legacyEdge = if (prefs.getBoolean("sidebar_position_left", false)) "left" else "right"
+        val isRight = prefs.getString("handle_${containerId}_edge", if (containerId == "sidebar") legacyEdge else "right") == "right"
+
+        val params = Bundle().apply {
+            putString("pageId", config.id)
+            putString("pageType", config.type)
+            putString("containerId", containerId)
+            putBinder("hostToken", hostToken)
+            putInt("displayId", displayId)
+            putInt("width", width)
+            putInt("height", height)
+            putInt("backgroundColor", backgroundColor)
+            putBoolean("isRight", isRight)
         }
 
+        val requestId = ++surfaceRequestGeneration
+        val requestStartedAt = android.os.SystemClock.elapsedRealtime()
         isSurfaceCreationPending = true
-        post {
-            try {
-                if (!isSelected || !isMountRequested || !isSurfaceReady || !connectionManager.isConnected || isEmbeddedAttached) {
-                    LogKeeper.log(context, TAG, "Aborting createSurfacePackage: state changed before execution (isSelected=$isSelected, isSurfaceReady=$isSurfaceReady, isConnected=${connectionManager.isConnected}, isEmbeddedAttached=$isEmbeddedAttached)")
-                    isSurfaceCreationPending = false
+        LogKeeper.log(context, TAG, "Requesting embedded SurfacePackage asynchronously for '${config.id}' size ${width}x${height} request=$requestId")
+
+        SURFACE_REQUEST_EXECUTOR.execute {
+            val reply = try {
+                connectionManager.createSurfacePackage(params)
+            } catch (e: Throwable) {
+                LogKeeper.logError(context, TAG, "Background createSurfacePackage failed for '${config.id}'", e)
+                null
+            }
+            val elapsed = android.os.SystemClock.elapsedRealtime() - requestStartedAt
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (requestId != surfaceRequestGeneration || !isSelected || !isMountRequested || !isSurfaceReady) {
+                    releaseSurfacePackage(reply)
+                    LogKeeper.log(context, TAG, "Discarded stale SurfacePackage response for '${config.id}' request=$requestId")
                     return@post
                 }
-                val prefs = context.getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
-                val opacity = if (config.useCustomSettings) config.transparency else prefs.getFloat("handle_${containerId}_sidebar_transparency", prefs.getFloat("sidebar_transparency", 0.9f))
-                val alphaInt = (opacity * 255).toInt().coerceIn(0, 255)
-                val colorHex = prefs.getString("handle_${containerId}_sidebar_color", prefs.getString("sidebar_color", "#1E1E2E")) ?: "#1E1E2E"
-                val baseColor = try { Color.parseColor(colorHex) } catch (e: Exception) { Color.parseColor("#1E1E2E") }
-                val r = Color.red(baseColor)
-                val g = Color.green(baseColor)
-                val b = Color.blue(baseColor)
-                val backgroundColor = Color.argb(alphaInt, r, g, b)
 
-                val legacyEdge = if (prefs.getBoolean("sidebar_position_left", false)) "left" else "right"
-                val isRight = prefs.getString("handle_${containerId}_edge", if (containerId == "sidebar") legacyEdge else "right") == "right"
-
-                val params = Bundle().apply {
-                    putString("pageId", config.id)
-                    putString("pageType", config.type)
-                    putString("containerId", containerId)
-                    putBinder("hostToken", hostToken)
-                    putInt("displayId", displayId)
-                    putInt("width", width)
-                    putInt("height", height)
-                    putInt("backgroundColor", backgroundColor)
-                    putBoolean("isRight", isRight)
-                }
-                LogKeeper.log(context, TAG, "Requesting createSurfacePackage for '${config.id}' size ${width}x$height with theme color #$colorHex (alpha=$alphaInt, isRight=$isRight)")
-                val reply = connectionManager.createSurfacePackage(params)
-                if (reply != null && reply.getBoolean("success")) {
-                    @Suppress("DEPRECATION")
-                    val surfacePackage = reply.getParcelable<android.view.SurfaceControlViewHost.SurfacePackage>("surfacePackage")
-                    val initialDesiredH = reply.getInt("desiredHeight", -1).takeIf { it > 0 } ?: pendingDesiredHeightPx.takeIf { it > 0 }
-                    if (surfacePackage != null && isSelected && isMountRequested) {
-                        try {
-                            (currentSurfacePackage as? android.view.SurfaceControlViewHost.SurfacePackage)?.release()
-                        } catch (_: Throwable) {}
+                isSurfaceCreationPending = false
+                val success = reply?.getBoolean("success") == true
+                @Suppress("DEPRECATION")
+                val surfacePackage = reply?.getParcelable<android.view.SurfaceControlViewHost.SurfacePackage>("surfacePackage")
+                if (success && surfacePackage != null && !isEmbeddedAttached) {
+                    try {
+                        (currentSurfacePackage as? android.view.SurfaceControlViewHost.SurfacePackage)?.release()
                         currentSurfacePackage = surfacePackage
+                        val initialDesiredH = reply.getInt("desiredHeight", -1)
+                            .takeIf { it > 0 } ?: pendingDesiredHeightPx.takeIf { it > 0 }
                         if (initialDesiredH != null && initialDesiredH > 0) {
                             applyDesiredHeight(initialDesiredH, forceApply = true)
                         }
                         sv.setChildSurfacePackage(surfacePackage)
                         isEmbeddedAttached = true
                         if (initialDesiredH != null && initialDesiredH > 0 && initialDesiredH != height) {
-                            post {
-                                if (isEmbeddedAttached && isSelected) {
-                                    sv.alpha = 1f
-                                }
+                            sv.post {
+                                if (isEmbeddedAttached && isSelected) sv.alpha = 1f
                             }
                         } else {
                             sv.alpha = 1f
                         }
-                        LogKeeper.log(context, TAG, "Successfully embedded SurfacePackage for '${config.id}' in Main SurfaceView (initialDesiredH=$initialDesiredH)")
-                    } else {
-                        LogKeeper.log(context, TAG, "SurfacePackage received but null or unselected (isSelected=$isSelected)")
-                        try {
-                            surfacePackage?.release()
-                        } catch (_: Throwable) {}
+                        surfaceRetryCount = 0
+                        LogKeeper.log(context, TAG, "Embedded SurfacePackage ready for '${config.id}' request=$requestId elapsedMs=$elapsed")
+                    } catch (e: Throwable) {
+                        releaseSurfacePackage(reply)
+                        currentSurfacePackage = null
+                        isEmbeddedAttached = false
+                        LogKeeper.logError(context, TAG, "Could not attach SurfacePackage for '${config.id}'", e)
+                        scheduleSurfaceRetry(requestId)
                     }
                 } else {
-                    LogKeeper.log(context, TAG, "createSurfacePackage reply unsuccessful for '${config.id}'")
+                    releaseSurfacePackage(reply)
+                    LogKeeper.log(context, TAG, "SurfacePackage request unsuccessful for '${config.id}' request=$requestId elapsedMs=$elapsed")
+                    scheduleSurfaceRetry(requestId)
                 }
-            } catch (e: Throwable) {
-                LogKeeper.logCrash(context, TAG, e)
-            } finally {
-                isSurfaceCreationPending = false
             }
         }
+    }
+
+    private fun releaseSurfacePackage(reply: Bundle?) {
+        @Suppress("DEPRECATION")
+        val surfacePackage = reply?.getParcelable<android.view.SurfaceControlViewHost.SurfacePackage>("surfacePackage")
+        try {
+            surfacePackage?.release()
+        } catch (_: Throwable) {}
+    }
+
+    private fun scheduleSurfaceRetry(requestId: Int) {
+        if (requestId != surfaceRequestGeneration || !isSelected || !isMountRequested || !isSurfaceReady) return
+        if (surfaceRetryCount >= MAX_SURFACE_RETRIES) {
+            LogKeeper.log(context, TAG, "SurfacePackage retry limit reached for '${config.id}'")
+            return
+        }
+        surfaceRetryCount += 1
+        val delayMs = 180L * surfaceRetryCount
+        LogKeeper.log(context, TAG, "Scheduling SurfacePackage retry ${surfaceRetryCount}/$MAX_SURFACE_RETRIES for '${config.id}' in ${delayMs}ms")
+        postDelayed({
+            if (requestId == surfaceRequestGeneration && isSelected && isMountRequested &&
+                isSurfaceReady && !isEmbeddedAttached && !isSurfaceCreationPending
+            ) {
+                requestEmbeddedSurfaceCreation()
+            }
+        }, delayMs)
     }
 
     private fun detachEmbeddedSurface() {
@@ -293,6 +327,7 @@ class HeavyPagePlaceholderView(
         }
         isSelected = true
         isMountRequested = true
+        surfaceRetryCount = 0
         isRevealed = false
         hasReceivedDesiredHeight = false
         isFallbackRevealTriggered = false
@@ -332,6 +367,8 @@ class HeavyPagePlaceholderView(
         if (!isSelected && !isMountRequested) return
         isSelected = false
         isMountRequested = false
+        surfaceRequestGeneration += 1
+        surfaceRetryCount = 0
         val wasMounted = isMounted
         isMounted = false
         isRevealed = false
@@ -383,6 +420,7 @@ class HeavyPagePlaceholderView(
 
     override fun onHeavyProcessDied() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            surfaceRequestGeneration += 1
             isSurfaceCreationPending = false
             detachEmbeddedSurface()
         }
@@ -718,5 +756,9 @@ class HeavyPagePlaceholderView(
 
     companion object {
         private const val TAG = "HeavyPagePlaceholder"
+        private const val MAX_SURFACE_RETRIES = 2
+        private val SURFACE_REQUEST_EXECUTOR = java.util.concurrent.Executors.newFixedThreadPool(2) { runnable ->
+            Thread(runnable, "SidebarSurfaceIpc").apply { isDaemon = true }
+        }
     }
 }
