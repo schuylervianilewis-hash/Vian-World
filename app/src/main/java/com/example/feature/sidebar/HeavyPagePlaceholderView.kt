@@ -65,7 +65,7 @@ class HeavyPagePlaceholderView(
     private val connectionManager = HeavyProcessConnectionManager.getInstance(context)
     private val consumerTag = "HeavyPage_${config.id}_${UUID.randomUUID().toString().take(6)}"
 
-    private var isSelected = false
+    @Volatile private var isSelected = false
     private var isMountRequested = false
     private var isMounted = false
     private var isRevealed = false
@@ -77,7 +77,7 @@ class HeavyPagePlaceholderView(
     private var isSurfaceReady = false
     private var isEmbeddedAttached = false
     private var isSurfaceCreationPending = false
-    private var surfaceRequestGeneration = 0
+    @Volatile private var surfaceRequestGeneration = 0
     private var surfaceRetryCount = 0
     private var currentSurfacePackage: Any? = null
     private var currentHostWidth = 0
@@ -116,6 +116,7 @@ class HeavyPagePlaceholderView(
             override fun surfaceCreated(holder: SurfaceHolder) {
                 LogKeeper.log(context, TAG, "Embedded SurfaceView created for '${config.id}'")
                 isSurfaceReady = true
+                surfaceRequestGeneration += 1
                 if (isSelected && connectionManager.isConnected) {
                     requestEmbeddedSurfaceCreation()
                 }
@@ -127,7 +128,9 @@ class HeavyPagePlaceholderView(
                 currentHostHeight = height
                 if (isSelected) {
                     if (isEmbeddedAttached) {
-                        connectionManager.relayoutSurfaceHost(config.id, width, height)
+                        SURFACE_REQUEST_EXECUTOR.execute {
+                            connectionManager.relayoutSurfaceHost(config.id, width, height)
+                        }
                     } else if (isSurfaceReady && connectionManager.isConnected) {
                         requestEmbeddedSurfaceCreation()
                     }
@@ -140,6 +143,14 @@ class HeavyPagePlaceholderView(
                 surfaceRequestGeneration += 1
                 isSurfaceCreationPending = false
                 detachEmbeddedSurface()
+                val destroyedGeneration = surfaceRequestGeneration
+                if (isSelected && isMountRequested) {
+                    SURFACE_REQUEST_EXECUTOR.execute {
+                        if (isSelected && !isSurfaceReady && surfaceRequestGeneration == destroyedGeneration) {
+                            connectionManager.releaseSurfaceHost(config.id)
+                        }
+                    }
+                }
             }
         })
         embeddedSurfaceView = sv
@@ -202,6 +213,16 @@ class HeavyPagePlaceholderView(
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 if (requestId != surfaceRequestGeneration || !isSelected || !isMountRequested || !isSurfaceReady) {
                     releaseSurfacePackage(reply)
+                    val staleGeneration = surfaceRequestGeneration
+                    if (isSelected && isMountRequested && !isSurfaceReady) {
+                        SURFACE_REQUEST_EXECUTOR.execute {
+                            if (isSelected && isMountRequested && !isSurfaceReady &&
+                                surfaceRequestGeneration == staleGeneration
+                            ) {
+                                connectionManager.releaseSurfaceHost(config.id)
+                            }
+                        }
+                    }
                     LogKeeper.log(context, TAG, "Discarded stale SurfacePackage response for '${config.id}' request=$requestId")
                     return@post
                 }
@@ -327,6 +348,7 @@ class HeavyPagePlaceholderView(
         }
         isSelected = true
         isMountRequested = true
+        surfaceRequestGeneration += 1
         surfaceRetryCount = 0
         isRevealed = false
         hasReceivedDesiredHeight = false
@@ -385,13 +407,21 @@ class HeavyPagePlaceholderView(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             isSurfaceCreationPending = false
             detachEmbeddedSurface()
-            connectionManager.releaseSurfaceHost(config.id)
+            val unselectedGeneration = surfaceRequestGeneration
+            // Serialize Binder teardown behind any in-flight createSurfacePackage request.
+            // Keep the Heavy consumer if this placeholder is selected again before teardown runs.
+            SURFACE_REQUEST_EXECUTOR.execute {
+                connectionManager.releaseSurfaceHost(config.id)
+                if (!isSelected && surfaceRequestGeneration == unselectedGeneration) {
+                    connectionManager.releaseConsumer(consumerTag)
+                }
+            }
         } else {
             if (wasMounted) {
                 dispatchUnmountCommand()
             }
+            connectionManager.releaseConsumer(consumerTag)
         }
-        connectionManager.releaseConsumer(consumerTag)
     }
 
     override fun onPageScrollStateChanged(state: Int) {
@@ -757,7 +787,7 @@ class HeavyPagePlaceholderView(
     companion object {
         private const val TAG = "HeavyPagePlaceholder"
         private const val MAX_SURFACE_RETRIES = 2
-        private val SURFACE_REQUEST_EXECUTOR = java.util.concurrent.Executors.newFixedThreadPool(2) { runnable ->
+        private val SURFACE_REQUEST_EXECUTOR = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "SidebarSurfaceIpc").apply { isDaemon = true }
         }
     }
