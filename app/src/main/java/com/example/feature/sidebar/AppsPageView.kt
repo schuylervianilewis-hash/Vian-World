@@ -284,6 +284,7 @@ class AppsPageView(
     }
 
     private var currentFolderPopup: android.widget.PopupWindow? = null
+    private var widgetPopupListening = false
     private val folderPopupToggleState = FolderPopupToggleState()
 
     private fun dismissCurrentPopup(clearFolderState: Boolean = true, notifyDim: Boolean = true) {
@@ -291,6 +292,10 @@ class AppsPageView(
         val hadPopupState = popup != null || folderPopupToggleState.activeFolderId != null
         currentFolderPopup = null
         if (clearFolderState) folderPopupToggleState.clear()
+        if (widgetPopupListening) {
+            com.example.core.AppWidgetHelper.stopListening()
+            widgetPopupListening = false
+        }
         if (popup?.isShowing == true) popup.dismiss()
         if (notifyDim && hadPopupState) onDimSidebar?.invoke(false)
     }
@@ -402,10 +407,16 @@ class AppsPageView(
                 }
                 if (y < 0) y = 0
                 
+                com.example.core.AppWidgetHelper.startListening(context)
+                widgetPopupListening = true
                 onDimSidebar?.invoke(true)
                 popupWindow.showAtLocation(anchor, android.view.Gravity.NO_GRAVITY, x, y)
             }
         } catch (e: Exception) {
+            if (widgetPopupListening) {
+                com.example.core.AppWidgetHelper.stopListening()
+                widgetPopupListening = false
+            }
             e.printStackTrace()
         }
     }

@@ -660,6 +660,9 @@ class HeavyPageHostManager private constructor(private val context: Context) {
 
         var resultBundle: Bundle? = null
         val latch = CountDownLatch(1)
+        val timedOut = java.util.concurrent.atomic.AtomicBoolean(false)
+        val cleanupStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+        val createdHolder = java.util.concurrent.atomic.AtomicReference<EmbeddedHostHolder?>(null)
 
         mainHandler.post {
             try {
@@ -1004,7 +1007,13 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     LogKeeper.log(context, "FloatingMiniAppTiming", "HEAVY_SURFACE_PACKAGE_DELIVERY id=$pageId elapsedRealtime=$tDelivery")
                 }
                 val holder = EmbeddedHostHolder(pageId, pageType, host, pageView, width, finalHostHeight)
+                createdHolder.set(holder)
                 activeEmbeddedHosts[pageId] = holder
+                if (timedOut.get()) {
+                    activeEmbeddedHosts.remove(pageId, holder)
+                    if (cleanupStarted.compareAndSet(false, true)) releaseEmbeddedHost(holder)
+                    return@post
+                }
 
                 resultBundle = Bundle().apply {
                     putBoolean("success", true)
@@ -1019,10 +1028,24 @@ class HeavyPageHostManager private constructor(private val context: Context) {
             }
         }
 
-        try {
+        val completed = try {
             latch.await(1500L, TimeUnit.MILLISECONDS)
         } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
             LogKeeper.logCrash(context, TAG, e)
+            false
+        }
+        if (!completed) {
+            timedOut.set(true)
+            val holder = createdHolder.get()
+            if (holder != null) {
+                activeEmbeddedHosts.remove(pageId, holder)
+                if (cleanupStarted.compareAndSet(false, true)) {
+                    mainHandler.post { releaseEmbeddedHost(holder) }
+                }
+            }
+            LogKeeper.log(context, TAG, "SurfacePackage creation timed out for '$pageId'; late host will be released")
+            return null
         }
 
         return resultBundle
@@ -1053,27 +1076,40 @@ class HeavyPageHostManager private constructor(private val context: Context) {
     /**
      * Releases an active SurfaceControlViewHost and tears down its View hierarchy.
      */
+    private fun releaseEmbeddedHost(holder: EmbeddedHostHolder) {
+        try {
+            LogKeeper.log(context, TAG, "Releasing SurfaceControlViewHost for '${holder.pageId}' in :heavy")
+            (holder.pageView as? CompassPageView)?.stopListening()
+            (holder.pageView as? SchedulerPageView)?.cleanup()
+            (holder.pageView as? AppTrackerPageView)?.cleanup()
+            (holder.pageView as? MediaPlayerPageView)?.cleanup()
+            (holder.pageView as? ResourcesTrackerPageView)?.cleanup()
+            (holder.pageView as? com.example.feature.sidebar.SidebarPageControllable)?.onPageUnselected()
+            (holder.host as? android.view.SurfaceControlViewHost)?.release()
+        } catch (e: Throwable) {
+            LogKeeper.logCrash(context, TAG, e)
+        }
+    }
+
     fun releaseSurfaceHost(pageId: String): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
         activePopupPageIds.remove(pageId)
         val holder = activeEmbeddedHosts.remove(pageId) ?: return false
         lastReportedHeights.remove(pageId)
+        mainHandler.post { releaseEmbeddedHost(holder) }
+        return true
+    }
 
+    fun onTrimMemory(level: Int) {
         mainHandler.post {
-            try {
-                LogKeeper.log(context, TAG, "Releasing SurfaceControlViewHost for '$pageId' in :heavy")
-                (holder.pageView as? CompassPageView)?.stopListening()
-                (holder.pageView as? SchedulerPageView)?.cleanup()
-                (holder.pageView as? AppTrackerPageView)?.cleanup()
-                (holder.pageView as? MediaPlayerPageView)?.cleanup()
-                (holder.pageView as? ResourcesTrackerPageView)?.cleanup()
-                (holder.pageView as? com.example.feature.sidebar.SidebarPageControllable)?.onPageUnselected()
-                (holder.host as? android.view.SurfaceControlViewHost)?.release()
-            } catch (e: Throwable) {
-                LogKeeper.logCrash(context, TAG, e)
+            activeEmbeddedHosts.values.forEach { holder ->
+                (holder.pageView as? com.example.feature.sidebar.SidebarPageControllable)?.onTrimMemory(level)
+            }
+            activeWindows.values.forEach { holder ->
+                val pageView = holder.containerView.getChildAt(0)
+                (pageView as? com.example.feature.sidebar.SidebarPageControllable)?.onTrimMemory(level)
             }
         }
-        return true
     }
 
     /**
