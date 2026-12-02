@@ -164,7 +164,7 @@ internal class SidebarTouchShield(
                         val popupWasOpen = outsideGestureSnapshot.finish()
                         trackingGesture = false
                         if (shouldHandle && !closeRequested) {
-                            closeRequested = true
+                            if (!popupWasOpen) closeRequested = true
                             onOutsideTap(popupWasOpen)
                         }
                         true

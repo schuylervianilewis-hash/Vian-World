@@ -205,11 +205,16 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     return@post
                 }
 
-                val container = HeavyPageSwipeFrameLayout(
-                    context = context,
-                    swipeEnabled = shouldForwardSwipeForPageType(pageType),
-                    onSwipe = { direction -> reportHorizontalPageSwipe(pageId, direction) }
-                ).apply {
+                val swipeEnabled = shouldForwardSwipeForPageType(pageType)
+                val container: FrameLayout = if (swipeEnabled) {
+                    HeavyPageSwipeFrameLayout(
+                        context = context,
+                        swipeEnabled = true,
+                        onSwipe = { direction -> reportHorizontalPageSwipe(pageId, direction) }
+                    )
+                } else {
+                    FrameLayout(context)
+                }.apply {
                     layoutParams = FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.MATCH_PARENT,
                         FrameLayout.LayoutParams.MATCH_PARENT
@@ -467,9 +472,11 @@ class HeavyPageHostManager private constructor(private val context: Context) {
     /** Forwards an eligible Heavy-page swipe to Main, where the owning ViewPager2 lives. */
     private fun shouldForwardSwipeForPageType(pageType: String, isMiniApp: Boolean = false): Boolean {
         if (isMiniApp) return false
-        return pageType !in setOf(
-            "calculator", "compass",
-            "test_notes", "work_notes", "reader", "dictionary", "translation", "test_app", "generic", "note"
+        return pageType in setOf(
+            "hybrid_grid", "default_hybrid", "tools",
+            "apps", "apps_grid",
+            "widgets_grid", "widgets", "widget", "single_widget",
+            "scheduler", "app_tracker", "media_player", "notification", "notifications", "resources_tracker"
         )
     }
 
@@ -989,11 +996,16 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     if (desiredH > 0) desiredH else height
                 }
 
-                val hostedContent = HeavyPageSwipeFrameLayout(
-                    context = context,
-                    swipeEnabled = shouldForwardSwipeForPageType(pageType, isMiniApp),
-                    onSwipe = { direction -> reportHorizontalPageSwipe(pageId, direction) }
-                ).apply {
+                val swipeEnabled = shouldForwardSwipeForPageType(pageType, isMiniApp)
+                val hostedContent: FrameLayout = if (swipeEnabled) {
+                    HeavyPageSwipeFrameLayout(
+                        context = context,
+                        swipeEnabled = true,
+                        onSwipe = { direction -> reportHorizontalPageSwipe(pageId, direction) }
+                    )
+                } else {
+                    FrameLayout(context)
+                }.apply {
                     addView(
                         pageView,
                         FrameLayout.LayoutParams(
