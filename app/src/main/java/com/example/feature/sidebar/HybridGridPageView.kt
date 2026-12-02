@@ -69,7 +69,8 @@ class HybridGridPageView(
     }
 
     private val appsManager = SidebarAppsManager(context, prefs, scope, appsManagerKey) {
-        loadWidgets(force = true)
+        // Structural changes are detected by the render signature; icon broadcasts force refresh separately.
+        loadWidgets()
     }
 
     private val gridLayout = FrameLayout(context).apply {
