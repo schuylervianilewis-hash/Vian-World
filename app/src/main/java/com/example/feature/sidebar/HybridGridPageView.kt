@@ -207,7 +207,6 @@ class HybridGridPageView(
 
     override fun onPageUnselected() {
         isPageSelected = false
-        pendingRender = true
         releaseAfterScrollIdle = true
         dismissActiveFolderPopup()
         stopWidgetHostListeningIfNeeded()
@@ -231,6 +230,7 @@ class HybridGridPageView(
         gridLayout.removeAllViews()
         lastRenderSignature = null
         hasRenderedContent = false
+        pendingRender = true
         releaseAfterScrollIdle = false
     }
 
