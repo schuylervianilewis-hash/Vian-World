@@ -471,7 +471,8 @@ class HeavyPageHostManager private constructor(private val context: Context) {
             "calculator", "compass",
             "hybrid_grid", "default_hybrid", "tools",
             "apps", "apps_grid",
-            "widgets_grid", "widgets", "widget", "single_widget"
+            "widgets_grid", "widgets", "widget", "single_widget",
+            "test_notes", "work_notes", "reader", "dictionary", "translation", "test_app", "generic", "note"
         )
     }
 

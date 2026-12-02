@@ -154,10 +154,7 @@ class HybridGridPageView(
 
     override fun onPageSelected() {
         isPageSelected = true
-        if (!widgetListeningAcquired) {
-            AppWidgetHelper.acquireListening(context, widgetConsumerTag)
-            widgetListeningAcquired = true
-        }
+        syncWidgetHostListening()
         if (!hasRenderedGrid || gridLayout.childCount == 0) {
             loadWidgets(force = true)
         } else {
@@ -173,7 +170,15 @@ class HybridGridPageView(
         // AppWidgetHostViews and rendered elements are expensive; release them off-screen.
         gridLayout.removeAllViews()
         hasRenderedGrid = false
-        if (widgetListeningAcquired) {
+        syncWidgetHostListening()
+    }
+
+    private fun syncWidgetHostListening() {
+        val needsWidgetHost = isPageSelected && getWidgetItems().any { it.id.startsWith("widget:") }
+        if (needsWidgetHost && !widgetListeningAcquired) {
+            AppWidgetHelper.acquireListening(context, widgetConsumerTag)
+            widgetListeningAcquired = true
+        } else if (!needsWidgetHost && widgetListeningAcquired) {
             AppWidgetHelper.releaseListening(widgetConsumerTag)
             widgetListeningAcquired = false
         }
@@ -348,6 +353,7 @@ class HybridGridPageView(
                 .putBoolean("hybrid_grid_modified_$pageId", true)
         }
         editor.apply()
+        syncWidgetHostListening()
         com.example.core.LogKeeper.writeLog("HybridGrid", "Saved ${items.size} items to prefs for container $containerId, page $pageId")
     }
 

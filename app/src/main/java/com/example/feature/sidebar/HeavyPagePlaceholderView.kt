@@ -214,7 +214,7 @@ class HeavyPagePlaceholderView(
                     try {
                         (currentSurfacePackage as? android.view.SurfaceControlViewHost.SurfacePackage)?.release()
                         currentSurfacePackage = surfacePackage
-                        val initialDesiredH = reply.getInt("desiredHeight", -1)
+                        val initialDesiredH = (reply?.getInt("desiredHeight", -1) ?: -1)
                             .takeIf { it > 0 } ?: pendingDesiredHeightPx.takeIf { it > 0 }
                         if (initialDesiredH != null && initialDesiredH > 0) {
                             applyDesiredHeight(initialDesiredH, forceApply = true)

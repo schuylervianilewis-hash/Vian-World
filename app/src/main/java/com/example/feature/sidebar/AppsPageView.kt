@@ -137,14 +137,14 @@ class AppsPageView(
             visibility = android.view.View.GONE
         }
 
-        recyclerView?.adapter = adapter
-
+        // The adapter is attached only while this page is selected.
         recyclerView?.let { addView(it) }
         addView(emptyView)
     }
 
     private val onManagerUpdatedListener: () -> Unit = {
         post {
+            if (!isPageSelected) return@post
             val containerCols = prefs.getInt("handle_${containerId}_page_${pageConfig?.id}_columns", -1)
             val c = if (containerCols != -1) containerCols else prefs.getInt("handle_${handleId}_page_${pageConfig?.id}_columns", -1)
             val defaultCols = prefs.getInt("handle_${containerId}_columns", prefs.getInt("handle_${handleId}_columns", prefs.getInt("sidebar_columns", 3)))
@@ -181,6 +181,7 @@ class AppsPageView(
     fun updateData(apps: List<SidebarItem>) {
         sourceApps = apps
         refreshList()
+        syncWidgetHostListening()
     }
 
     fun getDisplayedItems(): List<SidebarItem> = displayedItems
@@ -287,6 +288,10 @@ class AppsPageView(
     private val folderPopupToggleState = FolderPopupToggleState()
     private val widgetConsumerTag = "apps-page:" + containerId + ":" + (pageConfig?.id ?: "unknown")
     private var widgetListeningAcquired = false
+    private var isPageSelected = false
+    private var appsRequestInFlight = false
+    private var iconReceiverRegistered = false
+    private var managerListenerRegistered = false
 
     private fun dismissCurrentPopup(clearFolderState: Boolean = true, notifyDim: Boolean = true) {
         val popup = currentFolderPopup
@@ -306,22 +311,75 @@ class AppsPageView(
     }
 
     override fun onPageSelected() {
-        if (!widgetListeningAcquired) {
-            AppWidgetHelper.acquireListening(context, widgetConsumerTag)
-            widgetListeningAcquired = true
+        isPageSelected = true
+        if (recyclerView?.adapter !== adapter) recyclerView?.adapter = adapter
+        if (!managerListenerRegistered) {
+            manager.addUpdateListener(onManagerUpdatedListener)
+            managerListenerRegistered = true
         }
+        manager.ensureLoaded()
+        updateData(manager.activeItems)
+        registerIconUpdateReceiver()
+        if (manager.allInstalledApps.isEmpty() && !appsRequestInFlight) {
+            appsRequestInFlight = true
+            manager.loadAppsFromHeavy(containerId, pageConfig?.id) {
+                appsRequestInFlight = false
+                if (isPageSelected) updateData(manager.activeItems)
+            }
+        }
+        syncWidgetHostListening()
     }
 
     override fun onPageUnselected() {
+        isPageSelected = false
         dismissCurrentPopup()
-        if (widgetListeningAcquired) {
+        if (managerListenerRegistered) {
+            manager.removeUpdateListener(onManagerUpdatedListener)
+            managerListenerRegistered = false
+        }
+        unregisterIconUpdateReceiver()
+        if (recyclerView?.adapter === adapter) recyclerView.adapter = null
+        manager.releaseHeavyConnection()
+        syncWidgetHostListening()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        manager.trimMemory(level)
+    }
+
+    private fun syncWidgetHostListening() {
+        val hasWidgetItems = sourceApps.any { item ->
+            item is SidebarItem.PopupWidget ||
+                (item is SidebarItem.Folder && item.items.any { childId -> childId.startsWith("widget:") })
+        }
+        val shouldListen = isPageSelected && hasWidgetItems
+        if (shouldListen && !widgetListeningAcquired) {
+            AppWidgetHelper.acquireListening(context, widgetConsumerTag)
+            widgetListeningAcquired = true
+        } else if (!shouldListen && widgetListeningAcquired) {
             AppWidgetHelper.releaseListening(widgetConsumerTag)
             widgetListeningAcquired = false
         }
     }
 
-    override fun onTrimMemory(level: Int) {
-        manager.trimMemory(level)
+    private fun registerIconUpdateReceiver() {
+        if (iconReceiverRegistered) return
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                context.registerReceiver(iconUpdateReceiver, android.content.IntentFilter("com.example.UPDATE_SIDEBAR_ICONS"), Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                context.registerReceiver(iconUpdateReceiver, android.content.IntentFilter("com.example.UPDATE_SIDEBAR_ICONS"))
+            }
+            iconReceiverRegistered = true
+        } catch (_: Exception) {}
+    }
+
+    private fun unregisterIconUpdateReceiver() {
+        if (!iconReceiverRegistered) return
+        try {
+            context.unregisterReceiver(iconUpdateReceiver)
+        } catch (_: Exception) {}
+        iconReceiverRegistered = false
     }
 
     private fun showWidgetPopup(anchor: View, widgetId: Int) {
@@ -557,29 +615,12 @@ class AppsPageView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        manager.addUpdateListener(onManagerUpdatedListener)
-        manager.ensureLoaded()
-        // Request fresh apps data on-demand from Heavy process without blocking UI
-        manager.loadAppsFromHeavy(containerId, pageConfig?.id) {
-            refreshList()
-        }
-        updateData(manager.activeItems)
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(iconUpdateReceiver, android.content.IntentFilter("com.example.UPDATE_SIDEBAR_ICONS"), Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            context.registerReceiver(iconUpdateReceiver, android.content.IntentFilter("com.example.UPDATE_SIDEBAR_ICONS"))
-        }
+        // Resource acquisition is tied to onPageSelected(), not mere ViewPager attachment.
     }
 
     override fun onDetachedFromWindow() {
         onPageUnselected()
-        dismissCurrentPopup()
         super.onDetachedFromWindow()
-        manager.removeUpdateListener(onManagerUpdatedListener)
-        manager.releaseHeavyConnection()
-        try {
-            context.unregisterReceiver(iconUpdateReceiver)
-        } catch(e: Exception) {}
     }
 
     private inner class AppsAdapter(var items: List<SidebarItem>) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
