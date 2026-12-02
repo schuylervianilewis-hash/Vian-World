@@ -338,7 +338,7 @@ class AppsPageView(
             managerListenerRegistered = false
         }
         unregisterIconUpdateReceiver()
-        if (recyclerView?.adapter === adapter) recyclerView.adapter = null
+        recyclerView?.let { if (it.adapter === adapter) it.adapter = null }
         manager.releaseHeavyConnection()
         syncWidgetHostListening()
     }
