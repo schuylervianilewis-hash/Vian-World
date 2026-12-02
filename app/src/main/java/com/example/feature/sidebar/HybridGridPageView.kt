@@ -1,6 +1,7 @@
 package com.example.feature.sidebar
 import com.example.feature.system_hub.VianSideAccessibilityService
 import com.example.core.AppWidgetHelper
+import com.example.core.LogKeeper
 import com.example.core.OverlaySyncManager
 import com.example.feature.system_hub.DisplayHandler
 import com.example.feature.system_hub.MediaVolumeHandler

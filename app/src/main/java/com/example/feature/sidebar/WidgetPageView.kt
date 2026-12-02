@@ -14,7 +14,8 @@ class WidgetPageView(
     context: Context,
     private val widgetIdStr: String,
     private val onHeightChanged: (Int) -> Unit
-) : FrameLayout(context) {
+ ) : FrameLayout(context), SidebarPageControllable {
+    private var widgetHostListening = false
 
     var themeBackgroundDrawable: android.graphics.drawable.GradientDrawable? = null
         private set
@@ -51,12 +52,26 @@ class WidgetPageView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        AppWidgetHelper.startListening(context)
+        if (!widgetHostListening) {
+            AppWidgetHelper.startListening(context)
+            widgetHostListening = true
+        }
     }
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
-        AppWidgetHelper.stopListening()
+        releaseWidgetHostListening()
+    }
+
+    override fun onPageUnselected() {
+        releaseWidgetHostListening()
+    }
+
+    private fun releaseWidgetHostListening() {
+        if (widgetHostListening) {
+            AppWidgetHelper.stopListening()
+            widgetHostListening = false
+        }
     }
 
     init {

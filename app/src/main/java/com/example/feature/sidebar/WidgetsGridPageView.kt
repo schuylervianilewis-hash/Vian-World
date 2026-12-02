@@ -42,7 +42,8 @@ class WidgetsGridPageView(
     private val containerId: String = "sidebar",
     private val onClose: (() -> Unit)? = null,
     private val onHeightChanged: (Int) -> Unit
-) : FrameLayout(context), SidebarPageControllable {
+ ) : FrameLayout(context), SidebarPageControllable {
+    private var widgetHostListening = false
 
     var themeBackgroundDrawable: android.graphics.drawable.GradientDrawable? = null
         private set
@@ -142,7 +143,10 @@ class WidgetsGridPageView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        AppWidgetHelper.startListening(context)
+        if (!widgetHostListening) {
+            AppWidgetHelper.startListening(context)
+            widgetHostListening = true
+        }
         post { loadWidgets() }
         val filter = IntentFilter()
         filter.addAction("WIDGET_ADDED_TO_GRID")
@@ -155,7 +159,18 @@ class WidgetsGridPageView(
         try {
             context.unregisterReceiver(receiver)
         } catch (e: Exception) {}
-        AppWidgetHelper.stopListening()
+        releaseWidgetHostListening()
+    }
+
+    override fun onPageUnselected() {
+        releaseWidgetHostListening()
+    }
+
+    private fun releaseWidgetHostListening() {
+        if (widgetHostListening) {
+            AppWidgetHelper.stopListening()
+            widgetHostListening = false
+        }
     }
 
     private fun getWidgetsPrefKey(): String {
