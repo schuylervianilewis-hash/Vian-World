@@ -82,6 +82,7 @@ class HeavyPagePlaceholderView(
     private var isSurfaceCreationPending = false
     private var surfaceRequestGeneration = 0
     private var surfaceCreationRetryCount = 0
+    private var releaseConsumerAfterRequest = false
     private var currentSurfacePackage: Any? = null
     private var currentHostWidth = 0
     private var currentHostHeight = 0
@@ -247,6 +248,7 @@ class HeavyPagePlaceholderView(
                             } finally {
                                 mainHandler.post {
                                     isSurfaceCreationPending = false
+                                    releaseConsumerIfPending()
                                     retrySurfaceCreationIfNeeded()
                                 }
                             }
@@ -256,6 +258,7 @@ class HeavyPagePlaceholderView(
                         }
                     } else {
                         isSurfaceCreationPending = false
+                        releaseConsumerIfPending()
                         if (!attached) retrySurfaceCreationIfNeeded()
                     }
                 }
@@ -263,6 +266,13 @@ class HeavyPagePlaceholderView(
         }, "SidebarSurfaceRequest-${config.id}").apply {
             isDaemon = true
             start()
+        }
+    }
+
+    private fun releaseConsumerIfPending() {
+        if (releaseConsumerAfterRequest && !isSelected && !isSurfaceCreationPending) {
+            releaseConsumerAfterRequest = false
+            connectionManager.releaseConsumer(consumerTag)
         }
     }
 
@@ -333,6 +343,7 @@ class HeavyPagePlaceholderView(
         }
         if (!isSelected) surfaceCreationRetryCount = 0
         isSelected = true
+        releaseConsumerAfterRequest = false
         isMountRequested = true
         isRevealed = false
         hasReceivedDesiredHeight = false
@@ -413,7 +424,11 @@ class HeavyPagePlaceholderView(
                 dispatchUnmountCommand()
             }
         }
-        connectionManager.releaseConsumer(consumerTag)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && isSurfaceCreationPending) {
+            releaseConsumerAfterRequest = true
+        } else {
+            connectionManager.releaseConsumer(consumerTag)
+        }
     }
 
     override fun onPageScrollStateChanged(state: Int) {
@@ -445,6 +460,10 @@ class HeavyPagePlaceholderView(
             surfaceRequestGeneration++
             surfaceCreationRetryCount = 0
             detachEmbeddedSurface()
+            if (!isSelected && releaseConsumerAfterRequest) {
+                releaseConsumerAfterRequest = false
+                connectionManager.releaseConsumer(consumerTag)
+            }
         }
     }
 
