@@ -165,6 +165,11 @@ class HybridGridPageView(
     }
 
     override fun onPageUnselected() {
+        if (!isPageSelected) {
+            dismissActiveFolderPopup()
+            syncWidgetHostListening()
+            return
+        }
         isPageSelected = false
         dismissActiveFolderPopup()
         savedScrollY = scrollView.scrollY
@@ -915,8 +920,10 @@ class HybridGridPageView(
             lastRenderedColumns = totalCols
             lastRenderedItems = items
             scrollView.post {
-                if (isPageSelected) scrollView.scrollTo(0, savedScrollY)
-                savedScrollY = 0
+                if (isPageSelected) {
+                    scrollView.scrollTo(0, savedScrollY)
+                    savedScrollY = 0
+                }
             }
             val finalH = getCurrentHeightPx()
             val heightKey = "handle_${containerId}_hybrid_grid_height_$pageId"
