@@ -63,10 +63,11 @@ class HeavyPagePlaceholderView(
 ) : FrameLayout(context), SidebarPageControllable, HeavyConnectionListener {
 
     private val connectionManager = HeavyProcessConnectionManager.getInstance(context)
-    private val consumerTag = "HeavyPage_${config.id}_${UUID.randomUUID().toString().take(6)}"
+    private val consumerTagPrefix = "HeavyPage_${config.id}_${UUID.randomUUID().toString().take(6)}"
+    private var activeConsumerTag = consumerTagPrefix
 
     @Volatile private var isSelected = false
-    private var isMountRequested = false
+    @Volatile private var isMountRequested = false
     private var isMounted = false
     private var isRevealed = false
     private var hasReceivedDesiredHeight = false
@@ -74,7 +75,7 @@ class HeavyPagePlaceholderView(
 
     // Embedded surface state for API 30+
     private var embeddedSurfaceView: SurfaceView? = null
-    private var isSurfaceReady = false
+    @Volatile private var isSurfaceReady = false
     private var isEmbeddedAttached = false
     private var isSurfaceCreationPending = false
     @Volatile private var surfaceRequestGeneration = 0
@@ -349,6 +350,7 @@ class HeavyPagePlaceholderView(
         isSelected = true
         isMountRequested = true
         surfaceRequestGeneration += 1
+        activeConsumerTag = "$consumerTagPrefix:$surfaceRequestGeneration"
         surfaceRetryCount = 0
         isRevealed = false
         hasReceivedDesiredHeight = false
@@ -356,7 +358,7 @@ class HeavyPagePlaceholderView(
         LogKeeper.log(context, TAG, "Placeholder onPageSelected for '${config.id}' in Main (mount requested, attached=$isAttachedToWindow, size=${width}x$height, surfaceReady=$isSurfaceReady, connected=${connectionManager.isConnected})")
 
         // Acquire connection to Heavy on demand
-        connectionManager.acquireConsumer(consumerTag)
+        connectionManager.acquireConsumer(activeConsumerTag)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (isSurfaceReady && connectionManager.isConnected) {
@@ -387,6 +389,7 @@ class HeavyPagePlaceholderView(
 
     override fun onPageUnselected() {
         if (!isSelected && !isMountRequested) return
+        val consumerToRelease = activeConsumerTag
         isSelected = false
         isMountRequested = false
         surfaceRequestGeneration += 1
@@ -412,15 +415,13 @@ class HeavyPagePlaceholderView(
             // Keep the Heavy consumer if this placeholder is selected again before teardown runs.
             SURFACE_REQUEST_EXECUTOR.execute {
                 connectionManager.releaseSurfaceHost(config.id)
-                if (!isSelected && surfaceRequestGeneration == unselectedGeneration) {
-                    connectionManager.releaseConsumer(consumerTag)
-                }
+                connectionManager.releaseConsumer(consumerToRelease)
             }
         } else {
             if (wasMounted) {
                 dispatchUnmountCommand()
             }
-            connectionManager.releaseConsumer(consumerTag)
+            connectionManager.releaseConsumer(consumerToRelease)
         }
     }
 
