@@ -1185,7 +1185,9 @@ class HeavyPageHostManager private constructor(private val context: Context) {
         const val ACTION_PAGE_HORIZONTAL_SWIPE = "page_horizontal_swipe"
         private val SWIPE_FORWARDING_PAGE_TYPES = setOf(
             "hybrid_grid", "default_hybrid", "tools",
-            "apps", "apps_grid", "widgets_grid", "widget"
+            "apps", "apps_grid", "widgets_grid", "widget",
+            "media_player", "scheduler", "app_tracker", "resources_tracker",
+            "notification", "notifications"
         )
 
         @Volatile

@@ -101,7 +101,7 @@ internal class HeavyPageSwipeContainer(
                 current is HorizontalScrollView || current is ViewPager2
             ) return true
             if (current is TextView && current.isTextSelectable) return true
-            if (current is RecyclerView && current.canScrollHorizontally(scrollDirection)) return true
+            if (current is RecyclerView && current.layoutManager?.canScrollHorizontally() == true) return true
             if (current.isHorizontalScrollBarEnabled && current.canScrollHorizontally(scrollDirection)) return true
             current = current.parent as? View
         }
