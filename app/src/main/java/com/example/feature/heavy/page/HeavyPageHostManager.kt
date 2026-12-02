@@ -206,7 +206,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                 }
 
                 val swipeEnabled = shouldForwardSwipeForPageType(pageType)
-                val container: FrameLayout = if (swipeEnabled) {
+                val container: FrameLayout = (if (swipeEnabled) {
                     HeavyPageSwipeFrameLayout(
                         context = context,
                         swipeEnabled = true,
@@ -214,7 +214,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     )
                 } else {
                     FrameLayout(context)
-                }.apply {
+                }).apply {
                     layoutParams = FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.MATCH_PARENT,
                         FrameLayout.LayoutParams.MATCH_PARENT
@@ -997,7 +997,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                 }
 
                 val swipeEnabled = shouldForwardSwipeForPageType(pageType, isMiniApp)
-                val hostedContent: FrameLayout = if (swipeEnabled) {
+                val hostedContent: FrameLayout = (if (swipeEnabled) {
                     HeavyPageSwipeFrameLayout(
                         context = context,
                         swipeEnabled = true,
@@ -1005,7 +1005,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     )
                 } else {
                     FrameLayout(context)
-                }.apply {
+                }).apply {
                     addView(
                         pageView,
                         FrameLayout.LayoutParams(
