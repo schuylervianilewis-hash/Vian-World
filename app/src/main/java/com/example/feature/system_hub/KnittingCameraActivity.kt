@@ -71,9 +71,11 @@ class KnittingCameraActivity : ComponentActivity() {
     ) { granted ->
         if (granted && pendingSaveAfterPermission) {
             pendingSaveAfterPermission = false
+            ui.isSaving = false
             saveSelectedPhotos()
         } else if (!granted) {
             pendingSaveAfterPermission = false
+            ui.isSaving = false
             ui.saveError = "Storage permission was denied. Your temporary photos are still here; you can keep working or discard them."
         }
     }
@@ -458,6 +460,7 @@ class KnittingCameraActivity : ComponentActivity() {
     }
 
     private fun saveSelectedPhotos() {
+        if (ui.isSaving) return
         val selected = ui.sessionFiles.filter { it.absolutePath in ui.selectedPaths && it.exists() }
         if (selected.isEmpty()) {
             ui.saveError = "Select at least one photo to save, or choose Discard."
@@ -467,11 +470,13 @@ class KnittingCameraActivity : ComponentActivity() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
         ) {
             pendingSaveAfterPermission = true
+            ui.isSaving = true
             storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
             return
         }
 
         ui.saveError = null
+        ui.isSaving = true
         lifecycleScope.launch {
             try {
                 withContext(Dispatchers.IO) { KnittingPhotoGalleryStore(this@KnittingCameraActivity).save(selected) }
@@ -482,6 +487,7 @@ class KnittingCameraActivity : ComponentActivity() {
                 Toast.makeText(this@KnittingCameraActivity, "Saved " + selected.size + " photo(s) to Pictures/Knitting Camera.", Toast.LENGTH_LONG).show()
                 finish()
             } catch (error: Exception) {
+                ui.isSaving = false
                 Log.e("KnittingCamera", "Saving photos to device failed", error)
                 ui.saveError = "Could not save every selected photo. Your temporary originals are retained; try again."
             }
