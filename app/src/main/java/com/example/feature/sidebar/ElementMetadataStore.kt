@@ -110,7 +110,7 @@ object ElementMetadataStore {
         // file has disappeared. Treating that stale marker as authoritative suppresses
         // the site's saved favicon and prevents automatic recovery in Sidebar grids.
         if (marked && hasUsableCustomFile) return true
-        if (marked && !hasUsableCustomFile) {
+        if (shouldClearStaleCustomLinkIconMarker(marked, hasUsableCustomFile)) {
             setCustomLinkIcon(context, uuid, false)
         }
         if (hasUsableCustomFile) return true
@@ -125,6 +125,11 @@ object ElementMetadataStore {
         }
         return false
     }
+
+    internal fun shouldClearStaleCustomLinkIconMarker(
+        markerPresent: Boolean,
+        hasUsableCustomFile: Boolean
+    ): Boolean = markerPresent && !hasUsableCustomFile
 
     fun hasUsableCustomLinkIcon(context: Context, uuid: String): Boolean {
         val file = IconCacheManager.getCustomIconFile(context, "link:$uuid")

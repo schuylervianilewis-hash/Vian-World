@@ -26,6 +26,17 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.util.Collections
 
+internal fun resolveSidebarPickerSelectionIds(
+    singleId: String?,
+    multipleIds: List<String>?
+): List<String> {
+    val batch = multipleIds.orEmpty()
+    return if (batch.isNotEmpty()) batch else listOfNotNull(singleId)
+}
+
+internal fun uniqueSidebarEditorAdditions(existingIds: List<String>, selectedIds: List<String>): List<String> =
+    selectedIds.filter { it.isNotBlank() && it !in existingIds }.distinct()
+
 class SidebarEditActivity : ComponentActivity() {
 
     private lateinit var recyclerView: RecyclerView
@@ -236,15 +247,11 @@ class SidebarEditActivity : ComponentActivity() {
             "ROUTING_DIAG: SIDEBAR_EDIT_ON_ACTIVITY_RESULT req=$requestCode res=$resultCode id=${data?.getStringExtra("ELEMENT_ID")} pageId=$pageId"
         )
         if (requestCode == 100 && resultCode == RESULT_OK) {
-            val returnedIds = data?.getStringArrayListExtra("ELEMENT_IDS").orEmpty()
-            val selectedIds = if (returnedIds.isNotEmpty()) {
-                returnedIds
-            } else {
-                listOfNotNull(data?.getStringExtra("ELEMENT_ID"))
-            }
-            val additions = selectedIds
-                .filter { it.isNotBlank() && it !in localIds }
-                .distinct()
+            val selectedIds = resolveSidebarPickerSelectionIds(
+                data?.getStringExtra("ELEMENT_ID"),
+                data?.getStringArrayListExtra("ELEMENT_IDS")
+            )
+            val additions = uniqueSidebarEditorAdditions(localIds, selectedIds)
             if (additions.isNotEmpty()) {
                 val insertAt = localIds.size
                 localIds.addAll(additions)

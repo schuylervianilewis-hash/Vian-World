@@ -1053,10 +1053,6 @@ class AppsPageView(
                         }
                     }
                 }
-            } else if (item is SidebarItem.Link) {
-                // Keep Link rendering consistent with Home Grid: custom-icon validation,
-                // saved favicon lookup, asynchronous recovery and recycled-view protection.
-                manager.bindIcon(item.id, icon, prefs, serviceScope) {}
             } else if (item is SidebarItem.Widget) {
                 val cached = manager.getIconBitmap(item.id)
                 if (cached != null) {
@@ -1146,22 +1142,8 @@ class AppsPageView(
                     }
                 }
             } else if (item is SidebarItem.Link) {
-                icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                val cached = manager.getIconBitmap(item.id)
-                if (cached != null) {
-                    icon.clearColorFilter()
-                    icon.setImageBitmap(cached)
-                } else {
-                    val uuid = item.id.substringAfter("link:").substringBefore(":")
-                    val bmp = com.example.core.IconCacheManager.getLinkIcon(context, uuid)
-                    if (bmp != null) {
-                        icon.clearColorFilter()
-                        icon.setImageBitmap(bmp)
-                    } else {
-                        icon.setImageResource(com.example.R.drawable.ic_language)
-                        icon.setColorFilter(android.graphics.Color.WHITE)
-                    }
-                }
+                // Reuse Home Grid's metadata-aware favicon recovery and view-binding guard.
+                manager.bindIcon(item.id, icon, prefs, serviceScope) {}
             } else if (item is SidebarItem.Pwa) {
                 icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 val cached = manager.getIconBitmap(item.id)
