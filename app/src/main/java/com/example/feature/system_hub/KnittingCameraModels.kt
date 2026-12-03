@@ -80,6 +80,7 @@ internal class KnittingCameraUiState {
     var autoActive by mutableStateOf(false)
     var autoStatus by mutableStateOf("Auto Capture is condition-driven, not a burst.")
     var showExitReview by mutableStateOf(false)
+    var isSaving by mutableStateOf(false)
     var sessionFiles by mutableStateOf<List<File>>(emptyList())
     var selectedPaths by mutableStateOf<Set<String>>(emptySet())
     var saveError by mutableStateOf<String?>(null)
