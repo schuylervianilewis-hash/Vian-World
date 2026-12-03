@@ -76,7 +76,6 @@ internal class KnittingCameraUiState {
     var isCapturing by mutableStateOf(false)
     var torchOn by mutableStateOf(false)
     var analysisAvailable by mutableStateOf(false)
-    var stabilityAvailable by mutableStateOf(false)
     var wholePieceConfirmed by mutableStateOf(false)
     var autoActive by mutableStateOf(false)
     var autoStatus by mutableStateOf("Auto Capture is condition-driven, not a burst.")
