@@ -212,6 +212,8 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
     private var linearAccelerationSensor: Sensor? = null
     private var gravitySensor: Sensor? = null
     private var accelerometerSensor: Sensor? = null
+    private var estimatedGravity = floatArrayOf(0f, 0f, 0f)
+    private var hasEstimatedGravity = false
     @Volatile private var latestMotionMagnitude = Float.MAX_VALUE
     @Volatile private var latestMotionStable = false
     private var pendingExitAfterCapture = false
@@ -252,7 +254,7 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
         linearAccelerationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
         gravitySensor = sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY)
         accelerometerSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        ui.stabilityAvailable = gyroSensor != null || linearAccelerationSensor != null || gravitySensor != null
+        ui.stabilityAvailable = gyroSensor != null || linearAccelerationSensor != null || accelerometerSensor != null
 
         setContent {
             MaterialTheme(
@@ -646,8 +648,10 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
         val manager = getSystemService(SENSOR_SERVICE) as SensorManager
         gyroSensor?.let { manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
         linearAccelerationSensor?.let { manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
-        val levelSensor = gravitySensor ?: accelerometerSensor
-        levelSensor?.let { manager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
+        gravitySensor?.let { manager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
+        if (gravitySensor == null || (gyroSensor == null && linearAccelerationSensor == null)) {
+            accelerometerSensor?.let { manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        }
     }
 
     override fun onPause() {
@@ -675,21 +679,28 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
                 )
                 latestMotionStable = latestMotionMagnitude < 0.65f
             }
-            Sensor.TYPE_GRAVITY, Sensor.TYPE_ACCELEROMETER -> {
-                val x = event.values[0]
-                val y = event.values[1]
-                val z = event.values[2]
-                val pitch = Math.toDegrees(atan2(y.toDouble(), sqrt((x * x + z * z).toDouble())))
-                val roll = Math.toDegrees(atan2(-x.toDouble(), z.toDouble()))
-                ui.levelStatus = if (abs(pitch) < 3.0 && abs(roll) < 3.0) {
-                    "Level within about 3°"
+            Sensor.TYPE_GRAVITY -> {
+                updateLevel(event.values[0], event.values[1], event.values[2])
+            }
+            Sensor.TYPE_ACCELEROMETER -> {
+                if (!hasEstimatedGravity) {
+                    estimatedGravity = event.values.clone()
+                    hasEstimatedGravity = true
                 } else {
-                    String.format(Locale.US, "Tilt %.0f° / %.0f°", pitch, roll)
+                    val alpha = 0.82f
+                    for (i in 0..2) {
+                        estimatedGravity[i] = alpha * estimatedGravity[i] + (1f - alpha) * event.values[i]
+                    }
+                    if (gyroSensor == null && linearAccelerationSensor == null) {
+                        val lx = event.values[0] - estimatedGravity[0]
+                        val ly = event.values[1] - estimatedGravity[1]
+                        val lz = event.values[2] - estimatedGravity[2]
+                        latestMotionMagnitude = sqrt(lx * lx + ly * ly + lz * lz)
+                        latestMotionStable = latestMotionMagnitude < 0.65f
+                    }
                 }
-                // Gravity/accelerometer orientation is not treated as a movement/stability reading.
-                if (linearAccelerationSensor == null && gyroSensor == null) {
-                    latestMotionMagnitude = Float.MAX_VALUE
-                    latestMotionStable = false
+                if (gravitySensor == null && hasEstimatedGravity) {
+                    updateLevel(estimatedGravity[0], estimatedGravity[1], estimatedGravity[2])
                 }
             }
         }
@@ -701,6 +712,16 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
             } else {
                 "Phone is moving; pause briefly"
             }
+        }
+    }
+
+    private fun updateLevel(x: Float, y: Float, z: Float) {
+        val pitch = Math.toDegrees(atan2(y.toDouble(), sqrt((x * x + z * z).toDouble())))
+        val roll = Math.toDegrees(atan2(-x.toDouble(), z.toDouble()))
+        ui.levelStatus = if (abs(pitch) < 3.0 && abs(roll) < 3.0) {
+            "Level within about 3°"
+        } else {
+            String.format(Locale.US, "Tilt %.0f° / %.0f°", pitch, roll)
         }
     }
 
