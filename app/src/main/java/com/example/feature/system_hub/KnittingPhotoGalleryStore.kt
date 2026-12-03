@@ -42,7 +42,7 @@ internal class KnittingPhotoGalleryStore(private val context: Context) {
                         file.inputStream().use { input -> input.copyTo(output) }
                     } ?: throw IllegalStateException("Unable to open the destination image")
                     val published = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
-                    resolver.update(uri, published, null, null)
+                    if (resolver.update(uri, published, null, null) <= 0) throw IllegalStateException("Unable to publish the saved image")
                 }
             } catch (error: Exception) {
                 inserted.forEach { try { resolver.delete(it, null, null) } catch (_: Exception) { } }
