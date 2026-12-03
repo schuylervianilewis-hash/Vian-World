@@ -247,6 +247,17 @@ class SidebarEditActivity : ComponentActivity() {
             "ROUTING_DIAG: SIDEBAR_EDIT_ON_ACTIVITY_RESULT req=$requestCode res=$resultCode id=${data?.getStringExtra("ELEMENT_ID")} pageId=$pageId"
         )
         if (requestCode == 100 && resultCode == RESULT_OK) {
+            if (data?.getBooleanExtra("ELEMENTS_SAVED_DIRECTLY", false) == true) {
+                // Apps Grid additions were committed as each item was selected.
+                // Reload the editor model so a later reorder/remove/save cannot overwrite them.
+                loadLocalIds()
+                adapter.notifyDataSetChanged()
+                com.example.core.LogKeeper.writeLog(
+                    "SidebarEdit",
+                    "reloaded ${localIds.size} Apps Grid elements after continuous Add Element session"
+                )
+                return
+            }
             val selectedIds = resolveSidebarPickerSelectionIds(
                 data?.getStringExtra("ELEMENT_ID"),
                 data?.getStringArrayListExtra("ELEMENT_IDS")
