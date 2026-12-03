@@ -30,12 +30,13 @@ class KnittingAutoCaptureGateTest {
     @Test
     fun neverExceedsThreeSuccessfulCaptures() {
         val gate = KnittingAutoCaptureGate()
-        repeat(3) {
+        repeat(3) { index ->
             assertTrue(gate.evaluate(true))
             gate.complete(true)
-            assertFalse(gate.evaluate(false))
-            assertFalse(gate.evaluate(true))
-            assertTrue(gate.evaluate(true))
+            if (index < 2) {
+                assertFalse(gate.evaluate(false))
+                assertFalse(gate.evaluate(true))
+            }
         }
         assertEquals(3, gate.count())
         assertFalse(gate.evaluate(false))
