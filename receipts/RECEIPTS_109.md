@@ -33,6 +33,8 @@
 - `app/src/main/java/com/example/feature/settings/PermissionManagerScreen.kt`
 - `app/src/main/java/com/example/feature/settings/PrivacySecurityPickerActivity.kt` (new)
 - `app/src/main/java/com/example/feature/settings/RfRadarActivity.kt` (new)
+- `app/src/main/java/com/example/feature/settings/RfRadarScreen.kt` (new)
+- `app/src/main/java/com/example/feature/settings/RfRadarModels.kt` (new)
 - `app/src/test/java/com/example/feature/settings/RfRadarMathTest.kt` (new)
 - `blueprint/BLUEPRINT.md`
 
