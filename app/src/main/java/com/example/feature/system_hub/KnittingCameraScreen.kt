@@ -64,7 +64,7 @@ internal fun KnittingCameraScreen(
     onKeepWorking: () -> Unit,
     onTogglePhoto: (String) -> Unit
 ) {
-    BackHandler { onExit() }
+    BackHandler(enabled = !ui.showExitReview) { onExit() }
 
     Surface(modifier = Modifier.fillMaxSize(), color = KnittingBackground) {
         Column(modifier = Modifier.fillMaxSize()) {
