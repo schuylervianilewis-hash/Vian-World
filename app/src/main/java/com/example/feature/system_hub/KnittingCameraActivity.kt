@@ -211,6 +211,7 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
     private var gravityValues = floatArrayOf(0f, 0f, 0f)
     @Volatile private var latestMotionMagnitude = Float.MAX_VALUE
     @Volatile private var latestMotionStable = false
+    private var pendingExitAfterCapture = false
 
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -555,6 +556,10 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
                         autoGate.complete(true)
                         ui.autoStatus = "Captured " + autoGate.count() + " of up to 3."
                     }
+                    if (pendingExitAfterCapture) {
+                        pendingExitAfterCapture = false
+                        requestExit()
+                    }
                 }
 
                 override fun onError(exception: ImageCaptureException) {
@@ -567,6 +572,10 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
                         ui.advisor = "Capture failed. You can try again."
                     }
                     Log.e("KnittingCamera", "Photo capture failed", exception)
+                    if (pendingExitAfterCapture) {
+                        pendingExitAfterCapture = false
+                        requestExit()
+                    }
                 }
             }
         )
@@ -666,6 +675,11 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
 
     private fun requestExit() {
         stopAutoCapture("Auto Capture stopped.")
+        if (ui.isCapturing) {
+            pendingExitAfterCapture = true
+            ui.advisor = "Finishing the current photo before showing save options…"
+            return
+        }
         if (ui.sessionFiles.isNotEmpty()) {
             ui.showExitReview = true
         } else {
