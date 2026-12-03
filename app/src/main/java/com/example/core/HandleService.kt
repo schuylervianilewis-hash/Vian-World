@@ -573,7 +573,8 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                 }
             }
         }
-        if (isScreenOn && Settings.canDrawOverlays(this)) {
+        val skipHandleRefresh = intent.getBooleanExtra(OverlaySyncManager.EXTRA_SKIP_HANDLE_REFRESH, false)
+        if (!skipHandleRefresh && isScreenOn && Settings.canDrawOverlays(this)) {
             attachHandles()
         }
     }

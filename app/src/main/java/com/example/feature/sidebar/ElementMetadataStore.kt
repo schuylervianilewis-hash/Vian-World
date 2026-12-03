@@ -144,12 +144,11 @@ object ElementMetadataStore {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val ids = (prefs.getStringSet(CUSTOM_LINK_ICON_IDS_KEY, emptySet()) ?: emptySet()).toMutableSet()
         val changed = if (isCustom) ids.add(uuid) else ids.remove(uuid)
-        if (changed) prefs.edit().putStringSet(CUSTOM_LINK_ICON_IDS_KEY, ids).apply()
+        if (changed) com.example.core.OverlaySyncManager.syncStringSetQuietly(context, CUSTOM_LINK_ICON_IDS_KEY, ids, PREFS_NAME)
     }
 
     fun clearCustomLinkIconMarkers(context: Context) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit().remove(CUSTOM_LINK_ICON_IDS_KEY).apply()
+        com.example.core.OverlaySyncManager.syncRemoveQuietly(context, CUSTOM_LINK_ICON_IDS_KEY, PREFS_NAME)
     }
 
     suspend fun refreshSiteFavicons(
@@ -333,7 +332,7 @@ object ElementMetadataStore {
         }
 
         keys.forEach { key ->
-            com.example.core.OverlaySyncManager.syncString(context, key, jsonStr, PREFS_NAME)
+            com.example.core.OverlaySyncManager.syncStringQuietly(context, key, jsonStr, PREFS_NAME)
         }
     }
 
@@ -474,7 +473,7 @@ object ElementMetadataStore {
             existing.add(0, uuid)
             val arr = JSONArray()
             existing.forEach { arr.put(it) }
-            prefs.edit().putString("saved_link_uuids", arr.toString()).apply()
+            com.example.core.OverlaySyncManager.syncStringQuietly(context, "saved_link_uuids", arr.toString(), PREFS_NAME)
         }
     }
 
@@ -484,7 +483,7 @@ object ElementMetadataStore {
         if (existing.remove(uuid)) {
             val arr = JSONArray()
             existing.forEach { arr.put(it) }
-            prefs.edit().putString("saved_link_uuids", arr.toString()).apply()
+            com.example.core.OverlaySyncManager.syncStringQuietly(context, "saved_link_uuids", arr.toString(), PREFS_NAME)
         }
         remove(context, "link:$uuid")
         setCustomLinkIcon(context, uuid, false)
@@ -524,7 +523,7 @@ object ElementMetadataStore {
             if (uuid.isNotEmpty()) keys.add(PREF_KEY_PREFIX + "link:$uuid")
         }
         keys.forEach { key ->
-            com.example.core.OverlaySyncManager.syncRemove(context, key, PREFS_NAME)
+            com.example.core.OverlaySyncManager.syncRemoveQuietly(context, key, PREFS_NAME)
         }
     }
 

@@ -21,6 +21,28 @@ object OverlaySyncManager {
         sendSync(context, key, value, "STRING", prefName)
     }
 
+    /**
+     * Synchronizes non-layout metadata across Main and :heavy without forcing HandleService
+     * to detach/reattach edge handles for a preference that cannot affect handle geometry.
+     */
+    fun syncStringQuietly(context: Context, key: String, value: String, prefName: String = "FloatingReaderPrefs") {
+        val prefs = context.getSharedPreferences(prefName, Context.MODE_PRIVATE)
+        prefs.edit().putString(key, value).commit()
+        sendSync(context, key, value, "STRING", prefName, skipHandleRefresh = true)
+    }
+
+    fun syncStringSetQuietly(context: Context, key: String, values: Set<String>, prefName: String = "FloatingReaderPrefs") {
+        val prefs = context.getSharedPreferences(prefName, Context.MODE_PRIVATE)
+        prefs.edit().putStringSet(key, values).commit()
+        sendSync(context, key, values.joinToString("|||"), "STRING_SET", prefName, skipHandleRefresh = true)
+    }
+
+    fun syncRemoveQuietly(context: Context, key: String, prefName: String = "FloatingReaderPrefs") {
+        val prefs = context.getSharedPreferences(prefName, Context.MODE_PRIVATE)
+        prefs.edit().remove(key).commit()
+        sendSync(context, key, "", "REMOVE", prefName, skipHandleRefresh = true)
+    }
+
     fun syncInt(context: Context, key: String, value: Int, prefName: String = "FloatingReaderPrefs") {
         val prefs = context.getSharedPreferences(prefName, Context.MODE_PRIVATE)
         prefs.edit().putInt(key, value).commit()
@@ -220,6 +242,7 @@ object OverlaySyncManager {
         }
     }
 
+    const val EXTRA_SKIP_HANDLE_REFRESH = "extra_skip_handle_refresh"
     const val EXTRA_BULK_FILE_PATH = "extra_bulk_file_path"
     const val EXTRA_BULK_FALLBACK = "extra_bulk_fallback"
 
@@ -227,7 +250,14 @@ object OverlaySyncManager {
         sendSync(context, "", "", "RELOAD_ALL", "FloatingReaderPrefs")
     }
 
-    private fun sendSync(context: Context, key: String, value: String, type: String, prefName: String = "FloatingReaderPrefs") {
+    private fun sendSync(
+        context: Context,
+        key: String,
+        value: String,
+        type: String,
+        prefName: String = "FloatingReaderPrefs",
+        skipHandleRefresh: Boolean = false
+    ) {
         // 1. Send via startService to HandleService if running
         try {
             val svcIntent = Intent(context, HandleService::class.java).apply {
@@ -236,6 +266,7 @@ object OverlaySyncManager {
                 putExtra(EXTRA_VALUE, value)
                 putExtra(EXTRA_TYPE, type)
                 putExtra(EXTRA_PREF_NAME, prefName)
+                putExtra(EXTRA_SKIP_HANDLE_REFRESH, skipHandleRefresh)
             }
             context.startService(svcIntent)
         } catch (e: Exception) {
@@ -250,6 +281,7 @@ object OverlaySyncManager {
                 putExtra(EXTRA_VALUE, value)
                 putExtra(EXTRA_TYPE, type)
                 putExtra(EXTRA_PREF_NAME, prefName)
+                putExtra(EXTRA_SKIP_HANDLE_REFRESH, skipHandleRefresh)
             }
             context.sendBroadcast(bIntent)
         } catch (e: Exception) {
