@@ -39,8 +39,7 @@ object EditNavigation {
         }
         val callerActivity = context.findActivity()
         if (callerActivity != null) {
-            LogKeeper.log(
-                context,
+            LogKeeper.writeLog(
                 "EditNavigation",
                 "Launching ${target.component?.className ?: "editor"} in caller task"
             )
@@ -52,8 +51,7 @@ object EditNavigation {
             putExtra(EXTRA_TARGET_INTENT, target)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
         }
-        LogKeeper.log(
-            context,
+        LogKeeper.writeLog(
             "EditNavigation",
             "Launching ${target.component?.className ?: "editor"} through isolated return task"
         )
