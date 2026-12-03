@@ -54,7 +54,6 @@ class KnittingCameraActivity : ComponentActivity() {
     @Volatile private var latestMotionStable = false
     private var pendingExitAfterCapture = false
     private var reviewWhenCaptureFinishes = false
-
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -64,7 +63,6 @@ class KnittingCameraActivity : ComponentActivity() {
             finish()
         }
     }
-
     private val storagePermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -131,8 +129,7 @@ class KnittingCameraActivity : ComponentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        KnittingCameraSessionState.save(outState, sessionDirectory, ui)
-        super.onSaveInstanceState(outState)
+        KnittingCameraSessionState.save(outState, sessionDirectory, ui); super.onSaveInstanceState(outState)
     }
 
     private fun onPreviewReady(view: PreviewView) {
@@ -235,7 +232,7 @@ class KnittingCameraActivity : ComponentActivity() {
             ui.autoStatus = "Waiting for a clearer preview."
         } else if (!metrics.exposureAcceptable) {
             ui.autoStatus = "Waiting for more suitable lighting."
-        } else if (latestMotionMagnitude >= 0.12f) {
+        } else if (!latestMotionStable) {
             ui.autoStatus = "Waiting for a brief steady moment."
         } else {
             ui.autoStatus = "Waiting for conditions to change and become ready again."
