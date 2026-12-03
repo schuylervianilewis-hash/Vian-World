@@ -940,7 +940,6 @@ fun ContainerPageManagementScreen(
             com.example.core.PageTypes.HYBRID_GRID to "Hybrid Grid",
             com.example.core.PageTypes.APPS to "Apps Grid",
             com.example.core.PageTypes.WIDGETS_GRID to "Widgets Grid",
-            com.example.core.PageTypes.WIDGET to "Single Widget",
             com.example.core.PageTypes.MEDIA to "Media Player",
             com.example.core.PageTypes.CALCULATOR to "Calculator",
             com.example.core.PageTypes.COMPASS to "Compass",
