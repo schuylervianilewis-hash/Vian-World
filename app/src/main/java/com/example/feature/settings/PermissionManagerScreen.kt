@@ -44,6 +44,7 @@ fun PermissionManagerScreen(onContinue: () -> Unit, isFirstLaunch: Boolean = tru
     var hasUsageAccess by remember { mutableStateOf(checkUsageAccess(context)) }
     var hasAccessibility by remember { mutableStateOf(isAccessibilityServiceEnabled(context)) }
     var hasLocation by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) }
+    var hasBluetoothScan by remember { mutableStateOf(checkBluetoothScanPermission(context)) }
     var hasCamera by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var hasAudio by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
     var hasPhoneState by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) }
@@ -63,6 +64,11 @@ fun PermissionManagerScreen(onContinue: () -> Unit, isFirstLaunch: Boolean = tru
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
         hasLocation = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        hasBluetoothScan = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            permissions[Manifest.permission.BLUETOOTH_SCAN] == true || checkBluetoothScanPermission(context)
+        } else {
+            permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true || checkBluetoothScanPermission(context)
+        }
         hasCamera = permissions[Manifest.permission.CAMERA] == true || ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         hasAudio = permissions[Manifest.permission.RECORD_AUDIO] == true || ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         hasPhoneState = permissions[Manifest.permission.READ_PHONE_STATE] == true || ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
@@ -78,6 +84,7 @@ fun PermissionManagerScreen(onContinue: () -> Unit, isFirstLaunch: Boolean = tru
                 hasUsageAccess = checkUsageAccess(context)
                 hasAccessibility = isAccessibilityServiceEnabled(context)
                 hasLocation = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                hasBluetoothScan = checkBluetoothScanPermission(context)
                 hasCamera = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
                 hasAudio = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                 hasPhoneState = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
@@ -234,10 +241,29 @@ fun PermissionManagerScreen(onContinue: () -> Unit, isFirstLaunch: Boolean = tru
         
         PermissionItem(
             title = "Location Access",
-            description = "Required for Compass, Weather, and geo-PWAs.",
+            description = "Required for Compass, Weather, geo-PWAs, and Wi-Fi scan results in RF Radar. Wi-Fi scans also require Location Services to be enabled.",
             isGranted = hasLocation,
             onClick = {
                 requestPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            }
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        PermissionItem(
+            title = "Nearby Devices (Bluetooth Scan)",
+            description = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                "Required for RF Radar to discover nearby Bluetooth Low Energy broadcasts. This does not connect to devices."
+            } else {
+                "On Android 11 and earlier, Bluetooth scanning uses Location Access. Grant Location Access above."
+            },
+            isGranted = hasBluetoothScan,
+            onClick = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    requestPermissionLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN))
+                } else {
+                    requestPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                }
             }
         )
         
@@ -283,6 +309,14 @@ fun PermissionItem(title: String, description: String, isGranted: Boolean, onCli
                 onCheckedChange = { onClick() }
             )
         }
+    }
+}
+
+private fun checkBluetoothScanPermission(context: Context): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
+    } else {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     }
 }
 

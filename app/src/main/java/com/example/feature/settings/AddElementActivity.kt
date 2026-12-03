@@ -269,8 +269,11 @@ class AddElementActivity : ComponentActivity() {
 
         addHeader("Special items")
         if (!isFloatingTrigger && !isHandleGestureSelection) {
-            addItem(android.R.drawable.ic_lock_lock, "Privacy Mode") {
-                handleElementSelected("settings_shortcut:vian_privacy_mode", "Privacy Mode")
+            addItem(android.R.drawable.ic_lock_lock, "Privacy & Security") {
+                startActivityForResult(
+                    Intent(this, PrivacySecurityPickerActivity::class.java),
+                    800
+                )
             }
         }
         if (!isFloatingTrigger && !isHandleGestureSelection) {

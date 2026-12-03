@@ -19,6 +19,15 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
@@ -125,6 +134,16 @@
         <activity android:name=".NotificationHistoryActivity" android:exported="false"  android:process=":heavy"/>
         <activity android:name=".AppTrackerOpenerActivity" android:exported="false"  android:process=":heavy"/>
         <activity android:name=".feature.settings.AddElementActivity" android:exported="false"  android:process=":heavy"/>
+        <activity
+            android:name=".feature.settings.PrivacySecurityPickerActivity"
+            android:exported="false"
+            android:process=":heavy"
+            android:label="Privacy &amp; Security" />
+        <activity
+            android:name=".feature.settings.RfRadarActivity"
+            android:exported="false"
+            android:process=":heavy"
+            android:label="RF Radar" />
         <activity
             android:name=".feature.quickcall.QuickCallPickerActivity"
             android:exported="false"

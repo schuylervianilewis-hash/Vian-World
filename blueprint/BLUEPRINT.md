@@ -694,3 +694,16 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 - [x] Offset left/right edge handles inward by the inset on their occupied physical edge, leaving handle size, configured along-edge position, gestures and drag behaviour unchanged.
 - [x] Recalculate layout when window insets or view configuration changes, including rotation and navigation-mode changes.
 - [ ] Device-check landscape in both three-button and gesture navigation, with the navigation bar on either side; confirm portrait placement and handle gestures remain unchanged.
+
+
+## RF Radar — Privacy & Security Add Element sub-page
+
+- [x] Add a **Privacy & Security** child page under Add Element. The original Privacy Mode shortcut remains available inside it and continues to return the existing `settings_shortcut:vian_privacy_mode` element ID.
+- [x] Add a separate RF Radar Scanner entry that opens its own screen; opening the scanner does not add a Sidebar element.
+- [x] RF Radar performs only user-initiated, foreground Wi-Fi access-point scans and bounded 10-second Bluetooth Low Energy scans. It does not run a background service, continuous scan loop, cloud upload, port scan, or full-spectrum RF analysis.
+- [x] Wi-Fi scanning uses the platform `WifiManager` scan APIs and existing Location Access. Location Services must be enabled; Android may throttle scans and may return cached results.
+- [x] Bluetooth scanning requests only `BLUETOOTH_SCAN` on Android 12+ (with `neverForLocation`) and uses Location Access for legacy Android versions. No Bluetooth connect or advertise permission is requested.
+- [x] Add Nearby Devices (Bluetooth Scan) to World Settings → Permissions. On Android 11 and earlier, the entry reflects the legacy Location permission requirement.
+- [x] Radar dots visualize relative RSSI only; they do not encode physical distance or direction. Device details show available identifiers/metadata without implying camera detection.
+- [x] Explicitly disclose that the feature is not a reliable hidden-camera detector and cannot discover devices that are offline, wired, non-broadcasting, or not exposed by Android scan APIs.
+- [ ] Physical-device QA: confirm Wi-Fi results and cache/throttle states, BLE discovery and permission denial/regrant, back navigation, and scan stop when leaving the screen.
