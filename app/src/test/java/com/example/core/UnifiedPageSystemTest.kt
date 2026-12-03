@@ -248,6 +248,10 @@ class UnifiedPageSystemTest {
 
     @Test
     fun testPageTypeResolutionAndDistinctions() {
+        // Single Widget is legacy-readable but no longer offered for new Sidebar pages.
+        assertFalse(PageTypes.ALL_DEFAULT_TYPES.contains(PageTypes.WIDGET))
+        assertFalse(PageTypes.ALL_DEFAULT_TYPES.contains(PageTypes.SINGLE_WIDGET))
+
         // Standard IDs
         assertEquals(PageTypes.HYBRID_GRID, PageTypes.resolvePageType("default_hybrid"))
         assertEquals(PageTypes.HYBRID_GRID, PageTypes.resolvePageType("hybrid_grid"))
