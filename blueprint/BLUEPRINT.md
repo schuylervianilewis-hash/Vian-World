@@ -687,3 +687,10 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 - [x] When an Activity is the caller, launch the editor in that caller's task after removing task-steering flags. This preserves normal Activity back-stack behaviour for original-app entry points.
 - [x] Centralize the routing in `EditNavigation`; cover Apps Grid, Hybrid Grid, Widgets Grid, App Tracker, PWA, Link and app-icon editing entry points. Keep editor save/cancel semantics unchanged.
 - [x] Add zero-PII LogKeeper lifecycle diagnostics and unit coverage for task-flag normalization. Device verification remains required for cross-task Back restoration.
+
+
+### Landscape Trigger Handle Navigation-Bar Clearance (2026-12-03)
+- [x] Read stable navigation-bar insets from the overlay view's WindowInsets. API 30+ uses navigation-bar insets independent of visibility; API 26–29 uses stable system insets.
+- [x] Offset left/right edge handles inward by the inset on their occupied physical edge, leaving handle size, configured along-edge position, gestures and drag behaviour unchanged.
+- [x] Recalculate layout when window insets or view configuration changes, including rotation and navigation-mode changes.
+- [ ] Device-check landscape in both three-button and gesture navigation, with the navigation bar on either side; confirm portrait placement and handle gestures remain unchanged.
