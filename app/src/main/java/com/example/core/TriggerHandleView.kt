@@ -2,6 +2,7 @@ package com.example.core
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
 import android.util.DisplayMetrics
@@ -9,6 +10,7 @@ import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import com.example.util.HandleEdge
 import com.example.util.HandleShapeDrawable
@@ -19,6 +21,20 @@ import com.example.util.HandleShapeDrawable
  */
 internal fun shouldConsumeHandleLongPress(actionKey: String): Boolean =
     actionKey != HandleManager.ACTION_NONE
+
+/**
+ * Returns the navigation-bar inset on the physical edge occupied by a side handle.
+ * Top/bottom handles do not use this horizontal edge offset.
+ */
+internal fun navigationBarInsetForHandleEdge(
+    edge: HandleEdge,
+    leftInset: Int,
+    rightInset: Int
+): Int = when (edge) {
+    HandleEdge.LEFT -> leftInset.coerceAtLeast(0)
+    HandleEdge.RIGHT -> rightInset.coerceAtLeast(0)
+    HandleEdge.TOP, HandleEdge.BOTTOM -> 0
+}
 
 /**
  * TriggerHandleView: Floating touch-responsive edge overlay view.
@@ -52,6 +68,8 @@ class TriggerHandleView(
     private var initialTouchX = 0f
     private var initialTouchY = 0f
     private var gestureHandled = false
+    private var navigationBarInsetLeft = 0
+    private var navigationBarInsetRight = 0
 
     private val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent): Boolean = true
@@ -104,9 +122,54 @@ class TriggerHandleView(
     fun updateConfig(newConfig: HandleConfig) {
         this.config = newConfig
         shapeDrawable.updateConfig(config.shape, config.edge, config.color)
+        refreshLayout()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        rootWindowInsets?.let { onApplyWindowInsets(it) }
+        requestApplyInsets()
+    }
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        // Reserve the stable navigation-bar area even while gesture navigation temporarily
+        // hides its bar. API 30+ exposes navigation-bar insets independently; older versions
+        // expose stable system insets, which include the side navigation bar in landscape.
+        val leftInset: Int
+        val rightInset: Int
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val navigationInsets = insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
+            leftInset = navigationInsets.left
+            rightInset = navigationInsets.right
+        } else {
+            @Suppress("DEPRECATION")
+            run {
+                leftInset = insets.stableInsetLeft
+                rightInset = insets.stableInsetRight
+            }
+        }
+
+        if (leftInset != navigationBarInsetLeft || rightInset != navigationBarInsetRight) {
+            navigationBarInsetLeft = leftInset
+            navigationBarInsetRight = rightInset
+            refreshLayout()
+        }
+        return super.onApplyWindowInsets(insets)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        refreshLayout()
+        requestApplyInsets()
+    }
+
+    private fun refreshLayout() {
         updateDimensions()
         if (isAttached) {
-            windowManager.updateViewLayout(this, layoutParams)
+            runCatching { windowManager.updateViewLayout(this, layoutParams) }
+                .onFailure {
+                    LogKeeper.logError(context, "TriggerHandleView", "Failed to update handle layout", it)
+                }
         }
     }
 
@@ -125,12 +188,16 @@ class TriggerHandleView(
         when (config.edge) {
             HandleEdge.LEFT -> {
                 layoutParams.gravity = Gravity.START or Gravity.TOP
-                layoutParams.x = 0
+                layoutParams.x = navigationBarInsetForHandleEdge(
+                    HandleEdge.LEFT, navigationBarInsetLeft, navigationBarInsetRight
+                )
                 layoutParams.y = ((screenH - h) * config.positionPercent).toInt()
             }
             HandleEdge.RIGHT -> {
                 layoutParams.gravity = Gravity.END or Gravity.TOP
-                layoutParams.x = 0
+                layoutParams.x = navigationBarInsetForHandleEdge(
+                    HandleEdge.RIGHT, navigationBarInsetLeft, navigationBarInsetRight
+                )
                 layoutParams.y = ((screenH - h) * config.positionPercent).toInt()
             }
             HandleEdge.TOP -> {
