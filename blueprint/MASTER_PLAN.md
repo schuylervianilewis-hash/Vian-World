@@ -44,6 +44,11 @@ This Master Plan defines the target clean architecture for the project, eliminat
 * **Lightweight Gesture Caller**: Pure mathematical gesture detection (Swipe In, Swipe Up, Swipe Down, Tap, Double Tap, Long Press).
 * **Direct IPC Dispatch**: Fires an explicit intent directly to `:sidebar` with the target `containerId` or executes system actions directly (e.g. Back, Home, Flashlight, Volume, Open Add Element) without spinning up the sidebar engine.
 
+### 2.1.1 Trigger Handle System-Bar Insets
+* Side-edge trigger handles consume the stable left/right navigation-bar inset reported by the overlay window.
+* In landscape, offset a left/right handle inward from the corresponding side so it cannot sit beneath the Android navigation bar. Insets are refreshed on rotation/system-inset changes; portrait layouts with no side inset remain unchanged.
+* Do not use a fixed pixel/dp landscape offset: three-button and gesture navigation reserve different widths across devices.
+
 ### 2.2 Dynamic NetSpeed Status Bar Monitor (Xiaomi Redmi Calibration)
 * **Target Hardware Metric**: Xiaomi 320 dpi (2.0x density), `status_bar_icon_size` = 44px.
 * **1:1 Native Drawing Formula**:
