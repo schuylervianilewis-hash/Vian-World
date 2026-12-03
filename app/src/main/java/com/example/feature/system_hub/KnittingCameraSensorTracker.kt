@@ -24,8 +24,11 @@ internal class KnittingCameraSensorTracker(
     private var hasEstimatedGravity = false
 
     fun start() {
-        gyroSensor?.let { manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
-        linearAccelerationSensor?.let { manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        if (gyroSensor != null) {
+            manager.registerListener(this, gyroSensor, SensorManager.SENSOR_DELAY_GAME)
+        } else {
+            linearAccelerationSensor?.let { manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        }
         gravitySensor?.let { manager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
         if (gravitySensor == null || (gyroSensor == null && linearAccelerationSensor == null)) {
             accelerometerSensor?.let { manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
