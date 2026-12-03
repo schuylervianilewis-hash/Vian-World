@@ -606,8 +606,18 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
         autoWindowEndMs = SystemClock.elapsedRealtime() + 4500L
         focusAtCenter()
         mainHandler.postDelayed({
-            if (ui.autoActive) stopAutoCapture("Auto Capture ended. No forced or interval captures.")
+            finishAutoCaptureWindow()
         }, 4500L)
+    }
+
+    private fun finishAutoCaptureWindow() {
+        if (!ui.autoActive) return
+        stopAutoCapture("Auto Capture window ended. No fixed interval or burst.")
+        if (ui.sessionFiles.isNotEmpty()) {
+            ui.showExitReview = true
+        } else if (ui.isCapturing) {
+            reviewWhenCaptureFinishes = true
+        }
     }
 
     private fun stopAutoCapture(message: String) {
