@@ -49,7 +49,7 @@
 
 - No changes to Privacy Mode's OverlayAccessPolicy, Accessibility service, or foreground app detection.
 - No changes to Firewall/VPN behaviour.
-- No continuous or background scanning, no cloud upload, no hidden-camera classification, and no full-spectrum RF claims.
+- UI explicitly states this is not a reliable hidden-camera detector: Wi-Fi scan results show access points, not router clients, so cameras connected to an existing router may not be identifiable as cameras; wired, offline, non-broadcasting, SD-card, and otherwise undiscoverable cameras may not appear. BLE scanning is BLE advertisement discovery only, not classic Bluetooth discovery or connection. No continuous or background scanning, cloud upload, or full-spectrum RF claims.
 - No Knitting Camera implementation.
 - No merge to main.
 
