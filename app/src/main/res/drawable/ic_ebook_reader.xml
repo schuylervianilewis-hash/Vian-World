@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="192"
+    android:viewportHeight="192">
+
+    <!-- Rounded blue field from the standalone e-reader launcher artwork. -->
+    <path
+        android:fillColor="#306BA8"
+        android:pathData="M34,20 H158 C165.7,20 172,26.3 172,34 V158 C172,165.7 165.7,172 158,172 H34 C26.3,172 20,165.7 20,158 V34 C20,26.3 26.3,20 34,20 Z" />
+
+    <!-- Book block and warm page edges. -->
+    <path
+        android:fillColor="#BFAF8D"
+        android:pathData="M61,48 H129 C134,48 137,51 137,56 V136 C137,141 134,144 129,144 H61 C56,144 54,141 54,136 V56 C54,51 56,48 61,48 Z" />
+    <path
+        android:fillColor="#E8D5B0"
+        android:pathData="M61,48 H66 V144 H61 C56,144 54,141 54,136 V56 C54,51 56,48 61,48 Z" />
+    <path
+        android:fillColor="#F1DFBE"
+        android:pathData="M129,48 C134,48 137,51 137,56 V136 C137,141 134,144 129,144 H126 V48 Z" />
+    <path
+        android:fillColor="#92918C"
+        android:pathData="M66,49 H127 C130,49 132,52 132,55 V137 C132,140 130,143 127,143 H66 Z" />
+
+    <!-- Purple V mark from the e-reader app icon. -->
+    <path
+        android:fillColor="#982FA0"
+        android:pathData="M77,77 H89 L98,101 L107,77 H119 L104,120 H93 Z" />
+</vector>
