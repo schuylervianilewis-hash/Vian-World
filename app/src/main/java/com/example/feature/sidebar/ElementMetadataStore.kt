@@ -315,26 +315,26 @@ object ElementMetadataStore {
     }
 
     fun save(context: Context, metadata: ElementMetadata) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val jsonStr = metadata.toJson().toString()
-        val editor = prefs.edit()
-        editor.putString(PREF_KEY_PREFIX + metadata.id, jsonStr)
+        val keys = linkedSetOf(PREF_KEY_PREFIX + metadata.id)
 
-        // Also save canonical lookup key for apps, links, and PWAs
+        // Element metadata is read by both Main and :heavy. SharedPreferences are
+        // process-cached, so a local apply() leaves the other process with stale data.
+        // Use the existing preference bridge to persist locally and synchronize the
+        // canonical lookup key across the process boundary.
         if (metadata.type == "app") {
-            editor.putString(PREF_KEY_PREFIX + "app:${metadata.target}", jsonStr)
+            keys.add(PREF_KEY_PREFIX + "app:${metadata.target}")
         } else if (metadata.type == "link") {
             val uuid = metadata.id.substringAfter("link:").substringBefore(":")
-            if (uuid.isNotEmpty()) {
-                editor.putString(PREF_KEY_PREFIX + "link:$uuid", jsonStr)
-            }
+            if (uuid.isNotEmpty()) keys.add(PREF_KEY_PREFIX + "link:$uuid")
         } else if (metadata.type == "pwa") {
             val pwaId = metadata.id.substringAfter("pwa:").substringBefore(":")
-            if (pwaId.isNotEmpty()) {
-                editor.putString(PREF_KEY_PREFIX + "pwa:$pwaId", jsonStr)
-            }
+            if (pwaId.isNotEmpty()) keys.add(PREF_KEY_PREFIX + "pwa:$pwaId")
         }
-        editor.apply()
+
+        keys.forEach { key ->
+            com.example.core.OverlaySyncManager.syncString(context, key, jsonStr, PREFS_NAME)
+        }
     }
 
     fun savePwaElement(
@@ -515,19 +515,17 @@ object ElementMetadataStore {
     }
 
     fun remove(context: Context, id: String) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val editor = prefs.edit()
-        editor.remove(PREF_KEY_PREFIX + id)
+        val keys = linkedSetOf(PREF_KEY_PREFIX + id)
         if (id.startsWith("app:")) {
             val pkg = id.substringAfter("app:").substringBefore(":")
-            editor.remove(PREF_KEY_PREFIX + "app:$pkg")
+            keys.add(PREF_KEY_PREFIX + "app:$pkg")
         } else if (id.startsWith("link:")) {
             val uuid = id.substringAfter("link:").substringBefore(":")
-            if (uuid.isNotEmpty()) {
-                editor.remove(PREF_KEY_PREFIX + "link:$uuid")
-            }
+            if (uuid.isNotEmpty()) keys.add(PREF_KEY_PREFIX + "link:$uuid")
         }
-        editor.apply()
+        keys.forEach { key ->
+            com.example.core.OverlaySyncManager.syncRemove(context, key, PREFS_NAME)
+        }
     }
 
     fun isPackageLaunchable(context: Context, packageName: String): Boolean {
