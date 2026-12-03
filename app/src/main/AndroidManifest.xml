@@ -226,6 +226,12 @@
             android:exported="false"
             android:theme="@style/Theme.LiteReader"  android:process=":heavy"/>
         <activity
+            android:name=".feature.system_hub.KnittingCameraActivity"
+            android:exported="false"
+            android:theme="@style/Theme.LiteReader"
+            android:process=":heavy"
+            android:label="Knitting Camera" />
+        <activity
             android:name=".feature.system_hub.AudioRecordPermissionActivity"
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"  android:process=":heavy"/>
