@@ -86,6 +86,8 @@ This Master Plan defines the target clean architecture for the project, eliminat
   * Categories: Apps (loaded on-demand only while this screen is open), Quick Tiles, Audio/Display, Folders, Widgets.
   * **Floating Mini Apps (Bottom Subsection)**: Dedicated placeholder and entry points for floating window mini-apps.
 
+* **Universal Edit Return**: Editor launches preserve the originating Activity task when available. Overlay/service launches use a transparent isolated return task; the editor is launched inside it without `NEW_TASK`, then Back/finish unwinds to the exact task previously underneath the overlay.
+
 ### 3.4 Ephemeral Lifecycle
 * The `:sidebar` service is instantiated strictly on gesture receipt.
 * Calling `closeWithAnimation`, outside touch, or item launch invokes `SidebarService.stopSelf()`, returning process memory to 0 MB.

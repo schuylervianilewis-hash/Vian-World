@@ -836,7 +836,7 @@ class HybridGridPageView(
                                                 putExtra("CONTAINER_ID", containerId)
                                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                             }
-                                            context.startActivity(intent)
+                                            EditNavigation.launch(context, intent)
                                             onClose?.invoke() ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
                                         }
                                     )
@@ -853,7 +853,7 @@ class HybridGridPageView(
                                                 putExtra("PWA_ID", pwaId)
                                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                             }
-                                            context.startActivity(intent)
+                                            EditNavigation.launch(context, intent)
                                             onClose?.invoke() ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
                                         }
                                     )
@@ -872,7 +872,7 @@ class HybridGridPageView(
                                                 putExtra("PAGE_ID", pageId)
                                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                             }
-                                            context.startActivity(intent)
+                                            EditNavigation.launch(context, intent)
                                             onClose?.invoke() ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
                                         }
                                     )
@@ -888,7 +888,7 @@ class HybridGridPageView(
                                                 putExtra("item_id", item.id)
                                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                             }
-                                            context.startActivity(intent)
+                                            EditNavigation.launch(context, intent)
                                         }
                                     )
                                 }
@@ -1211,7 +1211,7 @@ class HybridGridPageView(
                                     putExtra("CONTAINER_ID", containerId)
                                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 }
-                                context.startActivity(intent)
+                                EditNavigation.launch(context, intent)
                                 popupWindow?.dismiss()
                                 onClose?.invoke() ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
                             }
@@ -1229,7 +1229,7 @@ class HybridGridPageView(
                                     putExtra("PWA_ID", pwaId)
                                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 }
-                                context.startActivity(intent)
+                                EditNavigation.launch(context, intent)
                                 popupWindow?.dismiss()
                                 onClose?.invoke() ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
                             }
@@ -1249,7 +1249,7 @@ class HybridGridPageView(
                                     putExtra("PAGE_ID", pageId)
                                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 }
-                                context.startActivity(intent)
+                                EditNavigation.launch(context, intent)
                                 popupWindow?.dismiss()
                                 onClose?.invoke() ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
                             }
@@ -1266,7 +1266,7 @@ class HybridGridPageView(
                                     putExtra("item_id", itemId)
                                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 }
-                                context.startActivity(intent)
+                                EditNavigation.launch(context, intent)
                                 popupWindow?.dismiss()
                             }
                         )
@@ -1452,7 +1452,7 @@ class HybridGridPageView(
             putExtra("CONTAINER_ID", containerId)
             addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(intent)
+        EditNavigation.launch(context, intent)
         onClose?.invoke() ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
         context.sendBroadcast(android.content.Intent("com.example.CLOSE_SIDEBAR"))
     }

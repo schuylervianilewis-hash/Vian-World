@@ -93,7 +93,7 @@ object SidebarEditNavigator {
             "MiniAppLaunchRouting",
             "ROUTING_DIAG: NAVIGATE_TO_EDIT_SCREEN targetActivity=${intent.component?.className} pageType=${pageConfig.type} pageId=${pageConfig.id} containerId=$containerId"
         )
-        context.startActivity(intent)
+        EditNavigation.launch(context, intent)
         onClose()
     }
 }

@@ -680,3 +680,10 @@ This supersedes the fixed 65dp sizing introduced in the 29 November compact-layo
 - [ ] Check API 26+ device behaviour, including the PopupWindow outside-touch interceptor and the IME-neutral non-focusable Hybrid popup.
 
 No floating mini-app window flags or lifecycle code are changed. No RF Radar implementation is included; its To-Do entry remains deferred until Sidebar is stable.
+
+
+### Universal Edit Return Navigation (2026-12-03)
+- [x] Route Sidebar-originated editor launches through a transparent, isolated return task when launched from a non-Activity overlay context. The editor runs in that task without `NEW_TASK`; after it finishes, the trampoline finishes and Android resumes the exact task that was underneath Sidebar.
+- [x] When an Activity is the caller, launch the editor in that caller's task after removing task-steering flags. This preserves normal Activity back-stack behaviour for original-app entry points.
+- [x] Centralize the routing in `EditNavigation`; cover Apps Grid, Hybrid Grid, Widgets Grid, App Tracker, PWA, Link and app-icon editing entry points. Keep editor save/cancel semantics unchanged.
+- [x] Add zero-PII LogKeeper lifecycle diagnostics and unit coverage for task-flag normalization. Device verification remains required for cross-task Back restoration.

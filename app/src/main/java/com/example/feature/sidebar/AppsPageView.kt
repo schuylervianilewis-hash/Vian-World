@@ -867,7 +867,7 @@ class AppsPageView(
                                 putExtra("CONTAINER_ID", handleId)
                                 addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
-                            context.startActivity(intent)
+                            com.example.feature.sidebar.EditNavigation.launch(context, intent)
                             currentFolderPopup?.dismiss()
                             onCloseSidebar()
                         }
@@ -885,7 +885,7 @@ class AppsPageView(
                                 putExtra("PWA_ID", pwaId)
                                 addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
-                            context.startActivity(intent)
+                            com.example.feature.sidebar.EditNavigation.launch(context, intent)
                             currentFolderPopup?.dismiss()
                             onCloseSidebar()
                         }
@@ -904,7 +904,7 @@ class AppsPageView(
                                 putExtra("CONTAINER_ID", containerId)
                                 addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
-                            context.startActivity(intent)
+                            com.example.feature.sidebar.EditNavigation.launch(context, intent)
                             currentFolderPopup?.dismiss()
                             onCloseSidebar()
                         }
@@ -921,7 +921,7 @@ class AppsPageView(
                                 putExtra("item_id", item.id)
                                 addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
-                            context.startActivity(intent)
+                            com.example.feature.sidebar.EditNavigation.launch(context, intent)
                             currentFolderPopup?.dismiss()
                             onCloseSidebar()
                         }
@@ -1172,7 +1172,7 @@ class AppsPageView(
             putExtra("CONTAINER_ID", containerId)
             addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(intent)
+        com.example.feature.sidebar.EditNavigation.launch(context, intent)
         onCloseSidebar()
     }
 }

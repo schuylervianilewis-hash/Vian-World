@@ -110,6 +110,13 @@
             android:taskAffinity="shura.el.viabhronicat.settings"
             android:label="Settings" />
         <activity android:name=".SidebarEditActivity" android:exported="false"  android:process=":heavy"/>
+        <activity
+            android:name=".feature.sidebar.EditReturnActivity"
+            android:exported="false"
+            android:process=":heavy"
+            android:excludeFromRecents="true"
+            android:taskAffinity="com.example.edit_return"
+            android:theme="@style/Theme.VianSide.EditReturn" />
         <activity android:name=".HybridGridEditActivity" android:exported="false"  android:process=":heavy"/>
         <activity android:name=".WidgetsGridEditActivity" android:exported="false"  android:process=":heavy"/>
         <activity android:name=".IconPickerActivity" android:exported="false"  android:process=":heavy"/>
