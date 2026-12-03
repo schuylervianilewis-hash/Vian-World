@@ -101,6 +101,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -176,6 +178,7 @@ private class KnittingCameraUiState {
     var sharpnessStatus by mutableStateOf("Checking preview detail…")
     var lightingStatus by mutableStateOf("Checking light…")
     var stabilityStatus by mutableStateOf("Checking phone movement…")
+    var levelStatus by mutableStateOf("Waiting for level sensor…")
     var focusReady by mutableStateOf(false)
     var isFocusing by mutableStateOf(false)
     var isCapturing by mutableStateOf(false)
@@ -208,7 +211,7 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
     private var gyroSensor: Sensor? = null
     private var linearAccelerationSensor: Sensor? = null
     private var gravitySensor: Sensor? = null
-    private var gravityValues = floatArrayOf(0f, 0f, 0f)
+    private var accelerometerSensor: Sensor? = null
     @Volatile private var latestMotionMagnitude = Float.MAX_VALUE
     @Volatile private var latestMotionStable = false
     private var pendingExitAfterCapture = false
@@ -248,6 +251,7 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
         gyroSensor = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
         linearAccelerationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
         gravitySensor = sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY)
+        accelerometerSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         ui.stabilityAvailable = gyroSensor != null || linearAccelerationSensor != null || gravitySensor != null
 
         setContent {
@@ -642,9 +646,8 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
         val manager = getSystemService(SENSOR_SERVICE) as SensorManager
         gyroSensor?.let { manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
         linearAccelerationSensor?.let { manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
-        if (linearAccelerationSensor == null && gravitySensor != null) {
-            manager.registerListener(this, gravitySensor, SensorManager.SENSOR_DELAY_GAME)
-        }
+        val levelSensor = gravitySensor ?: accelerometerSensor
+        levelSensor?.let { manager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
     }
 
     override fun onPause() {
@@ -672,11 +675,22 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
                 )
                 latestMotionStable = latestMotionMagnitude < 0.65f
             }
-            Sensor.TYPE_GRAVITY -> {
-                gravityValues = event.values.clone()
-                // A gravity-only sensor cannot measure hand movement reliably; do not mark it stable.
-                latestMotionMagnitude = Float.MAX_VALUE
-                latestMotionStable = false
+            Sensor.TYPE_GRAVITY, Sensor.TYPE_ACCELEROMETER -> {
+                val x = event.values[0]
+                val y = event.values[1]
+                val z = event.values[2]
+                val pitch = Math.toDegrees(atan2(y.toDouble(), sqrt((x * x + z * z).toDouble())))
+                val roll = Math.toDegrees(atan2(-x.toDouble(), z.toDouble()))
+                ui.levelStatus = if (abs(pitch) < 3.0 && abs(roll) < 3.0) {
+                    "Level within about 3°"
+                } else {
+                    String.format(Locale.US, "Tilt %.0f° / %.0f°", pitch, roll)
+                }
+                // Gravity/accelerometer orientation is not treated as a movement/stability reading.
+                if (linearAccelerationSensor == null && gyroSensor == null) {
+                    latestMotionMagnitude = Float.MAX_VALUE
+                    latestMotionStable = false
+                }
             }
         }
         runOnUiThread {
@@ -901,6 +915,7 @@ private fun KnittingCameraScreen(
                     StatusPill("Light", ui.lightingStatus, Modifier.weight(1f))
                     StatusPill("Stability", ui.stabilityStatus, Modifier.weight(1f))
                 }
+                StatusPill("Level / tilt", ui.levelStatus, Modifier.fillMaxWidth())
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = ui.wholePieceConfirmed, onCheckedChange = onFrameConfirmation)
                     Column(modifier = Modifier.weight(1f)) {
