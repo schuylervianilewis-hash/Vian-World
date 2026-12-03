@@ -387,7 +387,11 @@ class SidebarAppsManager(
                 icon.alpha = 1.0f
             } else {
                 icon.setImageResource(parsed.iconResId)
-                icon.setColorFilter(android.graphics.Color.WHITE)
+                if (parsed.action == "ebook_reader") {
+                    icon.clearColorFilter()
+                } else {
+                    icon.setColorFilter(android.graphics.Color.WHITE)
+                }
                 icon.alpha = 1.0f
             }
         } else if (parsed is SidebarItem.PageWindow) {
