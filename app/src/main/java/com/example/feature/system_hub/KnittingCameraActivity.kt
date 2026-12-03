@@ -237,7 +237,10 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cleanAbandonedSessions()
-        sessionDirectory = File(cacheDir, "knitting_session_" + UUID.randomUUID().toString()).apply { mkdirs() }
+        val restoredDirectory = savedInstanceState?.getString("KNITTING_SESSION_DIRECTORY")?.let(::File)?.takeIf { it.exists() }
+        sessionDirectory = restoredDirectory ?: File(cacheDir, "knitting_session_" + UUID.randomUUID().toString()).apply { mkdirs() }
+        savedInstanceState?.getStringArrayList("KNITTING_SESSION_FILES")?.map(::File)?.filter { it.exists() }?.let { ui.sessionFiles = it }
+        savedInstanceState?.getStringArrayList("KNITTING_SELECTED_PATHS")?.let { ui.selectedPaths = it.toSet() }
 
         val sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
         gyroSensor = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
@@ -276,6 +279,13 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
                 )
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("KNITTING_SESSION_DIRECTORY", sessionDirectory?.absolutePath)
+        outState.putStringArrayList("KNITTING_SESSION_FILES", ArrayList(ui.sessionFiles.map { it.absolutePath }))
+        outState.putStringArrayList("KNITTING_SELECTED_PATHS", ArrayList(ui.selectedPaths))
+        super.onSaveInstanceState(outState)
     }
 
     private fun cleanAbandonedSessions() {
@@ -610,6 +620,7 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
     }
 
     override fun onPause() {
+        if (ui.autoActive) stopAutoCapture("Auto Capture stopped because the camera left the foreground.")
         super.onPause()
         (getSystemService(SENSOR_SERVICE) as SensorManager).unregisterListener(this)
     }
@@ -864,26 +875,25 @@ private fun KnittingCameraScreen(
                         Text("Manual confirmation; the app does not identify the knitted outline.", color = KnittingMuted, fontSize = 10.sp)
                     }
                 }
+                Text(ui.autoStatus, color = if (ui.autoActive) KnittingText else KnittingMuted, fontSize = 10.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = onFocus,
+                        enabled = !ui.isFocusing,
+                        modifier = Modifier.weight(1f)
+                    ) { Text(if (ui.isFocusing) "Focusing…" else "Focus") }
+                    Button(
+                        onClick = onCapture,
+                        enabled = !ui.isCapturing,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD5D5D5), contentColor = Color(0xFF171717))
+                    ) { Text(if (ui.isCapturing) "Capturing…" else "Capture") }
+                }
                 if (ui.autoActive) {
-                    Text(ui.autoStatus, color = KnittingText, fontSize = 12.sp)
                     OutlinedButton(onClick = onStopAutoCapture, modifier = Modifier.fillMaxWidth()) {
                         Text("Stop Auto Capture", color = KnittingText)
                     }
                 } else {
-                    Text(ui.autoStatus, color = KnittingMuted, fontSize = 10.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = onFocus,
-                            enabled = !ui.isFocusing,
-                            modifier = Modifier.weight(1f)
-                        ) { Text(if (ui.isFocusing) "Focusing…" else "Focus") }
-                        Button(
-                            onClick = onCapture,
-                            enabled = !ui.isCapturing,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD5D5D5), contentColor = Color(0xFF171717))
-                        ) { Text(if (ui.isCapturing) "Capturing…" else "Capture") }
-                    }
                     OutlinedButton(
                         onClick = onAutoCapture,
                         enabled = ui.analysisAvailable && ui.wholePieceConfirmed && !ui.isCapturing,
