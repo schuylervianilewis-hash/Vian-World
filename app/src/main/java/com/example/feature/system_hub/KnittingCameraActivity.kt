@@ -36,7 +36,6 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 class KnittingCameraActivity : ComponentActivity() {
@@ -83,10 +82,7 @@ class KnittingCameraActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         KnittingPhotoGalleryStore.cleanAbandonedSessions(cacheDir)
-        val restoredDirectory = savedInstanceState?.getString("KNITTING_SESSION_DIRECTORY")?.let(::File)?.takeIf { it.exists() }
-        sessionDirectory = restoredDirectory ?: File(cacheDir, "knitting_session_" + UUID.randomUUID().toString()).apply { mkdirs() }
-        savedInstanceState?.getStringArrayList("KNITTING_SESSION_FILES")?.map(::File)?.filter { it.exists() }?.let { ui.sessionFiles = it }
-        savedInstanceState?.getStringArrayList("KNITTING_SELECTED_PATHS")?.let { ui.selectedPaths = it.toSet() }
+        sessionDirectory = KnittingCameraSessionState.restore(savedInstanceState, cacheDir, ui)
 
         sensorTracker = KnittingCameraSensorTracker(
             context = this,
@@ -135,7 +131,7 @@ class KnittingCameraActivity : ComponentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putString("KNITTING_SESSION_DIRECTORY", sessionDirectory?.absolutePath); outState.putStringArrayList("KNITTING_SESSION_FILES", ArrayList(ui.sessionFiles.map { it.absolutePath })); outState.putStringArrayList("KNITTING_SELECTED_PATHS", ArrayList(ui.selectedPaths))
+        KnittingCameraSessionState.save(outState, sessionDirectory, ui)
         super.onSaveInstanceState(outState)
     }
 
