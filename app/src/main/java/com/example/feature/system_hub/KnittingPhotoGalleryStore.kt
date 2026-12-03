@@ -11,6 +11,17 @@ import java.io.File
 import java.io.FileOutputStream
 
 internal class KnittingPhotoGalleryStore(private val context: Context) {
+    companion object {
+        fun cleanAbandonedSessions(cacheDir: File) {
+            val staleBefore = System.currentTimeMillis() - java.util.concurrent.TimeUnit.HOURS.toMillis(12)
+            cacheDir.listFiles()?.filter {
+                it.isDirectory && it.name.startsWith("knitting_session_") && it.lastModified() < staleBefore
+            }?.forEach {
+                try { it.deleteRecursively() } catch (_: Exception) { }
+            }
+        }
+    }
+
     fun save(files: List<File>) {
         if (Build.VERSION.SDK_INT >= 29) {
             val resolver = context.contentResolver
