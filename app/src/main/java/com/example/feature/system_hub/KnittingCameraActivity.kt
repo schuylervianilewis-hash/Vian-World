@@ -139,7 +139,7 @@ internal class KnittingAutoCaptureGate {
     }
 
     fun evaluate(ready: Boolean): Boolean {
-        if (completedCaptures + if (captureInFlight) 1 else 0 >= 3) return false
+        if (completedCaptures + (if (captureInFlight) 1 else 0) >= 3) return false
         if (!ready) {
             if (!armed) sawUnacceptableAfterCapture = true
             return false
@@ -207,6 +207,7 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
     private var gravitySensor: Sensor? = null
     private var gravityValues = floatArrayOf(0f, 0f, 0f)
     @Volatile private var latestMotionMagnitude = Float.MAX_VALUE
+    @Volatile private var latestMotionStable = false
 
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -258,6 +259,7 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
                     onFocus = { focusAtCenter() },
                     onCapture = ::captureManually,
                     onAutoCapture = ::startAutoCapture,
+                    onStopAutoCapture = { stopAutoCapture("Auto Capture stopped by user.") },
                     onTorch = ::toggleTorch,
                     onExit = ::requestExit,
                     onFrameConfirmation = { ui.wholePieceConfirmed = it },
@@ -416,7 +418,7 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
             focusFresh &&
             metrics.sharpnessAcceptable &&
             metrics.exposureAcceptable &&
-            latestMotionMagnitude < 0.12f
+            latestMotionStable
         if (autoGate.evaluate(ready)) {
             ui.autoStatus = "Good moment detected. Capturing…"
             takePhoto(isAuto = true)
@@ -611,6 +613,7 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
                         event.values[1] * event.values[1] +
                         event.values[2] * event.values[2]
                 )
+                latestMotionStable = latestMotionMagnitude < 0.12f
             }
             Sensor.TYPE_LINEAR_ACCELERATION -> {
                 latestMotionMagnitude = sqrt(
@@ -618,15 +621,17 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
                         event.values[1] * event.values[1] +
                         event.values[2] * event.values[2]
                 )
+                latestMotionStable = latestMotionMagnitude < 0.65f
             }
             Sensor.TYPE_GRAVITY -> {
                 gravityValues = event.values.clone()
                 // A gravity-only sensor cannot measure hand movement reliably; do not mark it stable.
                 latestMotionMagnitude = Float.MAX_VALUE
+                latestMotionStable = false
             }
         }
         runOnUiThread {
-            ui.stabilityStatus = if (latestMotionMagnitude < 0.12f) {
+            ui.stabilityStatus = if (latestMotionStable) {
                 "Phone appears steady (sensor estimate)"
             } else if (latestMotionMagnitude == Float.MAX_VALUE) {
                 "Motion estimate unavailable"
@@ -756,6 +761,7 @@ private fun KnittingCameraScreen(
     onFocus: () -> Unit,
     onCapture: () -> Unit,
     onAutoCapture: () -> Unit,
+    onStopAutoCapture: () -> Unit,
     onTorch: (Boolean) -> Unit,
     onExit: () -> Unit,
     onFrameConfirmation: (Boolean) -> Unit,
@@ -833,12 +839,12 @@ private fun KnittingCameraScreen(
             ) {
                 Text(ui.advisor, color = KnittingText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatusPill("Focus", ui.focusStatus)
-                    StatusPill("Detail", ui.sharpnessStatus)
+                    StatusPill("Focus", ui.focusStatus, Modifier.weight(1f))
+                    StatusPill("Detail", ui.sharpnessStatus, Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatusPill("Light", ui.lightingStatus)
-                    StatusPill("Stability", ui.stabilityStatus)
+                    StatusPill("Light", ui.lightingStatus, Modifier.weight(1f))
+                    StatusPill("Stability", ui.stabilityStatus, Modifier.weight(1f))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = ui.wholePieceConfirmed, onCheckedChange = onFrameConfirmation)
@@ -849,7 +855,7 @@ private fun KnittingCameraScreen(
                 }
                 if (ui.autoActive) {
                     Text(ui.autoStatus, color = KnittingText, fontSize = 12.sp)
-                    OutlinedButton(onClick = { onExit() }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = onStopAutoCapture, modifier = Modifier.fillMaxWidth()) {
                         Text("Stop Auto Capture", color = KnittingText)
                     }
                 } else {
@@ -921,9 +927,9 @@ private fun KnittingCameraScreen(
 }
 
 @Composable
-private fun StatusPill(label: String, value: String) {
+private fun StatusPill(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(KnittingPanel).padding(8.dp)
+        modifier = modifier.clip(RoundedCornerShape(10.dp)).background(KnittingPanel).padding(8.dp)
     ) {
         Text(label, color = KnittingMuted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
         Text(value, color = KnittingText, fontSize = 10.sp, lineHeight = 13.sp)
