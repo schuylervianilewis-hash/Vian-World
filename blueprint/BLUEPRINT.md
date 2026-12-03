@@ -707,3 +707,27 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 - [x] Radar dots visualize relative RSSI only; they do not encode physical distance or direction. Device details show available identifiers/metadata without implying camera detection.
 - [x] Explicitly disclose that the feature is not a reliable hidden-camera detector; Wi-Fi scans list access points rather than router clients, so router-connected cameras may not be identifiable as cameras. Offline, wired, non-broadcasting, SD-card, and otherwise undiscoverable cameras may not appear.
 - [ ] Physical-device QA: confirm Wi-Fi results and cache/throttle states, BLE discovery and permission denial/regrant, back navigation, and scan stop when leaving the screen.
+
+
+## Knitting Photo Recorder — Initial Implementation (4 December 2026)
+
+- [x] Added a dedicated KnittingCameraActivity, reachable from **Add Element → Special items → Knitting Camera**. It is a tool launch, not a persistent Sidebar element or a Photo Records library.
+- [x] Added a rear-camera CameraX Preview + quality-oriented ImageCapture pipeline. The optional 640×480 ImageAnalysis stream uses STRATEGY_KEEP_ONLY_LATEST; if the device cannot bind all three use cases, the feature falls back to Preview + ImageCapture and leaves manual capture available.
+- [x] Added centre autofocus and tap-to-focus using CameraX FocusMeteringAction. The UI reports the actual focus future result as confirmed/uncertain/unavailable; capture is never blocked by an unsuccessful focus result.
+- [x] Added lightweight preview estimates: sampled Y-plane mean/clipped-pixel exposure assessment and Laplacian-variance detail estimate. These are advisory heuristics, not proof of sharpness, accurate colour or absence of glare.
+- [x] Added gyroscope / linear-acceleration stability estimates when those sensors are available. Gravity-only hardware is not incorrectly treated as a movement/stability measurement.
+- [x] Added a minimalist grey preview UI with a circular composition guide designed around the 20-inch minimum work target. The guide is explicitly not a calibrated scale or an automatic workpiece-boundary detector. The user must confirm that the whole piece and complete border are visible.
+- [x] Added a 4.5-second handheld Auto Capture window. It is frame-condition-driven, not a fixed interval or burst; it requires user framing confirmation, a recent successful focus result, acceptable preview detail/exposure and a steady-motion estimate. It takes at most three successful automatic captures and only rearms after conditions leave and return to the acceptable state. Manual Focus and Capture remain available during Auto Capture.
+- [x] Added temporary session JPEG storage and an exit review. Before closing with photos, the user chooses **Save to device**, **Discard**, or **Keep working**. Selected original JPEGs are copied to Pictures/Knitting Camera using MediaStore on Android 10+ or the legacy public Pictures path with runtime write permission on Android 8/9. Temporary session files are deleted after successful save or discard; no app-managed photo library or ZIP backup is created.
+- [x] Preserved the temporary session and selection across Activity recreation. Auto Capture stops when the camera leaves the foreground. Old abandoned cache sessions are cleaned when older than 12 hours.
+- [x] Added condition-gate unit tests and privacy-safe Log Keeper events. Logs do not contain image contents or image paths.
+- [x] Left CameraMeasureActivity, GhostCameraActivity, RecordingsActivity, Firewall behaviour, and unrelated Sidebar/launcher features unchanged.
+
+### Remaining validation and deferred capabilities
+
+- [ ] GitHub Actions unit tests and debug APK assembly must pass on the final branch head before calling the implementation build-verified.
+- [ ] Perform physical Redmi A5 QA: camera permission denial/regrant, camera binding fallback, focus on fine yarn/lace, preview analysis performance, torch availability/glare, sensor stability, auto-capture state transitions, rotation/process recreation, gallery save and discard.
+- [ ] Confirm the actual Redmi A5 Camera2 AF modes/regions, focus distance, JPEG sizes and Preview + ImageCapture + ImageAnalysis support. Repository code cannot establish the exact handset's hardware capabilities.
+- [ ] Automatic knitted-outline segmentation, directional edge-clipping detection and border-shape classification are not implemented in this initial version. Framing is user-confirmed; do not claim the app can detect the complete outline.
+- [ ] Optional rough width/height/diameter measurement mode is not implemented yet. Do not infer physical dimensions from the uncalibrated guide.
+- [ ] Tune sharpness, exposure and stability thresholds only after comparing real Redmi A5 captures; do not treat the initial heuristic thresholds as device-validated.
