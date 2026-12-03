@@ -20,8 +20,10 @@ Implement the approved universal Edit → Back repair only. Back from an editor 
 
 ## Verification
 
-- Unit tests: pending GitHub Actions run.
-- Android debug build: pending GitHub Actions run.
+- Initial CI run #812 on implementation commit `52beccb` failed at `ElementSystemTest.testSidebarEditNavigatorRoutesCorrectly`. The downloaded XML report identified a null-base `ContextWrapper` unwrapping NPE in `EditNavigation.findActivity`. Follow-up commits `eec07de` and `a96bb94` made diagnostics context-independent and added a null-base guard.
+- Final CI run #814 passed on source commit `a96bb943d0270f4ae393475bafb6eb518487aa46`: [GitHub Actions run #814](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/47061372753).
+- Unit-test reports: **582 tests, 0 failures, 0 errors, 0 skipped**. The report artifact includes passing `ElementSystemTest` (4 tests) and `EditNavigationTest` (2 tests).
+- Android debug APK assembly and artifact upload both succeeded. Artifact: [vian-world-debug](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/47061372753/artifacts/15696284802), 52,670,694 bytes. Test reports: [vian-world-unit-test-reports](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/47061372753/artifacts/15696159179).
 - Physical-device Back-stack verification: not performed in this session; required before declaring the behaviour fully verified.
 
 ## Device QA
