@@ -80,7 +80,7 @@ class KnittingCameraActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        cleanAbandonedSessions()
+        KnittingPhotoGalleryStore.cleanAbandonedSessions(cacheDir)
         val restoredDirectory = savedInstanceState?.getString("KNITTING_SESSION_DIRECTORY")?.let(::File)?.takeIf { it.exists() }
         sessionDirectory = restoredDirectory ?: File(cacheDir, "knitting_session_" + UUID.randomUUID().toString()).apply { mkdirs() }
         savedInstanceState?.getStringArrayList("KNITTING_SESSION_FILES")?.map(::File)?.filter { it.exists() }?.let { ui.sessionFiles = it }
@@ -138,15 +138,6 @@ class KnittingCameraActivity : ComponentActivity() {
         outState.putStringArrayList("KNITTING_SESSION_FILES", ArrayList(ui.sessionFiles.map { it.absolutePath }))
         outState.putStringArrayList("KNITTING_SELECTED_PATHS", ArrayList(ui.selectedPaths))
         super.onSaveInstanceState(outState)
-    }
-
-    private fun cleanAbandonedSessions() {
-        val staleBefore = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(12)
-        cacheDir.listFiles()?.filter {
-            it.isDirectory && it.name.startsWith("knitting_session_") && it.lastModified() < staleBefore
-        }?.forEach {
-            try { it.deleteRecursively() } catch (_: Exception) { }
-        }
     }
 
     private fun onPreviewReady(view: PreviewView) {
