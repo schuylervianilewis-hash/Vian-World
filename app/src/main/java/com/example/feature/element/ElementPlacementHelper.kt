@@ -38,10 +38,16 @@ object ElementPlacementHelper {
         return try {
             val prefs = context.getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
             val prefKey = "sidebar_apps_${containerId}_${pageId}"
-            val existingJson = prefs.getString(prefKey, null)
-            val updatedJson = appendAppsGridElementJson(existingJson, targetElementId)
             val isDefaultContainer = containerId == "sidebar" ||
                 containerId == "handle_1_swipe_left" || containerId == "handle_1"
+            val cleanHandleId = com.example.core.PageManager.getCleanHandleId(containerId)
+            val existingJson = prefs.getString(prefKey, null)
+                ?: prefs.getString("sidebar_apps_${cleanHandleId}_${pageId}", null)
+                ?: if (isDefaultContainer) {
+                    prefs.getString("sidebar_apps_${pageId}", null)
+                        ?: prefs.getString("sidebar_apps", null)
+                } else null
+            val updatedJson = appendAppsGridElementJson(existingJson, targetElementId)
 
             val editor = prefs.edit().putString(prefKey, updatedJson)
             if (isDefaultContainer) {
