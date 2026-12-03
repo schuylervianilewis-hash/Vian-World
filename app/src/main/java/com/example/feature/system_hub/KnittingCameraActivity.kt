@@ -89,6 +89,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.example.core.LogKeeper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -337,6 +338,7 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
                     imageAnalysis = analysis
                     ui.analysisAvailable = true
                     ui.advisor = "Analysis is active. Keep the complete border inside the guide."
+                    LogKeeper.log(this, "KnittingCamera", "CAMERA_BOUND analysis=available")
                 } catch (threeUseCaseError: Exception) {
                     Log.w("KnittingCamera", "Three-use-case binding unavailable; falling back to preview and capture.", threeUseCaseError)
                     provider.unbindAll()
@@ -345,6 +347,7 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
                     imageAnalysis = null
                     ui.analysisAvailable = false
                     ui.advisor = "Live analysis is unavailable on this camera configuration. Manual focus and capture remain available."
+                    LogKeeper.log(this, "KnittingCamera", "CAMERA_BOUND analysis=unavailable manual_capture=available")
                 }
             } catch (error: Exception) {
                 Log.e("KnittingCamera", "Camera binding failed", error)
@@ -478,6 +481,7 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
                     ui.focusReady = result.isFocusSuccessful
                     focusReadyUntilMs = if (result.isFocusSuccessful) SystemClock.elapsedRealtime() + 5000L else 0L
                     ui.focusStatus = if (result.isFocusSuccessful) "Focus confirmed (not a sharpness guarantee)" else "Focus uncertain; manual capture still works"
+                    LogKeeper.log(this@KnittingCameraActivity, "KnittingCamera", "FOCUS_RESULT successful=" + result.isFocusSuccessful)
                 } catch (error: Exception) {
                     ui.focusReady = false
                     focusReadyUntilMs = 0L
@@ -536,6 +540,7 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
                     ui.sessionFiles = ui.sessionFiles + file
                     ui.selectedPaths = ui.selectedPaths + file.absolutePath
                     ui.advisor = "Photo captured. Review it before saving to your device."
+                    LogKeeper.log(this@KnittingCameraActivity, "KnittingCamera", "CAPTURE_SAVED_TO_TEMP count=" + ui.sessionFiles.size)
                     if (isAuto) {
                         autoGate.complete(true)
                         ui.autoStatus = "Captured " + autoGate.count() + " of up to 3."
@@ -686,6 +691,7 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
                 ui.showExitReview = false
                 sessionDirectory?.deleteRecursively()
                 ui.sessionFiles = emptyList()
+                LogKeeper.log(this@KnittingCameraActivity, "KnittingCamera", "SAVED_TO_DEVICE count=" + selected.size)
                 Toast.makeText(this@KnittingCameraActivity, "Saved " + selected.size + " photo(s) to Pictures/Knitting Camera.", Toast.LENGTH_LONG).show()
                 finish()
             } catch (error: Exception) {
