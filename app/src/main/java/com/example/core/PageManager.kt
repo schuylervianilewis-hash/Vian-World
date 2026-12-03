@@ -30,7 +30,6 @@ object PageTypes {
         HYBRID_GRID,
         APPS,
         WIDGETS_GRID,
-        WIDGET,
         MEDIA,
         APP_TRACKER,
         CALCULATOR,
