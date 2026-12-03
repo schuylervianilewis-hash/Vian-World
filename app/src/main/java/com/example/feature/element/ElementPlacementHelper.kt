@@ -23,6 +23,60 @@ object ElementPlacementHelper {
         }
     }
 
+    /**
+     * Appends an element to the selected Apps Grid immediately. The editor's
+     * existing preference key and legacy primary-container mirror are retained.
+     */
+    fun addElementToAppsGrid(
+        context: Context,
+        pageId: String,
+        elementId: String,
+        containerId: String = "sidebar"
+    ): Boolean {
+        if (pageId.isBlank() || elementId.isBlank()) return false
+        val targetElementId = assignInstanceIfNote(elementId)
+        return try {
+            val prefs = context.getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
+            val prefKey = "sidebar_apps_${containerId}_${pageId}"
+            val existingJson = prefs.getString(prefKey, null)
+            val updatedJson = appendAppsGridElementJson(existingJson, targetElementId)
+            val isDefaultContainer = containerId == "sidebar" ||
+                containerId == "handle_1_swipe_left" || containerId == "handle_1"
+
+            val editor = prefs.edit().putString(prefKey, updatedJson)
+            if (isDefaultContainer) {
+                editor.putString("sidebar_apps_${pageId}", updatedJson)
+            }
+            if (!editor.commit()) {
+                LogKeeper.writeLog(TAG, "Apps Grid fast-add persistence failed for $targetElementId on $pageId/$containerId")
+                return false
+            }
+
+            com.example.core.OverlaySyncManager.syncString(context, prefKey, updatedJson)
+            if (isDefaultContainer) {
+                com.example.core.OverlaySyncManager.syncString(context, "sidebar_apps_${pageId}", updatedJson)
+            }
+            LogKeeper.writeLog(TAG, "Apps Grid fast-add: added $targetElementId to $pageId in container $containerId")
+            true
+        } catch (e: Exception) {
+            LogKeeper.writeLog(TAG, "Apps Grid fast-add error for $targetElementId in $containerId: ${e.message}")
+            false
+        }
+    }
+
+    internal fun appendAppsGridElementJson(existingJson: String?, elementId: String): String {
+        val items = if (existingJson.isNullOrBlank()) {
+            org.json.JSONArray()
+        } else {
+            org.json.JSONArray(existingJson)
+        }
+        for (index in 0 until items.length()) {
+            if (items.optString(index) == elementId) return items.toString()
+        }
+        items.put(elementId)
+        return items.toString()
+    }
+
     fun addElementToHybridGrid(
         context: Context,
         pageId: String,
