@@ -40,11 +40,12 @@ import androidx.camera.view.PreviewView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.min
 
-private val KnittingBackground = Color(0xFF171717)
-private val KnittingPanel = Color(0xFF242424)
+internal val KnittingBackground = Color(0xFF171717)
+internal val KnittingPanel = Color(0xFF242424)
 private val KnittingLine = Color(0xFF555555)
-private val KnittingText = Color(0xFFE8E8E8)
+internal val KnittingText = Color(0xFFE8E8E8)
 private val KnittingMuted = Color(0xFFB0B0B0)
 
 @Composable
