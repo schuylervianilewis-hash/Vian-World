@@ -400,10 +400,10 @@ class KnittingCameraActivity : ComponentActivity() {
     private fun finishAutoCaptureWindow() {
         if (!ui.autoActive) return
         stopAutoCapture("Auto Capture window ended. No fixed interval or burst.")
-        if (ui.sessionFiles.isNotEmpty()) {
-            ui.showExitReview = true
-        } else if (ui.isCapturing) {
+        if (ui.isCapturing) {
             reviewWhenCaptureFinishes = true
+        } else if (ui.sessionFiles.isNotEmpty()) {
+            ui.showExitReview = true
         }
     }
 
