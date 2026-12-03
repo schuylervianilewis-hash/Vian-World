@@ -27,19 +27,19 @@ object OverlaySyncManager {
      */
     fun syncStringQuietly(context: Context, key: String, value: String, prefName: String = "FloatingReaderPrefs") {
         val prefs = context.getSharedPreferences(prefName, Context.MODE_PRIVATE)
-        prefs.edit().putString(key, value).commit()
+        prefs.edit().putString(key, value).apply()
         sendSync(context, key, value, "STRING", prefName, skipHandleRefresh = true)
     }
 
     fun syncStringSetQuietly(context: Context, key: String, values: Set<String>, prefName: String = "FloatingReaderPrefs") {
         val prefs = context.getSharedPreferences(prefName, Context.MODE_PRIVATE)
-        prefs.edit().putStringSet(key, values).commit()
+        prefs.edit().putStringSet(key, values).apply()
         sendSync(context, key, values.joinToString("|||"), "STRING_SET", prefName, skipHandleRefresh = true)
     }
 
     fun syncRemoveQuietly(context: Context, key: String, prefName: String = "FloatingReaderPrefs") {
         val prefs = context.getSharedPreferences(prefName, Context.MODE_PRIVATE)
-        prefs.edit().remove(key).commit()
+        prefs.edit().remove(key).apply()
         sendSync(context, key, "", "REMOVE", prefName, skipHandleRefresh = true)
     }
 
