@@ -276,6 +276,12 @@ class AddElementActivity : ComponentActivity() {
                 )
             }
         }
+
+        if (!isFloatingTrigger && !isHandleGestureSelection) {
+            addItem(android.R.drawable.ic_menu_camera, "Knitting Camera") {
+                startActivity(Intent(this, com.example.feature.system_hub.KnittingCameraActivity::class.java))
+            }
+        }
         if (!isFloatingTrigger && !isHandleGestureSelection) {
             addItem(android.R.drawable.ic_menu_more, "Folder") {
                 if (intent.getBooleanExtra("SIDEBAR_HOME_PICKER", false)) {
