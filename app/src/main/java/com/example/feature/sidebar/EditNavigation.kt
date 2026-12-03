@@ -64,7 +64,7 @@ object EditNavigation {
             if (current is Activity) return current
             if (current !is ContextWrapper) return null
             val next = current.baseContext
-            if (next === current) return null
+            if (next == null || next === current) return null
             current = next
         }
     }
