@@ -19,7 +19,7 @@
 - Replaced the direct Privacy Mode Add Element row with a Privacy & Security child-page entry.
 - Added the child picker with the original Privacy Mode shortcut and a separate RF Radar launch option.
 - Added RF Radar UI with separate Wi-Fi and Bluetooth/BLE scan controls, RSSI radar visualization, device detail dialog, result freshness messaging, and Android permission/error states.
-- Wi-Fi scanning uses Android WifiManager scan APIs. It requires ACCESS_FINE_LOCATION, Wi-Fi state/change permissions, and Location Services; scan throttling and cached results are surfaced.
+- Wi-Fi scanning uses Android WifiManager scan APIs. It requires ACCESS_FINE_LOCATION, Wi-Fi state/change permissions, and Location Services on Android 9+; the runtime request asks for fine and coarse together to support Android 12's precise/approximate permission flow. Scan throttling and cached results are surfaced.
 - BLE scanning uses BLUETOOTH_SCAN on Android 12+ with neverForLocation, and Location Access on earlier Android versions. It does not request connect or advertise permissions.
 - BLE scans are stopped after 10 seconds and when the activity leaves the foreground. Wi-Fi scans are one-shot and never polled.
 - Added the Nearby Devices (Bluetooth Scan) entry to World Settings → Permissions; the legacy entry reflects Location permission on Android 11 and earlier.

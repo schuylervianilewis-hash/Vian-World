@@ -30,7 +30,7 @@ import androidx.core.content.ContextCompat
 class RfRadarActivity : ComponentActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var wifiManager: WifiManager
-    private lateinit var locationPermissionLauncher: ActivityResultLauncher<String>
+    private lateinit var locationPermissionLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var bluetoothPermissionLauncher: ActivityResultLauncher<String>
     private var pendingScan: PendingScan? = null
     private var receiverRegistered = false
@@ -70,11 +70,13 @@ class RfRadarActivity : ComponentActivity() {
         wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
 
         locationPermissionLauncher = registerForActivityResult(
-            ActivityResultContracts.RequestPermission()
-        ) { granted ->
+            ActivityResultContracts.RequestMultiplePermissions()
+        ) { permissions ->
             val action = pendingScan
             pendingScan = null
-            if (granted) {
+            val fineGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (fineGranted) {
                 when (action) {
                     PendingScan.WIFI -> startWifiScanNow()
                     PendingScan.BLUETOOTH -> startBluetoothScanNow()
@@ -154,7 +156,7 @@ class RfRadarActivity : ComponentActivity() {
     private fun startWifiScan() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             pendingScan = PendingScan.WIFI
-            locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+            locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             return
         }
         startWifiScanNow()
@@ -272,7 +274,7 @@ class RfRadarActivity : ComponentActivity() {
             }
         } else if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             pendingScan = PendingScan.BLUETOOTH
-            locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+            locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             return
         }
         startBluetoothScanNow()
