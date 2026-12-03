@@ -28,6 +28,34 @@ class HandleBehaviorFixesTest {
     }
 
     @Test
+    fun testSideHandleUsesOnlyItsMatchingNavigationBarInset() {
+        assertEquals(
+            36,
+            navigationBarInsetForHandleEdge(HandleEdge.LEFT, leftInset = 36, rightInset = 0)
+        )
+        assertEquals(
+            42,
+            navigationBarInsetForHandleEdge(HandleEdge.RIGHT, leftInset = 0, rightInset = 42)
+        )
+        assertEquals(
+            0,
+            navigationBarInsetForHandleEdge(HandleEdge.LEFT, leftInset = 0, rightInset = 42)
+        )
+        assertEquals(
+            0,
+            navigationBarInsetForHandleEdge(HandleEdge.RIGHT, leftInset = 36, rightInset = 0)
+        )
+        assertEquals(
+            0,
+            navigationBarInsetForHandleEdge(HandleEdge.TOP, leftInset = 36, rightInset = 42)
+        )
+        assertEquals(
+            0,
+            navigationBarInsetForHandleEdge(HandleEdge.BOTTOM, leftInset = 36, rightInset = 42)
+        )
+    }
+
+    @Test
     fun testFirstHandleHasExactlyOneDefaultGestureSwipeLeft() {
         val manager = HandleManager(fakeContext)
 
