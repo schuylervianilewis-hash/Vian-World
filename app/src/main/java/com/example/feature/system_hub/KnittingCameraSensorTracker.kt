@@ -23,9 +23,6 @@ internal class KnittingCameraSensorTracker(
     private var estimatedGravity = floatArrayOf(0f, 0f, 0f)
     private var hasEstimatedGravity = false
 
-    val stabilityAvailable: Boolean
-        get() = gyroSensor != null || linearAccelerationSensor != null || accelerometerSensor != null
-
     fun start() {
         gyroSensor?.let { manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
         linearAccelerationSensor?.let { manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
