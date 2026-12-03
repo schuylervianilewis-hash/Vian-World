@@ -212,6 +212,7 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
     @Volatile private var latestMotionMagnitude = Float.MAX_VALUE
     @Volatile private var latestMotionStable = false
     private var pendingExitAfterCapture = false
+    private var reviewWhenCaptureFinishes = false
 
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -429,7 +430,7 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
         }
         if (!ui.autoActive) return
         if (SystemClock.elapsedRealtime() >= autoWindowEndMs) {
-            stopAutoCapture("Auto Capture window ended.")
+            finishAutoCaptureWindow()
             return
         }
         val focusFresh = SystemClock.elapsedRealtime() <= focusReadyUntilMs && ui.focusReady
@@ -556,6 +557,10 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
                         autoGate.complete(true)
                         ui.autoStatus = "Captured " + autoGate.count() + " of up to 3."
                     }
+                    if (reviewWhenCaptureFinishes) {
+                        reviewWhenCaptureFinishes = false
+                        ui.showExitReview = true
+                    }
                     if (pendingExitAfterCapture) {
                         pendingExitAfterCapture = false
                         requestExit()
@@ -572,6 +577,10 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
                         ui.advisor = "Capture failed. You can try again."
                     }
                     Log.e("KnittingCamera", "Photo capture failed", exception)
+                    if (reviewWhenCaptureFinishes) {
+                        reviewWhenCaptureFinishes = false
+                        if (ui.sessionFiles.isNotEmpty()) ui.showExitReview = true
+                    }
                     if (pendingExitAfterCapture) {
                         pendingExitAfterCapture = false
                         requestExit()
