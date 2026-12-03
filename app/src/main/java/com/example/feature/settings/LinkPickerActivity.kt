@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
 import com.example.core.IconCacheManager
 import com.example.core.SquircleHelper
 import com.example.feature.element.CustomTabLauncher
@@ -69,6 +70,14 @@ class LinkPickerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                ElementMetadataStore.syncSavedLinkMetadataToMain(applicationContext)
+            }.onFailure {
+                com.example.core.LogKeeper.writeLog("LinkMetadata", "Initial Main-process metadata sync failed: ${it.message}")
+            }
+        }
 
         val pageId = intent.getStringExtra("PAGE_ID")
         val containerId = intent.getStringExtra("CONTAINER_ID") ?: "sidebar"

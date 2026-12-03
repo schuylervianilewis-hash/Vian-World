@@ -72,6 +72,7 @@ object ElementMetadataStore {
     private const val PREF_KEY_PREFIX = "elem_meta_"
     private const val MIGRATION_KEY = "element_metadata_migrated_v3"
     private const val CUSTOM_LINK_ICON_IDS_KEY = "link_custom_icon_uuids"
+    private const val SAVED_LINK_METADATA_MAIN_SYNC_KEY = "saved_link_metadata_main_sync_v1"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private const val FAVICON_RETRY_INTERVAL_MS = 6 * 60 * 60 * 1000L
     private val pendingFaviconRequests = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -488,6 +489,49 @@ object ElementMetadataStore {
         remove(context, "link:$uuid")
         setCustomLinkIcon(context, uuid, false)
         IconCacheManager.deleteLinkIconFiles(context, uuid)
+    }
+
+    /**
+     * One-time migration for links created before metadata was bridged between Main and :heavy.
+     * LinkPickerActivity runs in :heavy, while the resident Home Grid can run in Main; each
+     * process has its own SharedPreferences cache even though the backing file is shared.
+     */
+    fun syncSavedLinkMetadataToMain(context: Context) {
+        if (!LogKeeper.getProcessName(context).endsWith(":heavy")) return
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(SAVED_LINK_METADATA_MAIN_SYNC_KEY, false)) return
+
+        val savedIds = getSavedLinkIds(context)
+        val links = getAllSavedLinks(context)
+        links.forEach { link ->
+            val json = link.toJson().toString()
+            val uuid = link.id.removePrefix("link:").substringBefore(":")
+            val keys = linkedSetOf(PREF_KEY_PREFIX + link.id)
+            if (uuid.isNotBlank()) keys.add(PREF_KEY_PREFIX + "link:$uuid")
+            keys.forEach { key ->
+                com.example.core.OverlaySyncManager.syncStringQuietly(context, key, json, PREFS_NAME)
+            }
+        }
+
+        val savedIdsJson = JSONArray().apply { savedIds.forEach { put(it) } }.toString()
+        com.example.core.OverlaySyncManager.syncStringQuietly(
+            context, "saved_link_uuids", savedIdsJson, PREFS_NAME
+        )
+        val customMarkers = prefs.getStringSet(CUSTOM_LINK_ICON_IDS_KEY, emptySet()).orEmpty()
+        if (customMarkers.isNotEmpty()) {
+            com.example.core.OverlaySyncManager.syncStringSetQuietly(
+                context, CUSTOM_LINK_ICON_IDS_KEY, customMarkers, PREFS_NAME
+            )
+        }
+
+        prefs.edit().putBoolean(SAVED_LINK_METADATA_MAIN_SYNC_KEY, true).apply()
+        context.sendBroadcast(
+            android.content.Intent("com.example.UPDATE_SIDEBAR_ICONS").setPackage(context.packageName)
+        )
+        LogKeeper.writeLog(
+            "LinkMetadata",
+            "Completed one-time Main-process sync for ${links.size} saved links"
+        )
     }
 
     fun getAllSavedLinks(context: Context): List<ElementMetadata> {
