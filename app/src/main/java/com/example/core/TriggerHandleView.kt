@@ -143,10 +143,11 @@ class TriggerHandleView(
             rightInset = navigationInsets.right
         } else {
             @Suppress("DEPRECATION")
-            run {
-                leftInset = insets.stableInsetLeft
-                rightInset = insets.stableInsetRight
-            }
+            val stableLeft = insets.stableInsetLeft
+            @Suppress("DEPRECATION")
+            val stableRight = insets.stableInsetRight
+            leftInset = stableLeft
+            rightInset = stableRight
         }
 
         if (leftInset != navigationBarInsetLeft || rightInset != navigationBarInsetRight) {
