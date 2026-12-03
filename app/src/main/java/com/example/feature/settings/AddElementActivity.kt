@@ -34,10 +34,27 @@ class AddElementActivity : ComponentActivity() {
         intent.getBooleanExtra("MULTI_ADD_SESSION", false) ||
             intent.getBooleanExtra("FOLDER_MULTI_ADD_SESSION", false)
 
+    private fun isFolderMultiAddSession(): Boolean =
+        intent.getBooleanExtra("FOLDER_MULTI_ADD_SESSION", false) ||
+            !intent.getStringExtra("FOLDER_UUID").isNullOrBlank()
+
+    private fun isAppsGridMultiAddSession(): Boolean =
+        isMultiAddSession() && !isFolderMultiAddSession()
+
+    private fun refreshMultiAddSessionUi() {
+        val count = folderSessionElementIds.size
+        folderSessionTitleView?.text = if (count == 1) "Add element (1)" else "Add elements ($count)"
+        folderSessionDoneView?.text = if (count == 0) "Done" else "Done ($count)"
+    }
+
     private fun finishMultiAddSession() {
         if (folderSessionElementIds.isEmpty()) {
             setResult(Activity.RESULT_CANCELED)
+        } else if (isAppsGridMultiAddSession()) {
+            // Apps Grid selections have already been persisted one-by-one.
+            setResult(Activity.RESULT_OK, Intent().putExtra("ELEMENTS_SAVED_DIRECTLY", true))
         } else {
+            // Folder contents remain a batch: the folder editor owns their final save.
             setResult(Activity.RESULT_OK, Intent().putStringArrayListExtra("ELEMENT_IDS", ArrayList(folderSessionElementIds)))
         }
         finish()
@@ -388,11 +405,7 @@ class AddElementActivity : ComponentActivity() {
         mainLayout.addView(scrollView)
         
         setContentView(mainLayout)
-        if (multiAddSession && folderSessionElementIds.isNotEmpty()) {
-            val count = folderSessionElementIds.size
-            folderSessionTitleView?.text = if (count == 1) "Add element (1)" else "Add elements ($count)"
-            folderSessionDoneView?.text = "Done ($count)"
-        }
+        if (multiAddSession) refreshMultiAddSessionUi()
     }
 
     private fun handleElementSelected(id: String, displayName: String? = null) {
@@ -413,18 +426,7 @@ class AddElementActivity : ComponentActivity() {
             "MiniAppLaunchRouting",
             "ROUTING_DIAG: HANDLE_ELEMENT_SELECTED elementId=$id isHybrid=$isHybridGrid pageId=$pageId containerId=$containerId"
         )
-        if (isMultiAddSession() && !isHybridGrid) {
-            val targetId = com.example.feature.element.ElementPlacementHelper.assignInstanceIfNote(id)
-            if (targetId !in folderSessionElementIds) {
-                folderSessionElementIds.add(targetId)
-                val count = folderSessionElementIds.size
-                folderSessionTitleView?.text = if (count == 1) "Add element (1)" else "Add elements ($count)"
-                folderSessionDoneView?.text = "Done ($count)"
-                android.widget.Toast.makeText(this, "Selected: ${displayName ?: "Element"}", android.widget.Toast.LENGTH_SHORT).show()
-            } else {
-                android.widget.Toast.makeText(this, "Already selected", android.widget.Toast.LENGTH_SHORT).show()
-            }
-        } else if (isHybridGrid && !pageId.isNullOrEmpty()) {
+        if (isHybridGrid && !pageId.isNullOrEmpty()) {
             val cols = if (id.startsWith("widget:") || id.startsWith("popup_widget:")) 2 else 1
             val rows = if (id.startsWith("widget:") || id.startsWith("popup_widget:")) 2 else 1
             com.example.feature.element.ElementPlacementHelper.addElementToHybridGrid(
@@ -448,6 +450,39 @@ class AddElementActivity : ComponentActivity() {
                 else -> "Element"
             }
             android.widget.Toast.makeText(this, "Added: $name", android.widget.Toast.LENGTH_SHORT).show()
+        } else if (isAppsGridMultiAddSession()) {
+            if (pageId.isNullOrBlank()) {
+                android.widget.Toast.makeText(this, "Cannot add: Apps Grid page is missing", android.widget.Toast.LENGTH_LONG).show()
+                return
+            }
+            val targetId = com.example.feature.element.ElementPlacementHelper.assignInstanceIfNote(id)
+            if (targetId in folderSessionElementIds) {
+                android.widget.Toast.makeText(this, "Already added", android.widget.Toast.LENGTH_SHORT).show()
+                return
+            }
+            val added = com.example.feature.element.ElementPlacementHelper.addElementToAppsGrid(
+                this,
+                pageId,
+                targetId,
+                containerId
+            )
+            if (added) {
+                folderSessionElementIds.add(targetId)
+                refreshMultiAddSessionUi()
+                android.widget.Toast.makeText(this, "Added: ${displayName ?: "Element"}", android.widget.Toast.LENGTH_SHORT).show()
+            } else {
+                android.widget.Toast.makeText(this, "Could not add element. Try again.", android.widget.Toast.LENGTH_LONG).show()
+            }
+        } else if (isMultiAddSession() && !isHybridGrid) {
+            // Folder additions remain queued until Done so the folder editor can update its JSON.
+            val targetId = com.example.feature.element.ElementPlacementHelper.assignInstanceIfNote(id)
+            if (targetId !in folderSessionElementIds) {
+                folderSessionElementIds.add(targetId)
+                refreshMultiAddSessionUi()
+                android.widget.Toast.makeText(this, "Selected: ${displayName ?: "Element"}", android.widget.Toast.LENGTH_SHORT).show()
+            } else {
+                android.widget.Toast.makeText(this, "Already selected", android.widget.Toast.LENGTH_SHORT).show()
+            }
         } else {
             finishWithId(id, displayName)
         }
