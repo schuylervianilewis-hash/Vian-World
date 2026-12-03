@@ -276,7 +276,10 @@ class KnittingCameraActivity : ComponentActivity(), SensorEventListener {
     }
 
     private fun cleanAbandonedSessions() {
-        cacheDir.listFiles()?.filter { it.isDirectory && it.name.startsWith("knitting_session_") }?.forEach {
+        val staleBefore = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(12)
+        cacheDir.listFiles()?.filter {
+            it.isDirectory && it.name.startsWith("knitting_session_") && it.lastModified() < staleBefore
+        }?.forEach {
             try { it.deleteRecursively() } catch (_: Exception) { }
         }
     }
