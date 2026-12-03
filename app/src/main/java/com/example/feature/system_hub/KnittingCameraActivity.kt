@@ -98,7 +98,6 @@ class KnittingCameraActivity : ComponentActivity() {
             },
             onLevel = { ui.levelStatus = it }
         )
-        ui.stabilityAvailable = sensorTracker.stabilityAvailable
 
         setContent {
             MaterialTheme(
@@ -134,9 +133,7 @@ class KnittingCameraActivity : ComponentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putString("KNITTING_SESSION_DIRECTORY", sessionDirectory?.absolutePath)
-        outState.putStringArrayList("KNITTING_SESSION_FILES", ArrayList(ui.sessionFiles.map { it.absolutePath }))
-        outState.putStringArrayList("KNITTING_SELECTED_PATHS", ArrayList(ui.selectedPaths))
+        outState.putString("KNITTING_SESSION_DIRECTORY", sessionDirectory?.absolutePath); outState.putStringArrayList("KNITTING_SESSION_FILES", ArrayList(ui.sessionFiles.map { it.absolutePath })); outState.putStringArrayList("KNITTING_SELECTED_PATHS", ArrayList(ui.selectedPaths))
         super.onSaveInstanceState(outState)
     }
 
@@ -491,14 +488,10 @@ class KnittingCameraActivity : ComponentActivity() {
         }
     }
 
-    private fun cleanUpAfterSuccessfulExit() {
-        sessionDirectory?.deleteRecursively()
-    }
-
     override fun onDestroy() {
         sensorTracker.stop()
         super.onDestroy()
-        if (ui.sessionFiles.isEmpty()) cleanUpAfterSuccessfulExit()
+        if (ui.sessionFiles.isEmpty()) sessionDirectory?.deleteRecursively()
         cameraExecutor.shutdown()
     }
 }
