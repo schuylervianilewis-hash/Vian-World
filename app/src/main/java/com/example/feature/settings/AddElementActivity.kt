@@ -388,7 +388,7 @@ class AddElementActivity : ComponentActivity() {
         mainLayout.addView(scrollView)
         
         setContentView(mainLayout)
-        if (folderMultiAddSession && folderSessionElementIds.isNotEmpty()) {
+        if (multiAddSession && folderSessionElementIds.isNotEmpty()) {
             val count = folderSessionElementIds.size
             folderSessionTitleView?.text = if (count == 1) "Add element (1)" else "Add elements ($count)"
             folderSessionDoneView?.text = "Done ($count)"
