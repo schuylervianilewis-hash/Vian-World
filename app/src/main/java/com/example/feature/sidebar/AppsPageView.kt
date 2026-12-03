@@ -1053,6 +1053,10 @@ class AppsPageView(
                         }
                     }
                 }
+            } else if (item is SidebarItem.Link) {
+                // Keep Link rendering consistent with Home Grid: custom-icon validation,
+                // saved favicon lookup, asynchronous recovery and recycled-view protection.
+                manager.bindIcon(item.id, icon, prefs, serviceScope) {}
             } else if (item is SidebarItem.Widget) {
                 val cached = manager.getIconBitmap(item.id)
                 if (cached != null) {

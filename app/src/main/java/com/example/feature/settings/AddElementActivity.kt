@@ -30,7 +30,11 @@ class AddElementActivity : ComponentActivity() {
     private var folderSessionTitleView: TextView? = null
     private var folderSessionDoneView: TextView? = null
 
-    private fun finishFolderMultiAddSession() {
+    private fun isMultiAddSession(): Boolean =
+        intent.getBooleanExtra("MULTI_ADD_SESSION", false) ||
+            intent.getBooleanExtra("FOLDER_MULTI_ADD_SESSION", false)
+
+    private fun finishMultiAddSession() {
         if (folderSessionElementIds.isEmpty()) {
             setResult(Activity.RESULT_CANCELED)
         } else {
@@ -46,11 +50,11 @@ class AddElementActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val folderMultiAddSession = intent.getBooleanExtra("FOLDER_MULTI_ADD_SESSION", false)
-        if (folderMultiAddSession) {
+        val multiAddSession = isMultiAddSession()
+        if (multiAddSession) {
             savedInstanceState?.getStringArrayList("FOLDER_SESSION_ELEMENT_IDS")?.let(folderSessionElementIds::addAll)
             onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() = finishFolderMultiAddSession()
+                override fun handleOnBackPressed() = finishMultiAddSession()
             })
         }
 
@@ -76,7 +80,7 @@ class AddElementActivity : ComponentActivity() {
             setColorFilter(Color.WHITE)
             layoutParams = LinearLayout.LayoutParams((24 * density).toInt(), (24 * density).toInt()).apply { marginEnd = (16 * density).toInt() }
             setOnClickListener {
-                if (folderMultiAddSession) finishFolderMultiAddSession() else finish()
+                if (multiAddSession) finishMultiAddSession() else finish()
             }
         }
         
@@ -89,13 +93,13 @@ class AddElementActivity : ComponentActivity() {
         }
         folderSessionTitleView = titleView
         val doneView = TextView(this).apply {
-            text = if (folderMultiAddSession) "Done" else ""
-            visibility = if (folderMultiAddSession) View.VISIBLE else View.GONE
+            text = if (multiAddSession) "Done" else ""
+            visibility = if (multiAddSession) View.VISIBLE else View.GONE
             setTextColor(Color.WHITE)
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
             setPadding((12 * density).toInt(), (8 * density).toInt(), 0, (8 * density).toInt())
-            setOnClickListener { if (folderMultiAddSession) finishFolderMultiAddSession() }
+            setOnClickListener { if (multiAddSession) finishMultiAddSession() }
         }
         folderSessionDoneView = doneView
 
@@ -386,7 +390,7 @@ class AddElementActivity : ComponentActivity() {
         setContentView(mainLayout)
         if (folderMultiAddSession && folderSessionElementIds.isNotEmpty()) {
             val count = folderSessionElementIds.size
-            folderSessionTitleView?.text = "Add element ($count)"
+            folderSessionTitleView?.text = if (count == 1) "Add element (1)" else "Add elements ($count)"
             folderSessionDoneView?.text = "Done ($count)"
         }
     }
@@ -409,12 +413,12 @@ class AddElementActivity : ComponentActivity() {
             "MiniAppLaunchRouting",
             "ROUTING_DIAG: HANDLE_ELEMENT_SELECTED elementId=$id isHybrid=$isHybridGrid pageId=$pageId containerId=$containerId"
         )
-        if (intent.getBooleanExtra("FOLDER_MULTI_ADD_SESSION", false) && !isHybridGrid) {
+        if (isMultiAddSession() && !isHybridGrid) {
             val targetId = com.example.feature.element.ElementPlacementHelper.assignInstanceIfNote(id)
             if (targetId !in folderSessionElementIds) {
                 folderSessionElementIds.add(targetId)
                 val count = folderSessionElementIds.size
-                folderSessionTitleView?.text = "Add element ($count)"
+                folderSessionTitleView?.text = if (count == 1) "Add element (1)" else "Add elements ($count)"
                 folderSessionDoneView?.text = "Done ($count)"
                 android.widget.Toast.makeText(this, "Selected: ${displayName ?: "Element"}", android.widget.Toast.LENGTH_SHORT).show()
             } else {

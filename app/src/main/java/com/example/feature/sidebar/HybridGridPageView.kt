@@ -121,7 +121,7 @@ class HybridGridPageView(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (w > 0 && oldw != w) {
-            loadWidgets(force = true)
+            loadWidgets()
         }
     }
 
@@ -175,7 +175,7 @@ class HybridGridPageView(
         registerGridReceiver()
         syncWidgetHostListening()
         if (!hasRenderedGrid) {
-            loadWidgets(force = true)
+            loadWidgets()
         } else {
             val h = getCurrentHeightPx()
             if (h > 0) onHeightChanged(h)

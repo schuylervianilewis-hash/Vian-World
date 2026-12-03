@@ -154,14 +154,22 @@ class SidebarEditActivity : ComponentActivity() {
         }
 
         val btnAdd = createSmallBtn("Add") {
-            val intent = Intent(this@SidebarEditActivity, AddElementActivity::class.java)
-            if (folderUuid != null) {
-                intent.putExtra("PAGE_ID", pageId)
-                intent.putExtra("CONTAINER_ID", this@SidebarEditActivity.intent.getStringExtra("CONTAINER_ID") ?: "sidebar")
-                intent.putExtra("FOLDER_MULTI_ADD_SESSION", true)
-                intent.putExtra("FOLDER_UUID", folderUuid)
+            val editorContainerId = this@SidebarEditActivity.intent.getStringExtra("CONTAINER_ID")
+                ?: this@SidebarEditActivity.intent.getStringExtra("HANDLE_ID")
+                ?: "sidebar"
+            val addIntent = Intent(this@SidebarEditActivity, AddElementActivity::class.java).apply {
+                putExtra("PAGE_ID", pageId)
+                putExtra("CONTAINER_ID", editorContainerId)
+                putExtra("PAGE_TYPE", this@SidebarEditActivity.intent.getStringExtra("PAGE_TYPE") ?: "apps")
+                putExtra("IS_HYBRID_GRID", false)
+                putExtra("MULTI_ADD_SESSION", true)
+                if (folderUuid != null) {
+                    // Retain the legacy folder flag for compatibility with existing callers.
+                    putExtra("FOLDER_MULTI_ADD_SESSION", true)
+                    putExtra("FOLDER_UUID", folderUuid)
+                }
             }
-            startActivityForResult(intent, 100)
+            startActivityForResult(addIntent, 100)
         }
         val btnEmpty = createSmallBtn("Empty") {
             localIds.add("spacer:${System.currentTimeMillis()}:{\"heightDp\":56}")
@@ -228,25 +236,30 @@ class SidebarEditActivity : ComponentActivity() {
             "ROUTING_DIAG: SIDEBAR_EDIT_ON_ACTIVITY_RESULT req=$requestCode res=$resultCode id=${data?.getStringExtra("ELEMENT_ID")} pageId=$pageId"
         )
         if (requestCode == 100 && resultCode == RESULT_OK) {
-            if (folderUuid != null) {
-                val selectedIds = data?.getStringArrayListExtra("ELEMENT_IDS").orEmpty()
-                val additions = selectedIds.filter { it.isNotBlank() && it !in localIds }
-                if (additions.isNotEmpty()) {
-                    val insertAt = localIds.size
-                    localIds.addAll(additions)
-                    adapter.notifyItemRangeInserted(insertAt, additions.size)
-                    saveIds()
+            val returnedIds = data?.getStringArrayListExtra("ELEMENT_IDS").orEmpty()
+            val selectedIds = if (returnedIds.isNotEmpty()) {
+                returnedIds
+            } else {
+                listOfNotNull(data?.getStringExtra("ELEMENT_ID"))
+            }
+            val additions = selectedIds
+                .filter { it.isNotBlank() && it !in localIds }
+                .distinct()
+            if (additions.isNotEmpty()) {
+                val insertAt = localIds.size
+                localIds.addAll(additions)
+                adapter.notifyItemRangeInserted(insertAt, additions.size)
+                saveIds()
+                if (folderUuid != null) {
                     com.example.core.LogKeeper.writeLog(
                         "FolderElement",
                         "added ${additions.size} children in one picker session; child count after adding: ${localIds.size}"
                     )
-                }
-            } else {
-                val id = data?.getStringExtra("ELEMENT_ID")
-                if (!id.isNullOrBlank()) {
-                    localIds.add(id)
-                    adapter.notifyItemInserted(localIds.size - 1)
-                    saveIds()
+                } else {
+                    com.example.core.LogKeeper.writeLog(
+                        "SidebarEdit",
+                        "added ${additions.size} elements to ${myPrefKey}; total=${localIds.size}"
+                    )
                 }
             }
         } else if (requestCode == 200 && resultCode == RESULT_OK && data != null) {
@@ -402,7 +415,13 @@ class SidebarEditActivity : ComponentActivity() {
                 editor.putInt("handle_${handleId}_page_${pageId}_columns", totalCols)
                 editor.putInt("handle_${handleId}_page_${pageId}_rows", totalRows)
             }
-            editor.commit()
+            val committed = editor.commit()
+            if (!committed) {
+                com.example.core.LogKeeper.writeLog(
+                    "SidebarEdit",
+                    "PERSISTENCE_FAILURE key=$myPrefKey pageId=$pageId containerId=$containerId count=${localIds.size}"
+                )
+            }
             com.example.core.OverlaySyncManager.syncString(this, myPrefKey, appsJson)
             if (isDefaultContainer) {
                 com.example.core.OverlaySyncManager.syncString(this, "sidebar_apps_$pageId", appsJson)

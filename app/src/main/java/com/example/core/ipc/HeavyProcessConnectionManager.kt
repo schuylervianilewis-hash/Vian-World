@@ -69,6 +69,13 @@ class HeavyProcessConnectionManager internal constructor(
 
     private var latestSnapshot: MainStateSnapshot? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val idleDisconnectRunnable = Runnable {
+        synchronized(lock) {
+            if (activeConsumers.isEmpty()) {
+                disconnect(reason = "idle_timeout")
+            }
+        }
+    }
 
     private fun safeLog(tag: String, msg: String) {
         context?.let { LogKeeper.log(it, tag, msg) }
@@ -240,6 +247,7 @@ class HeavyProcessConnectionManager internal constructor(
      * Unbinds from Heavy process cleanly.
      */
     fun disconnect(reason: String = "requested") {
+        mainHandler.removeCallbacks(idleDisconnectRunnable)
         safeLog("HeavyIPC", "DISCONNECT_REQUEST reason=$reason activeConsumers=${activeConsumers.size}")
         synchronized(lock) {
             if (!isServiceBound && state == ConnectionState.DISCONNECTED) {
@@ -281,6 +289,7 @@ class HeavyProcessConnectionManager internal constructor(
      * Triggers connect() on demand when the first consumer is acquired.
      */
     fun acquireConsumer(consumerTag: String, reason: String = "demand") {
+        mainHandler.removeCallbacks(idleDisconnectRunnable)
         val count = synchronized(lock) {
             activeConsumers.add(consumerTag)
             activeConsumers.size
@@ -300,7 +309,9 @@ class HeavyProcessConnectionManager internal constructor(
         }
         safeLog("HeavyIPC", "CONSUMER_RELEASE id=$consumerTag count=$remaining reason=$reason")
         if (remaining == 0) {
-            disconnect(reason = "no_consumers_left")
+            safeLog("HeavyIPC", "IDLE_DISCONNECT_SCHEDULED delayMs=$IDLE_DISCONNECT_DELAY_MS")
+            mainHandler.removeCallbacks(idleDisconnectRunnable)
+            mainHandler.postDelayed(idleDisconnectRunnable, IDLE_DISCONNECT_DELAY_MS)
         }
     }
 
@@ -770,6 +781,10 @@ class HeavyProcessConnectionManager internal constructor(
     }
 
     companion object {
+        // Keep only the Heavy service connection warm across quick Sidebar page changes.
+        // Surface hosts and page views are still released immediately on unselection.
+        private const val IDLE_DISCONNECT_DELAY_MS = 1500L
+
         @Volatile
         private var instance: HeavyProcessConnectionManager? = null
 
@@ -782,6 +797,7 @@ class HeavyProcessConnectionManager internal constructor(
         fun resetForTesting() {
             synchronized(this) {
                 instance?.let {
+                    it.mainHandler.removeCallbacks(it.idleDisconnectRunnable)
                     it.pendingCommands.clear()
                     it.activeConsumers.clear()
                     it.listeners.clear()

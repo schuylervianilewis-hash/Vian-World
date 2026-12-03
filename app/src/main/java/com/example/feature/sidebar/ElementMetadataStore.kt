@@ -103,17 +103,27 @@ object ElementMetadataStore {
     ): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val marked = prefs.getStringSet(CUSTOM_LINK_ICON_IDS_KEY, emptySet())?.contains(uuid) == true
-        if (marked) return true
-
         val customFile = IconCacheManager.getCustomIconFile(context, "link:$uuid")
-        if (customFile.isFile && customFile.length() > 0L) return true
+        val hasUsableCustomFile = hasUsableCustomLinkIcon(context, uuid)
+
+        // A marker can survive backup/restore or a failed custom-icon write after its
+        // file has disappeared. Treating that stale marker as authoritative suppresses
+        // the site's saved favicon and prevents automatic recovery in Sidebar grids.
+        if (marked && hasUsableCustomFile) return true
+        if (marked && !hasUsableCustomFile) {
+            setCustomLinkIcon(context, uuid, false)
+        }
+        if (hasUsableCustomFile) return true
 
         val path = metadata?.iconPath?.takeIf { it.isNotBlank() } ?: return false
         val candidate = File(path)
         val isCustomLocation = candidate.name == customFile.name &&
             candidate.parentFile?.name == "custom_icons"
-        if (isCustomLocation) setCustomLinkIcon(context, uuid, true)
-        return isCustomLocation
+        if (isCustomLocation && hasUsableCustomFile) {
+            setCustomLinkIcon(context, uuid, true)
+            return true
+        }
+        return false
     }
 
     fun hasUsableCustomLinkIcon(context: Context, uuid: String): Boolean {
