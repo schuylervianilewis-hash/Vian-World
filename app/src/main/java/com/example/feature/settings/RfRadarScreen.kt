@@ -106,7 +106,7 @@ internal fun RfRadarScreen(
                         Text(if (bluetoothScanning) "Scanning…" else "Scan Bluetooth")
                     }
                     Text(
-                        "Android's privacy-safe scan permission can filter some BLE beacon advertisements.",
+                        "BLE advertisement discovery only; this does not perform classic Bluetooth discovery or connect to devices. Android's privacy-safe scan permission can filter some BLE beacon advertisements.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -177,7 +177,7 @@ internal fun RfRadarScreen(
 
             Text("What this scanner cannot do", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(
-                "This is not a full RF-spectrum analyser or a reliable hidden-camera detector. It only finds Wi-Fi access points that the Android scan API exposes and Bluetooth Low Energy devices that are actively broadcasting. Wired, offline, non-broadcasting, SD-card, or otherwise undiscoverable cameras may not appear. Unknown devices do not prove surveillance.",
+                "This is not a full RF-spectrum analyser or a reliable hidden-camera detector. It only finds Wi-Fi access points that the Android scan API exposes and Bluetooth Low Energy devices that are actively broadcasting. Wi-Fi scan results list access points, not the devices connected to a router; cameras connected to an existing router may not be identifiable as cameras. Wired, offline, non-broadcasting, SD-card, or otherwise undiscoverable cameras may not appear. Unknown devices do not prove surveillance.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

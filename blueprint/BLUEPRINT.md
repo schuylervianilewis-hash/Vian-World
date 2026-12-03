@@ -705,5 +705,5 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 - [x] Bluetooth scanning requests only `BLUETOOTH_SCAN` on Android 12+ (with `neverForLocation`) and uses Location Access for legacy Android versions. No Bluetooth connect or advertise permission is requested.
 - [x] Add Nearby Devices (Bluetooth Scan) to World Settings → Permissions. On Android 11 and earlier, the entry reflects the legacy Location permission requirement.
 - [x] Radar dots visualize relative RSSI only; they do not encode physical distance or direction. Device details show available identifiers/metadata without implying camera detection.
-- [x] Explicitly disclose that the feature is not a reliable hidden-camera detector and cannot discover devices that are offline, wired, non-broadcasting, or not exposed by Android scan APIs.
+- [x] Explicitly disclose that the feature is not a reliable hidden-camera detector; Wi-Fi scans list access points rather than router clients, so router-connected cameras may not be identifiable as cameras. Offline, wired, non-broadcasting, SD-card, and otherwise undiscoverable cameras may not appear.
 - [ ] Physical-device QA: confirm Wi-Fi results and cache/throttle states, BLE discovery and permission denial/regrant, back navigation, and scan stop when leaving the screen.
