@@ -187,7 +187,7 @@ internal fun KnittingCameraScreen(
 
     if (ui.showExitReview) {
         AlertDialog(
-            onDismissRequest = onKeepWorking,
+            onDismissRequest = { if (!ui.isSaving) onKeepWorking() },
             title = { Text("Save photos before closing?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -206,12 +206,12 @@ internal fun KnittingCameraScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = onSave) { Text("Save to device") }
+                TextButton(onClick = onSave, enabled = !ui.isSaving) { Text(if (ui.isSaving) "Saving…" else "Save to device") }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = onDiscard) { Text("Discard") }
-                    TextButton(onClick = onKeepWorking) { Text("Keep working") }
+                    TextButton(onClick = onDiscard, enabled = !ui.isSaving) { Text("Discard") }
+                    TextButton(onClick = onKeepWorking, enabled = !ui.isSaving) { Text("Keep working") }
                 }
             },
             containerColor = KnittingPanel
