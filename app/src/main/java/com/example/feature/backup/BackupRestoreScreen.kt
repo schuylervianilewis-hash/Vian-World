@@ -65,6 +65,11 @@ private val backupModuleChoices = listOf(
         ModularBackupArchive.MODULE_SIDEBAR,
         "Sidebar",
         "All handles, gestures and persisted containers; full page configuration and elements; Hybrid/Apps/Widgets Grid content; supported metadata and icons; Scheduler reminders, App Tracker whitelist and notification filters."
+    ),
+    BackupModuleChoice(
+        ModularBackupArchive.MODULE_READER_SETTINGS,
+        "Reader Settings",
+        "Default font size, line spacing, theme, auto-scroll speed and text-to-speech rate. Does not include books, library files, reading progress or Book Tracker data."
     )
 )
 
