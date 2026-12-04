@@ -172,6 +172,39 @@ object ElementPlacementHelper {
         return null
     }
 
+    internal fun normalizeItemsToColumns(
+        items: List<GridWidgetItem>,
+        totalColumns: Int
+    ): List<GridWidgetItem> {
+        val columns = totalColumns.coerceAtLeast(1)
+        val normalized = mutableListOf<GridWidgetItem>()
+        for (item in items) {
+            val itemColumns = item.cols.coerceAtLeast(1).coerceAtMost(columns)
+            val itemRows = item.rows.coerceAtLeast(1)
+            val existingPositionIsValid = item.x >= 0 && item.y >= 0 &&
+                item.x + itemColumns <= columns &&
+                normalized.none { placed ->
+                    item.x < placed.x + placed.cols && item.x + itemColumns > placed.x &&
+                        item.y < placed.y + placed.rows && item.y + itemRows > placed.y
+                }
+            val position = if (existingPositionIsValid) {
+                item.x to item.y
+            } else {
+                findFirstAvailablePosition(normalized, columns, itemColumns, itemRows)
+                    ?: return items
+            }
+            normalized.add(
+                item.copy(
+                    cols = itemColumns,
+                    rows = itemRows,
+                    x = position.first,
+                    y = position.second
+                )
+            )
+        }
+        return normalized
+    }
+
     /**
      * Finds any orphaned elements stored under the legacy "sidebar" scope (hybrid_grid_$pageId)
      * that are missing in the container-isolated scope (handle_${containerId}_hybrid_grid_$pageId).
