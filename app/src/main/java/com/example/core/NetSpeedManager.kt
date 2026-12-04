@@ -86,7 +86,7 @@ class NetSpeedManager(
         lastTxBytes = currentTx
         lastTimestamp = currentTime
 
-        val totalSpeed = if (Long.MAX_VALUE - downSpeed < upSpeed) Long.MAX_VALUE else downSpeed + upSpeed
+        val totalSpeed = NetSpeedFormatter.combinedBytesPerSecond(downSpeed, upSpeed)
         val (totalVal, totalUnit) = NetSpeedFormatter.valueAndUnit(totalSpeed)
         val (downVal, downUnit) = NetSpeedFormatter.valueAndUnit(downSpeed)
         val (upVal, upUnit) = NetSpeedFormatter.valueAndUnit(upSpeed)
@@ -127,6 +127,12 @@ class NetSpeedManager(
 internal object NetSpeedFormatter {
     private const val ONE_MB = 1024L * 1024L
     private const val ONE_KB = 1024L
+
+    fun combinedBytesPerSecond(downloadBytesPerSec: Long, uploadBytesPerSec: Long): Long {
+        val download = downloadBytesPerSec.coerceAtLeast(0L)
+        val upload = uploadBytesPerSec.coerceAtLeast(0L)
+        return if (Long.MAX_VALUE - download < upload) Long.MAX_VALUE else download + upload
+    }
 
     fun valueAndUnit(bytesPerSec: Long): Pair<String, String> {
         val safeBytes = bytesPerSec.coerceAtLeast(0L)
