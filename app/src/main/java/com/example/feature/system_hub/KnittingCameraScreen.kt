@@ -65,7 +65,6 @@ internal fun KnittingCameraScreen(
     onKeepWorking: () -> Unit,
     onTogglePhoto: (String) -> Unit
 ) {
-    var controlsExpanded by rememberSaveable { mutableStateOf(false) }
     var guidanceExpanded by rememberSaveable { mutableStateOf(false) }
 
     BackHandler(enabled = !ui.showExitReview) { onExit() }
@@ -79,7 +78,6 @@ internal fun KnittingCameraScreen(
                 TextButton(onClick = onExit) { Text("Close", color = KnittingText) }
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Knitting Camera", color = KnittingText, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-                    Text("Photo only · original JPEG", color = KnittingMuted, fontSize = 11.sp)
                 }
             }
 
@@ -89,7 +87,7 @@ internal fun KnittingCameraScreen(
                         PreviewView(context).apply {
                             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                             scaleType = PreviewView.ScaleType.FILL_CENTER
-                            onPreviewReady(this)
+                            post { onPreviewReady(this) }
                         }
                     },
                     modifier = Modifier.fillMaxSize()
@@ -117,14 +115,7 @@ internal fun KnittingCameraScreen(
                         detectTapGestures { point -> onTapToFocus(point.x, point.y) }
                     }
                 )
-                Column(
-                    modifier = Modifier.align(Alignment.TopCenter).padding(10.dp).clip(RoundedCornerShape(10.dp))
-                        .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text("Composition guide · 20 in design target", color = Color.White, fontSize = 11.sp)
-                    Text("Guide only — not a calibrated scale or edge detector", color = Color.LightGray, fontSize = 9.sp)
-                }
+
             }
 
             Column(
@@ -138,7 +129,6 @@ internal fun KnittingCameraScreen(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Whole piece + complete border visible", color = KnittingText, fontSize = 12.sp)
-                        Text("Confirm framing manually before Auto Capture", color = KnittingMuted, fontSize = 10.sp)
                     }
                 }
 
@@ -149,11 +139,11 @@ internal fun KnittingCameraScreen(
                     Text(ui.autoStatus, color = if (ui.autoActive) KnittingText else KnittingMuted, fontSize = 10.sp, maxLines = 2)
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(
                         onClick = onCapture,
                         enabled = !ui.isCapturing,
-                        modifier = Modifier.weight(1.25f),
+                        modifier = Modifier.weight(1.15f),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFD5D5D5),
                             contentColor = Color(0xFF171717)
@@ -162,41 +152,30 @@ internal fun KnittingCameraScreen(
                         Text(if (ui.isCapturing) "Capturing…" else "Capture")
                     }
                     OutlinedButton(
-                        onClick = { controlsExpanded = !controlsExpanded },
+                        onClick = onFocus,
+                        enabled = !ui.isFocusing,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(if (controlsExpanded) "Hide controls" else "Controls", color = KnittingText)
+                        Text(if (ui.isFocusing) "Focusing…" else "Focus", color = KnittingText, fontSize = 12.sp)
                     }
-                }
-
-                if (controlsExpanded) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = onFocus,
-                            enabled = !ui.isFocusing,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(if (ui.isFocusing) "Focusing…" else "Focus", color = KnittingText, fontSize = 12.sp)
-                        }
-                        OutlinedButton(
-                            onClick = { if (ui.autoActive) onStopAutoCapture() else onAutoCapture() },
-                            enabled = if (ui.autoActive) true else ui.analysisAvailable && ui.wholePieceConfirmed && !ui.isCapturing,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(if (ui.autoActive) "Stop Auto" else "Auto Capture", color = KnittingText, fontSize = 12.sp)
-                        }
-                        OutlinedButton(
-                            onClick = { onTorch(!ui.torchOn) },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(if (ui.torchOn) "Torch on" else "Torch", color = KnittingText, fontSize = 12.sp)
-                        }
+                    OutlinedButton(
+                        onClick = { if (ui.autoActive) onStopAutoCapture() else onAutoCapture() },
+                        enabled = if (ui.autoActive) true else ui.analysisAvailable && ui.wholePieceConfirmed && !ui.isCapturing,
+                        modifier = Modifier.weight(1.2f)
+                    ) {
+                        Text(if (ui.autoActive) "Stop Auto" else "Auto", color = KnittingText, fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = { onTorch(!ui.torchOn) },
+                        modifier = Modifier.weight(0.85f)
+                    ) {
+                        Text(if (ui.torchOn) "Torch on" else "Torch", color = KnittingText, fontSize = 12.sp)
                     }
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { guidanceExpanded = !guidanceExpanded }) {
-                        Text(if (guidanceExpanded) "Hide guidance" else "Show guidance", color = KnittingMuted)
+                        Text(if (guidanceExpanded) "Hide details" else "Details", color = KnittingMuted)
                     }
                     Spacer(Modifier.weight(1f))
                     if (ui.sessionFiles.isNotEmpty()) {
