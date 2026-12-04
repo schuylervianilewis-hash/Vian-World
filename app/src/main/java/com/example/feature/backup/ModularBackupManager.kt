@@ -33,7 +33,8 @@ object ModularBackupManager {
     private val supportedModules = setOf(
         ModularBackupArchive.MODULE_LAUNCHER,
         ModularBackupArchive.MODULE_FIREWALL,
-        ModularBackupArchive.MODULE_SIDEBAR
+        ModularBackupArchive.MODULE_SIDEBAR,
+        ModularBackupArchive.MODULE_READER_SETTINGS
     )
 
     fun export(context: Context, selectedModules: Set<String>, output: OutputStream) {
@@ -130,6 +131,7 @@ object ModularBackupManager {
             ModularBackupArchive.MODULE_LAUNCHER -> validateLauncher(payload)
             ModularBackupArchive.MODULE_FIREWALL -> ModularFirewallBackup.validate(payload)
             ModularBackupArchive.MODULE_SIDEBAR -> SidebarBackupModule.validate(payload)
+            ModularBackupArchive.MODULE_READER_SETTINGS -> ReaderSettingsBackupModule.validate(payload)
             else -> error("Unsupported backup module: $module")
         }
     }
@@ -143,6 +145,7 @@ object ModularBackupManager {
             }
             ModularBackupArchive.MODULE_FIREWALL -> ModularFirewallBackup.export(context)
             ModularBackupArchive.MODULE_SIDEBAR -> SidebarBackupModule.export(context)
+            ModularBackupArchive.MODULE_READER_SETTINGS -> ReaderSettingsBackupModule.export(context)
             else -> error("Unsupported backup module: $module")
         }
 
@@ -166,6 +169,10 @@ object ModularBackupManager {
             ModularBackupArchive.MODULE_SIDEBAR -> {
                 val result = SidebarBackupModule.restoreDetailed(context, payload, exactRollback)
                 ModuleRestoreOutcome(warnings = result.warnings, details = result.details)
+            }
+            ModularBackupArchive.MODULE_READER_SETTINGS -> {
+                ReaderSettingsBackupModule.restore(context, payload)
+                ModuleRestoreOutcome(details = listOf("Reader Settings restored; Reader library and book files were not changed."))
             }
             else -> error("Unsupported backup module: $module")
         }
