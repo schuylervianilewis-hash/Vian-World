@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import com.example.feature.element.ElementActionRegistry
-import com.example.feature.sidebar.ALL_UTILITIES_ACTIONS
+import com.example.feature.sidebar.ALL_DISPLAY_ACTIONS
 import com.example.feature.sidebar.SidebarItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,7 +54,7 @@ class PrivacyCurtainManagerTest {
 
     @Test
     fun testActionItemProperties() {
-        val curtainAction = ALL_UTILITIES_ACTIONS.find { it.id == "display:privacy_curtain" }
+        val curtainAction = ALL_DISPLAY_ACTIONS.filterIsInstance<SidebarItem.DisplayAction>().find { it.id == "display:privacy_curtain" }
         assertNotNull(curtainAction)
         assertTrue(curtainAction is SidebarItem.DisplayAction)
         assertEquals("Privacy Curtain", curtainAction?.label)
