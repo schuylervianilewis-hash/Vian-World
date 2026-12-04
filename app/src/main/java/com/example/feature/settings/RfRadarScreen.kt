@@ -1,5 +1,10 @@
 package com.example.feature.settings
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,16 +28,19 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +49,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,13 +62,15 @@ internal fun RfRadarScreen(
     bluetoothStatus: String,
     wifiScanning: Boolean,
     bluetoothScanning: Boolean,
-    onWifiScan: () -> Unit,
-    onBluetoothScan: () -> Unit,
+    onStartScan: (Boolean, Boolean) -> Unit,
     onDeviceSelected: (RadarDevice) -> Unit,
     selectedDevice: RadarDevice?,
     onDismissDevice: () -> Unit,
     onBack: () -> Unit
 ) {
+    var includeWifi by rememberSaveable { mutableStateOf(true) }
+    var includeBluetooth by rememberSaveable { mutableStateOf(true) }
+    val scanning = wifiScanning || bluetoothScanning
     val devices = (wifiDevices + bluetoothDevices).distinctBy { it.id }
         .sortedByDescending { it.rssi }
 
@@ -81,44 +94,36 @@ internal fun RfRadarScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Nearby radio discovery", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(
-                "Scans use only this phone's Wi-Fi and Bluetooth Low Energy radios. Nothing is uploaded.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Wi-Fi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(wifiStatus, style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = onWifiScan, enabled = !wifiScanning, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (wifiScanning) "Scanning…" else "Scan Wi-Fi")
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Scan sources", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = includeWifi, onCheckedChange = { includeWifi = it })
+                        Text("Wi-Fi", modifier = Modifier.weight(1f))
+                        Checkbox(checked = includeBluetooth, onCheckedChange = { includeBluetooth = it })
+                        Text("Bluetooth", modifier = Modifier.weight(1f))
                     }
-                }
-            }
-
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Bluetooth / BLE", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(bluetoothStatus, style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = onBluetoothScan, enabled = !bluetoothScanning, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (bluetoothScanning) "Scanning…" else "Scan Bluetooth")
+                    Button(
+                        onClick = { onStartScan(includeWifi, includeBluetooth) },
+                        enabled = !scanning && (includeWifi || includeBluetooth),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (scanning) "Scanning…" else "Start Scan")
                     }
                     Text(
-                        "BLE advertisement discovery only; this does not perform classic Bluetooth discovery or connect to devices. Android's privacy-safe scan permission can filter some BLE beacon advertisements.",
-                        style = MaterialTheme.typography.labelSmall,
+                        "Scans are user-started and foreground-only. Wi-Fi results may be cached or throttled by Android; Bluetooth scans discover BLE broadcasts only.",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Signal radar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.weight(1f))
-                        Text("${devices.size} found", style = MaterialTheme.typography.labelMedium)
+                        Text(devices.size.toString() + " found", style = MaterialTheme.typography.labelMedium)
                     }
                     RadarPlot(devices = devices, onDeviceSelected = onDeviceSelected)
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -132,28 +137,23 @@ internal fun RfRadarScreen(
                         }
                     }
                     Text(
-                        "Dots are arranged for signal-strength visualization only. They do not show physical direction or distance; stronger signals appear nearer the centre.",
+                        "The rotating sweep is visual only. Dots show relative signal strength, not physical direction or distance. Tap a dot or result for details.",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Text("Wi-Fi: " + wifiStatus, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Bluetooth: " + bluetoothStatus, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
-            Text("Detected devices (${devices.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            if (devices.isEmpty()) {
-                Text(
-                    "No results yet. Run either scan to populate the radar. An empty result does not prove that no nearby devices are present.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                devices.take(30).forEach { device ->
+            if (devices.isNotEmpty()) {
+                Text("Detected devices", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                devices.take(24).forEach { device ->
                     Column(
                         Modifier
                             .fillMaxWidth()
                             .clickable { onDeviceSelected(device) }
-                            .padding(vertical = 6.dp)
+                            .padding(vertical = 5.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -162,7 +162,7 @@ internal fun RfRadarScreen(
                                 color = if (device.kind == RadarKind.WIFI) Color(0xFF1DB954) else MaterialTheme.colorScheme.tertiary
                             )
                             Spacer(Modifier.weight(1f))
-                            Text("${device.rssi} dBm", style = MaterialTheme.typography.labelMedium)
+                            Text(device.rssi.toString() + " dBm", style = MaterialTheme.typography.labelMedium)
                         }
                         Text(device.name, style = MaterialTheme.typography.bodyLarge)
                         Text(
@@ -173,17 +173,17 @@ internal fun RfRadarScreen(
                     }
                     HorizontalDivider()
                 }
+            } else {
+                Text(
+                    "No results yet. Start a scan to populate the radar. An empty result does not prove that no nearby devices are present.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
-            Text("What this scanner cannot do", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(
-                "This is not a full RF-spectrum analyser or a reliable hidden-camera detector. It only finds Wi-Fi access points that the Android scan API exposes and Bluetooth Low Energy devices that are actively broadcasting. Wi-Fi scan results list access points, not the devices connected to a router; cameras connected to an existing router may not be identifiable as cameras. Wired, offline, non-broadcasting, SD-card, or otherwise undiscoverable cameras may not appear. Unknown devices do not prove surveillance.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                "Android may throttle Wi-Fi scans. Each scan is user-started and one-shot; there is no continuous or background scanning.",
-                style = MaterialTheme.typography.bodySmall,
+                "RF Radar is not a full-spectrum analyser or a reliable hidden-camera detector. Wi-Fi scans list access points, not devices connected to a router. Offline, wired, non-broadcasting, or otherwise undiscoverable devices may not appear.",
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -196,7 +196,7 @@ internal fun RfRadarScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(if (selectedDevice.kind == RadarKind.WIFI) "Wi-Fi access point" else "Bluetooth Low Energy device")
-                    Text("Signal strength: ${selectedDevice.rssi} dBm")
+                    Text("Signal strength: " + selectedDevice.rssi + " dBm")
                     Text(selectedDevice.details, style = MaterialTheme.typography.bodySmall)
                 }
             },
@@ -209,6 +209,13 @@ internal fun RfRadarScreen(
 
 @Composable
 private fun RadarPlot(devices: List<RadarDevice>, onDeviceSelected: (RadarDevice) -> Unit) {
+    val transition = rememberInfiniteTransition()
+    val sweepRotation by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 2400, easing = LinearEasing))
+    )
+
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
@@ -230,6 +237,21 @@ private fun RadarPlot(devices: List<RadarDevice>, onDeviceSelected: (RadarDevice
             drawLine(lineColor.copy(alpha = 0.35f), Offset(center.x - radius, center.y), Offset(center.x + radius, center.y), 1.dp.toPx())
             drawLine(lineColor.copy(alpha = 0.35f), Offset(center.x, center.y - radius), Offset(center.x, center.y + radius), 1.dp.toPx())
             drawCircle(Color(0xFF1DB954), radius = 3.dp.toPx(), center = center)
+
+            val sweepRadians = sweepRotation * PI / 180.0
+            val sweepEnd = Offset(
+                center.x + cos(sweepRadians).toFloat() * radius,
+                center.y + sin(sweepRadians).toFloat() * radius
+            )
+            drawArc(
+                color = Color(0xFF1DB954).copy(alpha = 0.12f),
+                startAngle = sweepRotation - 42f,
+                sweepAngle = 42f,
+                useCenter = true,
+                topLeft = Offset(center.x - radius, center.y - radius),
+                size = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f)
+            )
+            drawLine(Color(0xFF1DB954).copy(alpha = 0.9f), center, sweepEnd, 2.dp.toPx())
         }
 
         if (devices.isEmpty()) {

@@ -39,6 +39,7 @@ class RfRadarActivity : ComponentActivity() {
     private var bluetoothCallback: ScanCallback? = null
     private var bluetoothStopRunnable: Runnable? = null
     private val bluetoothResults = linkedMapOf<String, RadarDevice>()
+    private var bluetoothAfterWifiPermission = false
 
     private var wifiDevices by mutableStateOf<List<RadarDevice>>(emptyList())
     private var bluetoothDevices by mutableStateOf<List<RadarDevice>>(emptyList())
@@ -89,6 +90,11 @@ class RfRadarActivity : ComponentActivity() {
                     bluetoothStatus = "Location permission is required for Bluetooth scanning on this Android version."
                 }
             }
+            val continueBluetooth = bluetoothAfterWifiPermission
+            bluetoothAfterWifiPermission = false
+            if (continueBluetooth && (fineGranted || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)) {
+                startBluetoothScan()
+            }
         }
 
         bluetoothPermissionLauncher = registerForActivityResult(
@@ -107,8 +113,7 @@ class RfRadarActivity : ComponentActivity() {
                     bluetoothStatus = bluetoothStatus,
                     wifiScanning = wifiScanning,
                     bluetoothScanning = bluetoothScanning,
-                    onWifiScan = ::startWifiScan,
-                    onBluetoothScan = ::startBluetoothScan,
+                    onStartScan = ::startSelectedScans,
                     onDeviceSelected = { selectedDevice = it },
                     selectedDevice = selectedDevice,
                     onDismissDevice = { selectedDevice = null },
@@ -149,8 +154,24 @@ class RfRadarActivity : ComponentActivity() {
     override fun onDestroy() {
         wifiTimeout?.let(handler::removeCallbacks)
         bluetoothStopRunnable?.let(handler::removeCallbacks)
+        bluetoothAfterWifiPermission = false
         stopBluetoothScan(completed = false)
         super.onDestroy()
+    }
+
+    private fun startSelectedScans(includeWifi: Boolean, includeBluetooth: Boolean) {
+        if (!includeWifi && !includeBluetooth) return
+        if (includeWifi && includeBluetooth) {
+            bluetoothAfterWifiPermission = true
+            startWifiScan()
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                bluetoothAfterWifiPermission = false
+                startBluetoothScan()
+            }
+            return
+        }
+        if (includeWifi) startWifiScan()
+        if (includeBluetooth) startBluetoothScan()
     }
 
     private fun startWifiScan() {

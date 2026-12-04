@@ -360,12 +360,13 @@ val ALL_UTILITIES_ACTIONS = listOf(
     SidebarItem.SystemAction("auto_scroll", "Auto Scroll", android.R.drawable.ic_menu_sort_by_size),
     SidebarItem.SystemAction("log_keeper", "Log Keeper", android.R.drawable.ic_menu_agenda),
     SidebarItem.SystemAction("cursor", "Cursor", android.R.drawable.ic_menu_directions),
-    SidebarItem.SystemAction("internet_pause", "Internet Pause", android.R.drawable.ic_lock_lock)
+    SidebarItem.SystemAction("internet_pause", "Internet Pause", android.R.drawable.ic_lock_lock),
+    SidebarItem.SystemAction("knitting_camera", "Knitting Camera", android.R.drawable.ic_menu_camera)
 )
 
 val ALL_FLOATING_WINDOWS = listOf(
     SidebarItem.SystemAction("test_notes", "Note", android.R.drawable.ic_menu_edit),
-    SidebarItem.SystemAction("ebook_reader", "eBook Reader", com.example.R.drawable.ic_ebook_reader),
+    SidebarItem.SystemAction("ebook_reader", "eBook Reader", com.example.R.drawable.ic_literader_launcher),
     SidebarItem.SystemAction("dictionary_floating", "Dictionary (Floating)", android.R.drawable.ic_menu_sort_alphabetically),
     SidebarItem.SystemAction("translation_floating", "Translation (Floating)", android.R.drawable.ic_menu_compass),
     SidebarItem.SystemAction("work_notes", "Work Notes", android.R.drawable.ic_menu_edit),

@@ -10,9 +10,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -24,6 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +45,6 @@ import kotlin.math.min
 
 internal val KnittingBackground = Color(0xFF171717)
 internal val KnittingPanel = Color(0xFF242424)
-private val KnittingLine = Color(0xFF555555)
 internal val KnittingText = Color(0xFFE8E8E8)
 private val KnittingMuted = Color(0xFFB0B0B0)
 
@@ -65,21 +65,21 @@ internal fun KnittingCameraScreen(
     onKeepWorking: () -> Unit,
     onTogglePhoto: (String) -> Unit
 ) {
+    var controlsExpanded by rememberSaveable { mutableStateOf(false) }
+    var guidanceExpanded by rememberSaveable { mutableStateOf(false) }
+
     BackHandler(enabled = !ui.showExitReview) { onExit() }
 
     Surface(modifier = Modifier.fillMaxSize(), color = KnittingBackground) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
-                modifier = Modifier.fillMaxWidth().background(KnittingPanel).padding(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().background(KnittingPanel).padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(onClick = onExit) { Text("Close", color = KnittingText) }
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Knitting Camera", color = KnittingText, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
                     Text("Photo only · original JPEG", color = KnittingMuted, fontSize = 11.sp)
-                }
-                TextButton(onClick = { onTorch(!ui.torchOn) }) {
-                    Text(if (ui.torchOn) "Torch on" else "Torch", color = KnittingText)
                 }
             }
 
@@ -128,60 +128,100 @@ internal fun KnittingCameraScreen(
             }
 
             Column(
-                modifier = Modifier.fillMaxWidth().background(KnittingBackground).verticalScroll(rememberScrollState()).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth().background(KnittingBackground).padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Text(ui.advisor, color = KnittingText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatusPill("Focus", ui.focusStatus, Modifier.weight(1f))
-                    StatusPill("Detail", ui.sharpnessStatus, Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatusPill("Light", ui.lightingStatus, Modifier.weight(1f))
-                    StatusPill("Stability", ui.stabilityStatus, Modifier.weight(1f))
-                }
-                StatusPill("Level / tilt", ui.levelStatus, Modifier.fillMaxWidth())
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = ui.wholePieceConfirmed, onCheckedChange = onFrameConfirmation)
+                    Checkbox(
+                        checked = ui.wholePieceConfirmed,
+                        onCheckedChange = onFrameConfirmation
+                    )
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Whole piece and complete border are visible", color = KnittingText, fontSize = 12.sp)
-                        Text("Manual confirmation; the app does not identify the knitted outline.", color = KnittingMuted, fontSize = 10.sp)
+                        Text("Whole piece + complete border visible", color = KnittingText, fontSize = 12.sp)
+                        Text("Confirm framing manually before Auto Capture", color = KnittingMuted, fontSize = 10.sp)
                     }
                 }
-                Text(ui.autoStatus, color = if (ui.autoActive) KnittingText else KnittingMuted, fontSize = 10.sp)
+
+                if (ui.advisor.isNotBlank()) {
+                    Text(ui.advisor, color = KnittingText, fontSize = 11.sp, maxLines = 2)
+                }
+                if (ui.autoActive || ui.autoStatus.isNotBlank()) {
+                    Text(ui.autoStatus, color = if (ui.autoActive) KnittingText else KnittingMuted, fontSize = 10.sp, maxLines = 2)
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
-                        onClick = onFocus,
-                        enabled = !ui.isFocusing,
-                        modifier = Modifier.weight(1f)
-                    ) { Text(if (ui.isFocusing) "Focusing…" else "Focus") }
                     Button(
                         onClick = onCapture,
                         enabled = !ui.isCapturing,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD5D5D5), contentColor = Color(0xFF171717))
-                    ) { Text(if (ui.isCapturing) "Capturing…" else "Capture") }
-                }
-                if (ui.autoActive) {
-                    OutlinedButton(onClick = onStopAutoCapture, modifier = Modifier.fillMaxWidth()) {
-                        Text("Stop Auto Capture", color = KnittingText)
+                        modifier = Modifier.weight(1.25f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFD5D5D5),
+                            contentColor = Color(0xFF171717)
+                        )
+                    ) {
+                        Text(if (ui.isCapturing) "Capturing…" else "Capture")
                     }
-                } else {
                     OutlinedButton(
-                        onClick = onAutoCapture,
-                        enabled = ui.analysisAvailable && ui.wholePieceConfirmed && !ui.isCapturing,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Start handheld Auto Capture · 4.5 sec", color = KnittingText) }
+                        onClick = { controlsExpanded = !controlsExpanded },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (controlsExpanded) "Hide controls" else "Controls", color = KnittingText)
+                    }
                 }
-                if (ui.sessionFiles.isNotEmpty()) {
-                    Text(ui.sessionFiles.size.toString() + " temporary photo(s) · not saved yet", color = KnittingMuted, fontSize = 11.sp)
-                    TextButton(onClick = onExit) { Text("Review · Save to device or Discard", color = KnittingText) }
+
+                if (controlsExpanded) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = onFocus,
+                            enabled = !ui.isFocusing,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (ui.isFocusing) "Focusing…" else "Focus", color = KnittingText, fontSize = 12.sp)
+                        }
+                        OutlinedButton(
+                            onClick = { if (ui.autoActive) onStopAutoCapture() else onAutoCapture() },
+                            enabled = if (ui.autoActive) true else ui.analysisAvailable && ui.wholePieceConfirmed && !ui.isCapturing,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (ui.autoActive) "Stop Auto" else "Auto Capture", color = KnittingText, fontSize = 12.sp)
+                        }
+                        OutlinedButton(
+                            onClick = { onTorch(!ui.torchOn) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (ui.torchOn) "Torch on" else "Torch", color = KnittingText, fontSize = 12.sp)
+                        }
+                    }
                 }
-                Text(
-                    "Auto checks are estimates. A successful focus result does not guarantee sharp stitches. Manual capture is always available.",
-                    color = KnittingMuted,
-                    fontSize = 10.sp
-                )
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { guidanceExpanded = !guidanceExpanded }) {
+                        Text(if (guidanceExpanded) "Hide guidance" else "Show guidance", color = KnittingMuted)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (ui.sessionFiles.isNotEmpty()) {
+                        TextButton(onClick = onExit) {
+                            Text("Review " + ui.sessionFiles.size.toString(), color = KnittingText)
+                        }
+                    }
+                }
+
+                if (guidanceExpanded) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        StatusPill("Focus", ui.focusStatus, Modifier.weight(1f))
+                        StatusPill("Detail", ui.sharpnessStatus, Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        StatusPill("Light", ui.lightingStatus, Modifier.weight(1f))
+                        StatusPill("Stability", ui.stabilityStatus, Modifier.weight(1f))
+                    }
+                    StatusPill("Level / tilt", ui.levelStatus, Modifier.fillMaxWidth())
+                    Text(
+                        "Auto checks are estimates. A successful focus result does not guarantee sharp stitches. Manual capture remains available.",
+                        color = KnittingMuted,
+                        fontSize = 10.sp
+                    )
+                }
             }
         }
     }

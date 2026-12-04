@@ -62,6 +62,25 @@ class ElementIdParserTest {
     }
 
     @Test
+    fun rfRadarIsASelectableSystemElementAndKnittingCameraUsesUtilities() {
+        val radar = ElementIdParser.parse(context, "system:rf_radar")
+        assertNotNull(radar)
+        assertTrue(radar is SidebarItem.SystemAction)
+        assertEquals("rf_radar", (radar as SidebarItem.SystemAction).action)
+
+        val cameraUtility = ALL_UTILITIES_ACTIONS
+            .filterIsInstance<SidebarItem.SystemAction>()
+            .firstOrNull { it.action == "knitting_camera" }
+        assertNotNull(cameraUtility)
+        assertEquals("Knitting Camera", cameraUtility!!.label)
+
+        val camera = ElementIdParser.parse(context, "system:knitting_camera")
+        assertNotNull(camera)
+        assertTrue(camera is SidebarItem.SystemAction)
+        assertEquals("knitting_camera", (camera as SidebarItem.SystemAction).action)
+    }
+
+    @Test
     fun testParseDisplayAction() {
         val item = ElementIdParser.parse(context, "display:privacy_curtain")
         assertNotNull(item)

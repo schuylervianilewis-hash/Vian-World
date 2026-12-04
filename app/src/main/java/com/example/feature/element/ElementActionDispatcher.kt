@@ -258,6 +258,20 @@ object ElementActionDispatcher {
                 com.example.feature.system_hub.RecordingActionHelper.openRecordings(context)
                 true
             }
+            "rf_radar" -> {
+                val intent = Intent(context, com.example.feature.settings.RfRadarActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+                true
+            }
+            "knitting_camera" -> {
+                val intent = Intent(context, com.example.feature.system_hub.KnittingCameraActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+                true
+            }
             "camera_measure" -> {
                 val intent = Intent(context, com.example.feature.system_hub.CameraMeasureActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

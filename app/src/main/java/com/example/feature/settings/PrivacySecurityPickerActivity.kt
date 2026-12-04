@@ -14,8 +14,8 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 
 /**
- * Child page of Add Element for the existing Privacy Mode shortcut and RF Radar.
- * Privacy Mode still returns the same element ID as the previous Add Element row.
+ * Child page of Add Element for Privacy Mode and the RF Radar Sidebar element.
+ * Selecting RF Radar returns its element ID; scanning starts only when the placed element is tapped.
  */
 class PrivacySecurityPickerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -132,10 +132,16 @@ class PrivacySecurityPickerActivity : ComponentActivity() {
 
         addOption(
             android.R.drawable.ic_menu_search,
-            "RF Radar Scanner",
-            "Open a local, foreground-only scan of nearby Wi-Fi and Bluetooth Low Energy broadcasts."
+            "RF Radar",
+            "Add RF Radar to this Sidebar page. Tap the placed element when you want to scan nearby Wi-Fi and Bluetooth Low Energy broadcasts."
         ) {
-            startActivity(Intent(this, RfRadarActivity::class.java))
+            setResult(
+                Activity.RESULT_OK,
+                Intent()
+                    .putExtra("ELEMENT_ID", "system:rf_radar")
+                    .putExtra("DISPLAY_NAME", "RF Radar")
+            )
+            finish()
         }
 
         setContentView(root)

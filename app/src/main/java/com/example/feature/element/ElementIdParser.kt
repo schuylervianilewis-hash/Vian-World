@@ -119,6 +119,9 @@ object ElementIdParser {
     private fun parseSystemAction(id: String): SidebarItem.SystemAction? {
         val fullAction = id.substringAfter("system:")
         val baseAction = fullAction.substringBefore(":")
+        if (baseAction == "rf_radar") {
+            return SidebarItem.SystemAction(fullAction, "RF Radar", android.R.drawable.ic_menu_search)
+        }
         val sysAction = ALL_SYSTEM_ACTIONS.find { it.action == baseAction || it.action == fullAction }
             ?: ALL_SCREEN_CAPTURE_ACTIONS.find { it.action == baseAction || it.action == fullAction }
             ?: ALL_UTILITIES_ACTIONS.filterIsInstance<SidebarItem.SystemAction>().find { it.action == baseAction || it.action == fullAction }

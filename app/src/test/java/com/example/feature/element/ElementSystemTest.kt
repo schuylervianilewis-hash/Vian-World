@@ -101,6 +101,7 @@ class ElementSystemTest {
         listOf("blue_light_filter", "e_ink_mode", "keep_screen_on", "screen_orientation", "privacy_curtain")
             .forEach { action -> assertTrue(ALL_DISPLAY_ACTIONS.any { it.id == "display:$action" }) }
         assertTrue(ALL_UTILITIES_ACTIONS.any { it.id == "system:force_stop_running_apps" })
+        assertTrue(ALL_UTILITIES_ACTIONS.any { it.id == "system:knitting_camera" })
         listOf("blue_light_filter", "e_ink_mode", "keep_screen_on", "screen_orientation", "privacy_curtain")
             .forEach { action -> assertTrue(ALL_UTILITIES_ACTIONS.none { it.id == "display:$action" }) }
     }

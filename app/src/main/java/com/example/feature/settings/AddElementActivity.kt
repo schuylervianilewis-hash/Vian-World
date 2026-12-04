@@ -278,11 +278,6 @@ class AddElementActivity : ComponentActivity() {
         }
 
         if (!isFloatingTrigger && !isHandleGestureSelection) {
-            addItem(android.R.drawable.ic_menu_camera, "Knitting Camera") {
-                startActivity(Intent(this, com.example.feature.system_hub.KnittingCameraActivity::class.java))
-            }
-        }
-        if (!isFloatingTrigger && !isHandleGestureSelection) {
             addItem(android.R.drawable.ic_menu_more, "Folder") {
                 if (intent.getBooleanExtra("SIDEBAR_HOME_PICKER", false)) {
                     // This picker is hosted by the launcher. Ask it to create its native
@@ -398,7 +393,7 @@ class AddElementActivity : ComponentActivity() {
         ) {
             handleElementSelected("system:translation_floating", "Translation")
         }
-        addItem(com.example.R.drawable.ic_ebook_reader, "eBook Reader", tintIcon = false) {
+        addItem(com.example.R.drawable.ic_literader_launcher, "eBook Reader", tintIcon = false) {
             handleElementSelected("system:ebook_reader", "eBook Reader")
         }
         addItem(android.R.drawable.ic_menu_edit, "Note") {
