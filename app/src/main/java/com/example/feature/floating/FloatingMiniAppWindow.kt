@@ -219,6 +219,8 @@ class FloatingMiniAppWindow(
     private var topBarIconDrawable: GradientDrawable? = null
     private var topBarEditBtn: TextView? = null
     private var topBarEditBtnBg: GradientDrawable? = null
+    private var topBarCopyBtn: TextView? = null
+    private var topBarCopyBtnBg: GradientDrawable? = null
     private var topBarReaderEditIconBtn: ImageButton? = null
     var topBarReaderEditContentDescription: String? = null
         private set
@@ -436,6 +438,7 @@ class FloatingMiniAppWindow(
     fun getTopBarTitleTextForTesting(): String = titleView?.text?.toString() ?: windowTitle
     fun getTopBarReaderEditButtonForTesting(): ImageButton? = topBarReaderEditIconBtn
     fun getTopBarNoteEditButtonForTesting(): TextView? = topBarEditBtn
+    fun getTopBarNoteCopyButtonForTesting(): TextView? = topBarCopyBtn
 
     internal fun setReaderBottomRightStickerHidden(hidden: Boolean) {
         if (!isReaderApp()) return
@@ -2485,6 +2488,29 @@ class FloatingMiniAppWindow(
             topBarReaderEditIconBtn = readerSettingsBtn
             bar.addView(readerSettingsBtn)
         } else if (isNoteApp()) {
+            val copyBg = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 4 * density
+                setColor(palette.buttonBg)
+                setStroke((1 * density).toInt().coerceAtLeast(1), initialDisplayAccent)
+            }
+            topBarCopyBtnBg = copyBg
+            val copyBtn = TextView(context).apply {
+                text = "Copy"
+                contentDescription = "Copy note"
+                tag = "note_topbar_copy_button"
+                setTextColor(initialDisplayAccent)
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                isClickable = true
+                isFocusable = false
+                background = copyBg
+                setPadding((8 * density).toInt(), (3 * density).toInt(), (8 * density).toInt(), (3 * density).toInt())
+                setOnClickListener { copyNoteContent() }
+            }
+            topBarCopyBtn = copyBtn
+            bar.addView(copyBtn)
+
             val editBg = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 4 * density
@@ -3007,6 +3033,8 @@ class FloatingMiniAppWindow(
         topBarIconDrawable?.setColor(parsed)
         topBarEditBtn?.setTextColor(displayAccent)
         topBarEditBtnBg?.setStroke((1 * context.resources.displayMetrics.density).toInt().coerceAtLeast(1), displayAccent)
+        topBarCopyBtn?.setTextColor(displayAccent)
+        topBarCopyBtnBg?.setStroke((1 * context.resources.displayMetrics.density).toInt().coerceAtLeast(1), displayAccent)
         if (persist && isNoteApp()) {
             notePersistence.updateStateSnapshot(
                 text = currentNoteText,
@@ -3716,6 +3744,9 @@ class FloatingMiniAppWindow(
         topBarEditBtn?.setTextColor(displayAccent)
         topBarEditBtnBg?.setColor(palette.buttonBg)
         topBarEditBtnBg?.setStroke((1 * density).toInt().coerceAtLeast(1), displayAccent)
+        topBarCopyBtn?.setTextColor(displayAccent)
+        topBarCopyBtnBg?.setColor(palette.buttonBg)
+        topBarCopyBtnBg?.setStroke((1 * density).toInt().coerceAtLeast(1), displayAccent)
 
         bottomRightStickerBg?.setColor(palette.cardBg)
         bottomRightStickerBg?.setStroke((1 * density).toInt().coerceAtLeast(1), palette.border)
