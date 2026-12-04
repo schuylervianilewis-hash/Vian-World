@@ -14,6 +14,7 @@ Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a littl
 |---|---|---|
 | `000` | `main` | GitHub default branch; retained as the default/reference entry point |
 | `001` | `feature/speed-brightness-reader-settings-backup-20261205` | Current numbered development line containing the latest integrated Vian World work |
+| `002` | `feature/rf-radar-camera-grid-fixes-20261205` | Hybrid Grid placement, Add Element picker consistency, RF Radar UI and Knitting Camera repairs |
 
 New branches created from this point onward receive the next number (`002`, `003`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
 
@@ -25,7 +26,7 @@ New branches created from this point onward receive the next number (`002`, `003
 
 GitHub is used mainly to build the APK.
 
-> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; the newer integrated development work is tracked on branch `001`. Do not assume `main` contains the latest app changes.
+> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; the latest integrated work is tracked on branch `002`; branch `001` remains its parent development line. Do not assume `main` contains the latest app changes.
 
 ## License
 
