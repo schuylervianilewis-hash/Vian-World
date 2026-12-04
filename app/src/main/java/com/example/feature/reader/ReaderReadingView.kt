@@ -1519,7 +1519,7 @@ class ReaderReadingView(
         openChapter(currentChapterIndex + 1, initialScrollY = 0, isDirectJump = false)
     }
 
-    fun simulateUserScrollForTesting(scrollY: Int, scrollableRangePx: Int = dp(800)) {
+    suspend fun simulateUserScrollForTesting(scrollY: Int, scrollableRangePx: Int = dp(800)) {
         userTouchDownInReadingView = true
         isProgrammaticScrollOrLoad = false
         currentScrollY = scrollY
@@ -1535,8 +1535,17 @@ class ReaderReadingView(
         ) {
             recordGenuineReadingActivityOnCurrentChapter(currentChapterIndex)
         }
-        repository.saveReadingProgressAsync(
-            bookId = currentBook?.id ?: return,
+        val bookId = currentBook?.id ?: return
+        // Mirror the real scroll listener's immediate crash-safe checkpoint, then await the
+        // database write so JVM tests do not race LibraryRepository's independent IO scope.
+        repository.saveSyncResumeCheckpoint(
+            bookId = bookId,
+            chapterIndex = currentChapterIndex,
+            scrollY = currentScrollY,
+            commitImmediately = false
+        )
+        repository.saveResumePosition(
+            bookId = bookId,
             chapterIndex = currentChapterIndex,
             scrollY = currentScrollY,
             updateOpenRecency = true
