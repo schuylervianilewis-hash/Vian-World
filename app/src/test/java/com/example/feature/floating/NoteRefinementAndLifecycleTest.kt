@@ -562,9 +562,10 @@ class NoteRefinementAndLifecycleTest {
 
         assertNotNull("Note top bar should expose a direct Copy button", copyButton)
         assertNotNull("Note top bar should retain its Edit button", editButton)
-        assertEquals("note_topbar_copy_button", copyButton?.tag)
+        assertEquals("Copy", copyButton?.text?.toString())
+        assertEquals("Edit", editButton?.text?.toString())
         assertTrue("Copy should appear immediately before Edit in the Note top bar",
-            topBar!!.indexOfChild(copyButton) < topBar.indexOfChild(editButton))
+            topBar!!.indexOfChild(copyButton) + 1 == topBar.indexOfChild(editButton))
     }
 
 }
