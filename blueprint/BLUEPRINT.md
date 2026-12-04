@@ -745,3 +745,15 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 - [x] Add parser/utility regression coverage for `system:rf_radar` and `system:knitting_camera`.
 - [x] CI run #894 passed all workflow steps. The uploaded app and launcher XML reports contain 594 tests, 0 failures, 0 errors and 0 skipped tests. Debug APK artifact ID: `15886096662`.
 - [ ] Physical Redmi A5 QA remains required: add each element through its intended picker, tap to launch, test scan source combinations and permission denial/regrant, verify cached/throttled Wi-Fi states, and test camera focus/torch/condition-driven Auto Capture plus save/discard on real knitting samples.
+
+
+## Sidebar network indicator and Reader Settings backup — 5 December 2026
+
+- [x] Keep a single status-bar speed indicator and calculate its displayed value from upload throughput plus download throughput. The combined value is formatted independently of the directional samples so the status-bar icon lookup uses the correct combined unit/value, including the kB/s-to-MB/s boundary.
+- [x] Keep upload and download samples and their formatted values separate in the ongoing notification content. The notification continues to show distinct **Down** and **Up** figures; only the status-bar indicator uses the sum.
+- [x] Add a separately selectable **Reader Settings** module to the modular ZIP backup and restore system. It includes the Reader's supported typography, theme, auto-scroll, TTS-rate and keep-screen-on preferences.
+- [x] Validate the Reader Settings module schema and every value/range before applying restore. Restore uses the existing Reader preference setters and cross-process preference synchronization.
+- [x] Keep Reader library/database content, EPUB/TXT book files, folder URI and SAF access grants outside the Reader Settings module. This is settings-only, not a Reader library backup.
+- [ ] Run focused and full GitHub Actions tests, then verify the generated debug APK artifact.
+- [ ] On device, confirm the single status-bar value tracks upload + download while notification content retains separate directions; export a Reader Settings-only archive, inspect its module selection, restore to a clean install and confirm the Reader settings are applied without importing library/book data.
+- [ ] Display brightness two-mode toggle remains pending a defined restoration policy for the original manual/adaptive brightness mode. Do not implement a permanent mode override without that decision.
