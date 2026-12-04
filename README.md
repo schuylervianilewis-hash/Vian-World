@@ -1,10 +1,21 @@
 # Vian World
 
+**Branch number:** `000`  
+**Branch role:** Default branch  
 **Series:** Viabhron  
 **Creator:** Lewis  
 **Package:** `com.aistudio.applet.aehugr`
 
 Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a little Claude along the way.
+
+## Branch directory
+
+| Number | Branch | Purpose |
+|---|---|---|
+| `000` | `main` | GitHub default branch; retained as the default/reference entry point |
+| `001` | `feature/speed-brightness-reader-settings-backup-20261205` | Current numbered development line containing the latest integrated Vian World work |
+
+New branches created from this point onward receive the next number (`002`, `003`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
 
 ## Features
 
@@ -14,7 +25,7 @@ Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a littl
 
 GitHub is used mainly to build the APK.
 
-> Note: `main` is an earlier project snapshot. The integrated Launcher and Firewall source is in the recovery development branch.
+> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; the newer integrated development work is tracked on branch `001`. Do not assume `main` contains the latest app changes.
 
 ## License
 
