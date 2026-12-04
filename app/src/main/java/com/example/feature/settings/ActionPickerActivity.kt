@@ -154,23 +154,15 @@ class ActionPickerActivity : ComponentActivity() {
                 else -> ""
             }
             if (id.isNotEmpty()) {
-                if (isHybridGrid && !pageId.isNullOrEmpty()) {
-                    com.example.feature.element.ElementPlacementHelper.addElementToHybridGrid(
-                        this@ActionPickerActivity,
-                        pageId,
-                        id,
-                        containerId = containerId
-                    )
-                    android.widget.Toast.makeText(this@ActionPickerActivity, "Added: ${item.label}", android.widget.Toast.LENGTH_SHORT).show()
-                } else {
-                    val targetId = com.example.feature.element.ElementPlacementHelper.assignInstanceIfNote(id)
-                    val resultIntent = Intent().apply {
-                        putExtra("ELEMENT_ID", targetId)
-                        putExtra("CONTAINER_ID", containerId)
-                    }
-                    setResult(Activity.RESULT_OK, resultIntent)
-                    finish()
+                // Return the selection to AddElementActivity. It owns the placement
+                // transaction and keeps the multi-add screen alive for the next choice.
+                val targetId = com.example.feature.element.ElementPlacementHelper.assignInstanceIfNote(id)
+                val resultIntent = Intent().apply {
+                    putExtra("ELEMENT_ID", targetId)
+                    putExtra("CONTAINER_ID", containerId)
                 }
+                setResult(Activity.RESULT_OK, resultIntent)
+                finish()
             }
         }
 
