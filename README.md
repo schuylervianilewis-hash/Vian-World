@@ -13,7 +13,7 @@ Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a littl
 | Number | Branch | Purpose |
 |---|---|---|
 | `000` | `main` | GitHub default branch; retained as the default/reference entry point |
-| `001` | `feature/speed-brightness-reader-settings-backup-20261205` | Current numbered development line containing the latest integrated Vian World work |
+| `001` | `feature/speed-brightness-reader-settings-backup-20261205` | Parent development line containing the preceding integrated Vian World work |
 | `002` | `feature/rf-radar-camera-grid-fixes-20261205` | Hybrid Grid placement, Add Element picker consistency, RF Radar UI and Knitting Camera repairs |
 
 New branches created from this point onward receive the next number (`003`, `004`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
