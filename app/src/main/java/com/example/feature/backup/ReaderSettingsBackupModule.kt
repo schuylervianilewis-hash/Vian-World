@@ -2,6 +2,7 @@ package com.example.feature.backup
 
 import android.content.Context
 import com.example.core.OverlaySyncManager
+import com.example.feature.reader.ReaderEventManager
 import com.example.feature.reader.ReaderPreferences
 import org.json.JSONObject
 
@@ -64,5 +65,6 @@ internal object ReaderSettingsBackupModule {
             payload.getBoolean("keepScreenOn"),
             ReaderPreferences.PREFS_NAME
         )
+        ReaderEventManager.notifySettingsChanged()
     }
 }
