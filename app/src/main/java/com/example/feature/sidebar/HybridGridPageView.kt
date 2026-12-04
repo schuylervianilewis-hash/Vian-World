@@ -357,7 +357,21 @@ class HybridGridPageView(
                 }
             }
         }
-        return list
+        // Repair entries written by older placement code with the wrong column
+        // count. Keep their order and IDs, but move invalid cells back inside the
+        // page's configured grid before rendering.
+        val totalCols = com.example.feature.element.ElementPlacementHelper
+            .resolveHybridGridColumns(context, prefs, pageId, containerId)
+        val normalized = com.example.feature.element.ElementPlacementHelper
+            .normalizeItemsToColumns(list, totalCols)
+        if (normalized != list) {
+            saveWidgetItems(normalized)
+            com.example.core.LogKeeper.writeLog(
+                "HybridGrid",
+                "Reflowed out-of-bounds/overlapping items for page $pageId to $totalCols columns"
+            )
+        }
+        return normalized
     }
 
     private fun saveWidgetItems(items: List<GridWidgetItem>) {
