@@ -95,33 +95,17 @@ object ElementPlacementHelper {
         return try {
             val prefs = context.getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
             val parsedItems = loadHybridLocalItems(prefs, pageId, containerId).toMutableList()
-            val colsKey = if (containerId != "sidebar" || prefs.contains("handle_${containerId}_hybrid_grid_cols_$pageId")) "handle_${containerId}_hybrid_grid_cols_$pageId" else "hybrid_grid_cols_$pageId"
-            val totalCols = prefs.getInt(colsKey, prefs.getInt("hybrid_grid_cols_$pageId", 4))
-            val effectiveCols = minOf(cols, totalCols)
-
-            var targetX = 0
-            var targetY = 0
-            var found = false
-            var searchY = 0
-            while (!found && searchY < 100) {
-                for (searchX in 0..totalCols - effectiveCols) {
-                    var overlap = false
-                    for (item in parsedItems) {
-                        if (searchX < item.x + item.cols && searchX + effectiveCols > item.x &&
-                            searchY < item.y + item.rows && searchY + rows > item.y) {
-                            overlap = true
-                            break
-                        }
-                    }
-                    if (!overlap) {
-                        targetX = searchX
-                        targetY = searchY
-                        found = true
-                        break
-                    }
+            // SidebarPage.gridColumns is authoritative. The previous handle preference
+            // key did not match the key written by page settings and defaulted to four.
+            val totalCols = resolveHybridGridColumns(context, prefs, pageId, containerId)
+            val effectiveCols = cols.coerceAtLeast(1).coerceAtMost(totalCols)
+            val placement = findFirstAvailablePosition(parsedItems, totalCols, effectiveCols, rows)
+                ?: run {
+                    LogKeeper.writeLog(TAG, "Fast-add failed: no free grid position for $elementId on $pageId ($totalCols columns)")
+                    return false
                 }
-                if (!found) searchY++
-            }
+            val targetX = placement.first
+            val targetY = placement.second
 
             parsedItems.add(
                 GridWidgetItem(
@@ -146,6 +130,45 @@ object ElementPlacementHelper {
             LogKeeper.writeLog(TAG, "Fast-add error for $elementId in $containerId: ${e.message}")
             false
         }
+    }
+
+    internal fun resolveHybridGridColumns(
+        context: Context,
+        prefs: android.content.SharedPreferences,
+        pageId: String,
+        containerId: String
+    ): Int {
+        val configuredColumns = com.example.core.PageManager.getInstance(context)
+            .getPage(containerId, pageId)?.gridColumns
+        if (configuredColumns != null) return configuredColumns.coerceAtLeast(1)
+
+        val scopedKey = "handle_${containerId}_hybrid_grid_cols_$pageId"
+        val legacyKey = "hybrid_grid_cols_$pageId"
+        return prefs.getInt(
+            if (containerId != "sidebar" && prefs.contains(scopedKey)) scopedKey else legacyKey,
+            4
+        ).coerceAtLeast(1)
+    }
+
+    internal fun findFirstAvailablePosition(
+        items: List<GridWidgetItem>,
+        totalColumns: Int,
+        requestedColumns: Int,
+        requestedRows: Int
+    ): Pair<Int, Int>? {
+        val columns = totalColumns.coerceAtLeast(1)
+        val itemColumns = requestedColumns.coerceAtLeast(1).coerceAtMost(columns)
+        val itemRows = requestedRows.coerceAtLeast(1)
+        for (y in 0 until 1000) {
+            for (x in 0..(columns - itemColumns)) {
+                val overlaps = items.any { item ->
+                    x < item.x + item.cols && x + itemColumns > item.x &&
+                        y < item.y + item.rows && y + itemRows > item.y
+                }
+                if (!overlaps) return x to y
+            }
+        }
+        return null
     }
 
     /**
@@ -181,34 +204,15 @@ object ElementPlacementHelper {
         if (orphans.isEmpty()) return emptyList()
 
         val currentItems = loadHybridLocalItems(prefs, pageId, containerId).toMutableList()
-        val colsKey = if (containerId != "sidebar" || prefs.contains("handle_${containerId}_hybrid_grid_cols_$pageId")) "handle_${containerId}_hybrid_grid_cols_$pageId" else "hybrid_grid_cols_$pageId"
-        val totalCols = prefs.getInt(colsKey, prefs.getInt("hybrid_grid_cols_$pageId", 4))
+        val totalCols = resolveHybridGridColumns(context, prefs, pageId, containerId)
 
         val recoveredList = mutableListOf<GridWidgetItem>()
         for (orphan in orphans) {
-            val effectiveCols = minOf(orphan.cols, totalCols)
-            var targetX = 0
-            var targetY = 0
-            var found = false
-            var searchY = 0
-            while (!found && searchY < 100) {
-                for (searchX in 0..totalCols - effectiveCols) {
-                    var overlap = false
-                    for (item in currentItems) {
-                        if (searchX < item.x + item.cols && searchX + effectiveCols > item.x &&
-                            searchY < item.y + item.rows && searchY + orphan.rows > item.y) {
-                            overlap = true
-                            break
-                        }
-                    }
-                    if (!overlap) {
-                        targetX = searchX
-                        targetY = searchY
-                        found = true
-                        break
-                    }
-                }
-                if (!found) searchY++
+            val effectiveCols = orphan.cols.coerceAtLeast(1).coerceAtMost(totalCols)
+            val placement = findFirstAvailablePosition(currentItems, totalCols, effectiveCols, orphan.rows)
+            if (placement == null) {
+                LogKeeper.writeLog(TAG, "Could not recover orphaned element ${orphan.id}: no free position in $totalCols columns")
+                continue
             }
             val placed = orphan.copy(cols = effectiveCols, x = targetX, y = targetY)
             currentItems.add(placed)
