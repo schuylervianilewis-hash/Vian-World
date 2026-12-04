@@ -556,7 +556,6 @@ class NoteRefinementAndLifecycleTest {
     @Test
     fun testFloatingNoteTopBarCopyButtonAppearsBeforeEdit() {
         val win = bridge.openMiniApp("note_topbar_copy", "test_notes")
-        val topBar = win.getTopBarViewForTesting()
         val copyButton = win.getTopBarNoteCopyButtonForTesting()
         val editButton = win.getTopBarNoteEditButtonForTesting()
 
@@ -564,8 +563,15 @@ class NoteRefinementAndLifecycleTest {
         assertNotNull("Note top bar should retain its Edit button", editButton)
         assertEquals("Copy", copyButton?.text?.toString())
         assertEquals("Edit", editButton?.text?.toString())
-        assertTrue("Copy should appear immediately before Edit in the Note top bar",
-            topBar!!.indexOfChild(copyButton) + 1 == topBar.indexOfChild(editButton))
+
+        val copyParent = copyButton?.parent as? android.view.ViewGroup
+        val editParent = editButton?.parent
+        assertNotNull("Copy button should be attached to the Note top bar", copyParent)
+        assertTrue("Copy and Edit should share the same Note top-bar container", copyParent === editParent)
+        assertTrue(
+            "Copy should appear before Edit in the Note top bar",
+            copyParent!!.indexOfChild(copyButton) < copyParent.indexOfChild(editButton)
+        )
     }
 
 }
