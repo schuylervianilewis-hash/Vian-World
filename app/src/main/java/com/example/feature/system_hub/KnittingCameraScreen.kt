@@ -139,7 +139,7 @@ internal fun KnittingCameraScreen(
                     Text(ui.autoStatus, color = if (ui.autoActive) KnittingText else KnittingMuted, fontSize = 10.sp, maxLines = 2)
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(
                         onClick = onCapture,
                         enabled = !ui.isCapturing,
@@ -156,20 +156,22 @@ internal fun KnittingCameraScreen(
                         enabled = !ui.isFocusing,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(if (ui.isFocusing) "Focusing…" else "Focus", color = KnittingText, fontSize = 12.sp)
+                        Text(if (ui.isFocusing) "Focusing…" else "Focus", color = KnittingText)
                     }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = { if (ui.autoActive) onStopAutoCapture() else onAutoCapture() },
                         enabled = if (ui.autoActive) true else ui.analysisAvailable && ui.wholePieceConfirmed && !ui.isCapturing,
-                        modifier = Modifier.weight(1.2f)
+                        modifier = Modifier.weight(1.15f)
                     ) {
-                        Text(if (ui.autoActive) "Stop Auto" else "Auto", color = KnittingText, fontSize = 12.sp)
+                        Text(if (ui.autoActive) "Stop Auto" else "Auto Capture", color = KnittingText)
                     }
                     OutlinedButton(
                         onClick = { onTorch(!ui.torchOn) },
-                        modifier = Modifier.weight(0.85f)
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Text(if (ui.torchOn) "Torch on" else "Torch", color = KnittingText, fontSize = 12.sp)
+                        Text(if (ui.torchOn) "Torch on" else "Torch", color = KnittingText)
                     }
                 }
 
