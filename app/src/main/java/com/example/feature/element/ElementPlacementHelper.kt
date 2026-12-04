@@ -133,13 +133,14 @@ object ElementPlacementHelper {
     }
 
     internal fun resolveHybridGridColumns(
-        context: Context,
+        context: Context?,
         prefs: android.content.SharedPreferences,
         pageId: String,
         containerId: String
     ): Int {
-        val configuredColumns = com.example.core.PageManager.getInstance(context)
-            .getPage(containerId, pageId)?.gridColumns
+        val configuredColumns = context?.let {
+            com.example.core.PageManager.getInstance(it).getPage(containerId, pageId)?.gridColumns
+        }
         if (configuredColumns != null) return configuredColumns.coerceAtLeast(1)
 
         val scopedKey = "handle_${containerId}_hybrid_grid_cols_$pageId"
@@ -214,6 +215,8 @@ object ElementPlacementHelper {
                 LogKeeper.writeLog(TAG, "Could not recover orphaned element ${orphan.id}: no free position in $totalCols columns")
                 continue
             }
+            val targetX = placement.first
+            val targetY = placement.second
             val placed = orphan.copy(cols = effectiveCols, x = targetX, y = targetY)
             currentItems.add(placed)
             recoveredList.add(placed)
