@@ -56,7 +56,6 @@ class PrivacyCurtainManagerTest {
     fun testActionItemProperties() {
         val curtainAction = ALL_DISPLAY_ACTIONS.filterIsInstance<SidebarItem.DisplayAction>().find { it.id == "display:privacy_curtain" }
         assertNotNull(curtainAction)
-        assertTrue(curtainAction is SidebarItem.DisplayAction)
         assertEquals("Privacy Curtain", curtainAction?.label)
         assertEquals("display:privacy_curtain", curtainAction?.id)
     }
