@@ -98,10 +98,11 @@ class ElementSystemTest {
         assertTrue(ALL_MEDIA_ACTIONS.any { it.action == "play_pause" })
         assertTrue(ALL_SETTINGS_SHORTCUTS.any { it.action == "wifi" })
         assertTrue(ALL_DISPLAY_ACTIONS.any { it.action == "torch_toggle" })
+        listOf("blue_light_filter", "e_ink_mode", "keep_screen_on", "screen_orientation", "privacy_curtain")
+            .forEach { action -> assertTrue(ALL_DISPLAY_ACTIONS.any { it.id == "display:$action" }) }
         assertTrue(ALL_UTILITIES_ACTIONS.any { it.id == "system:force_stop_running_apps" })
-        assertTrue(ALL_UTILITIES_ACTIONS.any { it.id == "display:keep_screen_on" })
-        assertTrue(ALL_UTILITIES_ACTIONS.any { it.id == "display:screen_orientation" })
-        assertTrue(ALL_UTILITIES_ACTIONS.any { it.id == "display:privacy_curtain" })
+        listOf("blue_light_filter", "e_ink_mode", "keep_screen_on", "screen_orientation", "privacy_curtain")
+            .forEach { action -> assertTrue(ALL_UTILITIES_ACTIONS.none { it.id == "display:$action" }) }
     }
 
     @Test
