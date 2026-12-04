@@ -149,7 +149,7 @@ class AddElementActivity : ComponentActivity() {
         
         val languageFeatureSettings = LanguageFeatureSettings.getInstance(this)
 
-        fun addItem(iconRes: Int, text: String, enabled: Boolean = true, onClick: () -> Unit) {
+        fun addItem(iconRes: Int, text: String, enabled: Boolean = true, tintIcon: Boolean = true, onClick: () -> Unit) {
             val itemLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -166,7 +166,7 @@ class AddElementActivity : ComponentActivity() {
             
             val icon = ImageView(this).apply {
                 setImageResource(iconRes)
-                setColorFilter(Color.WHITE)
+                if (tintIcon) setColorFilter(Color.WHITE)
                 alpha = if (enabled) 1f else 0.42f
                 layoutParams = LinearLayout.LayoutParams((24 * density).toInt(), (24 * density).toInt()).apply { marginEnd = (16 * density).toInt() }
             }
@@ -398,7 +398,7 @@ class AddElementActivity : ComponentActivity() {
         ) {
             handleElementSelected("system:translation_floating", "Translation")
         }
-        addItem(com.example.R.drawable.ic_library_books, "eBook Reader") {
+        addItem(com.example.R.drawable.ic_ebook_reader, "eBook Reader", tintIcon = false) {
             handleElementSelected("system:ebook_reader", "eBook Reader")
         }
         addItem(android.R.drawable.ic_menu_edit, "Note") {
