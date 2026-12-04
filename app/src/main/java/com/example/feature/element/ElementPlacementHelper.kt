@@ -138,17 +138,34 @@ object ElementPlacementHelper {
         pageId: String,
         containerId: String
     ): Int {
-        val configuredColumns = context?.let {
+        // Match HybridGridPageView.getGridColsPrefKey() exactly. The editor writes the
+        // isolated handle key, while older builds may have used the shorter handle key
+        // or the legacy page key. The previous fast-add path skipped the shorter key.
+        val isolatedKey = "handle_${containerId}_hybrid_grid_cols_$pageId"
+        if (prefs.contains(isolatedKey)) return prefs.getInt(isolatedKey, 3).coerceAtLeast(1)
+
+        if (containerId.startsWith("handle_")) {
+            val alternateKey = "${containerId}_hybrid_grid_cols_$pageId"
+            if (prefs.contains(alternateKey)) {
+                val columns = prefs.getInt(alternateKey, 3).coerceAtLeast(1)
+                prefs.edit().putInt(isolatedKey, columns).apply()
+                return columns
+            }
+        }
+
+        val legacyKey = "hybrid_grid_cols_$pageId"
+        if (prefs.contains(legacyKey) &&
+            (containerId == "sidebar" || containerId == "handle_1_swipe_left" || containerId == "handle_1")
+        ) {
+            val columns = prefs.getInt(legacyKey, 3).coerceAtLeast(1)
+            prefs.edit().putInt(isolatedKey, columns).apply()
+            return columns
+        }
+
+        val pageColumns = context?.let {
             com.example.core.PageManager.getInstance(it).getPage(containerId, pageId)?.gridColumns
         }
-        if (configuredColumns != null) return configuredColumns.coerceAtLeast(1)
-
-        val scopedKey = "handle_${containerId}_hybrid_grid_cols_$pageId"
-        val legacyKey = "hybrid_grid_cols_$pageId"
-        return prefs.getInt(
-            if (containerId != "sidebar" && prefs.contains(scopedKey)) scopedKey else legacyKey,
-            4
-        ).coerceAtLeast(1)
+        return (pageColumns ?: 3).coerceAtLeast(1)
     }
 
     internal fun findFirstAvailablePosition(
