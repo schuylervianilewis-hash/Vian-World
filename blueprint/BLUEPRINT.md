@@ -759,3 +759,5 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 - [ ] On device, verify combined icon values with download-only, upload-only and simultaneous traffic; confirm notification body still shows separate directions.
 - [ ] On device, verify the brightness toggle requests Write Settings when needed, alternates 100%/10%, and leaves brightness in manual mode.
 - [ ] On device, create a Reader Settings-only ZIP, restore it over changed settings, and verify no book/library/progress/Tracker data is overwritten.
+- [x] Style the Internet Speed notification independently of the phone theme: explicit white title/action text, light-grey secondary text and a dark-grey custom surface in both collapsed and expanded RemoteViews. Apply a dark colorized tint to the ongoing foreground notification where Android allows it. Ordinary Shield notifications retain their existing theme-based text styling.
+- [ ] On device, verify the speed notification remains white-on-dark in both phone light and dark themes, in collapsed and expanded states. Android/OEM-owned notification chrome may still vary because the OS controls parts of the notification frame.
