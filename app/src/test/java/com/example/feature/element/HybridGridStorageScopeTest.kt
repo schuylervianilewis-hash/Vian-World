@@ -39,6 +39,28 @@ class HybridGridStorageScopeTest {
     }
 
     @Test
+    fun columnResolverMigratesTheAlternateHandleKeyUsedByTheRenderer() {
+        val alternateKey = "${containerId}_hybrid_grid_cols_$pageId"
+        val isolatedKey = "handle_${containerId}_hybrid_grid_cols_$pageId"
+        fakePrefs.edit().putInt(alternateKey, 3).commit()
+
+        assertEquals(3, ElementPlacementHelper.resolveHybridGridColumns(fakePrefs, pageId, containerId))
+        assertEquals(3, fakePrefs.getInt(isolatedKey, 0))
+    }
+
+    @Test
+    fun columnResolverPrefersTheIsolatedSettingAndMatchesThreeColumnDefault() {
+        val alternateKey = "${containerId}_hybrid_grid_cols_$pageId"
+        val isolatedKey = "handle_${containerId}_hybrid_grid_cols_$pageId"
+        fakePrefs.edit().putInt(alternateKey, 4).putInt(isolatedKey, 2).commit()
+
+        assertEquals(2, ElementPlacementHelper.resolveHybridGridColumns(fakePrefs, pageId, containerId))
+
+        fakePrefs.edit().clear().commit()
+        assertEquals(3, ElementPlacementHelper.resolveHybridGridColumns(fakePrefs, pageId, containerId))
+    }
+
+    @Test
     fun testAddElementUsesContainerIsolatedKey() {
         // Fast-add an app element to Home Grid under container handle_1_swipe_left
         val success = ElementPlacementHelper.addElementToHybridGrid(
