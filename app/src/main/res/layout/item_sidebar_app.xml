@@ -12,6 +12,8 @@
         android:layout_height="wrap_content"
         android:adjustViewBounds="true"
         android:scaleType="fitCenter"
+        android:scaleX="0.98"
+        android:scaleY="0.98"
         android:maxWidth="49dp"
         android:maxHeight="49dp" />
 
