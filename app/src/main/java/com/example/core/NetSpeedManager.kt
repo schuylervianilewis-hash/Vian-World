@@ -14,7 +14,9 @@ data class SpeedData(
     val downValue: String,
     val downUnit: String,
     val upValue: String,
-    val upUnit: String
+    val upUnit: String,
+    val totalValue: String,
+    val totalUnit: String
 )
 
 /**
@@ -84,20 +86,7 @@ class NetSpeedManager(
         lastTxBytes = currentTx
         lastTimestamp = currentTime
 
-        val (downVal, downUnit) = splitSpeed(downSpeed)
-        val (upVal, upUnit) = splitSpeed(upSpeed)
-
-        val speedData = SpeedData(
-            downBytesPerSec = downSpeed,
-            upBytesPerSec = upSpeed,
-            totalBytesPerSec = downSpeed + upSpeed,
-            downFormatted = formatSpeed(downSpeed),
-            upFormatted = formatSpeed(upSpeed),
-            downValue = downVal,
-            downUnit = downUnit,
-            upValue = upVal,
-            upUnit = upUnit
-        )
+        val speedData = createSpeedData(downSpeed, upSpeed)
 
         onSpeedUpdate(speedData)
     }
@@ -105,29 +94,45 @@ class NetSpeedManager(
     companion object {
         private const val ONE_MB = 1024L * 1024L
         private const val ONE_KB = 1024L
-    }
 
-    private fun formatSpeed(bytesPerSec: Long): String {
-        val safeBytes = bytesPerSec.coerceAtLeast(0L)
-        return if (safeBytes >= ONE_MB) {
-            String.format(Locale.US, "%.1f MB/s", safeBytes / (1024.0 * 1024.0))
-        } else {
-            String.format(Locale.US, "%d kB/s", safeBytes / ONE_KB)
+        /**
+         * Builds direction-specific display values and a separately formatted combined rate.
+         * Saturating addition avoids a Long overflow turning an extreme sample into a negative rate.
+         */
+        internal fun createSpeedData(downBytesPerSec: Long, upBytesPerSec: Long): SpeedData {
+            val down = downBytesPerSec.coerceAtLeast(0L)
+            val up = upBytesPerSec.coerceAtLeast(0L)
+            val total = if (Long.MAX_VALUE - down < up) Long.MAX_VALUE else down + up
+            val (downValue, downUnit) = splitSpeed(down)
+            val (upValue, upUnit) = splitSpeed(up)
+            val (totalValue, totalUnit) = splitSpeed(total)
+            return SpeedData(
+                downBytesPerSec = down,
+                upBytesPerSec = up,
+                totalBytesPerSec = total,
+                downFormatted = formatSpeed(down),
+                upFormatted = formatSpeed(up),
+                downValue = downValue,
+                downUnit = downUnit,
+                upValue = upValue,
+                upUnit = upUnit,
+                totalValue = totalValue,
+                totalUnit = totalUnit
+            )
         }
-    }
 
-    private fun splitSpeed(bytesPerSec: Long): Pair<String, String> {
-        val safeBytes = bytesPerSec.coerceAtLeast(0L)
-        return if (safeBytes >= ONE_MB) {
-            Pair(
-                String.format(Locale.US, "%.1f", safeBytes / (1024.0 * 1024.0)),
-                "MB/s"
-            )
-        } else {
-            Pair(
-                String.format(Locale.US, "%d", safeBytes / ONE_KB),
-                "kB/s"
-            )
-        }
+        private fun formatSpeed(bytesPerSec: Long): String =
+            if (bytesPerSec >= ONE_MB) {
+                String.format(Locale.US, "%.1f MB/s", bytesPerSec / (1024.0 * 1024.0))
+            } else {
+                String.format(Locale.US, "%d kB/s", bytesPerSec / ONE_KB)
+            }
+
+        private fun splitSpeed(bytesPerSec: Long): Pair<String, String> =
+            if (bytesPerSec >= ONE_MB) {
+                Pair(String.format(Locale.US, "%.1f", bytesPerSec / (1024.0 * 1024.0)), "MB/s")
+            } else {
+                Pair(String.format(Locale.US, "%d", bytesPerSec / ONE_KB), "kB/s")
+            }
     }
 }
