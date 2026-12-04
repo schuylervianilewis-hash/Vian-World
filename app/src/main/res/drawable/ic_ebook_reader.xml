@@ -8,7 +8,7 @@
     <!-- Rounded blue field from the standalone e-reader launcher artwork. -->
     <path
         android:fillColor="#306BA8"
-        android:pathData="M34,20 H158 C165.7,20 172,26.3 172,34 V158 C172,165.7 165.7,172 158,172 H34 C26.3,172 20,165.7 20,158 V34 C20,26.3 26.3,20 34,20 Z" />
+        android:pathData="M48,20 H144 C159.5,20 172,32.5 172,48 V144 C172,159.5 159.5,172 144,172 H48 C32.5,172 20,159.5 20,144 V48 C20,32.5 32.5,20 48,20 Z" />
 
     <!-- Book block and warm page edges. -->
     <path
