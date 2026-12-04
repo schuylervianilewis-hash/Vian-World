@@ -433,7 +433,7 @@ class AddElementActivity : ComponentActivity() {
         if (isHybridGrid && !pageId.isNullOrEmpty()) {
             val cols = if (id.startsWith("widget:") || id.startsWith("popup_widget:")) 2 else 1
             val rows = if (id.startsWith("widget:") || id.startsWith("popup_widget:")) 2 else 1
-            com.example.feature.element.ElementPlacementHelper.addElementToHybridGrid(
+            val added = com.example.feature.element.ElementPlacementHelper.addElementToHybridGrid(
                 this,
                 pageId,
                 id,
@@ -441,6 +441,14 @@ class AddElementActivity : ComponentActivity() {
                 rows = rows,
                 containerId = containerId
             )
+            if (!added) {
+                android.widget.Toast.makeText(
+                    this,
+                    "Could not add: no available grid space or placement failed",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+                return
+            }
             val name = displayName ?: when {
                 id.startsWith("app:") -> id.removePrefix("app:")
                 id.startsWith("pwa:") -> "Offline PWA"
