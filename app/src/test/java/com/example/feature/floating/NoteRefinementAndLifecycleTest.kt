@@ -553,4 +553,18 @@ class NoteRefinementAndLifecycleTest {
         assertEquals("Directly created mini-app windows also default square", expectedSize, directFallback.bounds.width)
         assertEquals(expectedSize, directFallback.bounds.height)
     }
+    @Test
+    fun testFloatingNoteTopBarCopyButtonAppearsBeforeEdit() {
+        val win = bridge.openMiniApp("note_topbar_copy", "test_notes")
+        val topBar = win.getTopBarViewForTesting()
+        val copyButton = win.getTopBarNoteCopyButtonForTesting()
+        val editButton = win.getTopBarNoteEditButtonForTesting()
+
+        assertNotNull("Note top bar should expose a direct Copy button", copyButton)
+        assertNotNull("Note top bar should retain its Edit button", editButton)
+        assertEquals("note_topbar_copy_button", copyButton?.tag)
+        assertTrue("Copy should appear immediately before Edit in the Note top bar",
+            topBar!!.indexOfChild(copyButton) < topBar.indexOfChild(editButton))
+    }
+
 }
