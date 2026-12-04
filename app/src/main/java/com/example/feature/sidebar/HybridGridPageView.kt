@@ -361,7 +361,7 @@ class HybridGridPageView(
         // count. Keep their order and IDs, but move invalid cells back inside the
         // page's configured grid before rendering.
         val totalCols = com.example.feature.element.ElementPlacementHelper
-            .resolveHybridGridColumns(context, prefs, pageId, containerId)
+            .resolveHybridGridColumns(prefs, pageId, containerId)
         val normalized = com.example.feature.element.ElementPlacementHelper
             .normalizeItemsToColumns(list, totalCols)
         if (normalized != list) {
