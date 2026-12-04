@@ -14,6 +14,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.widget.RemoteViews;
@@ -119,7 +120,7 @@ public final class ShieldNotificationFactory {
 
         String pauseLabel = getPauseLabel(context);
         RemoteViews expanded = new RemoteViews(context.getPackageName(), R.layout.notification_shield_expanded);
-        bind(expanded, title, content, pauseLabel, pause, open);
+        bind(expanded, title, content, pauseLabel, pause, open, speedEnabled);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(icon > 0 ? icon : R.drawable.ic_rocket_white)
                 .setContentTitle(title).setContentText(content).setContentIntent(open)
@@ -127,19 +128,27 @@ public final class ShieldNotificationFactory {
                 .setCategory(NotificationCompat.CATEGORY_SERVICE).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
-                .setCustomBigContentView(expanded);
+                .setCustomBigContentView(expanded)
+                // Colorized tint is honored for eligible ongoing foreground notifications;
+                // explicit RemoteViews colors keep the content theme-independent on all versions.
+                .setColor(Color.rgb(48, 48, 48)).setColorized(speedEnabled);
 
-        if (!speedEnabled) {
-            RemoteViews compact = new RemoteViews(context.getPackageName(), R.layout.notification_shield_compact);
-            bind(compact, title, content, pauseLabel, pause, open);
-            builder.setCustomContentView(compact);
-        }
+        RemoteViews compact = new RemoteViews(context.getPackageName(), R.layout.notification_shield_compact);
+        bind(compact, title, content, pauseLabel, pause, open, speedEnabled);
+        builder.setCustomContentView(compact);
         return builder.build();
     }
 
-    private static void bind(RemoteViews views, String title, String content, String pauseLabel, PendingIntent pause, PendingIntent open) {
+    private static void bind(RemoteViews views, String title, String content, String pauseLabel, PendingIntent pause, PendingIntent open, boolean speedEnabled) {
         views.setTextViewText(R.id.notificationTitle, title);
         views.setTextViewText(R.id.notificationContent, content);
+        if (speedEnabled) {
+            views.setInt(R.id.notificationRoot, "setBackgroundResource", R.drawable.bg_notification_speed_dark);
+            views.setTextColor(R.id.notificationTitle, Color.WHITE);
+            views.setTextColor(R.id.notificationContent, Color.rgb(224, 224, 224));
+            views.setTextColor(R.id.actionPause, Color.WHITE);
+            views.setTextColor(R.id.actionOpen, Color.WHITE);
+        }
         views.setTextViewText(R.id.actionPause, pauseLabel);
         views.setTextViewText(R.id.actionOpen, "Open Shield");
         views.setContentDescription(R.id.actionPause, pauseLabel);
