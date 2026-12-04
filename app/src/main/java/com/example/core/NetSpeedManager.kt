@@ -9,6 +9,8 @@ data class SpeedData(
     val downBytesPerSec: Long,
     val upBytesPerSec: Long,
     val totalBytesPerSec: Long,
+    val totalValue: String,
+    val totalUnit: String,
     val downFormatted: String,
     val upFormatted: String,
     val downValue: String,
@@ -84,13 +86,17 @@ class NetSpeedManager(
         lastTxBytes = currentTx
         lastTimestamp = currentTime
 
-        val (downVal, downUnit) = splitSpeed(downSpeed)
-        val (upVal, upUnit) = splitSpeed(upSpeed)
+        val totalSpeed = if (Long.MAX_VALUE - downSpeed < upSpeed) Long.MAX_VALUE else downSpeed + upSpeed
+        val (totalVal, totalUnit) = NetSpeedFormatter.valueAndUnit(totalSpeed)
+        val (downVal, downUnit) = NetSpeedFormatter.valueAndUnit(downSpeed)
+        val (upVal, upUnit) = NetSpeedFormatter.valueAndUnit(upSpeed)
 
         val speedData = SpeedData(
             downBytesPerSec = downSpeed,
             upBytesPerSec = upSpeed,
-            totalBytesPerSec = downSpeed + upSpeed,
+            totalBytesPerSec = totalSpeed,
+            totalValue = totalVal,
+            totalUnit = totalUnit,
             downFormatted = formatSpeed(downSpeed),
             upFormatted = formatSpeed(upSpeed),
             downValue = downVal,
@@ -116,18 +122,18 @@ class NetSpeedManager(
         }
     }
 
-    private fun splitSpeed(bytesPerSec: Long): Pair<String, String> {
+}
+
+internal object NetSpeedFormatter {
+    private const val ONE_MB = 1024L * 1024L
+    private const val ONE_KB = 1024L
+
+    fun valueAndUnit(bytesPerSec: Long): Pair<String, String> {
         val safeBytes = bytesPerSec.coerceAtLeast(0L)
         return if (safeBytes >= ONE_MB) {
-            Pair(
-                String.format(Locale.US, "%.1f", safeBytes / (1024.0 * 1024.0)),
-                "MB/s"
-            )
+            Pair(String.format(Locale.US, "%.1f", safeBytes / (1024.0 * 1024.0)), "MB/s")
         } else {
-            Pair(
-                String.format(Locale.US, "%d", safeBytes / ONE_KB),
-                "kB/s"
-            )
+            Pair(String.format(Locale.US, "%d", safeBytes / ONE_KB), "kB/s")
         }
     }
 }
