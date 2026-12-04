@@ -31,9 +31,7 @@ class ActionPickerActivity : ComponentActivity() {
         
         val category = intent.getStringExtra("CATEGORY") ?: ""
         val titleStr = intent.getStringExtra("TITLE") ?: "Select Action"
-        val pageId = intent.getStringExtra("PAGE_ID")
         val containerId = intent.getStringExtra("CONTAINER_ID") ?: "sidebar"
-        val isHybridGrid = intent.getBooleanExtra("IS_HYBRID_GRID", false)
         
         val mainLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
