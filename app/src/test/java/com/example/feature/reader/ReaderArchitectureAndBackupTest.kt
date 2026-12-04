@@ -690,10 +690,6 @@ class ReaderArchitectureAndBackupTest {
             // 6. Meaningful manual scrolling on Chapter 13 (normal chapter) advances Tracker to 14 and updates scrollY
             readingView.simulateUserScrollForTesting(scrollY = 420, scrollableRangePx = 1200)
             readingView.awaitPendingJobsForTesting()
-            val deadlineMs = System.currentTimeMillis() + 2000L
-            while (fakeDb.epubDao().getBookById(bookId)?.lastReadScrollY != 420 && System.currentTimeMillis() < deadlineMs) {
-                Thread.sleep(20)
-            }
             assertEquals(14, fakeDb.trackerDao().getByLinkedEpubId(bookId)!!.readChapters)
             val savedEpub = fakeDb.epubDao().getBookById(bookId)!!
             assertEquals(13, savedEpub.lastReadChapter)
