@@ -24,7 +24,7 @@ The exact implementation and verification state must be checked against the bran
 
 ## Numbering
 
-This is branch number `002`. New branches created from this point onward receive the next number (`002`, `003`, and so on). Branch `000` is reserved for `main`. Older branches created before this numbering scheme are intentionally left unnumbered and untouched.
+This is branch number `002`. New branches created from this point onward receive the next number (`003`, `004`, and so on). Branch `000` is reserved for `main`. Older branches created before this numbering scheme are intentionally left unnumbered and untouched.
 
 ## Features
 
