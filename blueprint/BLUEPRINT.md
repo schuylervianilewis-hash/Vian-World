@@ -764,7 +764,7 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 
 ## Corrective pass — Hybrid Grid, Add Element, RF Radar and Knitting Camera (5 December 2026; branch 002)
 
-- [x] Resolve the effective Hybrid Grid column count from the authoritative `SidebarPage.gridColumns` model for the selected container/page. Use legacy preferences only when no page model is available.
+- [x] Resolve the effective Hybrid Grid column count through the same isolated/alternate/legacy preference-key migration used by the grid editor and renderer, falling back to `SidebarPage.gridColumns` only when no stored setting exists.
 - [x] Bound element placement to the configured column count, wrap into later rows, and return a placement failure rather than silently inserting an overlapping/out-of-bounds item when the bounded search cannot find space.
 - [x] Apply the same configured-column and bounded-placement policy when recovering orphaned legacy Hybrid Grid elements.
 - [x] Route Android-action picker selections back through `AddElementActivity`. The Add Element coordinator now owns placement and preserves the active multi-add screen, matching the existing Privacy & Security picker result flow used by RF Radar.
