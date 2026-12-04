@@ -24,6 +24,7 @@ object ModularBackupArchive {
     const val MODULE_LAUNCHER = "launcher"
     const val MODULE_FIREWALL = "firewall"
     const val MODULE_SIDEBAR = "sidebar"
+    const val MODULE_READER_SETTINGS = "reader_settings"
 
     private const val MANIFEST_PATH = "manifest.json"
     private const val CHECKSUMS_PATH = "checksums.json"
@@ -36,12 +37,14 @@ object ModularBackupArchive {
     private val modulePaths = linkedMapOf(
         MODULE_LAUNCHER to "launcher/launcher.json",
         MODULE_FIREWALL to "firewall/firewall.json",
-        MODULE_SIDEBAR to "sidebar/sidebar.json"
+        MODULE_SIDEBAR to "sidebar/sidebar.json",
+        MODULE_READER_SETTINGS to "reader/settings.json"
     )
     private val currentModuleSchemas = mapOf(
         MODULE_LAUNCHER to 2,
         MODULE_FIREWALL to 1,
-        MODULE_SIDEBAR to 3
+        MODULE_SIDEBAR to 3,
+        MODULE_READER_SETTINGS to ReaderSettingsBackupModule.SCHEMA_VERSION
     )
 
     data class Parsed(
