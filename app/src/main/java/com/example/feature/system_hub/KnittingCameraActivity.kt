@@ -46,6 +46,8 @@ class KnittingCameraActivity : ComponentActivity() {
     private var previewView: PreviewView? = null
     private var camera: Camera? = null
     private var imageCapture: ImageCapture? = null
+    private var cameraBindingInProgress = false
+    private var cameraBound = false
     private var sessionDirectory: File? = null
     private var focusReadyUntilMs = 0L
     private var autoWindowEndMs = 0L
@@ -142,9 +144,12 @@ class KnittingCameraActivity : ComponentActivity() {
     }
 
     private fun bindCameraUseCases(view: PreviewView) {
+        if (cameraBindingInProgress || cameraBound || isFinishing || isDestroyed) return
+        cameraBindingInProgress = true
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
             try {
+                if (isFinishing || isDestroyed) return@addListener
                 val provider = providerFuture.get()
                 val preview = Preview.Builder()
                     .setTargetAspectRatio(AspectRatio.RATIO_4_3)
@@ -179,6 +184,7 @@ class KnittingCameraActivity : ComponentActivity() {
                 try {
                     camera = provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture, analysis)
                     imageCapture = capture
+                    cameraBound = true
                     ui.analysisAvailable = true
                     ui.advisor = "Analysis is active. Keep the complete border inside the guide."
                     LogKeeper.log(this, "KnittingCamera", "CAMERA_BOUND analysis=available")
@@ -187,6 +193,7 @@ class KnittingCameraActivity : ComponentActivity() {
                     provider.unbindAll()
                     camera = provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
                     imageCapture = capture
+                    cameraBound = true
                     ui.analysisAvailable = false
                     ui.advisor = "Live analysis is unavailable on this camera configuration. Manual focus and capture remain available."
                     LogKeeper.log(this, "KnittingCamera", "CAMERA_BOUND analysis=unavailable manual_capture=available")
@@ -194,6 +201,8 @@ class KnittingCameraActivity : ComponentActivity() {
             } catch (error: Exception) {
                 Log.e("KnittingCamera", "Camera binding failed", error)
                 ui.advisor = "Camera could not start. Close and reopen Knitting Camera."
+            } finally {
+                cameraBindingInProgress = false
             }
         }, ContextCompat.getMainExecutor(this))
     }
@@ -252,6 +261,10 @@ class KnittingCameraActivity : ComponentActivity() {
         val view = previewView
         if (activeCamera == null || view == null) {
             ui.focusStatus = "Focus unavailable"
+            return
+        }
+        if (view.width <= 0 || view.height <= 0) {
+            ui.focusStatus = "Preview is still starting"
             return
         }
         if (ui.isFocusing) return
@@ -426,6 +439,7 @@ class KnittingCameraActivity : ComponentActivity() {
 
     override fun onPause() {
         if (ui.autoActive) stopAutoCapture("Auto Capture stopped because the camera left the foreground.")
+        LogKeeper.log(this, "KnittingCamera", "ACTIVITY_PAUSED finishing=$isFinishing changingConfig=$isChangingConfigurations")
         sensorTracker.stop()
         super.onPause()
     }
@@ -488,6 +502,7 @@ class KnittingCameraActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        LogKeeper.log(this, "KnittingCamera", "ACTIVITY_DESTROYED finishing=$isFinishing changingConfig=$isChangingConfigurations cameraBound=$cameraBound")
         sensorTracker.stop()
         super.onDestroy()
         if (ui.sessionFiles.isEmpty()) sessionDirectory?.deleteRecursively()
