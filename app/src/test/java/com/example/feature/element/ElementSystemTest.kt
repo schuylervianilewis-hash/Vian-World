@@ -98,6 +98,7 @@ class ElementSystemTest {
         assertTrue(ALL_MEDIA_ACTIONS.any { it.action == "play_pause" })
         assertTrue(ALL_SETTINGS_SHORTCUTS.any { it.action == "wifi" })
         assertTrue(ALL_DISPLAY_ACTIONS.any { it.action == "torch_toggle" })
+        assertTrue(ALL_DISPLAY_ACTIONS.any { it.id == "display:brightness_toggle" })
         listOf("blue_light_filter", "e_ink_mode", "keep_screen_on", "screen_orientation", "privacy_curtain")
             .forEach { action -> assertTrue(ALL_DISPLAY_ACTIONS.any { it.id == "display:$action" }) }
         assertTrue(ALL_UTILITIES_ACTIONS.any { it.id == "system:force_stop_running_apps" })
@@ -117,6 +118,7 @@ class ElementSystemTest {
         assertTrue(registry.isRegistered("display:keep_screen_on"))
         assertTrue(registry.isRegistered("display:screen_orientation"))
         assertTrue(registry.isRegistered("display:privacy_curtain"))
+        assertTrue(registry.isRegistered("display:brightness_toggle"))
         assertTrue(registry.isRegistered("quicktile:torch"))
         assertTrue(registry.isRegistered("link:uuid-123"))
         assertTrue(registry.isRegistered("folder:uuid-456"))
