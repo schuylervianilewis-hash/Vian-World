@@ -745,3 +745,16 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 - [x] Add parser/utility regression coverage for `system:rf_radar` and `system:knitting_camera`.
 - [x] CI run #894 passed all workflow steps. The uploaded app and launcher XML reports contain 594 tests, 0 failures, 0 errors and 0 skipped tests. Debug APK artifact ID: `15886096662`.
 - [ ] Physical Redmi A5 QA remains required: add each element through its intended picker, tap to launch, test scan source combinations and permission denial/regrant, verify cached/throttled Wi-Fi states, and test camera focus/torch/condition-driven Auto Capture plus save/discard on real knitting samples.
+
+
+## Combined network indicator, fixed brightness toggle & Reader Settings backup module (5 December 2026)
+
+- [x] Use combined upload + download throughput for the single status-bar speed icon. Keep the notification body split into independent Down and Up figures. Combined rates are calculated from the same TrafficStats sample interval and formatted through the existing kB/s / MB/s icon lookup scale.
+- [x] Add Display → Brightness 100% / 10%. Each tap writes fixed manual brightness (255 or 26/255); it does not poll, show a live indicator, or silently restore adaptive brightness. Requires Android Write Settings access.
+- [x] Add Reader Settings as an independently selectable modular backup module. It exports/restores only the five settings exposed by Reader Settings: default font size, line spacing, theme preset, auto-scroll speed and TTS speech rate. It excludes EPUB/book files, library contents, reading progress, Book Tracker records and folder grants.
+- [x] Extend the existing versioned ZIP manifest with the Reader Settings module path and schema 1; existing archives that do not contain this module remain valid.
+- [x] Reader Settings restore participates in pre-restore snapshots, validation-before-write and rollback through the existing ModularBackupManager.
+- [ ] Run focused and full GitHub Actions tests/build; inspect the generated debug APK and test report.
+- [ ] On device, verify combined icon values with download-only, upload-only and simultaneous traffic; confirm notification body still shows separate directions.
+- [ ] On device, verify the brightness toggle requests Write Settings when needed, alternates 100%/10%, and leaves brightness in manual mode.
+- [ ] On device, create a Reader Settings-only ZIP, restore it over changed settings, and verify no book/library/progress/Tracker data is overwritten.
