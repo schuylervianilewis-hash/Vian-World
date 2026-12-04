@@ -354,8 +354,8 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
             return
         }
         try {
-            val speedVal = speedData.downValue
-            val speedUnit = speedData.downUnit
+            val speedVal = speedData.totalValue
+            val speedUnit = speedData.totalUnit
 
             // Final Pre-Rendered Resource Lookup:
             // speed value -> display formatting -> resource ID lookup -> Notification.Builder.setSmallIcon(resourceId)
