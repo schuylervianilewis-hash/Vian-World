@@ -754,7 +754,8 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 - [x] Add Reader Settings as an independently selectable modular backup module. It exports/restores only the five settings exposed by Reader Settings: default font size, line spacing, theme preset, auto-scroll speed and TTS speech rate. It excludes EPUB/book files, library contents, reading progress, Book Tracker records and folder grants.
 - [x] Extend the existing versioned ZIP manifest with the Reader Settings module path and schema 1; existing archives that do not contain this module remain valid.
 - [x] Reader Settings restore participates in pre-restore snapshots, validation-before-write and rollback through the existing ModularBackupManager.
-- [ ] Run focused and full GitHub Actions tests/build; inspect the generated debug APK and test report.
+- [x] GitHub Actions run #912 (ID `47422802504`) passed launcher, Firewall and app unit-test tasks, debug APK assembly and both artifact uploads. Test report artifact ID `15888064216`; debug APK artifact ID `15891220307` (artifact ZIP SHA-256 `429dd99b7e87bc7edee621bc0c0734e453165aca837557e8e416db8a4233ff93`). The APK ZIP has not yet been downloaded for independent internal/signature inspection.
+- [ ] Inspect the uploaded test report contents and independently inspect the APK archive/signature.
 - [ ] On device, verify combined icon values with download-only, upload-only and simultaneous traffic; confirm notification body still shows separate directions.
 - [ ] On device, verify the brightness toggle requests Write Settings when needed, alternates 100%/10%, and leaves brightness in manual mode.
 - [ ] On device, create a Reader Settings-only ZIP, restore it over changed settings, and verify no book/library/progress/Tracker data is overwritten.
