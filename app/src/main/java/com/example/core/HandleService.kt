@@ -354,8 +354,10 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
             return
         }
         try {
-            val speedVal = speedData.downValue
-            val speedUnit = speedData.downUnit
+            // One status-bar indicator represents combined upload + download throughput.
+            // The notification body deliberately retains the two independent directions.
+            val speedVal = speedData.totalValue
+            val speedUnit = speedData.totalUnit
 
             // Final Pre-Rendered Resource Lookup:
             // speed value -> display formatting -> resource ID lookup -> Notification.Builder.setSmallIcon(resourceId)
