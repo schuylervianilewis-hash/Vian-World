@@ -97,7 +97,7 @@ object ElementPlacementHelper {
             val parsedItems = loadHybridLocalItems(prefs, pageId, containerId).toMutableList()
             // SidebarPage.gridColumns is authoritative. The previous handle preference
             // key did not match the key written by page settings and defaulted to four.
-            val totalCols = resolveHybridGridColumns(context, prefs, pageId, containerId)
+            val totalCols = resolveHybridGridColumns(prefs, pageId, containerId)
             val effectiveCols = cols.coerceAtLeast(1).coerceAtMost(totalCols)
             val placement = findFirstAvailablePosition(parsedItems, totalCols, effectiveCols, rows)
                 ?: run {
@@ -133,7 +133,6 @@ object ElementPlacementHelper {
     }
 
     internal fun resolveHybridGridColumns(
-        context: Context?,
         prefs: android.content.SharedPreferences,
         pageId: String,
         containerId: String
@@ -162,10 +161,9 @@ object ElementPlacementHelper {
             return columns
         }
 
-        val pageColumns = context?.let {
-            com.example.core.PageManager.getInstance(it).getPage(containerId, pageId)?.gridColumns
-        }
-        return (pageColumns ?: 3).coerceAtLeast(1)
+        // The renderer uses the same preference key with a default of three.
+        // Match that exact fallback instead of reading a possibly stale page-model copy.
+        return 3
     }
 
     internal fun findFirstAvailablePosition(
@@ -255,7 +253,7 @@ object ElementPlacementHelper {
         if (orphans.isEmpty()) return emptyList()
 
         val currentItems = loadHybridLocalItems(prefs, pageId, containerId).toMutableList()
-        val totalCols = resolveHybridGridColumns(context, prefs, pageId, containerId)
+        val totalCols = resolveHybridGridColumns(prefs, pageId, containerId)
 
         val recoveredList = mutableListOf<GridWidgetItem>()
         for (orphan in orphans) {
