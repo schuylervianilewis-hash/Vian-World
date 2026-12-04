@@ -54,8 +54,11 @@ No Notion task-list changes were made. The RF Radar/Knitting Camera parent branc
 
 ## Validation
 
-- Source changes and focused regression tests are committed to the isolated branch.
-- GitHub Actions and APK validation are pending. Do not treat compilation, test or APK success as established until the workflow completes.
+- GitHub Actions run #912 (ID `47422802504`) completed successfully on implementation commit `9223ed1789ee75671b666f1d9965743d44b22e9f`.
+- The workflow passed all steps: launcher unit tests, Firewall unit tests, app unit tests, report upload, Vian World debug APK assembly and APK artifact upload.
+- Test report artifact: `vian-world-unit-test-reports`, artifact ID `15888064216`, ZIP size 276,424 bytes, artifact ZIP SHA-256 `c6d18f669742143e22970240dcc2f40b75193809b1ba8a25219dd0e115d4b609`.
+- Debug APK artifact: `vian-world-debug`, artifact ID `15891220307`, ZIP size 52,798,597 bytes, artifact ZIP SHA-256 `429dd99b7e87bc7edee621bc0c0734e453165aca837557e8e416db8a4233ff93`.
+- The CI log confirms `BUILD SUCCESSFUL` for both the test task and debug APK assembly. The APK artifact was uploaded successfully. The APK ZIP was not downloaded and independently inspected for its internal contents or signature in this verification pass; the digest above is the uploaded artifact ZIP digest, not the APK's own SHA-256.
 - Physical-device QA has not been performed.
 
 ## Device QA still required
