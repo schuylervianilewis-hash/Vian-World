@@ -11,6 +11,7 @@ Implemented only the three approved backlog items:
 - Combined upload + download throughput in the one status-bar network indicator.
 - Display fixed brightness toggle between 100% and 10%.
 - Independently selectable Reader Settings module in modular backup/restore.
+- Fixed dark presentation for the Internet Speed foreground notification: white primary text, light-grey secondary text, dark-grey content surface, and a dark colorized notification tint independent of phone light/dark theme.
 
 No Notion task-list changes were made. The RF Radar/Knitting Camera parent branch was not modified.
 
@@ -50,7 +51,16 @@ No Notion task-list changes were made. The RF Radar/Knitting Camera parent branc
 - `app/src/test/java/com/example/feature/backup/ReaderSettingsBackupModuleTest.kt` (new)
 - `app/src/test/java/com/example/feature/backup/ModularBackupArchiveTest.kt`
 - `app/src/test/java/com/example/feature/element/ElementSystemTest.kt`
+- `external/tracker-control-android/app/src/main/java/eu/faircode/netguard/ShieldNotificationFactory.java`
+- `external/tracker-control-android/app/src/main/res/layout/notification_shield_compact.xml`
+- `external/tracker-control-android/app/src/main/res/layout/notification_shield_expanded.xml`
+- `external/tracker-control-android/app/src/main/res/drawable/bg_notification_speed_dark.xml` (new)
 - `blueprint/BLUEPRINT.md`
+
+### Internet Speed notification appearance
+- The shared Shield notification factory now applies the dark styling only when the Sidebar Internet Speed monitor is active; ordinary Shield notifications retain their existing theme-based styling.
+- Both collapsed and expanded custom RemoteViews receive an explicit #303030 dark-grey surface, white title/action text and #E0E0E0 secondary text. The foreground notification is also marked colorized with a #303030 tint, where Android permits colorized ongoing foreground notifications.
+- This removes dependence on the phone's light/dark theme for the custom notification content. Android System UI/OEM notification chrome remains OS-controlled and cannot be guaranteed pixel-identical on every device.
 
 ## Validation
 
