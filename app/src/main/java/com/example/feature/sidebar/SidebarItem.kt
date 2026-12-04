@@ -351,7 +351,7 @@ val ALL_DISPLAY_ACTIONS = listOf(
     SidebarItem.DisplayAction("keep_screen_on", "Keep Screen On", android.R.drawable.ic_lock_idle_alarm),
     SidebarItem.DisplayAction("screen_orientation", "Screen Orientation", android.R.drawable.ic_menu_always_landscape_portrait),
     SidebarItem.DisplayAction("privacy_curtain", "Privacy Curtain", com.example.R.drawable.ic_crop_square),
-    SidebarItem.DisplayAction("brightness_toggle", "Brightness 100% / 10%", android.R.drawable.ic_menu_day)
+    SidebarItem.DisplayAction("brightness_toggle", "Brightness 100% / 10%", android.R.drawable.ic_menu_manage)
 )
 
 val ALL_UTILITIES_ACTIONS = listOf(
