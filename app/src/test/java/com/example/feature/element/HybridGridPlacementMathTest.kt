@@ -34,6 +34,35 @@ class HybridGridPlacementMathTest {
     }
 
     @Test
+    fun legacyFourthColumnItemIsReflowedInsideThreeColumnGrid() {
+        val oldItems = listOf(
+            GridWidgetItem(id = "one", cols = 1, rows = 1, x = 0, y = 0),
+            GridWidgetItem(id = "two", cols = 1, rows = 1, x = 1, y = 0),
+            GridWidgetItem(id = "three", cols = 1, rows = 1, x = 2, y = 0),
+            GridWidgetItem(id = "legacy-fourth", cols = 1, rows = 1, x = 3, y = 0)
+        )
+
+        val normalized = ElementPlacementHelper.normalizeItemsToColumns(oldItems, 3)
+
+        assertEquals(listOf(0 to 0, 1 to 0, 2 to 0, 0 to 1), normalized.map { it.x to it.y })
+        assertEquals(oldItems.map { it.id }, normalized.map { it.id })
+        assertEquals(true, normalized.all { it.x >= 0 && it.x + it.cols <= 3 })
+    }
+
+    @Test
+    fun existingOverlapsAreSeparatedWithoutDroppingItems() {
+        val oldItems = listOf(
+            GridWidgetItem(id = "first", cols = 1, rows = 1, x = 0, y = 0),
+            GridWidgetItem(id = "second", cols = 1, rows = 1, x = 0, y = 0)
+        )
+
+        val normalized = ElementPlacementHelper.normalizeItemsToColumns(oldItems, 3)
+
+        assertEquals(listOf(0 to 0, 1 to 0), normalized.map { it.x to it.y })
+        assertEquals(oldItems.map { it.id }, normalized.map { it.id })
+    }
+
+    @Test
     fun fullSearchWindowReturnsNoPlacementRatherThanOverlapping() {
         val occupied = (0 until 1000).map { row ->
             GridWidgetItem(id = "row-$row", cols = 1, rows = 1, x = 0, y = row)
