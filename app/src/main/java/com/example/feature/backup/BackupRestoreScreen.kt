@@ -65,6 +65,11 @@ private val backupModuleChoices = listOf(
         ModularBackupArchive.MODULE_SIDEBAR,
         "Sidebar",
         "All handles, gestures and persisted containers; full page configuration and elements; Hybrid/Apps/Widgets Grid content; supported metadata and icons; Scheduler reminders, App Tracker whitelist and notification filters."
+    ),
+    BackupModuleChoice(
+        ModularBackupArchive.MODULE_READER_SETTINGS,
+        "Reader Settings",
+        "Reading font size, line spacing, theme, auto-scroll speed, TTS rate and keep-screen-on preference. Does not include the Reader library, book files or folder access grants."
     )
 )
 
@@ -243,7 +248,7 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
                             }
                         }
                         Text(
-                            "Not included: WireGuard profiles or secrets, floating mini-app runtime data, Reader/EPUB content, PWA package/site data, App Lock credentials and biometric enrollment, Notification History records or its pending buffer, pinned shortcut IDs, active notifications and media sessions. Export Notification History separately from its screen. Android widget positions/provider hints are preserved, but widget instances must be rebound on this device.",
+                            "Not included: WireGuard profiles or secrets, floating mini-app runtime data, Reader library/database and EPUB/TXT book files, Reader folder access grants, PWA package/site data, App Lock credentials and biometric enrollment, Notification History records or its pending buffer, pinned shortcut IDs, active notifications and media sessions. Reader Settings are included only when that module is selected. Export Notification History separately from its screen. Android widget positions/provider hints are preserved, but widget instances must be rebound on this device.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error
                         )
