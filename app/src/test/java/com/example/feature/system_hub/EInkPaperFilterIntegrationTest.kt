@@ -1,6 +1,7 @@
 package com.example.feature.system_hub
 
 import android.graphics.Color
+import com.example.feature.sidebar.ALL_DISPLAY_ACTIONS
 import com.example.feature.sidebar.ALL_UTILITIES_ACTIONS
 import com.example.feature.sidebar.SidebarAppsManager
 import com.example.feature.sidebar.SidebarItem
@@ -34,9 +35,9 @@ class EInkPaperFilterIntegrationTest {
     }
 
     @Test
-    fun testAllUtilitiesActionsContainsEInkMode() {
-        val eInkItem = ALL_UTILITIES_ACTIONS.find { it is SidebarItem.DisplayAction && it.action == "e_ink_mode" } as? SidebarItem.DisplayAction
-        assertNotNull("E-Ink Paper Mode action must be present in ALL_UTILITIES_ACTIONS", eInkItem)
+    fun testDisplayActionsContainsEInkMode() {
+        val eInkItem = ALL_DISPLAY_ACTIONS.filterIsInstance<SidebarItem.DisplayAction>().find { it.action == "e_ink_mode" }
+        assertNotNull("E-Ink Paper Mode action must be present in ALL_DISPLAY_ACTIONS", eInkItem)
         assertEquals("e_ink_mode", eInkItem!!.action)
         assertEquals("E-Ink Paper Mode", eInkItem.label)
         assertEquals("display:e_ink_mode", eInkItem.id)
@@ -45,8 +46,8 @@ class EInkPaperFilterIntegrationTest {
     @Test
     fun testDisplayEInkModeResolution() {
         val actionId = "display:e_ink_mode".substringAfter("display:")
-        val displayAction = ALL_UTILITIES_ACTIONS.filterIsInstance<SidebarItem.DisplayAction>().find { it.action == actionId }
-        assertNotNull("Should resolve e_ink_mode from ALL_UTILITIES_ACTIONS", displayAction)
+        val displayAction = ALL_DISPLAY_ACTIONS.filterIsInstance<SidebarItem.DisplayAction>().find { it.action == actionId }
+        assertNotNull("Should resolve e_ink_mode from ALL_DISPLAY_ACTIONS", displayAction)
         assertEquals("e_ink_mode", displayAction!!.action)
         assertEquals("E-Ink Paper Mode", displayAction.label)
         assertEquals("display:e_ink_mode", displayAction.id)
