@@ -86,6 +86,7 @@ object DisplayHandler {
                     }
                 }
                 "torch_toggle" -> toggleTorch(context)
+                "brightness_toggle" -> toggleBrightness(context)
                 "timeout_cycle" -> cycleScreenTimeout(context)
                 "orientation_toggle", "screen_orientation" -> toggleScreenOrientation(context)
                 "keep_screen_on" -> toggleKeepScreenOn(context)
@@ -94,6 +95,50 @@ object DisplayHandler {
             e.printStackTrace()
             Toast.makeText(context, "Failed to apply setting", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    internal const val BRIGHTNESS_LOW_LEVEL = 26
+    internal const val BRIGHTNESS_FULL_LEVEL = 255
+
+    /**
+     * Chooses the opposite fixed brightness mode from the persisted manual brightness value.
+     * A value at or below 10% moves to 100%; every higher value moves to 10%.
+     */
+    internal fun nextBrightnessLevel(currentBrightness: Int): Int =
+        if (currentBrightness.coerceIn(0, BRIGHTNESS_FULL_LEVEL) <= BRIGHTNESS_LOW_LEVEL) {
+            BRIGHTNESS_FULL_LEVEL
+        } else {
+            BRIGHTNESS_LOW_LEVEL
+        }
+
+    private fun toggleBrightness(context: Context) {
+        val resolver = context.contentResolver
+        val current = Settings.System.getInt(
+            resolver,
+            Settings.System.SCREEN_BRIGHTNESS,
+            BRIGHTNESS_FULL_LEVEL
+        )
+        val target = nextBrightnessLevel(current)
+
+        // This is intentionally a fixed/manual toggle. It does not remember or restore
+        // adaptive brightness; the user explicitly chose 100% and 10% modes.
+        check(
+            Settings.System.putInt(
+                resolver,
+                Settings.System.SCREEN_BRIGHTNESS_MODE,
+                Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+            )
+        ) { "Could not switch to manual brightness" }
+        check(
+            Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, target)
+        ) { "Could not write screen brightness" }
+
+        val percent = if (target == BRIGHTNESS_FULL_LEVEL) 100 else 10
+        Toast.makeText(context, "Brightness: $percent%", Toast.LENGTH_SHORT).show()
+        context.sendBroadcast(Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
+            putExtra("item_id", "display:brightness_toggle")
+            setPackage(context.packageName)
+        })
     }
 
     @Volatile var keepScreenOnEnabled = false
