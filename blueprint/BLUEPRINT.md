@@ -699,7 +699,7 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 ## RF Radar — Privacy & Security Add Element sub-page
 
 - [x] Add a **Privacy & Security** child page under Add Element. The original Privacy Mode shortcut remains available inside it and continues to return the existing `settings_shortcut:vian_privacy_mode` element ID.
-- [x] Add a separate RF Radar Scanner entry that opens its own screen; opening the scanner does not add a Sidebar element.
+- [x] RF Radar is selectable as a normal Sidebar element from Add Element → Privacy & Security; the picker returns `system:rf_radar`, and the placed element opens the scanner when tapped.
 - [x] RF Radar performs only user-initiated, foreground Wi-Fi access-point scans and bounded 10-second Bluetooth Low Energy scans. It does not run a background service, continuous scan loop, cloud upload, port scan, or full-spectrum RF analysis.
 - [x] Wi-Fi scanning uses the platform `WifiManager` scan APIs and existing Location Access. Location Services must be enabled; Android may throttle scans and may return cached results.
 - [x] Bluetooth scanning requests only `BLUETOOTH_SCAN` on Android 12+ (with `neverForLocation`) and uses Location Access for legacy Android versions. No Bluetooth connect or advertise permission is requested.
@@ -711,7 +711,7 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 
 ## Knitting Photo Recorder — Initial Implementation (4 December 2026)
 
-- [x] Added a dedicated KnittingCameraActivity, reachable from **Add Element → Special items → Knitting Camera**. It is a tool launch, not a persistent Sidebar element or a Photo Records library.
+- [x] Knitting Camera is a normal selectable Sidebar element from **Add Element → Utilities**; the picker returns `system:knitting_camera`, and the placed element launches the existing KnittingCameraActivity. It is not a Photo Records library.
 - [x] Added a rear-camera CameraX Preview + quality-oriented ImageCapture pipeline. The optional 640×480 ImageAnalysis stream uses STRATEGY_KEEP_ONLY_LATEST; if the device cannot bind all three use cases, the feature falls back to Preview + ImageCapture and leaves manual capture available.
 - [x] Added centre autofocus and tap-to-focus using CameraX FocusMeteringAction. The UI reports the actual focus future result as confirmed/uncertain/unavailable; capture is never blocked by an unsuccessful focus result.
 - [x] Added lightweight preview estimates: sampled Y-plane mean/clipped-pixel exposure assessment and Laplacian-variance detail estimate. These are advisory heuristics, not proof of sharpness, accurate colour or absence of glare.
@@ -725,9 +725,23 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 
 ### Remaining validation and deferred capabilities
 
-- [ ] GitHub Actions unit tests and debug APK assembly must pass on the final branch head before calling the implementation build-verified.
+- [x] GitHub Actions run #894 (ID `47417957196`) on implementation commit `42cbec6c4494d072785c200e52f620c83eed9a43` passed launcher, Firewall and app unit-test tasks and assembled/uploaded the debug APK. The uploaded app + launcher XML reports contain 594 tests with 0 failures, 0 errors and 0 skipped tests. Debug APK artifact ID `15886096662`; physical-device QA remains separate.
 - [ ] Perform physical Redmi A5 QA: camera permission denial/regrant, camera binding fallback, focus on fine yarn/lace, preview analysis performance, torch availability/glare, sensor stability, auto-capture state transitions, rotation/process recreation, gallery save and discard.
 - [ ] Confirm the actual Redmi A5 Camera2 AF modes/regions, focus distance, JPEG sizes and Preview + ImageCapture + ImageAnalysis support. Repository code cannot establish the exact handset's hardware capabilities.
 - [ ] Automatic knitted-outline segmentation, directional edge-clipping detection and border-shape classification are not implemented in this initial version. Framing is user-confirmed; do not claim the app can detect the complete outline.
 - [ ] Optional rough width/height/diameter measurement mode is not implemented yet. Do not infer physical dimensions from the uncalibrated guide.
 - [ ] Tune sharpness, exposure and stability thresholds only after comparing real Redmi A5 captures; do not treat the initial heuristic thresholds as device-validated.
+
+ 
+## RF Radar and Knitting Camera Sidebar element integration & UI refinement (5 December 2026)
+
+- [x] Convert RF Radar from a direct-launch picker row into a persistent Sidebar element. Add Element → Privacy & Security returns `system:rf_radar`; the scanner starts only when the placed element is tapped.
+- [x] Convert Knitting Camera from a direct-launch Add Element row into a normal Utilities element. Add Element → Utilities returns `system:knitting_camera`; the existing CameraX activity is launched by the placed element.
+- [x] RF Radar now has independent Wi-Fi and Bluetooth checkboxes and one Start Scan button. When both sources are selected, permission requests are sequenced instead of being launched simultaneously.
+- [x] Add a continuously rotating visual sweep. It is decorative only and carries no real-world direction or distance meaning. Device dots remain selectable and encode relative RSSI only; cached/throttled scan states and scanner limitations remain explicit.
+- [x] Reorganize Knitting Camera around a dominant live preview and immediately accessible Capture button. Focus, condition-driven Auto Capture and Torch remain dedicated controls inside a compact expandable control row. Guidance diagnostics are collapsed by default.
+- [x] Preserve the existing CameraX preview/capture pipeline, focus and torch actions, frame confirmation, condition-driven Auto Capture semantics, temporary JPEG session, and Save/Discard/Keep working review flow. No capture-engine or Auto Capture timing changes were made.
+- [x] Replace the eBook Reader artwork in Add Element and the floating-window element model with the original `app_icon.png` from the supplied Literader source archive. Added `app/src/main/res/drawable/ic_literader_launcher.png`; its Git blob SHA matches the source PNG (`79aa9ae927eff66f9b2672312c7b827963375620`).
+- [x] Add parser/utility regression coverage for `system:rf_radar` and `system:knitting_camera`.
+- [x] CI run #894 passed all workflow steps. The uploaded app and launcher XML reports contain 594 tests, 0 failures, 0 errors and 0 skipped tests. Debug APK artifact ID: `15886096662`.
+- [ ] Physical Redmi A5 QA remains required: add each element through its intended picker, tap to launch, test scan source combinations and permission denial/regrant, verify cached/throttled Wi-Fi states, and test camera focus/torch/condition-driven Auto Capture plus save/discard on real knitting samples.
