@@ -116,7 +116,7 @@ internal class FolderEditTransaction(
             put("folderStyle", folderStyle)
             put("popupColumns", popupColumns)
             put("popupRows", popupRows)
-            put("items", JSONArray().apply { pendingChildren.forEach(::put) })
+            put("items", JSONArray().apply { pendingChildren.forEach { child -> put(child) } })
         }
         return "folder:$folderUuid:$json".also { committedFolderId = it }
     }
