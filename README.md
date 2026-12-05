@@ -19,6 +19,7 @@ Branch `004` is a focused follow-up to branch `003`. It implements the unified A
 - Apps Grid no longer offers full-size Android widgets; Folder only offers element types its popup can render and execute.
 - Folder editor changes remain provisional while adding, removing or reordering children. Only the Folder editor's explicit Save returns an updated Folder; Cancel and Back discard the pending edit.
 - Original Folder JSON metadata is retained when committing child changes.
+- Launcher Home Screen, Widget Grid and Floating Trigger retain their existing single-item exception flows.
 - Focused destination-policy and Folder transaction regression tests.
 
 The exact implementation and verification state must be checked against the branch commits and CI/device QA; this README is a branch guide, not proof that every item has passed testing.
