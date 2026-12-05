@@ -75,8 +75,15 @@ internal object AddElementCapabilityPolicy {
 internal fun shouldReopenAddElementChildPicker(
     isMultiAddSession: Boolean,
     isHybridGrid: Boolean,
-    requestCode: Int
-): Boolean = requestCode != 700 && (isMultiAddSession || isHybridGrid)
+    requestCode: Int,
+    isLauncherHomePicker: Boolean = false,
+    isFloatingTriggerSelection: Boolean = false,
+    isHandleGestureSelection: Boolean = false
+): Boolean = !isLauncherHomePicker &&
+    !isFloatingTriggerSelection &&
+    !isHandleGestureSelection &&
+    requestCode != 700 &&
+    (isMultiAddSession || isHybridGrid)
 
 /**
  * Holds Folder editor changes in memory until the explicit Folder-editor Save action.
