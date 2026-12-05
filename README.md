@@ -14,7 +14,7 @@ Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a littl
 
 Branch `002` is the current numbered development line. It continues branch `001` and focuses on correcting the RF Radar, Knitting Camera and Hybrid Grid Add Element experience, including:
 
-- Hybrid Grid placement based on the same persisted column setting used by the grid editor and renderer, with bounded placement and legacy-item reflow.
+- Hybrid Grid placement now uses the exact persisted column-key migration and three-column fallback used by the grid renderer; it wraps safely, reflows old out-of-bounds/overlapping items on load, and reports failed placement instead of false success.
 - Unified Android-action picker results through the Add Element multi-add coordinator.
 - RF Radar drawn as a black, animated neon-green Canvas interface over real foreground Wi-Fi and Bluetooth LE scan results.
 - Compact Knitting Camera controls, guarded CameraX binding and additional lifecycle diagnostics.

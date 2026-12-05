@@ -765,18 +765,19 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 ## Corrective pass — Hybrid Grid, Add Element, RF Radar and Knitting Camera (5 December 2026; branch 002)
 
 - [x] Resolve the effective Hybrid Grid column count through the same isolated/alternate/legacy preference-key migration used by the grid editor and renderer, falling back to `SidebarPage.gridColumns` only when no stored setting exists.
-- [x] Bound element placement to the configured column count, wrap into later rows, and return a placement failure rather than silently inserting an overlapping/out-of-bounds item when the bounded search cannot find space.
+- [x] Bound element placement to the same resolved column count as the renderer, wrap into later rows, reflow persisted out-of-bounds/overlapping items on page load without changing their IDs/order, and return a placement failure rather than inserting an overlapping/out-of-bounds item.
 - [x] Apply the same configured-column and bounded-placement policy when recovering orphaned legacy Hybrid Grid elements.
 - [x] Route Android-action picker selections back through `AddElementActivity`. The Add Element coordinator now owns placement and preserves the active multi-add screen, matching the existing Privacy & Security picker result flow used by RF Radar.
+- [x] Show an explicit placement-failed message when a Hybrid Grid add cannot be persisted; do not show a success toast for a failed placement.
 - [x] Redraw RF Radar as a native Compose Canvas interface: black background, neon-green rings/grid, animated sweep and selectable live scan results. This is a UI drawing, not a bitmap/image asset.
 - [x] Retain real, user-started foreground Wi-Fi access-point and Bluetooth LE scans. Radar dots continue to represent relative RSSI only; their plotted positions are illustrative, not bearing, distance or triangulation.
 - [x] Compact Knitting Camera presentation and expose Capture, Focus, Auto Capture and Torch as dedicated controls. Remove redundant preview-guide copy while preserving the manual whole-piece framing confirmation and the existing condition-driven Auto Capture gate.
 - [x] Defer CameraX binding until the PreviewView has been posted into the view hierarchy, guard against duplicate/in-flight binding, keep focus failure non-blocking for manual capture, and log Activity pause/destruction reasons for follow-up diagnosis.
-- [x] Add focused unit coverage for Hybrid Grid placement bounds and row wrapping.
+- [x] Add focused unit coverage for Hybrid Grid placement bounds, row wrapping, legacy-item reflow, and column-preference key migration.
 
 ### Validation still required
 
-- [ ] GitHub Actions unit tests and debug APK assembly for branch 002; record the exact run and artifact IDs in the implementation receipt.
+- [x] GitHub Actions unit tests and debug APK assembly passed on branch 002. Run #969 (`47449990445`, commit `a3f5294e8656e17f60ad055da3401275d1238078`); the uploaded XML reports contain 612 app/launcher tests with 0 failures, 0 errors and 0 skips. Debug APK artifact ID `15902423475`; unit-test report artifact ID `15902616674`.
 - [ ] Physical-device QA: add several elements to a 3-column Hybrid Grid and confirm no fourth-column placement, overlap or lost item.
 - [ ] Physical-device QA: select multiple Android actions, including Knitting Camera, and confirm each returns to the still-open Add Element screen with the new item persisted once.
 - [ ] Physical-device QA: select RF Radar through Privacy & Security and confirm the same Add Element multi-add behavior.
