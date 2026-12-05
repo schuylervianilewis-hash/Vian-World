@@ -359,6 +359,7 @@ class SidebarEditActivity : ComponentActivity() {
         localIds.clear()
         val fullFolderId = intent.getStringExtra("FOLDER_FULL_ID")
         if (folderUuid != null) {
+            val currentFolderUuid = folderUuid ?: return
             var folderDataStr: String? = null
             val folderItems = mutableListOf<String>()
 
@@ -427,7 +428,7 @@ class SidebarEditActivity : ComponentActivity() {
                 }
             }
             folderEditTransaction = FolderEditTransaction(
-                folderUuid = folderUuid,
+                folderUuid = currentFolderUuid,
                 originalFolderJson = folderDataStr,
                 initialChildren = localIds
             )
@@ -458,8 +459,9 @@ class SidebarEditActivity : ComponentActivity() {
         localIds.forEach { arr.put(it) }
         
         if (folderUuid != null) {
+            val currentFolderUuid = folderUuid ?: return
             val transaction = folderEditTransaction ?: FolderEditTransaction(
-                folderUuid = folderUuid,
+                folderUuid = currentFolderUuid,
                 originalFolderJson = null,
                 initialChildren = localIds
             )
