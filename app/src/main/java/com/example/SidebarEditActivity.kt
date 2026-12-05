@@ -320,8 +320,11 @@ class SidebarEditActivity : ComponentActivity() {
                     com.example.core.LogKeeper.writeLog("FolderElement", "folder replacement in the parent page: replacing index $index in Apps page with $newCount children")
                     localIds[index] = updatedFolder
                     adapter.notifyItemChanged(index)
-                    saveIds() // Auto-save after folder edit
-                    com.example.core.LogKeeper.writeLog("FolderElement", "final saved child count: $newCount")
+                    if (folderUuid == null) saveIds()
+                    com.example.core.LogKeeper.writeLog(
+                        "FolderElement",
+                        if (folderUuid == null) "committed child count: $newCount" else "updated nested folder provisionally; child count: $newCount"
+                    )
                 }
             }
         }
