@@ -61,12 +61,20 @@ class AddElementActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putStringArrayList("FOLDER_SESSION_ELEMENT_IDS", ArrayList(folderSessionElementIds))
+        lastChildPickerIntent?.let { outState.putParcelable("LAST_CHILD_PICKER_INTENT", it) }
+        lastChildPickerRequestCode?.let { outState.putInt("LAST_CHILD_PICKER_REQUEST_CODE", it) }
         super.onSaveInstanceState(outState)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val multiAddSession = isMultiAddSession()
+        @Suppress("DEPRECATION")
+        lastChildPickerIntent = savedInstanceState?.getParcelable<Intent>("LAST_CHILD_PICKER_INTENT")
+        lastChildPickerRequestCode = savedInstanceState
+            ?.getInt("LAST_CHILD_PICKER_REQUEST_CODE", -1)
+            ?.takeIf { it >= 0 }
+
         if (multiAddSession) {
             savedInstanceState?.getStringArrayList("FOLDER_SESSION_ELEMENT_IDS")?.let(folderSessionElementIds::addAll)
             onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
