@@ -7,7 +7,7 @@ import org.junit.Test
 
 class AddElementCapabilityPolicyTest {
     @Test
-    fun appsGridHidesAndroidWidgetTypesUnsupportedByAppsPageView() {
+    fun appsGridHidesBothWidgetChoicesByDestinationPolicy() {
         val capabilities = AddElementCapabilityPolicy.resolve(
             isLauncherHomePicker = false,
             isFloatingTriggerSelection = false,
