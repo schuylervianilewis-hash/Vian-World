@@ -93,7 +93,7 @@ class LinkPickerActivity : ComponentActivity() {
                     LinkPickerScreen(
                         editElementId = editElementId,
                         onLinkSelected = { elementId ->
-                            if (isHybridGrid && !pageId.isNullOrEmpty()) {
+                            if (isHybridGrid && !pageId.isNullOrEmpty() && !intent.getBooleanExtra("ADD_ELEMENT_COORDINATED", false)) {
                                 com.example.feature.element.ElementPlacementHelper.addElementToHybridGrid(
                                     this@LinkPickerActivity,
                                     pageId,
