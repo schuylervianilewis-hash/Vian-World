@@ -264,7 +264,7 @@ class DictionaryMiniAppTest {
         assertTrue(addElementSrc.contains("\"Floating Trigger\""))
         assertTrue("Floating Window Mini-Apps must open its dedicated child picker", addElementSrc.contains("\"Floating Window Mini-Apps\""))
         assertTrue(addElementSrc.contains("FloatingWindowMiniAppsPickerActivity::class.java"))
-        assertTrue(addElementSrc.contains("startActivityForResult(miniAppsIntent, 900)"))
+        assertTrue(addElementSrc.contains("launchChildPicker(miniAppsIntent, 900)"))
         assertFalse("Dictionary and Translation entries must live in the mini-app child picker, not the parent Add Element list", addElementSrc.contains("system:dictionary_floating"))
         assertFalse(addElementSrc.contains("system:translation_floating"))
 
