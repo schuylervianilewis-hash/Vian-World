@@ -12,7 +12,7 @@ Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a littl
 
 ## Purpose
 
-Branch `003` is a focused follow-up to branch `002`. It refines only the RF Radar and Knitting Camera presentation:
+Branch `003` is a focused follow-up to branch `002`. It refines the RF Radar and Knitting Camera presentation and consolidates the Add Element organisation:
 
 - RF Radar uses a frame-clock-driven sweep that remains animated when Android Window, Transition and Animator duration scales are all set to Animation off.
 - RF Radar keeps only its radar display, Wi-Fi/Bluetooth checkboxes and one Start Scan button; the separate detected-device list and status dashboard are removed.
