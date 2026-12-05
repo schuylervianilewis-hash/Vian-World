@@ -24,6 +24,10 @@ import androidx.room.Room
 
 
 class AddElementActivity : ComponentActivity() {
+    companion object {
+        const val ACTION_ADD_ELEMENT_CHILD_SELECTION = "com.example.action.ADD_ELEMENT_CHILD_SELECTION"
+    }
+
     private val folderSessionElementIds = arrayListOf<String>()
     private var folderSessionTitleView: TextView? = null
     private var folderSessionDoneView: TextView? = null
@@ -107,20 +111,12 @@ class AddElementActivity : ComponentActivity() {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         folderSessionTitleView = titleView
-        val doneView = TextView(this).apply {
-            text = if (multiAddSession) "Done" else ""
-            visibility = if (multiAddSession) View.VISIBLE else View.GONE
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            setTypeface(null, Typeface.BOLD)
-            setPadding((12 * density).toInt(), (8 * density).toInt(), 0, (8 * density).toInt())
-            setOnClickListener { if (multiAddSession) finishMultiAddSession() }
-        }
-        folderSessionDoneView = doneView
+        // Multi-add is ended with Back. Selections persist immediately for grid targets;
+        // Folder selections are returned as one pending batch when the user leaves this flow.
+        folderSessionDoneView = null
 
         toolbar.addView(backIcon)
         toolbar.addView(titleView)
-        toolbar.addView(doneView)
         mainLayout.addView(toolbar)
         
         val scrollView = ScrollView(this).apply {
@@ -370,6 +366,7 @@ class AddElementActivity : ComponentActivity() {
                 putExtra("CONTAINER_ID", containerId)
                 putExtra("IS_HYBRID_GRID", isHybridGrid)
                 putExtra("PAGE_TYPE", pageType)
+                putExtra("KEEP_CHILD_PICKER_OPEN", isMultiAddSession() || isHybridGrid)
             }
             startActivityForResult(miniAppsIntent, 900)
         }
@@ -388,6 +385,28 @@ class AddElementActivity : ComponentActivity() {
         
         setContentView(mainLayout)
         if (multiAddSession) refreshMultiAddSessionUi()
+
+        // Child pickers can stream selections back without finishing themselves. This keeps
+        // the selected subpage visible while this activity remains the placement coordinator.
+        ContextCompat.registerReceiver(
+            this,
+            childSelectionReceiver,
+            android.content.IntentFilter(ACTION_ADD_ELEMENT_CHILD_SELECTION),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+    }
+
+    private val childSelectionReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val selectedId = intent?.getStringExtra("ELEMENT_ID") ?: return
+            val displayName = intent.getStringExtra("DISPLAY_NAME")
+            handleElementSelected(selectedId, displayName)
+        }
+    }
+
+    override fun onDestroy() {
+        try { unregisterReceiver(childSelectionReceiver) } catch (_: IllegalArgumentException) { }
+        super.onDestroy()
     }
 
     private fun handleElementSelected(id: String, displayName: String? = null) {
