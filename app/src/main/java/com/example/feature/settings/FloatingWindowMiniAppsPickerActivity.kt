@@ -97,13 +97,23 @@ class FloatingWindowMiniAppsPickerActivity : ComponentActivity() {
                                 "ROUTING_DIAG: ELEMENT_PICKER_ITEM_CLICKED elementId=system:test_notes isHybrid=$isHybridGrid pageId=$pageId containerId=$containerId"
                             )
                         }
-                        setResult(
-                            Activity.RESULT_OK,
-                            Intent()
-                                .putExtra("ELEMENT_ID", elementId)
-                                .putExtra("DISPLAY_NAME", label)
-                        )
-                        finish()
+                        if (intent.getBooleanExtra("KEEP_CHILD_PICKER_OPEN", false)) {
+                            // The parent owns placement; this child stays visible for the next choice.
+                            sendBroadcast(
+                                Intent(AddElementActivity.ACTION_ADD_ELEMENT_CHILD_SELECTION)
+                                    .setPackage(packageName)
+                                    .putExtra("ELEMENT_ID", elementId)
+                                    .putExtra("DISPLAY_NAME", label)
+                            )
+                        } else {
+                            setResult(
+                                Activity.RESULT_OK,
+                                Intent()
+                                    .putExtra("ELEMENT_ID", elementId)
+                                    .putExtra("DISPLAY_NAME", label)
+                            )
+                            finish()
+                        }
                     }
                 }
             }
