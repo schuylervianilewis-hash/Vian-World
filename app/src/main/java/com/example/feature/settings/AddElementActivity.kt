@@ -14,7 +14,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
-import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +27,6 @@ class AddElementActivity : ComponentActivity() {
     private var lastChildPickerIntent: Intent? = null
     private var lastChildPickerRequestCode: Int? = null
     private var folderSessionTitleView: TextView? = null
-    private var folderSessionDoneView: TextView? = null
 
     private fun isMultiAddSession(): Boolean =
         intent.getBooleanExtra("MULTI_ADD_SESSION", false) ||
@@ -44,7 +42,6 @@ class AddElementActivity : ComponentActivity() {
     private fun refreshMultiAddSessionUi() {
         val count = folderSessionElementIds.size
         folderSessionTitleView?.text = if (count == 1) "Add element (1)" else "Add elements ($count)"
-        folderSessionDoneView?.text = if (count == 0) "Done" else "Done ($count)"
     }
 
     private fun finishMultiAddSession() {
@@ -111,8 +108,6 @@ class AddElementActivity : ComponentActivity() {
         folderSessionTitleView = titleView
         // Multi-add is ended with Back. Selections persist immediately for grid targets;
         // Folder selections are returned as one pending batch when the user leaves this flow.
-        folderSessionDoneView = null
-
         toolbar.addView(backIcon)
         toolbar.addView(titleView)
         mainLayout.addView(toolbar)
