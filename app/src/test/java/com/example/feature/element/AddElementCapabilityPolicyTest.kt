@@ -49,14 +49,14 @@ class AddElementCapabilityPolicyTest {
     }
 
     @Test
-    fun launcherHomeKeepsNativeWidgetAndFolderFlowWithoutSidebarPopupWidget() {
+    fun launcherHomeKeepsItsExistingWidgetAndFolderChoices() {
         val capabilities = AddElementCapabilityPolicy.resolve(
             true, false, false, false, false
         )
 
         assertEquals(AddElementDestination.LAUNCHER_HOME, capabilities.destination)
         assertTrue(capabilities.showFullSizeWidget)
-        assertFalse(capabilities.showPopupWidget)
+        assertTrue(capabilities.showPopupWidget)
         assertTrue(capabilities.showFolder)
     }
 
