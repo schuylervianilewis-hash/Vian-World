@@ -4,7 +4,8 @@
 **Repository:** `schuylervianilewis-hash/Vian-World`  
 **Branch:** `feature/rf-radar-camera-minimal-ui-20261205` (**003**)  
 **Parent:** `feature/rf-radar-camera-grid-fixes-20261205` (**002**)  
-**Base commit:** `af069ad3823f1729487713d967cadd651d00c39b`
+**Base commit:** `af069ad3823f1729487713d967cadd651d00c39b`  
+**Final source commit:** `e463c6149be0fed64ca6c73c19e6e6a4b72ec164`
 
 ## Scope implemented
 
@@ -28,8 +29,14 @@
 
 ## Validation
 
-- Source-level edits and GitHub commit are recorded here after push.
-- GitHub Actions result and artifact IDs: pending.
+- GitHub Actions run #975: https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/47502282219
+- Run ID: `47502282219`; tested source commit: `e463c6149be0fed64ca6c73c19e6e6a4b72ec164`.
+- Workflow passed launcher, Firewall and app unit-test tasks, debug APK assembly and both artifact uploads.
+- Uploaded JUnit reports: **616 tests, 0 failures, 0 errors, 0 skipped** across 86 XML report files.
+- Unit-test report artifact ID: `15925118203`.
+- Debug APK artifact ID: `15925755843`; extracted APK size: **59,931,522 bytes**.
+- APK SHA-256: `8b4e0bb311016aea08582bda5b536f4c826ad8244aa39dc5f28d54fcb70c5ef8`.
+- APK ZIP integrity check passed; verified `AndroidManifest.xml`, 34 DEX files and 20 native libraries. APK signature was not independently checked.
 - Physical-device QA: pending. In particular, the sweep must be checked with all three Android Developer Options animation scales set to Animation off.
 - No claim is made that real camera hardware or radio scanning has been verified by unit tests.
 

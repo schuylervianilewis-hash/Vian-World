@@ -796,7 +796,7 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 
 ### Validation still required
 
-- [ ] GitHub Actions unit tests and debug APK assembly for branch 003; record exact run and artifact IDs in Receipt 116.
+- [x] GitHub Actions run #975 (`47502282219`) on source commit `e463c6149be0fed64ca6c73c19e6e6a4b72ec164` passed launcher, Firewall and app unit-test tasks, report upload, debug APK assembly and APK upload. The uploaded reports contain 616 tests with 0 failures, 0 errors and 0 skips across 86 XML files. Test report artifact `15925118203`; debug APK artifact `15925755843` (59,931,522 bytes; SHA-256 `8b4e0bb311016aea08582bda5b536f4c826ad8244aa39dc5f28d54fcb70c5ef8`).
 - [ ] Physical-device QA with all three Android Developer Options animation scales set to Animation off: confirm the radar sweep continues, then verify Wi-Fi-only, Bluetooth-only and combined scans, dot details and leaving the screen.
 - [ ] Physical-device QA: confirm Capture remains available with Controls collapsed; expand Controls and test Focus, Torch, whole-piece confirmation and Auto Capture enable/disable behavior.
 - [ ] Confirm actual camera preview/capture and RF scan reliability on the target handset. CI cannot validate hardware behavior.
