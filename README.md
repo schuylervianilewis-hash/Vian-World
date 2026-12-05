@@ -17,7 +17,7 @@ Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a littl
 | `002` | `feature/rf-radar-camera-grid-fixes-20261205` | Hybrid Grid placement, Add Element picker consistency, RF Radar UI and Knitting Camera repairs |
 | `003` | `feature/rf-radar-camera-minimal-ui-20261205` | RF Radar sweep independent of Android animation scales; minimal radar screen and expandable Knitting Camera controls |
 
-New branches created from this point onward receive the next number (`003`, `004`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
+New branches created from this point onward receive the next number (`004`, `005`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
 
 ## Features
 
