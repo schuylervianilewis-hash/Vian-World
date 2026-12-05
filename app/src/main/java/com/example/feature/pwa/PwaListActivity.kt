@@ -84,7 +84,7 @@ class PwaListActivity : ComponentActivity() {
                             pwa.name,
                             pwa.iconPath
                         )
-                        if (isHybridGrid && !pageId.isNullOrEmpty()) {
+                        if (isHybridGrid && !pageId.isNullOrEmpty() && !intent.getBooleanExtra("ADD_ELEMENT_COORDINATED", false)) {
                             val elementId = "pwa:${pwa.id}"
                             com.example.feature.element.ElementPlacementHelper.addElementToHybridGrid(
                                 this@PwaListActivity,
