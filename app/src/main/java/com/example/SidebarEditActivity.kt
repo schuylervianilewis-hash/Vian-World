@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.feature.settings.AddElementActivity
+import com.example.feature.element.FolderEditTransaction
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -45,6 +46,7 @@ class SidebarEditActivity : ComponentActivity() {
     private lateinit var prefs: android.content.SharedPreferences
     val localIds = mutableListOf<String>()
     private var folderUuid: String? = null
+    private var folderEditTransaction: FolderEditTransaction? = null
     private var pageId: String = "default_apps"
     private var folderName: String = "Folder"
     private var folderColor: String = "#444444"
@@ -84,7 +86,12 @@ class SidebarEditActivity : ComponentActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                saveIds()
+                if (folderUuid != null) {
+                    folderEditTransaction?.cancel()
+                    setResult(RESULT_CANCELED)
+                } else {
+                    saveIds()
+                }
                 finish()
             }
         })
@@ -191,11 +198,15 @@ class SidebarEditActivity : ComponentActivity() {
             finish()
         }
         val btnCancel = createSmallBtn("Cancel") {
+            if (folderUuid != null) {
+                folderEditTransaction?.cancel()
+                setResult(RESULT_CANCELED)
+            }
             finish()
         }
         
         buttonsLayout.addView(btnAdd)
-        buttonsLayout.addView(btnEmpty)
+        if (folderUuid == null) buttonsLayout.addView(btnEmpty)
         buttonsLayout.addView(btnSave)
         buttonsLayout.addView(btnCancel)
         fullHeaderLayout.addView(buttonsLayout)
@@ -227,18 +238,6 @@ class SidebarEditActivity : ComponentActivity() {
         }
     }
 
-    override fun onBackPressed() {
-        saveIds()
-        super.onBackPressed()
-    }
-
-    override fun finish() {
-        if (folderUuid != null) {
-            saveIds()
-        }
-        super.finish()
-    }
-
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         com.example.core.LogKeeper.log(
@@ -267,7 +266,7 @@ class SidebarEditActivity : ComponentActivity() {
                 val insertAt = localIds.size
                 localIds.addAll(additions)
                 adapter.notifyItemRangeInserted(insertAt, additions.size)
-                saveIds()
+                if (folderUuid == null) saveIds()
                 if (folderUuid != null) {
                     com.example.core.LogKeeper.writeLog(
                         "FolderElement",
@@ -375,6 +374,11 @@ class SidebarEditActivity : ComponentActivity() {
                     com.example.core.LogKeeper.writeLog("FolderElement", "Error parsing folder $folderUuid: ${e.message}")
                 }
             }
+            folderEditTransaction = FolderEditTransaction(
+                folderUuid = folderUuid,
+                originalFolderJson = folderDataStr,
+                initialChildren = localIds
+            )
             com.example.core.LogKeeper.writeLog("FolderElement", "folder UUID being edited: $folderUuid")
             com.example.core.LogKeeper.writeLog("FolderElement", "child count before editing: ${localIds.size}")
         } else {
@@ -402,21 +406,26 @@ class SidebarEditActivity : ComponentActivity() {
         localIds.forEach { arr.put(it) }
         
         if (folderUuid != null) {
-            val obj = org.json.JSONObject()
-            obj.put("name", folderName)
-            obj.put("colorHex", folderColor)
-            obj.put("folderStyle", folderStyle)
-            obj.put("popupColumns", totalCols)
-            obj.put("popupRows", totalRows)
-            obj.put("items", arr)
-            val newItemStr = "folder:$folderUuid:${obj.toString()}"
-            
-            val resultIntent = Intent().apply { 
+            val transaction = folderEditTransaction ?: FolderEditTransaction(
+                folderUuid = folderUuid,
+                originalFolderJson = null,
+                initialChildren = localIds
+            )
+            transaction.replaceChildren(localIds)
+            folderEditTransaction = transaction
+            val newItemStr = transaction.commit(
+                name = folderName,
+                colorHex = folderColor,
+                folderStyle = folderStyle,
+                popupColumns = totalCols,
+                popupRows = totalRows
+            )
+            val resultIntent = Intent().apply {
                 putExtra("UPDATED_FOLDER", newItemStr)
                 putExtra("FOLDER_UUID", folderUuid)
             }
             setResult(RESULT_OK, resultIntent)
-            com.example.core.LogKeeper.writeLog("FolderElement", "final saved child count: ${arr.length()}")
+            com.example.core.LogKeeper.writeLog("FolderElement", "explicitly saved child count: ${localIds.size}")
         } else {
             val containerId = intent.getStringExtra("CONTAINER_ID") ?: intent.getStringExtra("HANDLE_ID") ?: "sidebar"
             val handleId = intent.getStringExtra("HANDLE_ID") ?: "sidebar"
@@ -483,7 +492,7 @@ class SidebarEditActivity : ComponentActivity() {
 
             override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
                 super.clearView(recyclerView, viewHolder)
-                saveIds()
+                if (folderUuid == null) saveIds()
                 if (folderUuid != null) {
                     com.example.core.LogKeeper.writeLog("FolderElement", "child count after adding/removing: ${localIds.size}")
                 }
@@ -661,7 +670,7 @@ class SidebarEditActivity : ComponentActivity() {
                 if (pos != RecyclerView.NO_POSITION) {
                     val removedId = localIds.removeAt(pos)
                     notifyItemRemoved(pos)
-                    saveIds()
+                    if (folderUuid == null) saveIds()
                     com.example.feature.floating.trigger.FloatingTriggerRemovalClient
                         .removeForElement(this@SidebarEditActivity, removedId)
                     if (folderUuid != null) {
