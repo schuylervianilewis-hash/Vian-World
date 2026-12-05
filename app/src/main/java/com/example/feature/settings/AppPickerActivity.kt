@@ -175,7 +175,7 @@ class AppPickerActivity : ComponentActivity() {
                         app.label
                     )
                     val elementId = "app:${app.packageName}"
-                    if (isHybridGrid && !pageId.isNullOrEmpty()) {
+                    if (isHybridGrid && !pageId.isNullOrEmpty() && !intent.getBooleanExtra("ADD_ELEMENT_COORDINATED", false)) {
                         com.example.feature.element.ElementPlacementHelper.addElementToHybridGrid(
                             this@AppPickerActivity,
                             pageId,
