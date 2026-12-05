@@ -24,11 +24,9 @@ import androidx.room.Room
 
 
 class AddElementActivity : ComponentActivity() {
-    companion object {
-        const val ACTION_ADD_ELEMENT_CHILD_SELECTION = "com.example.action.ADD_ELEMENT_CHILD_SELECTION"
-    }
-
     private val folderSessionElementIds = arrayListOf<String>()
+    private var lastChildPickerIntent: Intent? = null
+    private var lastChildPickerRequestCode: Int? = null
     private var folderSessionTitleView: TextView? = null
     private var folderSessionDoneView: TextView? = null
 
@@ -205,7 +203,7 @@ class AddElementActivity : ComponentActivity() {
                 putExtra("IS_HYBRID_GRID", isHybridGrid)
                 putExtra("PAGE_TYPE", pageType)
             }
-            startActivityForResult(appIntent, 200)
+            launchChildPicker(appIntent, 200)
         }
         addItem(android.R.drawable.ic_menu_share, "Shortcut") {
             val sIntent = Intent(this, ShortcutPickerActivity::class.java).apply {
@@ -214,7 +212,7 @@ class AddElementActivity : ComponentActivity() {
                 putExtra("IS_HYBRID_GRID", isHybridGrid)
                 putExtra("PAGE_TYPE", pageType)
             }
-            startActivityForResult(sIntent, 300)
+            launchChildPicker(sIntent, 300)
         }
         addItem(android.R.drawable.ic_menu_manage, "Intent") {
             val iIntent = Intent(this, IntentPickerActivity::class.java).apply {
@@ -223,7 +221,7 @@ class AddElementActivity : ComponentActivity() {
                 putExtra("IS_HYBRID_GRID", isHybridGrid)
                 putExtra("PAGE_TYPE", pageType)
             }
-            startActivityForResult(iIntent, 301)
+            launchChildPicker(iIntent, 301)
         }
         if (!isFloatingTrigger && !isHandleGestureSelection) {
             addItem(android.R.drawable.ic_menu_gallery, "Widget") {
@@ -242,7 +240,7 @@ class AddElementActivity : ComponentActivity() {
                         putExtra("IS_HYBRID_GRID", isHybridGrid)
                         putExtra("PAGE_TYPE", pageType)
                     }
-                    startActivityForResult(pickerIntent, 400)
+                    launchChildPicker(pickerIntent, 400)
                 }
             }
             
@@ -254,7 +252,7 @@ class AddElementActivity : ComponentActivity() {
                     putExtra("IS_HYBRID_GRID", isHybridGrid)
                     putExtra("PAGE_TYPE", pageType)
                 }
-                startActivityForResult(intent, 500)
+                launchChildPicker(intent, 500)
             }
 
         }
@@ -268,13 +266,13 @@ class AddElementActivity : ComponentActivity() {
                 putExtra("IS_HYBRID_GRID", isHybridGrid)
                 putExtra("PAGE_TYPE", pageType)
             }
-            startActivityForResult(pickerIntent, 500)
+            launchChildPicker(pickerIntent, 500)
         }
 
         addHeader("Special items")
         if (!isFloatingTrigger && !isHandleGestureSelection) {
             addItem(android.R.drawable.ic_lock_lock, "Privacy & Security") {
-                startActivityForResult(
+                launchChildPicker(
                     Intent(this, PrivacySecurityPickerActivity::class.java),
                     800
                 )
@@ -336,7 +334,7 @@ class AddElementActivity : ComponentActivity() {
                 putExtra("IS_HYBRID_GRID", isHybridGrid)
                 putExtra("PAGE_TYPE", pageType)
             }
-            startActivityForResult(linkIntent, 302)
+            launchChildPicker(linkIntent, 302)
         }
         addItem(com.example.R.drawable.ic_language, "Offline PWA") {
             val pwaIntent = Intent(this, com.example.feature.pwa.PwaListActivity::class.java).apply {
@@ -346,7 +344,7 @@ class AddElementActivity : ComponentActivity() {
                 putExtra("PAGE_TYPE", pageType)
                 putExtra("IS_PICKING", true)
             }
-            startActivityForResult(pwaIntent, 600)
+            launchChildPicker(pwaIntent, 600)
         }
 
         addItem(android.R.drawable.sym_action_call, "Quick Calls") {
@@ -356,7 +354,7 @@ class AddElementActivity : ComponentActivity() {
                 putExtra("IS_HYBRID_GRID", isHybridGrid && !isFloatingTrigger && !isHandleGestureSelection)
                 putExtra("PAGE_TYPE", pageType)
             }
-            startActivityForResult(quickCallIntent, 303)
+            launchChildPicker(quickCallIntent, 303)
         }
         
         addItem(android.R.drawable.ic_menu_agenda, "Utilities") { openActionPicker("utilities", "Utilities") }
@@ -366,9 +364,8 @@ class AddElementActivity : ComponentActivity() {
                 putExtra("CONTAINER_ID", containerId)
                 putExtra("IS_HYBRID_GRID", isHybridGrid)
                 putExtra("PAGE_TYPE", pageType)
-                putExtra("KEEP_CHILD_PICKER_OPEN", isMultiAddSession() || isHybridGrid)
             }
-            startActivityForResult(miniAppsIntent, 900)
+            launchChildPicker(miniAppsIntent, 900)
         }
 
         addHeader("Android actions")
@@ -386,27 +383,22 @@ class AddElementActivity : ComponentActivity() {
         setContentView(mainLayout)
         if (multiAddSession) refreshMultiAddSessionUi()
 
-        // Child pickers can stream selections back without finishing themselves. This keeps
-        // the selected subpage visible while this activity remains the placement coordinator.
-        ContextCompat.registerReceiver(
-            this,
-            childSelectionReceiver,
-            android.content.IntentFilter(ACTION_ADD_ELEMENT_CHILD_SELECTION),
-            ContextCompat.RECEIVER_NOT_EXPORTED
-        )
     }
 
-    private val childSelectionReceiver = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            val selectedId = intent?.getStringExtra("ELEMENT_ID") ?: return
-            val displayName = intent.getStringExtra("DISPLAY_NAME")
-            handleElementSelected(selectedId, displayName)
-        }
+    private fun launchChildPicker(pickerIntent: Intent, requestCode: Int) {
+        lastChildPickerIntent = Intent(pickerIntent)
+        lastChildPickerRequestCode = requestCode
+        startActivityForResult(pickerIntent, requestCode)
     }
 
-    override fun onDestroy() {
-        try { unregisterReceiver(childSelectionReceiver) } catch (_: IllegalArgumentException) { }
-        super.onDestroy()
+    private fun reopenChildPickerIfNeeded(requestCode: Int) {
+        if (!(isMultiAddSession() || intent.getBooleanExtra("IS_HYBRID_GRID", false))) return
+        if (requestCode == 700) return // Floating Trigger is a single-item association.
+        val pickerIntent = lastChildPickerIntent ?: return
+        if (lastChildPickerRequestCode != requestCode) return
+        // Relaunch before drawing the root picker again; the same child page remains the
+        // user's active context after each successful multi-add selection.
+        startActivityForResult(Intent(pickerIntent), requestCode)
     }
 
     private fun handleElementSelected(id: String, displayName: String? = null) {
@@ -557,6 +549,7 @@ class AddElementActivity : ComponentActivity() {
                 }
                 val finalId = if (requestCode == 500 && id.startsWith("widget:")) "popup_widget:" + id.removePrefix("widget:") else id
                 handleElementSelected(finalId, displayName)
+                reopenChildPickerIfNeeded(requestCode)
             } else {
                 com.example.core.LogKeeper.writeLog("AddElementActivity", "ELEMENT_ID was null in data!")
             }
