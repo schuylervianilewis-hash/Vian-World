@@ -64,7 +64,7 @@ internal object AddElementCapabilityPolicy {
                 showFolder = true, showFloatingTrigger = true, showQuickCalls = true
             )
             AddElementDestination.APPS_GRID -> AddElementCapabilities(
-                destination, showFullSizeWidget = false, showPopupWidget = true,
+                destination, showFullSizeWidget = false, showPopupWidget = false,
                 showFolder = true, showFloatingTrigger = true, showQuickCalls = true
             )
         }
