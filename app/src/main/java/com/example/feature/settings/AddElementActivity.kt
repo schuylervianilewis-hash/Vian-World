@@ -1,5 +1,7 @@
 package com.example.feature.settings
 
+import com.example.feature.element.AddElementCapabilityPolicy
+import com.example.feature.element.shouldReopenAddElementChildPicker
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -183,6 +185,13 @@ class AddElementActivity : ComponentActivity() {
         val isFloatingTrigger = intent.getBooleanExtra("IS_FLOATING_TRIGGER_SELECTION", false)
         val isHandleGestureSelection = intent.getBooleanExtra("IS_HANDLE_GESTURE_SELECTION", false)
         val pageType = intent.getStringExtra("PAGE_TYPE")
+        val capabilities = AddElementCapabilityPolicy.resolve(
+            isLauncherHomePicker = intent.getBooleanExtra("SIDEBAR_HOME_PICKER", false),
+            isFloatingTriggerSelection = isFloatingTrigger,
+            isHandleGestureSelection = isHandleGestureSelection,
+            isFolderDestination = isFolderMultiAddSession(),
+            isHybridGrid = isHybridGrid
+        )
 
         com.example.core.LogKeeper.log(
             this,
@@ -218,7 +227,7 @@ class AddElementActivity : ComponentActivity() {
             }
             launchChildPicker(iIntent, 301)
         }
-        if (!isFloatingTrigger && !isHandleGestureSelection) {
+        if (capabilities.showFullSizeWidget) {
             addItem(android.R.drawable.ic_menu_gallery, "Widget") {
                 if (intent.getBooleanExtra("SIDEBAR_HOME_PICKER", false)) {
                     // Home widgets belong to the launcher's AppWidgetHost, not Sidebar's host.
@@ -238,18 +247,19 @@ class AddElementActivity : ComponentActivity() {
                     launchChildPicker(pickerIntent, 400)
                 }
             }
-            
+        }
+
+        if (capabilities.showPopupWidget) {
             addItem(android.R.drawable.ic_menu_gallery, "Popup Widget") {
-                val intent = Intent(this, com.example.WidgetPickerActivity::class.java).apply {
+                val pickerIntent = Intent(this, com.example.WidgetPickerActivity::class.java).apply {
                     putExtra("ACTION_TYPE", "RETURN_ID")
                     putExtra("PAGE_ID", pageId)
                     putExtra("CONTAINER_ID", containerId)
                     putExtra("IS_HYBRID_GRID", isHybridGrid)
                     putExtra("PAGE_TYPE", pageType)
                 }
-                launchChildPicker(intent, 500)
+                launchChildPicker(pickerIntent, 500)
             }
-
         }
 
         fun openActionPicker(category: String, title: String) {
@@ -274,7 +284,7 @@ class AddElementActivity : ComponentActivity() {
             }
         }
 
-        if (!isFloatingTrigger && !isHandleGestureSelection) {
+        if (capabilities.showFolder) {
             addItem(android.R.drawable.ic_menu_more, "Folder") {
                 if (intent.getBooleanExtra("SIDEBAR_HOME_PICKER", false)) {
                     // This picker is hosted by the launcher. Ask it to create its native
@@ -317,7 +327,7 @@ class AddElementActivity : ComponentActivity() {
                 }
             }
         }
-        if (!isFloatingTrigger) {
+        if (capabilities.showFloatingTrigger) {
             addItem(android.R.drawable.ic_menu_crop, "Floating Trigger") {
                 showFloatingTriggerAssociationDialog(pageId, containerId, isHybridGrid, pageType)
             }
@@ -342,14 +352,16 @@ class AddElementActivity : ComponentActivity() {
             launchChildPicker(pwaIntent, 600)
         }
 
-        addItem(android.R.drawable.sym_action_call, "Quick Calls") {
-            val quickCallIntent = Intent(this, com.example.feature.quickcall.QuickCallPickerActivity::class.java).apply {
-                putExtra("PAGE_ID", pageId)
-                putExtra("CONTAINER_ID", containerId)
-                putExtra("IS_HYBRID_GRID", isHybridGrid && !isFloatingTrigger && !isHandleGestureSelection)
-                putExtra("PAGE_TYPE", pageType)
+        if (capabilities.showQuickCalls) {
+            addItem(android.R.drawable.sym_action_call, "Quick Calls") {
+                val quickCallIntent = Intent(this, com.example.feature.quickcall.QuickCallPickerActivity::class.java).apply {
+                    putExtra("PAGE_ID", pageId)
+                    putExtra("CONTAINER_ID", containerId)
+                    putExtra("IS_HYBRID_GRID", isHybridGrid && !isFloatingTrigger && !isHandleGestureSelection)
+                    putExtra("PAGE_TYPE", pageType)
+                }
+                launchChildPicker(quickCallIntent, 303)
             }
-            launchChildPicker(quickCallIntent, 303)
         }
         
         addItem(android.R.drawable.ic_menu_agenda, "Utilities") { openActionPicker("utilities", "Utilities") }
@@ -381,14 +393,19 @@ class AddElementActivity : ComponentActivity() {
     }
 
     private fun launchChildPicker(pickerIntent: Intent, requestCode: Int) {
-        lastChildPickerIntent = Intent(pickerIntent)
+        val coordinatedIntent = Intent(pickerIntent).putExtra("ADD_ELEMENT_COORDINATED", true)
+        lastChildPickerIntent = Intent(coordinatedIntent)
         lastChildPickerRequestCode = requestCode
-        startActivityForResult(pickerIntent, requestCode)
+        startActivityForResult(coordinatedIntent, requestCode)
     }
 
     private fun reopenChildPickerIfNeeded(requestCode: Int) {
-        if (!(isMultiAddSession() || intent.getBooleanExtra("IS_HYBRID_GRID", false))) return
-        if (requestCode == 700) return // Floating Trigger is a single-item association.
+        if (!shouldReopenAddElementChildPicker(
+                isMultiAddSession(),
+                intent.getBooleanExtra("IS_HYBRID_GRID", false),
+                requestCode
+            )
+        ) return
         val pickerIntent = lastChildPickerIntent ?: return
         if (lastChildPickerRequestCode != requestCode) return
         // Relaunch before drawing the root picker again; the same child page remains the
