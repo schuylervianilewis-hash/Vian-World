@@ -120,11 +120,16 @@ internal fun RfRadarScreen(
             }
         }
 
-        RadarPlot(
-            devices = devices,
-            onDeviceSelected = onDeviceSelected,
-            modifier = Modifier.fillMaxWidth().weight(1f)
-        )
+        Box(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            contentAlignment = Alignment.Center
+        ) {
+            RadarPlot(
+                devices = devices,
+                onDeviceSelected = onDeviceSelected,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
     }
 
