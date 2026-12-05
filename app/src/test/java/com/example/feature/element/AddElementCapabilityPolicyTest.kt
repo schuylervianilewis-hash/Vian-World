@@ -7,7 +7,7 @@ import org.junit.Test
 
 class AddElementCapabilityPolicyTest {
     @Test
-    fun appsGridHidesFullSizeWidgetButRetainsPopupWidget() {
+    fun appsGridHidesAndroidWidgetTypesUnsupportedByAppsPageView() {
         val capabilities = AddElementCapabilityPolicy.resolve(
             isLauncherHomePicker = false,
             isFloatingTriggerSelection = false,
@@ -18,7 +18,7 @@ class AddElementCapabilityPolicyTest {
 
         assertEquals(AddElementDestination.APPS_GRID, capabilities.destination)
         assertFalse(capabilities.showFullSizeWidget)
-        assertTrue(capabilities.showPopupWidget)
+        assertFalse(capabilities.showPopupWidget)
         assertTrue(capabilities.showFolder)
     }
 
