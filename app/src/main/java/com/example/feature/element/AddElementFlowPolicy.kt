@@ -44,7 +44,7 @@ internal object AddElementCapabilityPolicy {
 
         return when (destination) {
             AddElementDestination.LAUNCHER_HOME -> AddElementCapabilities(
-                destination, showFullSizeWidget = true, showPopupWidget = false,
+                destination, showFullSizeWidget = true, showPopupWidget = true,
                 showFolder = true, showFloatingTrigger = true, showQuickCalls = true
             )
             AddElementDestination.FLOATING_TRIGGER -> AddElementCapabilities(
