@@ -1,7 +1,5 @@
 package com.example.feature.settings
 
-import com.example.feature.language.LanguageFeatureSettings
-
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -147,8 +145,6 @@ class AddElementActivity : ComponentActivity() {
             contentLayout.addView(header)
         }
         
-        val languageFeatureSettings = LanguageFeatureSettings.getInstance(this)
-
         fun addItem(iconRes: Int, text: String, enabled: Boolean = true, tintIcon: Boolean = true, onClick: () -> Unit) {
             val itemLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
