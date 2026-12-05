@@ -65,7 +65,7 @@ internal fun KnittingCameraScreen(
     onKeepWorking: () -> Unit,
     onTogglePhoto: (String) -> Unit
 ) {
-    var guidanceExpanded by rememberSaveable { mutableStateOf(false) }
+    var controlsExpanded by rememberSaveable { mutableStateOf(false) }
 
     BackHandler(enabled = !ui.showExitReview) { onExit() }
 
@@ -119,31 +119,17 @@ internal fun KnittingCameraScreen(
             }
 
             Column(
-                modifier = Modifier.fillMaxWidth().background(KnittingBackground).padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                modifier = Modifier.fillMaxWidth().background(KnittingBackground).padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = ui.wholePieceConfirmed,
-                        onCheckedChange = onFrameConfirmation
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Whole piece + complete border visible", color = KnittingText, fontSize = 12.sp)
-                    }
-                }
-
-                if (ui.advisor.isNotBlank()) {
-                    Text(ui.advisor, color = KnittingText, fontSize = 11.sp, maxLines = 2)
-                }
-                if (ui.autoActive || ui.autoStatus.isNotBlank()) {
-                    Text(ui.autoStatus, color = if (ui.autoActive) KnittingText else KnittingMuted, fontSize = 10.sp, maxLines = 2)
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Button(
                         onClick = onCapture,
                         enabled = !ui.isCapturing,
-                        modifier = Modifier.weight(1.15f),
+                        modifier = Modifier.weight(1.2f),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFD5D5D5),
                             contentColor = Color(0xFF171717)
@@ -152,34 +138,11 @@ internal fun KnittingCameraScreen(
                         Text(if (ui.isCapturing) "Capturing…" else "Capture")
                     }
                     OutlinedButton(
-                        onClick = onFocus,
-                        enabled = !ui.isFocusing,
+                        onClick = { controlsExpanded = !controlsExpanded },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(if (ui.isFocusing) "Focusing…" else "Focus", color = KnittingText)
+                        Text(if (controlsExpanded) "Hide controls" else "Controls", color = KnittingText)
                     }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
-                        onClick = { if (ui.autoActive) onStopAutoCapture() else onAutoCapture() },
-                        enabled = if (ui.autoActive) true else ui.analysisAvailable && ui.wholePieceConfirmed && !ui.isCapturing,
-                        modifier = Modifier.weight(1.15f)
-                    ) {
-                        Text(if (ui.autoActive) "Stop Auto" else "Auto Capture", color = KnittingText)
-                    }
-                    OutlinedButton(
-                        onClick = { onTorch(!ui.torchOn) },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(if (ui.torchOn) "Torch on" else "Torch", color = KnittingText)
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { guidanceExpanded = !guidanceExpanded }) {
-                        Text(if (guidanceExpanded) "Hide details" else "Details", color = KnittingMuted)
-                    }
-                    Spacer(Modifier.weight(1f))
                     if (ui.sessionFiles.isNotEmpty()) {
                         TextButton(onClick = onExit) {
                             Text("Review " + ui.sessionFiles.size.toString(), color = KnittingText)
@@ -187,21 +150,49 @@ internal fun KnittingCameraScreen(
                     }
                 }
 
-                if (guidanceExpanded) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        StatusPill("Focus", ui.focusStatus, Modifier.weight(1f))
-                        StatusPill("Detail", ui.sharpnessStatus, Modifier.weight(1f))
+                if (controlsExpanded) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = ui.wholePieceConfirmed,
+                                onCheckedChange = onFrameConfirmation
+                            )
+                            Text("Whole piece + complete border visible", color = KnittingText, fontSize = 12.sp)
+                        }
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            OutlinedButton(
+                                onClick = onFocus,
+                                enabled = !ui.isFocusing,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(if (ui.isFocusing) "Focusing…" else "Focus", color = KnittingText)
+                            }
+                            OutlinedButton(
+                                onClick = { if (ui.autoActive) onStopAutoCapture() else onAutoCapture() },
+                                enabled = if (ui.autoActive) true else ui.analysisAvailable && ui.wholePieceConfirmed && !ui.isCapturing,
+                                modifier = Modifier.weight(1.25f)
+                            ) {
+                                Text(if (ui.autoActive) "Stop Auto" else "Auto Capture", color = KnittingText)
+                            }
+                            OutlinedButton(
+                                onClick = { onTorch(!ui.torchOn) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(if (ui.torchOn) "Torch on" else "Torch", color = KnittingText)
+                            }
+                        }
+
+                        if (ui.advisor.isNotBlank()) {
+                            Text(ui.advisor, color = KnittingMuted, fontSize = 10.sp, maxLines = 2)
+                        }
+                        if (ui.autoActive || ui.autoStatus.isNotBlank()) {
+                            Text(ui.autoStatus, color = KnittingMuted, fontSize = 10.sp, maxLines = 2)
+                        }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        StatusPill("Light", ui.lightingStatus, Modifier.weight(1f))
-                        StatusPill("Stability", ui.stabilityStatus, Modifier.weight(1f))
-                    }
-                    StatusPill("Level / tilt", ui.levelStatus, Modifier.fillMaxWidth())
-                    Text(
-                        "Auto checks are estimates. A successful focus result does not guarantee sharp stitches. Manual capture remains available.",
-                        color = KnittingMuted,
-                        fontSize = 10.sp
-                    )
                 }
             }
         }
@@ -238,16 +229,6 @@ internal fun KnittingCameraScreen(
             },
             containerColor = KnittingPanel
         )
-    }
-}
-
-@Composable
-private fun StatusPill(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.clip(RoundedCornerShape(10.dp)).background(KnittingPanel).padding(8.dp)
-    ) {
-        Text(label, color = KnittingMuted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-        Text(value, color = KnittingText, fontSize = 10.sp, lineHeight = 13.sp)
     }
 }
 

@@ -1,8 +1,8 @@
 # Vian World
 
-**Branch number:** `002`  
-**Branch role:** Numbered development line  
-**Based on:** `feature/speed-brightness-reader-settings-backup-20261205`  
+**Branch number:** `003`  
+**Branch role:** Numbered corrective UI refinement  
+**Based on:** `feature/rf-radar-camera-grid-fixes-20261205`  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -12,19 +12,19 @@ Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a littl
 
 ## Purpose
 
-Branch `002` is the current numbered development line. It continues branch `001` and focuses on correcting the RF Radar, Knitting Camera and Hybrid Grid Add Element experience, including:
+Branch `003` is a focused follow-up to branch `002`. It refines only the RF Radar and Knitting Camera presentation:
 
-- Hybrid Grid placement now uses the exact persisted column-key migration and three-column fallback used by the grid renderer; it wraps safely, reflows old out-of-bounds/overlapping items on load, and reports failed placement instead of false success.
-- Unified Android-action picker results through the Add Element multi-add coordinator.
-- RF Radar drawn as a black, animated neon-green Canvas interface over real foreground Wi-Fi and Bluetooth LE scan results.
-- Compact Knitting Camera controls, guarded CameraX binding and additional lifecycle diagnostics.
-- Focused placement regression tests and implementation receipt.
+- RF Radar uses a frame-clock-driven sweep that remains animated when Android Window, Transition and Animator duration scales are all set to Animation off.
+- RF Radar keeps only its radar display, Wi-Fi/Bluetooth checkboxes and one Start Scan button; the separate detected-device list and status dashboard are removed.
+- Knitting Camera keeps Capture immediately accessible and folds Focus, condition-driven Auto Capture, Torch and whole-piece confirmation into one expandable Controls section.
+- Existing Wi-Fi/Bluetooth scanning, camera capture pipeline, framing safeguards and Save/Discard workflow remain unchanged.
+- Focused sweep-math regression tests and implementation receipt.
 
 The exact implementation and verification state must be checked against the branch commits and CI/device QA; this README is a branch guide, not proof that every item has passed testing.
 
 ## Numbering
 
-This is branch number `002`. New branches created from this point onward receive the next number (`003`, `004`, and so on). Branch `000` is reserved for `main`. Older branches created before this numbering scheme are intentionally left unnumbered and untouched.
+This is branch number `003`. New branches created from this point onward receive the next number (`004`, `005`, and so on). Branch `000` is reserved for `main`. Older branches created before this numbering scheme are intentionally left unnumbered and untouched.
 
 ## Features
 

@@ -784,3 +784,19 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 - [ ] Physical-device QA: confirm the radar sweep animates smoothly, Wi-Fi/BLE scans return real results where Android permits, scan throttling/cached states remain honest, and leaving the activity stops scanning.
 - [ ] Physical-device QA: verify Knitting Camera preview appears, manual capture saves a temporary original JPEG, focus failure does not block manual capture, dedicated controls respond, and the activity does not unexpectedly close. Use the new lifecycle diagnostics if closure recurs.
 - [ ] Confirm CameraX preview, autofocus and image-analysis support on the actual handset; CI cannot establish camera hardware behaviour.
+
+
+## Corrective pass — RF Radar reduced-animation compatibility and Knitting Camera foldable controls (5 December 2026; branch 003)
+
+- [x] Replace the RF Radar `rememberInfiniteTransition` sweep with a raw Compose frame-clock loop. The sweep uses frame timestamps directly and does not depend on Android's Window animation scale, Transition animation scale, or Animator duration scale. No global Android animation setting is changed.
+- [x] Keep the RF Radar screen minimal: radar display, Wi-Fi and Bluetooth checkboxes, one Start Scan button, and dot-tap details. Remove the separate detected-device list, device count, standby label and scan-status dashboard. Preserve existing foreground scan/permission/throttling logic.
+- [x] Keep Knitting Camera Capture visible at all times. Put Focus, condition-driven Auto Capture, Torch and the whole-piece confirmation checkbox inside one expandable Controls section. Remove the status-pill dashboard; optional advisor/Auto Capture messages are only shown inside expanded controls.
+- [x] Preserve CameraX preview/capture, tap-to-focus, manual capture, Auto Capture gate, torch action, temporary session and Save/Discard/Keep working flow.
+- [x] Add unit tests for sweep angle start, half-turn, wraparound and negative-time handling.
+
+### Validation still required
+
+- [ ] GitHub Actions unit tests and debug APK assembly for branch 003; record exact run and artifact IDs in Receipt 116.
+- [ ] Physical-device QA with all three Android Developer Options animation scales set to Animation off: confirm the radar sweep continues, then verify Wi-Fi-only, Bluetooth-only and combined scans, dot details and leaving the screen.
+- [ ] Physical-device QA: confirm Capture remains available with Controls collapsed; expand Controls and test Focus, Torch, whole-piece confirmation and Auto Capture enable/disable behavior.
+- [ ] Confirm actual camera preview/capture and RF scan reliability on the target handset. CI cannot validate hardware behavior.

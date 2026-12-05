@@ -1,10 +1,5 @@
 package com.example.feature.settings
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,9 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -37,10 +30,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -90,7 +86,6 @@ internal fun RfRadarScreen(
             }
             Text("RF RADAR", color = RadarGreen, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(Modifier.weight(1f))
-            Text("${devices.size} FOUND", color = RadarGreen, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
 
         Row(
@@ -121,7 +116,7 @@ internal fun RfRadarScreen(
                     disabledContentColor = RadarGreen.copy(alpha = 0.55f)
                 )
             ) {
-                Text(if (scanning) "SCANNING" else "SCAN", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(if (scanning) "Scanning…" else "Start Scan", fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
             }
         }
 
@@ -131,47 +126,6 @@ internal fun RfRadarScreen(
             modifier = Modifier.fillMaxWidth().weight(1f)
         )
 
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
-        ) {
-            Text(
-                "WI-FI  •  ${wifiStatus}",
-                color = RadarDimGreen,
-                fontSize = 10.sp,
-                maxLines = 1
-            )
-            Text(
-                "BLE  •  ${bluetoothStatus}",
-                color = RadarDimGreen,
-                fontSize = 10.sp,
-                maxLines = 1
-            )
-        }
-
-        Column(
-            Modifier.fillMaxWidth().weight(0.34f, fill = true)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            devices.take(16).forEach { device ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { onDeviceSelected(device) }.padding(vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        Modifier.size(7.dp).clip(CircleShape)
-                            .background(if (device.kind == RadarKind.WIFI) RadarGreen else RadarDimGreen)
-                    )
-                    Spacer(Modifier.size(9.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(device.name, color = Color(0xFFD9FFE5), fontSize = 12.sp, maxLines = 1)
-                        Text(if (device.kind == RadarKind.WIFI) "WI-FI" else "BLUETOOTH LE", color = RadarDimGreen, fontSize = 9.sp)
-                    }
-                    Text("${device.rssi} dBm", color = RadarGreen, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
     }
 
     if (selectedDevice != null) {
@@ -196,21 +150,41 @@ internal fun RfRadarScreen(
     }
 }
 
+private const val RF_RADAR_SWEEP_DURATION_NANOS = 2_600_000_000L
+
+internal fun rfRadarSweepAngle(elapsedNanos: Long): Float {
+    val phaseNanos = elapsedNanos.coerceAtLeast(0L) % RF_RADAR_SWEEP_DURATION_NANOS
+    return phaseNanos.toFloat() / RF_RADAR_SWEEP_DURATION_NANOS.toFloat() * 360f
+}
+
+@Composable
+private fun rememberRadarSweepRotation(): Float {
+    var sweepRotation by remember { mutableStateOf(0f) }
+
+    LaunchedEffect(Unit) {
+        var elapsedNanos = 0L
+        var previousFrameNanos: Long? = null
+        while (true) {
+            withFrameNanos { frameTimeNanos ->
+                previousFrameNanos?.let { previous ->
+                    elapsedNanos += (frameTimeNanos - previous).coerceAtLeast(0L)
+                }
+                previousFrameNanos = frameTimeNanos
+                sweepRotation = rfRadarSweepAngle(elapsedNanos)
+            }
+        }
+    }
+
+    return sweepRotation
+}
+
 @Composable
 private fun RadarPlot(
     devices: List<RadarDevice>,
     onDeviceSelected: (RadarDevice) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val transition = rememberInfiniteTransition(label = "radar-sweep")
-    val sweepRotation by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = LinearEasing)
-        ),
-        label = "radar-angle"
-    )
+    val sweepRotation = rememberRadarSweepRotation()
 
     BoxWithConstraints(
         modifier = modifier.aspectRatio(1f).padding(horizontal = 8.dp, vertical = 2.dp),
@@ -253,10 +227,6 @@ private fun RadarPlot(
             drawLine(RadarGreen.copy(alpha = 0.18f), center, sweepEnd, 7.dp.toPx())
             drawLine(RadarGreen.copy(alpha = 0.95f), center, sweepEnd, 1.8.dp.toPx())
             drawCircle(RadarGreen.copy(alpha = 0.9f), radius = 3.dp.toPx(), center = center)
-        }
-
-        if (devices.isEmpty()) {
-            Text("STANDBY", color = RadarDimGreen, fontSize = 10.sp, letterSpacing = 2.sp)
         }
 
         devices.take(32).forEachIndexed { index, device ->

@@ -1,0 +1,42 @@
+# Receipt 116 — RF Radar Animation-Scale Compatibility and Knitting Camera Foldable Controls
+
+**Date:** 5 December 2026  
+**Repository:** `schuylervianilewis-hash/Vian-World`  
+**Branch:** `feature/rf-radar-camera-minimal-ui-20261205` (**003**)  
+**Parent:** `feature/rf-radar-camera-grid-fixes-20261205` (**002**)  
+**Base commit:** `af069ad3823f1729487713d967cadd651d00c39b`
+
+## Scope implemented
+
+### RF Radar
+- Replaced the Compose infinite-transition animation with a `LaunchedEffect` loop driven by `withFrameNanos`.
+- The sweep angle is derived from monotonic frame-time deltas. It does not use Compose's animation-duration scaling APIs, so Android's Window animation scale, Transition animation scale and Animator duration scale do not suppress the radar sweep.
+- The frame loop is scoped to the composable; it is cancelled when the radar plot leaves composition.
+- Removed the separate detected-device list, device count, standby label and Wi-Fi/Bluetooth status dashboard.
+- Retained the title/back affordance, Wi-Fi and Bluetooth checkboxes, single Start Scan button, radar dots and dot-tap details.
+- Kept existing foreground scan behavior, permissions, throttling/cached-result handling and the honest illustrative-only dot positioning unchanged.
+
+### Knitting Camera
+- Kept Capture visible and accessible while controls are collapsed.
+- Added one expandable Controls section containing Focus, Auto Capture, Torch and the whole-piece/complete-border confirmation checkbox.
+- Kept Auto Capture disabled until analysis is available, whole-piece confirmation is checked and manual capture is not in progress. Stop Auto remains available while Auto Capture is active.
+- Removed the separate status-pill dashboard. Existing advisor/Auto Capture messages are only visible when Controls is expanded.
+- Did not change CameraX binding, capture, focus, torch, analysis, Auto Capture condition logic, temporary session files or Save/Discard/Keep working behavior.
+
+### Regression coverage
+- Added `RfRadarSweepMathTest` for zero angle, half-turn, full-cycle wrap and negative elapsed time clamping.
+
+## Validation
+
+- Source-level edits and GitHub commit are recorded here after push.
+- GitHub Actions result and artifact IDs: pending.
+- Physical-device QA: pending. In particular, the sweep must be checked with all three Android Developer Options animation scales set to Animation off.
+- No claim is made that real camera hardware or radio scanning has been verified by unit tests.
+
+## Scope boundaries
+
+- No changes to global Android animation settings.
+- No changes to Wi-Fi/Bluetooth scan services, permissions or lifecycle.
+- No changes to CameraX capture engine or Auto Capture decision thresholds.
+- No changes to Hybrid Grid, Add Element, Sidebar, Firewall or launcher behavior.
+- No task-list edits and no merge to `main`.
