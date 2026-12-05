@@ -88,7 +88,7 @@ class QuickCallPickerActivity : ComponentActivity() {
                                 return@QuickCallPickerScreen
                             }
 
-                            if (isHybridGrid && !pageId.isNullOrEmpty()) {
+                            if (isHybridGrid && !pageId.isNullOrEmpty() && !intent.getBooleanExtra("ADD_ELEMENT_COORDINATED", false)) {
                                 ElementPlacementHelper.addElementToHybridGrid(
                                     context = this@QuickCallPickerActivity,
                                     pageId = pageId,
