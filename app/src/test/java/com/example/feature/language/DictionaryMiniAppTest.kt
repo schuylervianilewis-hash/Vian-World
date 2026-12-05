@@ -262,8 +262,18 @@ class DictionaryMiniAppTest {
 
         val addElementSrc = resolveProjectPath("app/src/main/java/com/example/feature/settings/AddElementActivity.kt").readText()
         assertTrue(addElementSrc.contains("\"Floating Trigger\""))
-        assertTrue(addElementSrc.contains("system:dictionary_floating"))
-        assertTrue("Translation must be available in Add Element", addElementSrc.contains("system:translation_floating"))
+        assertTrue("Floating Window Mini-Apps must open its dedicated child picker", addElementSrc.contains("\"Floating Window Mini-Apps\""))
+        assertTrue(addElementSrc.contains("FloatingWindowMiniAppsPickerActivity::class.java"))
+        assertTrue(addElementSrc.contains("startActivityForResult(miniAppsIntent, 900)"))
+        assertFalse("Dictionary and Translation entries must live in the mini-app child picker, not the parent Add Element list", addElementSrc.contains("system:dictionary_floating"))
+        assertFalse(addElementSrc.contains("system:translation_floating"))
+
+        val miniAppsPickerSrc = resolveProjectPath("app/src/main/java/com/example/feature/settings/FloatingWindowMiniAppsPickerActivity.kt").readText()
+        assertTrue("Dictionary must be available in the floating mini-app picker", miniAppsPickerSrc.contains("\"system:dictionary_floating\""))
+        assertTrue("Translation must be available in the floating mini-app picker", miniAppsPickerSrc.contains("\"system:translation_floating\""))
+        assertTrue(miniAppsPickerSrc.contains("\"system:ebook_reader\""))
+        assertTrue(miniAppsPickerSrc.contains("\"system:test_notes\""))
+        assertTrue("The child picker must return the selected element ID to its parent", miniAppsPickerSrc.contains(".putExtra(\"ELEMENT_ID\", elementId)"))
 
         val sidebarItemSrc = resolveProjectPath("app/src/main/java/com/example/feature/sidebar/SidebarItem.kt").readText()
         assertTrue(sidebarItemSrc.contains("dictionary_floating"))
