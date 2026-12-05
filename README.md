@@ -16,7 +16,7 @@ Branch `004` is a focused follow-up to branch `003`. It implements the unified A
 
 - One destination capability policy filters full-size Android widgets, Popup Widgets, Folders, Floating Trigger and Quick Calls according to the target grid or Folder context.
 - Ordinary Apps Grid and Hybrid Grid child pickers return selections to the Add Element coordinator, which owns placement and reopens the same child subpage after successful selection.
-- Apps Grid no longer offers full-size Android widgets; Folder only offers element types its popup can render and execute.
+- Apps Grid no longer offers Android Widget or Popup Widget entries because its page renderer does not execute those element types; Folder only offers element types its popup can render and execute.
 - Folder editor changes remain provisional while adding, removing or reordering children. Only the Folder editor's explicit Save returns an updated Folder; Cancel and Back discard the pending edit.
 - Original Folder JSON metadata is retained when committing child changes.
 - Launcher Home Screen, Widget Grid and Floating Trigger retain their existing single-item exception flows.
