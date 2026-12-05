@@ -411,7 +411,10 @@ class AddElementActivity : ComponentActivity() {
         if (!shouldReopenAddElementChildPicker(
                 isMultiAddSession(),
                 intent.getBooleanExtra("IS_HYBRID_GRID", false),
-                requestCode
+                requestCode,
+                isLauncherHomePicker = intent.getBooleanExtra("SIDEBAR_HOME_PICKER", false),
+                isFloatingTriggerSelection = intent.getBooleanExtra("IS_FLOATING_TRIGGER_SELECTION", false),
+                isHandleGestureSelection = intent.getBooleanExtra("IS_HANDLE_GESTURE_SELECTION", false)
             )
         ) return
         val pickerIntent = lastChildPickerIntent ?: return
