@@ -79,5 +79,8 @@ class AddElementCapabilityPolicyTest {
         assertTrue(shouldReopenAddElementChildPicker(false, true, 200))
         assertFalse(shouldReopenAddElementChildPicker(false, false, 200))
         assertFalse(shouldReopenAddElementChildPicker(true, false, 700))
+        assertFalse(shouldReopenAddElementChildPicker(true, true, 200, isLauncherHomePicker = true))
+        assertFalse(shouldReopenAddElementChildPicker(true, true, 200, isFloatingTriggerSelection = true))
+        assertFalse(shouldReopenAddElementChildPicker(true, true, 200, isHandleGestureSelection = true))
     }
 }
