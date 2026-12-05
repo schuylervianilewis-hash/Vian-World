@@ -1,8 +1,8 @@
 # Vian World
 
-**Branch number:** `003`  
-**Branch role:** Numbered corrective UI refinement  
-**Based on:** `feature/rf-radar-camera-grid-fixes-20261205`  
+**Branch number:** `004`  
+**Branch role:** Numbered Add Element implementation  
+**Based on:** `feature/rf-radar-camera-minimal-ui-20261205`  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -12,20 +12,20 @@ Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a littl
 
 ## Purpose
 
-Branch `003` is a focused follow-up to branch `002`. It refines the RF Radar and Knitting Camera presentation and consolidates the Add Element organisation:
+Branch `004` is a focused follow-up to branch `003`. It implements the unified Add Element and Folder editing flow:
 
-- RF Radar uses a frame-clock-driven sweep that remains animated when Android Window, Transition and Animator duration scales are all set to Animation off.
-- RF Radar keeps only its radar display, Wi-Fi/Bluetooth checkboxes and one Start Scan button; the separate detected-device list and status dashboard are removed.
-- Knitting Camera keeps Capture immediately accessible and folds Focus, condition-driven Auto Capture, Torch and whole-piece confirmation into one expandable Controls section.
-- Existing Wi-Fi/Bluetooth scanning, camera capture pipeline, framing safeguards and Save/Discard workflow remain unchanged.
-- Add Element organisation: Folder, Floating Trigger, Quick Calls, Utilities and Floating Window Mini-Apps are grouped under Special items; the mini-app child picker contains Dictionary, Translation, eBook Reader and Note. Existing Utilities and placement flows are reused.
-- Focused sweep-math regression tests and implementation receipts.
+- One destination capability policy filters full-size Android widgets, Popup Widgets, Folders, Floating Trigger and Quick Calls according to the target grid or Folder context.
+- Ordinary Apps Grid and Hybrid Grid child pickers return selections to the Add Element coordinator, which owns placement and reopens the same child subpage after successful selection.
+- Apps Grid no longer offers full-size Android widgets; Folder only offers element types its popup can render and execute.
+- Folder editor changes remain provisional while adding, removing or reordering children. Only the Folder editor's explicit Save returns an updated Folder; Cancel and Back discard the pending edit.
+- Original Folder JSON metadata is retained when committing child changes.
+- Focused destination-policy and Folder transaction regression tests.
 
 The exact implementation and verification state must be checked against the branch commits and CI/device QA; this README is a branch guide, not proof that every item has passed testing.
 
 ## Numbering
 
-This is branch number `003`. New branches created from this point onward receive the next number (`004`, `005`, and so on). Branch `000` is reserved for `main`. Older branches created before this numbering scheme are intentionally left unnumbered and untouched.
+This is branch number `004`. New branches created from this point onward receive the next number (`005`, `006`, and so on). Branch `000` is reserved for `main`. Older branches created before this numbering scheme are intentionally left unnumbered and untouched.
 
 ## Features
 
