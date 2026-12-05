@@ -7,6 +7,7 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import com.example.core.FakeSharedPreferences
 import com.example.core.FloatingWindowManager
+import com.example.feature.element.AddElementCapabilityPolicy
 import com.example.feature.element.ElementIdParser
 import com.example.feature.floating.DefaultMiniAppFactory
 import com.example.feature.floating.DurableMiniAppStore
@@ -478,22 +479,28 @@ class FloatingTriggerTest {
         )
         val handleSettingsSource = handleSettingsCandidates.first { it.isFile }.readText()
 
-        val restrictedPickerBlock = source.substringAfter(
-            "if (!isFloatingTrigger && !isHandleGestureSelection) {"
-        ).substringBefore("addHeader(\"Special items\")")
-        assertTrue(
-            "Floating Trigger and handle gesture pickers must exclude Android Widget",
-            restrictedPickerBlock.contains("""addItem(android.R.drawable.ic_menu_gallery, "Widget")""")
+        val floatingTriggerCapabilities = AddElementCapabilityPolicy.resolve(
+            isLauncherHomePicker = false,
+            isFloatingTriggerSelection = true,
+            isHandleGestureSelection = false,
+            isFolderDestination = false,
+            isHybridGrid = false
         )
-        assertTrue(
-            "Floating Trigger and handle gesture pickers must exclude Popup Widget",
-            restrictedPickerBlock.contains("""addItem(android.R.drawable.ic_menu_gallery, "Popup Widget")""")
+        assertFalse("Floating Trigger picker must exclude Android Widget", floatingTriggerCapabilities.showFullSizeWidget)
+        assertFalse("Floating Trigger picker must exclude Popup Widget", floatingTriggerCapabilities.showPopupWidget)
+        assertFalse("Floating Trigger picker must exclude Folder", floatingTriggerCapabilities.showFolder)
+
+        val handleGestureCapabilities = AddElementCapabilityPolicy.resolve(
+            isLauncherHomePicker = false,
+            isFloatingTriggerSelection = false,
+            isHandleGestureSelection = true,
+            isFolderDestination = false,
+            isHybridGrid = false
         )
-        assertTrue(
-            "Handle gesture picker must exclude Folder without changing ordinary picker eligibility",
-            source.contains("""if (!isFloatingTrigger && !isHandleGestureSelection) {
-            addItem(android.R.drawable.ic_menu_more, "Folder")""")
-        )
+        assertFalse("Handle gesture picker must exclude Android Widget", handleGestureCapabilities.showFullSizeWidget)
+        assertFalse("Handle gesture picker must exclude Popup Widget", handleGestureCapabilities.showPopupWidget)
+        assertFalse("Handle gesture picker must exclude Folder", handleGestureCapabilities.showFolder)
+        assertTrue("Handle gesture picker must retain the Floating Trigger action", handleGestureCapabilities.showFloatingTrigger)
         assertTrue("Floating Trigger fallback must retain its own selection context", source.contains("putExtra(\"IS_FLOATING_TRIGGER_SELECTION\", true)"))
         assertTrue("Fallback picker must force IS_HYBRID_GRID=false", source.contains("putExtra(\"IS_HYBRID_GRID\", false)"))
         assertTrue(
@@ -502,8 +509,7 @@ class FloatingTriggerTest {
         )
         assertTrue(
             "Handle gesture picker must not hide the Floating Trigger action",
-            source.contains("""if (!isFloatingTrigger) {
-            addItem(android.R.drawable.ic_menu_crop, "Floating Trigger")""")
+            handleGestureCapabilities.showFloatingTrigger
         )
         assertFalse("Adding a Floating Trigger must not activate it; activation happens only on element tap", source.contains("\"subAction\" to \"ENSURE_ACTIVE\""))
 
