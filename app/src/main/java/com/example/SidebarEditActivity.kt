@@ -83,6 +83,18 @@ class SidebarEditActivity : ComponentActivity() {
             }
         }
         loadLocalIds()
+        if (folderUuid != null && savedInstanceState != null) {
+            savedInstanceState.getStringArrayList("FOLDER_PENDING_CHILD_IDS")?.let { restoredIds ->
+                localIds.clear()
+                localIds.addAll(restoredIds)
+                folderName = savedInstanceState.getString("FOLDER_PENDING_NAME") ?: folderName
+                folderColor = savedInstanceState.getString("FOLDER_PENDING_COLOR") ?: folderColor
+                folderStyle = savedInstanceState.getInt("FOLDER_PENDING_STYLE", folderStyle)
+                totalCols = savedInstanceState.getInt("FOLDER_PENDING_COLUMNS", totalCols)
+                totalRows = savedInstanceState.getInt("FOLDER_PENDING_ROWS", totalRows)
+                folderEditTransaction?.replaceChildren(localIds)
+            }
+        }
 
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -236,6 +248,18 @@ class SidebarEditActivity : ComponentActivity() {
         if (::recyclerView.isInitialized) {
             recyclerView.layoutManager = GridLayoutManager(this, totalCols)
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        if (folderUuid != null) {
+            outState.putStringArrayList("FOLDER_PENDING_CHILD_IDS", ArrayList(localIds))
+            outState.putString("FOLDER_PENDING_NAME", folderName)
+            outState.putString("FOLDER_PENDING_COLOR", folderColor)
+            outState.putInt("FOLDER_PENDING_STYLE", folderStyle)
+            outState.putInt("FOLDER_PENDING_COLUMNS", totalCols)
+            outState.putInt("FOLDER_PENDING_ROWS", totalRows)
+        }
+        super.onSaveInstanceState(outState)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
