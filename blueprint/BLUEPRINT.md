@@ -800,3 +800,15 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 - [ ] Physical-device QA with all three Android Developer Options animation scales set to Animation off: confirm the radar sweep continues, then verify Wi-Fi-only, Bluetooth-only and combined scans, dot details and leaving the screen.
 - [ ] Physical-device QA: confirm Capture remains available with Controls collapsed; expand Controls and test Focus, Torch, whole-piece confirmation and Auto Capture enable/disable behavior.
 - [ ] Confirm actual camera preview/capture and RF scan reliability on the target handset. CI cannot validate hardware behavior.
+
+## Add Element organisation — Special items and Floating Window Mini-Apps (5 December 2026; branch 003)
+
+- [x] Keep Default actions and Android actions as distinct sections; remove the standalone Quick Calls and Floating Windows section headings.
+- [x] Consolidate Privacy & Security, Folder, Floating Trigger, Link, Offline PWA, Quick Calls, Utilities and Floating Window Mini-Apps under the existing Special items heading.
+- [x] Keep Folder and Floating Trigger directly selectable from the main Add Element page; preserve their existing creation/association flows.
+- [x] Reuse the existing Utilities ActionPickerActivity and its utilities category; do not duplicate or rebuild the Utilities page.
+- [x] Add a dedicated Floating Window Mini-Apps child picker for Dictionary, Translation, eBook Reader and Note. It returns the selected element ID to AddElementActivity, which remains the sole placement/session coordinator.
+- [x] Preserve Dictionary/Translation feature-enable gating, the original eBook Reader icon, Note instance assignment, and the existing picker cancellation/back-stack behavior.
+- [x] Register the child Activity in the existing :heavy process.
+- [ ] Physical-device QA: verify each item from normal Sidebar, Hybrid Grid, Apps Grid multi-add and Folder multi-add entry points; verify cancellation leaves Add Element open and each selected item is placed/queued exactly once.
+- [ ] Physical-device QA: verify Floating Trigger association and Folder creation remain unchanged; verify Utilities still opens the existing picker and Knitting Camera remains under Utilities.

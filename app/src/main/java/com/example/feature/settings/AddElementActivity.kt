@@ -267,6 +267,18 @@ class AddElementActivity : ComponentActivity() {
 
         }
 
+        fun openActionPicker(category: String, title: String) {
+            val pickerIntent = Intent(this, ActionPickerActivity::class.java).apply {
+                putExtra("CATEGORY", category)
+                putExtra("TITLE", title)
+                putExtra("PAGE_ID", pageId)
+                putExtra("CONTAINER_ID", containerId)
+                putExtra("IS_HYBRID_GRID", isHybridGrid)
+                putExtra("PAGE_TYPE", pageType)
+            }
+            startActivityForResult(pickerIntent, 500)
+        }
+
         addHeader("Special items")
         if (!isFloatingTrigger && !isHandleGestureSelection) {
             addItem(android.R.drawable.ic_lock_lock, "Privacy & Security") {
@@ -320,6 +332,11 @@ class AddElementActivity : ComponentActivity() {
                 }
             }
         }
+        if (!isFloatingTrigger) {
+            addItem(android.R.drawable.ic_menu_crop, "Floating Trigger") {
+                showFloatingTriggerAssociationDialog(pageId, containerId, isHybridGrid, pageType)
+            }
+        }
         addItem(com.example.R.drawable.ic_language, "Link") {
             val linkIntent = Intent(this, LinkPickerActivity::class.java).apply {
                 putExtra("PAGE_ID", pageId)
@@ -340,7 +357,6 @@ class AddElementActivity : ComponentActivity() {
             startActivityForResult(pwaIntent, 600)
         }
 
-        addHeader("Quick Calls")
         addItem(android.R.drawable.sym_action_call, "Quick Calls") {
             val quickCallIntent = Intent(this, com.example.feature.quickcall.QuickCallPickerActivity::class.java).apply {
                 putExtra("PAGE_ID", pageId)
@@ -351,19 +367,18 @@ class AddElementActivity : ComponentActivity() {
             startActivityForResult(quickCallIntent, 303)
         }
         
-        addHeader("Android actions")
-        fun openActionPicker(category: String, title: String) {
-            val intent = Intent(this, ActionPickerActivity::class.java).apply {
-                putExtra("CATEGORY", category)
-                putExtra("TITLE", title)
+        addItem(android.R.drawable.ic_menu_agenda, "Utilities") { openActionPicker("utilities", "Utilities") }
+        addItem(android.R.drawable.ic_menu_view, "Floating Window Mini-Apps") {
+            val miniAppsIntent = Intent(this, FloatingWindowMiniAppsPickerActivity::class.java).apply {
                 putExtra("PAGE_ID", pageId)
                 putExtra("CONTAINER_ID", containerId)
                 putExtra("IS_HYBRID_GRID", isHybridGrid)
                 putExtra("PAGE_TYPE", pageType)
             }
-            startActivityForResult(intent, 500)
+            startActivityForResult(miniAppsIntent, 900)
         }
-        
+
+        addHeader("Android actions")
         addItem(android.R.drawable.ic_menu_camera, "Record") { openActionPicker("screen_capture", "Record") }
         addItem(android.R.drawable.ic_menu_manage, "System Quick Tiles") { openActionPicker("quick_tiles", "Quick Tiles") }
         addItem(android.R.drawable.ic_menu_preferences, "Android Settings Shortcut") { openActionPicker("settings_shortcut", "Settings Shortcut") }
@@ -371,40 +386,7 @@ class AddElementActivity : ComponentActivity() {
         addItem(android.R.drawable.ic_lock_silent_mode, "Volume") { openActionPicker("volume", "Volume Actions") }
         addItem(android.R.drawable.ic_media_play, "Media") { openActionPicker("media", "Media Actions") }
         addItem(android.R.drawable.ic_menu_view, "Display") { openActionPicker("display", "Display Actions") }
-        addItem(android.R.drawable.ic_menu_agenda, "Utilities") { openActionPicker("utilities", "Utilities") }
         
-        addHeader("Floating Windows")
-        if (!isFloatingTrigger) {
-            addItem(android.R.drawable.ic_menu_crop, "Floating Trigger") {
-                showFloatingTriggerAssociationDialog(pageId, containerId, isHybridGrid, pageType)
-            }
-        }
-        addItem(
-            android.R.drawable.ic_menu_search,
-            "Dictionary",
-            enabled = languageFeatureSettings.isDictionaryEnabled()
-        ) {
-            handleElementSelected("system:dictionary_floating", "Dictionary")
-        }
-        addItem(
-            android.R.drawable.ic_menu_compass,
-            "Translation",
-            enabled = languageFeatureSettings.isTranslationEnabled()
-        ) {
-            handleElementSelected("system:translation_floating", "Translation")
-        }
-        addItem(com.example.R.drawable.ic_literader_launcher, "eBook Reader", tintIcon = false) {
-            handleElementSelected("system:ebook_reader", "eBook Reader")
-        }
-        addItem(android.R.drawable.ic_menu_edit, "Note") {
-            com.example.core.LogKeeper.log(
-                this,
-                "MiniAppLaunchRouting",
-                "ROUTING_DIAG: ELEMENT_PICKER_ITEM_CLICKED elementId=system:test_notes isHybrid=$isHybridGrid pageId=$pageId containerId=$containerId"
-            )
-            handleElementSelected("system:test_notes", "Note")
-        }
-
         scrollView.addView(contentLayout)
         mainLayout.addView(scrollView)
         

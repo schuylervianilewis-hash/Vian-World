@@ -135,6 +135,11 @@
         <activity android:name=".AppTrackerOpenerActivity" android:exported="false"  android:process=":heavy"/>
         <activity android:name=".feature.settings.AddElementActivity" android:exported="false"  android:process=":heavy"/>
         <activity
+            android:name=".feature.settings.FloatingWindowMiniAppsPickerActivity"
+            android:exported="false"
+            android:process=":heavy"
+            android:label="Floating Window Mini-Apps" />
+        <activity
             android:name=".feature.settings.PrivacySecurityPickerActivity"
             android:exported="false"
             android:process=":heavy"

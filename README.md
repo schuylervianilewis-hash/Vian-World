@@ -18,7 +18,8 @@ Branch `003` is a focused follow-up to branch `002`. It refines only the RF Rada
 - RF Radar keeps only its radar display, Wi-Fi/Bluetooth checkboxes and one Start Scan button; the separate detected-device list and status dashboard are removed.
 - Knitting Camera keeps Capture immediately accessible and folds Focus, condition-driven Auto Capture, Torch and whole-piece confirmation into one expandable Controls section.
 - Existing Wi-Fi/Bluetooth scanning, camera capture pipeline, framing safeguards and Save/Discard workflow remain unchanged.
-- Focused sweep-math regression tests and implementation receipt.
+- Add Element organisation: Folder, Floating Trigger, Quick Calls, Utilities and Floating Window Mini-Apps are grouped under Special items; the mini-app child picker contains Dictionary, Translation, eBook Reader and Note. Existing Utilities and placement flows are reused.
+- Focused sweep-math regression tests and implementation receipts.
 
 The exact implementation and verification state must be checked against the branch commits and CI/device QA; this README is a branch guide, not proof that every item has passed testing.
 
