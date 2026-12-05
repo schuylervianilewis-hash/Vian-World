@@ -47,6 +47,7 @@ class SidebarEditActivity : ComponentActivity() {
     val localIds = mutableListOf<String>()
     private var folderUuid: String? = null
     private var folderEditTransaction: FolderEditTransaction? = null
+    private var folderEditCancelled = false
     private var pageId: String = "default_apps"
     private var folderName: String = "Folder"
     private var folderColor: String = "#444444"
@@ -99,8 +100,7 @@ class SidebarEditActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (folderUuid != null) {
-                    folderEditTransaction?.cancel()
-                    setResult(RESULT_CANCELED)
+                    cancelFolderEdit("Back")
                 } else {
                     saveIds()
                 }
@@ -210,10 +210,7 @@ class SidebarEditActivity : ComponentActivity() {
             finish()
         }
         val btnCancel = createSmallBtn("Cancel") {
-            if (folderUuid != null) {
-                folderEditTransaction?.cancel()
-                setResult(RESULT_CANCELED)
-            }
+            if (folderUuid != null) cancelFolderEdit("Cancel")
             finish()
         }
         
@@ -238,6 +235,34 @@ class SidebarEditActivity : ComponentActivity() {
         setupItemTouchHelper()
     }
     
+    private fun cancelFolderEdit(source: String) {
+        if (folderUuid == null) return
+        folderEditCancelled = true
+        val pendingCount = localIds.size
+        folderEditTransaction?.cancel()
+        setResult(RESULT_CANCELED)
+        com.example.core.LogKeeper.writeLog(
+            "FolderElement",
+            "discarded pending folder edit via $source; pendingChildCount=$pendingCount; parent unchanged"
+        )
+    }
+
+    override fun finish() {
+        if (folderUuid != null &&
+            folderEditTransaction?.committedResult() == null &&
+            !folderEditCancelled
+        ) {
+            folderEditCancelled = true
+            folderEditTransaction?.cancel()
+            setResult(RESULT_CANCELED)
+            com.example.core.LogKeeper.writeLog(
+                "FolderElement",
+                "discarded pending folder edit on finish; parent unchanged"
+            )
+        }
+        super.finish()
+    }
+
     private fun updateColsDisplay() {
         findViewById<TextView>(101)?.text = totalCols.toString()
     }
