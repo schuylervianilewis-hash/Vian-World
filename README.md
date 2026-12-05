@@ -15,6 +15,7 @@ Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a littl
 | `000` | `main` | GitHub default branch; retained as the default/reference entry point |
 | `001` | `feature/speed-brightness-reader-settings-backup-20261205` | Parent development line containing the preceding integrated Vian World work |
 | `002` | `feature/rf-radar-camera-grid-fixes-20261205` | Hybrid Grid placement, Add Element picker consistency, RF Radar UI and Knitting Camera repairs |
+| `003` | `feature/rf-radar-camera-minimal-ui-20261205` | RF Radar sweep independent of Android animation scales; minimal radar screen and expandable Knitting Camera controls |
 
 New branches created from this point onward receive the next number (`003`, `004`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
 
@@ -26,7 +27,7 @@ New branches created from this point onward receive the next number (`003`, `004
 
 GitHub is used mainly to build the APK.
 
-> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; the latest integrated work is tracked on branch `002`; branch `001` remains its parent development line. Do not assume `main` contains the latest app changes.
+> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; the latest incremental UI refinements are tracked on branch `003`; branch `002` remains its parent corrective line and branch `001` remains the preceding development line. Do not assume `main` contains the latest app changes.
 
 ## License
 
