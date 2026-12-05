@@ -495,7 +495,7 @@ class AddElementActivity : ComponentActivity() {
                 android.widget.Toast.makeText(this, "Could not add element. Try again.", android.widget.Toast.LENGTH_LONG).show()
             }
         } else if (isMultiAddSession() && !isHybridGrid) {
-            // Folder additions remain queued until Done so the folder editor can update its JSON.
+            // Folder additions remain pending until this Add Element flow closes and returns to the Folder editor.
             val targetId = com.example.feature.element.ElementPlacementHelper.assignInstanceIfNote(id)
             if (targetId !in folderSessionElementIds) {
                 folderSessionElementIds.add(targetId)
