@@ -16,8 +16,9 @@ Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a littl
 | `001` | `feature/speed-brightness-reader-settings-backup-20261205` | Parent development line containing the preceding integrated Vian World work |
 | `002` | `feature/rf-radar-camera-grid-fixes-20261205` | Hybrid Grid placement, Add Element picker consistency, RF Radar UI and Knitting Camera repairs |
 | `003` | `feature/rf-radar-camera-minimal-ui-20261205` | RF Radar sweep independent of Android animation scales; minimal radar screen and expandable Knitting Camera controls |
+| `004` | `feature/sidebar-add-element-unified-flow-20261206` | Unified Add Element multi-add flow, destination capability filtering and Folder Save/Cancel transaction |
 
-New branches created from this point onward receive the next number (`004`, `005`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
+New branches created from this point onward receive the next number (`005`, `006`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
 
 ## Features
 
@@ -27,7 +28,7 @@ New branches created from this point onward receive the next number (`004`, `005
 
 GitHub is used mainly to build the APK.
 
-> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; the latest incremental UI refinements are tracked on branch `003`; branch `002` remains its parent corrective line and branch `001` remains the preceding development line. Do not assume `main` contains the latest app changes.
+> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; the latest Add Element and Folder transaction implementation is tracked on branch `004`; branch `003` remains its parent UI refinement line, branch `002` remains its parent corrective line and branch `001` remains the preceding development line. Do not assume `main` contains the latest app changes.
 
 ## License
 
