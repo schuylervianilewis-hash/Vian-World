@@ -172,23 +172,17 @@ class PomodoroTimerSession internal constructor(
         if (released || alertRunnable != null) return
         try {
             toneGenerator = ToneGenerator(AudioManager.STREAM_ALARM, 78)
+            toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP2, ALERT_TONE_MS)
         } catch (_: Throwable) {
             toneGenerator = null
         }
-        val runnable = object : Runnable {
-            override fun run() {
-                if (released || stateMachine.status != PomodoroTimerStatus.AWAITING_ACK) {
-                    alertRunnable = null
-                    return
-                }
-                try {
-                    toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP2, ALERT_TONE_MS)
-                } catch (_: Throwable) {}
-                handler.postDelayed(this, ALERT_REPEAT_MS)
-            }
+        val releaseAlert = Runnable {
+            alertRunnable = null
+            try { toneGenerator?.release() } catch (_: Throwable) {}
+            toneGenerator = null
         }
-        alertRunnable = runnable
-        handler.post(runnable)
+        alertRunnable = releaseAlert
+        handler.postDelayed(releaseAlert, ALERT_RELEASE_DELAY_MS)
     }
 
     private fun stopAlert() {
@@ -212,7 +206,7 @@ class PomodoroTimerSession internal constructor(
     companion object {
         private const val TICK_INTERVAL_MS = 1000L
         private const val ALERT_TONE_MS = 420
-        private const val ALERT_REPEAT_MS = 1800L
+        private const val ALERT_RELEASE_DELAY_MS = 1000L
     }
 }
 
