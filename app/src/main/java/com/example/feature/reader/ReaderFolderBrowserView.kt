@@ -612,6 +612,7 @@ class ReaderFolderBrowserView(
     }
 
     fun getFolderSortOptionForTesting(): FolderSortOption = folderSortOption
+    fun cycleFolderSortOptionForTesting() = cycleFolderSortOption()
 
     private fun renderEntries() {
         itemsContainer.removeAllViews()
