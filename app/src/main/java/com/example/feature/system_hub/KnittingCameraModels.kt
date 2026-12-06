@@ -86,3 +86,103 @@ internal class KnittingCameraUiState {
     var saveError by mutableStateOf<String?>(null)
 }
 
+
+
+internal data class KnittingCameraFeedback(
+    val message: String,
+    val isReady: Boolean
+)
+
+/** Resolves one short, actionable preview hint without inventing camera measurements. */
+internal object KnittingCameraFeedbackResolver {
+    fun resolve(
+        analysisAvailable: Boolean,
+        advisor: String,
+        wholePieceConfirmed: Boolean,
+        isFocusing: Boolean,
+        focusReady: Boolean,
+        isCapturing: Boolean,
+        autoActive: Boolean,
+        autoStatus: String,
+        levelStatus: String,
+        lightingStatus: String,
+        sharpnessStatus: String,
+        stabilityStatus: String
+    ): KnittingCameraFeedback {
+        if (advisor.startsWith("Camera could not start", ignoreCase = true)) {
+            return KnittingCameraFeedback("Camera could not start", false)
+        }
+        if (advisor.startsWith("Photo captured", ignoreCase = true)) {
+            return KnittingCameraFeedback("Photo captured — review below", true)
+        }
+        if (advisor.startsWith("Capture failed", ignoreCase = true)) {
+            return KnittingCameraFeedback("Capture failed — try again", false)
+        }
+        if (advisor.startsWith("Torch is not available", ignoreCase = true)) {
+            return KnittingCameraFeedback("Torch unavailable", false)
+        }
+        if (isCapturing) return KnittingCameraFeedback("Capturing…", false)
+
+        if (autoActive) {
+            val shortStatus = when {
+                autoStatus.contains("Good moment", ignoreCase = true) -> "Capturing a good moment"
+                autoStatus.contains("Confirm", ignoreCase = true) -> "Confirm whole piece + border"
+                autoStatus.contains("focus", ignoreCase = true) -> "Tap workpiece to focus"
+                autoStatus.contains("clearer", ignoreCase = true) -> "Refocus or steady phone"
+                autoStatus.contains("lighting", ignoreCase = true) -> "Add diffuse light"
+                autoStatus.contains("Motion estimate unavailable", ignoreCase = true) ->
+                    "Motion estimate unavailable; Auto Capture cannot verify stability"
+                autoStatus.contains("steady", ignoreCase = true) -> "Hold still"
+                autoStatus.contains("Captured", ignoreCase = true) -> autoStatus
+                else -> "Auto Capture active"
+            }
+            val ready = autoStatus.contains("Good moment", ignoreCase = true) ||
+                autoStatus.contains("Captured", ignoreCase = true)
+            return KnittingCameraFeedback(shortStatus, ready)
+        }
+
+        if (!analysisAvailable) {
+            return if (advisor.contains("unavailable", ignoreCase = true)) {
+                KnittingCameraFeedback("Live analysis unavailable · manual capture works", false)
+            } else {
+                KnittingCameraFeedback("Preparing camera…", false)
+            }
+        }
+        if (!wholePieceConfirmed) return KnittingCameraFeedback("Confirm whole piece + border", false)
+        if (isFocusing) return KnittingCameraFeedback("Focusing…", false)
+        if (!focusReady) return KnittingCameraFeedback("Tap workpiece to focus", false)
+        if (levelStatus.startsWith("Tilt", ignoreCase = true)) {
+            return KnittingCameraFeedback("Level phone", false)
+        }
+        if (lightingStatus.contains("clipped", ignoreCase = true) ||
+            lightingStatus.contains("Very bright", ignoreCase = true)
+        ) {
+            return KnittingCameraFeedback("Reduce glare", false)
+        }
+        if (lightingStatus.contains("Too dark", ignoreCase = true)) {
+            return KnittingCameraFeedback("Add diffuse light", false)
+        }
+        if (sharpnessStatus.contains("Possible softness", ignoreCase = true)) {
+            return KnittingCameraFeedback("Refocus or steady phone", false)
+        }
+        if (stabilityStatus.contains("moving", ignoreCase = true)) {
+            return KnittingCameraFeedback("Hold still", false)
+        }
+        if (levelStatus.contains("unavailable", ignoreCase = true) ||
+            levelStatus.contains("Waiting", ignoreCase = true)
+        ) {
+            return KnittingCameraFeedback("Level estimate unavailable", false)
+        }
+        if (stabilityStatus.contains("unavailable", ignoreCase = true) ||
+            stabilityStatus.contains("Checking", ignoreCase = true)
+        ) {
+            return KnittingCameraFeedback("Motion estimate unavailable", false)
+        }
+        if (lightingStatus.contains("Checking", ignoreCase = true) ||
+            sharpnessStatus.contains("Checking", ignoreCase = true)
+        ) {
+            return KnittingCameraFeedback("Checking preview…", false)
+        }
+        return KnittingCameraFeedback("Ready to capture", true)
+    }
+}
