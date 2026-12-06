@@ -916,6 +916,11 @@ class ReaderMiniAppTest {
                 ReaderFolderBrowserView.FolderEntry("SciFi", isDirectory = true)
             )
             explorer.setEntriesForTesting(entries)
+            assertEquals(ReaderFolderBrowserView.FolderSortOption.NAME_ASCENDING, explorer.getFolderSortOptionForTesting())
+            explorer.cycleFolderSortOptionForTesting()
+            assertEquals(ReaderFolderBrowserView.FolderSortOption.NAME_DESCENDING, explorer.getFolderSortOptionForTesting())
+            explorer.cycleFolderSortOptionForTesting()
+            assertEquals(ReaderFolderBrowserView.FolderSortOption.MODIFIED_NEWEST, explorer.getFolderSortOptionForTesting())
 
             // Search hidden by default; all 3 entries shown
             assertFalse("Explorer search must start collapsed", explorer.isSearchExpandedForTesting())
