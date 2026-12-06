@@ -2311,6 +2311,17 @@ class ReaderReadingView(
     }
 
     fun isAutoScrollRunningForTesting(): Boolean = isAutoScrollRunning
+    fun startAutoScrollForTesting() = startAutoScroll()
+    fun getAutoScrollPlayPauseButtonForTesting(): Button = autoScrollPlayPauseButton
+    fun getAutoScrollControlLabelsForTesting(): List<String> =
+        (0 until autoScrollBarLayout.childCount).mapNotNull { index ->
+            when (val child = autoScrollBarLayout.getChildAt(index)) {
+                is Button -> child.text?.toString()
+                is TextView -> child.text?.toString()
+                else -> null
+            }
+        }
+    fun getChapterLoadGenerationForTesting(): Long = chapterLoadGeneration
     fun isTtsSpeakingForTesting(): Boolean = isTtsSpeaking
     fun isUndoBannerVisibleForTesting(): Boolean = undoBannerLayout.visibility == View.VISIBLE
     fun getLastHighWaterUpdateForTesting(): HighWaterProgressUpdate? = lastHighWaterUpdate
