@@ -168,7 +168,7 @@ class ReaderReadingView(
             minimumDragPx: Int,
             maximumDragPx: Int
         ): Int {
-            if (scrollableRangePx <= 0 || kotlin.math.abs(dragDeltaY) < minimumDragPx || kotlin.math.abs(dragDeltaY) > maximumDragPx) {
+            if (scrollableRangePx < 0 || kotlin.math.abs(dragDeltaY) < minimumDragPx || kotlin.math.abs(dragDeltaY) > maximumDragPx) {
                 return 0
             }
             return when {
@@ -1086,7 +1086,7 @@ class ReaderReadingView(
                         dragDeltaY = rawY - edgeHoldStartY,
                         edgeTolerancePx = dp(14),
                         minimumDragPx = dp(16),
-                        maximumDragPx = dp(52)
+                        maximumDragPx = dp(40)
                     )
                     if (direction != 0 && edgeHoldDirection == 0) {
                         startChapterEdgeHold(direction)
@@ -1126,7 +1126,7 @@ class ReaderReadingView(
             edgeHoldRunnable = null
             val range = getScrollableRangePx()
             val stillAtEdge = if (direction > 0) {
-                range > 0 && range - currentScrollY <= dp(14)
+                range - currentScrollY <= dp(14)
             } else {
                 currentScrollY <= dp(14)
             }
@@ -1142,6 +1142,8 @@ class ReaderReadingView(
             if (userTouchDownInReadingView &&
                 !hadSelectionAtTapDown &&
                 !hasSelectionNow &&
+                rawChapterText.isNotBlank() &&
+                chaptersList.isNotEmpty() &&
                 stillAtEdge &&
                 currentDirection == direction
             ) {
