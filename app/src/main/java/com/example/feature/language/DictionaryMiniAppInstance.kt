@@ -67,6 +67,7 @@ class DictionaryMiniAppInstance(
     private var scope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private var lookupJob: Job? = null
     private var activeLookupQuery: String? = null
+    private var pendingLookupOutcomeCallback: Pair<String, (DictionaryLookupOutcome) -> Unit>? = null
 
     override fun onCreate(savedSnapshot: MiniAppRecoverySnapshot?) {
         lifecycleState = MiniAppLifecycleState.CREATED
@@ -280,14 +281,19 @@ class DictionaryMiniAppInstance(
      * Opens or updates the Dictionary floating window to look up [query] immediately
      * (used when handing off from the Quick Meaning popup or external entry points).
      */
-    fun openQuery(query: String) {
+    fun openQuery(
+        query: String,
+        onOutcome: ((DictionaryLookupOutcome) -> Unit)? = null
+    ) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return
+        pendingLookupOutcomeCallback = onOutcome?.let { trimmed to it }
         submitSearch(trimmed)
     }
 
     fun submitSearch(rawQuery: String) {
         val trimmed = rawQuery.trim()
+        if (pendingLookupOutcomeCallback?.first != trimmed) pendingLookupOutcomeCallback = null
         currentQuery = rawQuery
         lastSubmittedQuery = trimmed
         searchInput?.let { input ->
@@ -312,6 +318,7 @@ class DictionaryMiniAppInstance(
     }
 
     fun clearSearch() {
+        pendingLookupOutcomeCallback = null
         lookupJob?.cancel()
         lookupJob = null
         activeLookupQuery = null
@@ -348,7 +355,11 @@ class DictionaryMiniAppInstance(
 
         val service = DictionaryService.getInstance(context)
         lookupJob = scope.launch {
-            val outcome = service.lookup(query)
+            val outcome = try {
+                service.lookup(query)
+            } catch (t: Throwable) {
+                DictionaryLookupOutcome.Error(query, t.message ?: "Dictionary lookup failed.")
+            }
             dispatchUi {
                 if (lifecycleState == MiniAppLifecycleState.DESTROYED ||
                     lifecycleState == MiniAppLifecycleState.SLEEPING
@@ -360,6 +371,10 @@ class DictionaryMiniAppInstance(
                 activeLookupQuery = null
                 lastOutcome = outcome
                 (hostContext ?: rootView?.context)?.let { renderResultArea(it) }
+                pendingLookupOutcomeCallback?.takeIf { it.first == query }?.let { pending ->
+                    pendingLookupOutcomeCallback = null
+                    try { pending.second(outcome) } catch (_: Throwable) {}
+                }
             }
         }
     }
@@ -704,6 +719,7 @@ class DictionaryMiniAppInstance(
 
     override fun onDestroy() {
         lifecycleState = MiniAppLifecycleState.DESTROYED
+        pendingLookupOutcomeCallback = null
         releaseRuntime()
         scope.cancel()
     }
