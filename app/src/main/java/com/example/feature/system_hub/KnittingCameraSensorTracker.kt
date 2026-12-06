@@ -36,6 +36,9 @@ internal class KnittingCameraSensorTracker(
         if (gyroSensor == null && linearAccelerationSensor == null && accelerometerSensor == null) {
             onMotion(Float.MAX_VALUE, false)
         }
+        if (gravitySensor == null && accelerometerSensor == null) {
+            onLevel("Level estimate unavailable")
+        }
     }
 
     fun stop() {
