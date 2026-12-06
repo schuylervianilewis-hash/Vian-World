@@ -12,7 +12,7 @@ This temporary file is the working blueprint for this task. Update its stage sta
 1. RF Scanner presentation and session-only Noted Points history.
 2. Knitting Camera framing and actionable feedback presentation while preserving the existing CameraX/capture/review engine.
 3. Literader icon consistency across the Floating Window Mini-Apps picker, Sidebar element and Launcher Home Screen element.
-4. Audit and finish the Reader floating mini-app only. Other floating mini-apps are explicitly out of scope.
+4. Audit and finish the Reader floating mini-app only, including Reader Library/File Explorer, chapter list and reading behavior. Other floating mini-apps are explicitly out of scope.
 
 ## Hard boundaries
 
@@ -144,9 +144,43 @@ This temporary file is the working blueprint for this task. Update its stage sta
 
 **Renderer audit:** The picker already references `ic_literader_launcher` without tint. The placed Sidebar element references the same drawable through `ALL_FLOATING_WINDOWS` and its binder clears tint for `ebook_reader`. Launcher Home Screen obtains the Sidebar icon bitmap through `SidebarHomeElementProvider`; its call to `SidebarAppsManager.getIconBitmap` previously applied a white tint to all resource-backed system actions. That path now preserves the original Literader colours. The unfolded Reader top bar remains icon-free.
 
-## Stage 4 — Floating Reader mini-app audit
+## Stage 4 — Reader Library, chapter list, reading behavior and floating Reader
 
-### Required audit
+### User-approved work items
+- Reader Library / File Explorer: add a meaningful sort control for file/folder entries (separate from existing Recent-books sorting); reduce folder and Back-button spacing below the top bar without reducing touch targets below usable sizes.
+- Chapter list: compact row vertical padding/margins and heading padding so more chapter rows fit.
+- Reading layout: normalize excess paragraph separation so adjacent paragraphs have one blank line at most, while preserving intended paragraph boundaries and EPUB formatting semantics.
+- Chapter navigation: ordinary Next/Previous chapter navigation must not offer an Undo action. Undo remains available for actual full-book jumps/seeks only; distinguish this from Tracker high-water progress undo and preserve that separate recovery action.
+- Floating Reader unfold: trace the current unfold path and reduce avoidable setup or duplicate work without compromising Reader features or shared floating-window stability.
+- Auto-scroll: opening the reading toolbar by a clean tap pauses active auto-scroll; explicit Play resumes it. Reorder controls to Play, decrease speed, current speed label/value, increase speed, close.
+- Scroll-position jumps: trace chapter transition, scroll restoration, high-water Undo banner visibility/layout, deferred callbacks and progress persistence. Fix the race/re-layout source rather than masking it with an arbitrary delay.
+- Chapter-edge navigation: verify and improve the 1-second hold-and-drag gesture. At the bottom edge, a deliberate short upward drag advances; at the top edge, a deliberate short downward drag goes back. It must not trigger during ordinary scrolling, selection, or a reversed/aborted gesture.
+- Lightweight floating Reader: audit Reader-only allocations, rendering, background work, observers, handlers and cleanup. Reduce redundant work, not functionality. No unrelated mini-app changes.
+
+### Current source findings
+- Recent-books sorting already exists in `ReaderLibraryView.kt` (Opened / Title / Progress). File Explorer has its own filter/sort helper and needs a user-facing sort control.
+- Standalone folder explorer currently puts a `← Library` button and Folder title in its top bar, while embedded mode has a compact breadcrumb. Root padding and Back button dimensions add vertical overhead.
+- TOC chapter rows currently use 44dp minimum height, 2dp vertical margins and 10dp vertical padding; TOC card and heading also have generous vertical padding.
+- Reading text uses raw chapter text directly. Trace the exact source of paragraph separation through EPUB/TXT parsing before normalizing; do not blindly collapse intentional line breaks.
+- Auto-scroll is not paused in `setBottomToolbarVisible(true)`; the current speed control cycles speed in one button.
+- A one-second edge hold-and-drag gesture is already implemented at chapter boundaries. Verify gesture interception and edge thresholds rather than assuming the feature is absent.
+- The Undo banner currently represents Tracker high-water progress, not navigation-jump undo. No separate visible navigation undo implementation was found in the inspected reading view; verify surrounding floating Reader wrapper and jump flows before changing semantics.
+- Chapter load uses posted scroll restoration and deferred layout callbacks. Progress persistence and chapter transitions require a race audit; avoid arbitrary timer-based fixes.
+
+### Stage 4 verification
+- File Explorer sort modes preserve folder navigation and filter behavior.
+- Compact layout preserves accessible tap targets and increases visible rows.
+- Paragraph normalization tests cover multiple blank lines, single line breaks, headings and list-like content.
+- Toolbar appearance pauses auto-scroll; Play resumes at current speed.
+- Speed controls appear in requested order and update persisted speed.
+- Next/Previous chapter and TOC/jump navigation distinguish Undo semantics correctly.
+- Regression tests cover rapid chapter changes, pending scroll restoration, banner show/hide and resume-position persistence.
+- Edge gesture tests cover direction, boundary tolerance, hold duration, cancellation, text selection and ordinary scrolling.
+- Run focused Reader tests, full unit suite, Android module build and CI artifact generation. Device QA remains separate.
+
+### Stage 4 implementation and verification record
+- In progress — source audit underway. Record exact files, test evidence, CI run and remaining device QA here.
+
 - Inspect 005 Reader floating-window implementation and its tests before editing.
 - Verify compact top bar and bottom toolbar; unfolded top bar remains icon-free.
 - Verify selection popup actions: Bookmark, Share, Dictionary, Close.
