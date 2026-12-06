@@ -33,3 +33,53 @@ internal object RfRadarMath {
 
 internal enum class PendingScan { WIFI, BLUETOOTH }
 
+
+/**
+ * Session-only RF history helpers. A fresh item means it was observed in the latest
+ * completed/active scan for its own radio type; stale items remain noted but are not
+ * presented as currently detected.
+ */
+internal object RfRadarSession {
+    fun merge(
+        existing: List<RadarDevice>,
+        kind: RadarKind,
+        updates: List<RadarDevice>,
+        markExistingStale: Boolean = false
+    ): List<RadarDevice> {
+        val merged = LinkedHashMap<String, RadarDevice>()
+        existing.forEach { merged[it.id] = it }
+        if (markExistingStale) {
+            merged.values.filter { it.kind == kind }.forEach { previous ->
+                merged[previous.id] = previous.copy(isFresh = false)
+            }
+        }
+        updates.filter { it.kind == kind }.forEach { updated ->
+            merged[updated.id] = updated
+        }
+        return merged.values.toList()
+    }
+
+    fun proximityLabel(rssi: Int): String = when {
+        rssi >= -55 -> "Near"
+        rssi >= -70 -> "Medium"
+        else -> "Far"
+    }
+
+    fun formatForClipboard(devices: List<RadarDevice>): String {
+        if (devices.isEmpty()) return "No devices noted in this RF Scanner session."
+        return devices
+            .sortedWith(compareBy<RadarDevice> { it.kind.name }.thenBy { it.name.lowercase() }.thenBy { it.id })
+            .joinToString(separator = "\\n\\n") { device ->
+                buildString {
+                    append(device.name)
+                    append("\\nType: ").append(if (device.kind == RadarKind.WIFI) "Wi-Fi" else "Bluetooth LE")
+                    append("\\nSignal: ").append(device.rssi).append(" dBm")
+                    append("\\nProximity: ").append(proximityLabel(device.rssi)).append(" (approximate RSSI category)")
+                    append("\\nObservation: ").append(
+                        if (device.isFresh) "Seen in latest scan for this radio"
+                        else "Retained from an earlier scan; not confirmed in the latest scan"
+                    )
+                }
+            }
+    }
+}
