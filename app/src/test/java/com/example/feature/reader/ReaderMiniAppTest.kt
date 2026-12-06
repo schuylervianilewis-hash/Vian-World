@@ -470,6 +470,10 @@ class ReaderMiniAppTest {
             assertTrue("Speed value must be between decrease and increase controls", labels[2].endsWith("×"))
             assertEquals("+", labels[3])
             assertEquals("✕", labels[4])
+            assertEquals(
+                listOf("play", "decrease", "speed", "increase", "spacer", "close"),
+                readView.getAutoScrollControlOrderForTesting()
+            )
 
             val initialSpeed = readView.getAutoScrollSpeedForTesting()
             if (initialSpeed < 3.0f) {

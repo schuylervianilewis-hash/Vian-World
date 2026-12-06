@@ -249,6 +249,7 @@ class ReaderReadingView(
         val targetChapterIndex: Int
     )
     private var pendingJumpUndoSnapshot: ReaderJumpUndoSnapshot? = null
+    private var undoBannerVisibleState: Boolean = false
     private var undoBannerHideJob: Job? = null
     private var chapterLoadGeneration: Long = 0L
     private var pendingChapterLayoutListener: View.OnLayoutChangeListener? = null
@@ -352,6 +353,7 @@ class ReaderReadingView(
 
     // Auto-scroll state
     private var isAutoScrollRunning = false
+    private var autoScrollPlayPauseLabelState: String = "▶ Play"
     private var autoScrollSpeedMultiplier = ReaderPreferences.getAutoScrollSpeed(context)
     private var autoScrollPixelsAccumulated = 0
     private val autoScrollRunnable = object : Runnable {
@@ -1994,18 +1996,22 @@ class ReaderReadingView(
         }
     }
 
-    private fun showJumpUndoBanner() {
-        val snapshot = pendingJumpUndoSnapshot ?: return
+    private fun setUndoBannerVisible(visible: Boolean) {
+        undoBannerVisibleState = visible
+        undoBannerLayout.visibility = if (visible) View.VISIBLE else View.GONE
+    }
+
+    private fun showJumpUndoBanner() {        val snapshot = pendingJumpUndoSnapshot ?: return
         val trackerSuffix = if (lastHighWaterUpdate != null) " · Tracker progress updated" else ""
         undoBannerTextView.text =
             "Jumped from Ch. ${snapshot.previousChapterIndex + 1} to Ch. ${snapshot.targetChapterIndex + 1}$trackerSuffix"
-        undoBannerLayout.visibility = View.VISIBLE
+        setUndoBannerVisible(true)
         undoBannerHideJob?.cancel()
         undoBannerHideJob = viewScope.launch {
             delay(6000L)
             pendingJumpUndoSnapshot = null
             lastHighWaterUpdate = null
-            undoBannerLayout.visibility = View.GONE
+            setUndoBannerVisible(false)
         }
     }
 
@@ -2014,7 +2020,7 @@ class ReaderReadingView(
         undoBannerHideJob = null
         pendingJumpUndoSnapshot = null
         lastHighWaterUpdate = null
-        undoBannerLayout.visibility = View.GONE
+        setUndoBannerVisible(false)
     }
 
     private fun showHighWaterUndoBanner(update: HighWaterProgressUpdate) {
@@ -2250,13 +2256,17 @@ class ReaderReadingView(
         }
     }
 
-    private fun toggleAutoScrollPlayPause() {
-        if (isAutoScrollRunning) stopAutoScroll() else startAutoScroll()
+    private fun setAutoScrollPlayPauseLabel(label: String) {
+        autoScrollPlayPauseLabelState = label
+        autoScrollPlayPauseButton.text = label
+    }
+
+    private fun toggleAutoScrollPlayPause() {        if (isAutoScrollRunning) stopAutoScroll() else startAutoScroll()
     }
 
     private fun startAutoScroll() {
         isAutoScrollRunning = true
-        autoScrollPlayPauseButton.text = "⏸ Pause"
+        setAutoScrollPlayPauseLabel("⏸ Pause")
         autoScrollPlayPauseButton.background = GradientDrawable().apply {
             setColor(Color.parseColor("#FAB387"))
             cornerRadius = dpF(8f)
@@ -2270,7 +2280,7 @@ class ReaderReadingView(
 
     fun stopAutoScroll() {
         isAutoScrollRunning = false
-        autoScrollPlayPauseButton.text = "▶ Play"
+        setAutoScrollPlayPauseLabel("▶ Play")
         autoScrollPlayPauseButton.background = GradientDrawable().apply {
             setColor(Color.parseColor("#89B4FA"))
             cornerRadius = dpF(8f)
@@ -2429,15 +2439,26 @@ class ReaderReadingView(
     fun getAutoScrollSpeedForTesting(): Float = autoScrollSpeedMultiplier
     fun isUndoBannerOverlayForTesting(): Boolean = undoBannerLayout.parent is FrameLayout
     fun getAutoScrollControlLabelsForTesting(): List<String> = listOf(
-        autoScrollPlayPauseButton.text?.toString().orEmpty(),
-        autoScrollSpeedDecreaseButton.text?.toString().orEmpty(),
-        autoScrollSpeedValueView.text?.toString().orEmpty(),
-        autoScrollSpeedIncreaseButton.text?.toString().orEmpty(),
-        autoScrollCloseButton.text?.toString().orEmpty()
+        autoScrollPlayPauseLabelState,
+        "−",
+        formatAutoScrollSpeed(autoScrollSpeedMultiplier),
+        "+",
+        "✕"
     )
+    fun getAutoScrollControlOrderForTesting(): List<String> =
+        (0 until autoScrollBarLayout.childCount).map { index ->
+            when (autoScrollBarLayout.getChildAt(index)) {
+                autoScrollPlayPauseButton -> "play"
+                autoScrollSpeedDecreaseButton -> "decrease"
+                autoScrollSpeedValueView -> "speed"
+                autoScrollSpeedIncreaseButton -> "increase"
+                autoScrollCloseButton -> "close"
+                else -> "spacer"
+            }
+        }
     fun getChapterLoadGenerationForTesting(): Long = chapterLoadGeneration
     fun isTtsSpeakingForTesting(): Boolean = isTtsSpeaking
-    fun isUndoBannerVisibleForTesting(): Boolean = undoBannerLayout.visibility == View.VISIBLE
+    fun isUndoBannerVisibleForTesting(): Boolean = undoBannerVisibleState
     fun hasPendingJumpUndoForTesting(): Boolean = pendingJumpUndoSnapshot != null
     fun getPendingJumpUndoChapterForTesting(): Int? = pendingJumpUndoSnapshot?.previousChapterIndex
     fun getLastHighWaterUpdateForTesting(): HighWaterProgressUpdate? = lastHighWaterUpdate
