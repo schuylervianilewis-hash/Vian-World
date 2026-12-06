@@ -123,24 +123,6 @@ internal object KnittingCameraFeedbackResolver {
             return KnittingCameraFeedback("Torch unavailable", false)
         }
 
-        if (autoActive) {
-            val shortStatus = when {
-                autoStatus.contains("Good moment", ignoreCase = true) -> "Capturing a good moment"
-                autoStatus.contains("Confirm", ignoreCase = true) -> "Confirm whole piece + border"
-                autoStatus.contains("focus", ignoreCase = true) -> "Tap workpiece to focus"
-                autoStatus.contains("clearer", ignoreCase = true) -> "Refocus or steady phone"
-                autoStatus.contains("lighting", ignoreCase = true) -> "Add diffuse light"
-                autoStatus.contains("Motion estimate unavailable", ignoreCase = true) ->
-                    "Motion estimate unavailable; Auto Capture cannot verify stability"
-                autoStatus.contains("steady", ignoreCase = true) -> "Hold still"
-                autoStatus.contains("Captured", ignoreCase = true) -> autoStatus
-                else -> "Auto Capture active"
-            }
-            val ready = autoStatus.contains("Good moment", ignoreCase = true) ||
-                autoStatus.contains("Captured", ignoreCase = true)
-            return KnittingCameraFeedback(shortStatus, ready)
-        }
-
         if (!analysisAvailable) {
             return if (advisor.contains("unavailable", ignoreCase = true)) {
                 KnittingCameraFeedback("Live analysis unavailable · manual capture works", false)
@@ -184,6 +166,23 @@ internal object KnittingCameraFeedbackResolver {
             sharpnessStatus.contains("Checking", ignoreCase = true)
         ) {
             return KnittingCameraFeedback("Checking preview…", false)
+        }
+        if (autoActive) {
+            val shortStatus = when {
+                autoStatus.contains("Good moment", ignoreCase = true) -> "Capturing a good moment"
+                autoStatus.contains("Confirm", ignoreCase = true) -> "Confirm whole piece + border"
+                autoStatus.contains("focus", ignoreCase = true) -> "Tap workpiece to focus"
+                autoStatus.contains("clearer", ignoreCase = true) -> "Refocus or steady phone"
+                autoStatus.contains("lighting", ignoreCase = true) -> "Add diffuse light"
+                autoStatus.contains("Motion estimate unavailable", ignoreCase = true) ->
+                    "Motion estimate unavailable; Auto Capture cannot verify stability"
+                autoStatus.contains("steady", ignoreCase = true) -> "Hold still"
+                autoStatus.contains("Captured", ignoreCase = true) -> autoStatus
+                else -> "Auto Capture active"
+            }
+            val ready = autoStatus.contains("Good moment", ignoreCase = true) ||
+                autoStatus.contains("Captured", ignoreCase = true)
+            return KnittingCameraFeedback(shortStatus, ready)
         }
         return KnittingCameraFeedback("Ready to capture", true)
     }
