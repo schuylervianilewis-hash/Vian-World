@@ -5,6 +5,7 @@ import android.media.ToneGenerator
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.example.core.LogKeeper
 import java.util.Locale
 
 enum class PomodoroPhase(val durationMs: Long, val label: String) {
@@ -111,6 +112,7 @@ class PomodoroTimerSession internal constructor(
     private var released = false
 
     init {
+        LogKeeper.writeLog("PomodoroTimerSession", "SESSION_STARTED phase=FOCUS")
         scheduleTick()
     }
 
@@ -128,9 +130,18 @@ class PomodoroTimerSession internal constructor(
 
     fun toggle() {
         if (released) return
-        val wasAwaitingAcknowledgement = stateMachine.status == PomodoroTimerStatus.AWAITING_ACK
+        val previousStatus = stateMachine.status
+        val previousPhase = stateMachine.phase
+        val wasAwaitingAcknowledgement = previousStatus == PomodoroTimerStatus.AWAITING_ACK
         stateMachine.toggle()
-        if (wasAwaitingAcknowledgement) stopAlert()
+        if (wasAwaitingAcknowledgement) {
+            stopAlert()
+            LogKeeper.writeLog("PomodoroTimerSession", "PHASE_ACKNOWLEDGED next=${stateMachine.phase.name}")
+        } else if (previousStatus == PomodoroTimerStatus.RUNNING && stateMachine.status == PomodoroTimerStatus.PAUSED) {
+            LogKeeper.writeLog("PomodoroTimerSession", "TIMER_PAUSED phase=${previousPhase.name}")
+        } else if (previousStatus == PomodoroTimerStatus.PAUSED && stateMachine.status == PomodoroTimerStatus.RUNNING) {
+            LogKeeper.writeLog("PomodoroTimerSession", "TIMER_RESUMED phase=${stateMachine.phase.name}")
+        }
         if (stateMachine.status == PomodoroTimerStatus.RUNNING) {
             scheduleTick()
         } else {
@@ -142,6 +153,7 @@ class PomodoroTimerSession internal constructor(
     fun clear() {
         if (released) return
         released = true
+        LogKeeper.writeLog("PomodoroTimerSession", "SESSION_CLEARED")
         cancelTick()
         stopAlert()
         observers.clear()
@@ -154,6 +166,7 @@ class PomodoroTimerSession internal constructor(
             tickRunnable = null
             if (released) return@Runnable
             if (stateMachine.refresh()) {
+                LogKeeper.writeLog("PomodoroTimerSession", "PHASE_COMPLETED phase=${stateMachine.phase.name}")
                 startAlert()
             }
             notifyObservers()
