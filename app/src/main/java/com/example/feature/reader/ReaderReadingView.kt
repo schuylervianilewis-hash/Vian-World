@@ -86,7 +86,7 @@ class ReaderReadingView(
 
     companion object {
         const val PROGRESS_MAX_PERMILLE = 1000
-        private const val CHAPTER_EDGE_HOLD_MS = 1000L
+        internal const val CHAPTER_EDGE_HOLD_MS = 1000L
 
         private fun chapterWeights(chapters: List<ChapterMeta>, totalChapters: Int): FloatArray {
             val count = maxOf(chapters.size, totalChapters).coerceAtLeast(1)
@@ -170,6 +170,24 @@ class ReaderReadingView(
             currentChapterIndex: Int
         ): Boolean = requestedGeneration == currentGeneration &&
             requestedChapterIndex == currentChapterIndex
+
+        internal fun shouldTriggerChapterEdgeHold(
+            touchStillDown: Boolean,
+            hadSelectionAtStart: Boolean,
+            hasSelectionNow: Boolean,
+            alreadyTriggered: Boolean,
+            stillAtEdge: Boolean,
+            currentDirection: Int,
+            expectedDirection: Int,
+            hasChapterContent: Boolean
+        ): Boolean = touchStillDown &&
+            !hadSelectionAtStart &&
+            !hasSelectionNow &&
+            !alreadyTriggered &&
+            stillAtEdge &&
+            currentDirection == expectedDirection &&
+            expectedDirection != 0 &&
+            hasChapterContent
 
         internal fun resolveChapterEdgeGestureDirection(
             scrollY: Int,
@@ -1183,13 +1201,16 @@ class ReaderReadingView(
                 maximumDragPx = dp(52)
             )
             val hasSelectionNow = readingContentTextView.hasSelection()
-            if (userTouchDownInReadingView &&
-                !hadSelectionAtTapDown &&
-                !hasSelectionNow &&
-                rawChapterText.isNotBlank() &&
-                chaptersList.isNotEmpty() &&
-                stillAtEdge &&
-                currentDirection == direction
+            if (shouldTriggerChapterEdgeHold(
+                    touchStillDown = userTouchDownInReadingView,
+                    hadSelectionAtStart = hadSelectionAtTapDown,
+                    hasSelectionNow = hasSelectionNow,
+                    alreadyTriggered = edgeHoldTriggered,
+                    stillAtEdge = stillAtEdge,
+                    currentDirection = currentDirection,
+                    expectedDirection = direction,
+                    hasChapterContent = rawChapterText.isNotBlank() && chaptersList.isNotEmpty()
+                )
             ) {
                 edgeHoldTriggered = true
                 if (direction > 0) {
