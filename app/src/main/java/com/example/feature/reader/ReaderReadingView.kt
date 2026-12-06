@@ -701,6 +701,9 @@ class ReaderReadingView(
             layoutParams = LinearLayout.LayoutParams(dp(34), dp(38))
         }
         autoScrollBarLayout.addView(autoScrollSpeedIncreaseButton)
+        autoScrollSpeedValueView.contentDescription = "Auto-scroll speed"
+        autoScrollSpeedDecreaseButton.isEnabled = autoScrollSpeedMultiplier > 0.5f
+        autoScrollSpeedIncreaseButton.isEnabled = autoScrollSpeedMultiplier < 3.0f
         autoScrollBarLayout.addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(0, 0, 1f) })
         autoScrollBarLayout.addView(createCompactToolButton("✕") { toggleAutoScrollBar() })
         bottomToolbarLayout.addView(autoScrollBarLayout)
