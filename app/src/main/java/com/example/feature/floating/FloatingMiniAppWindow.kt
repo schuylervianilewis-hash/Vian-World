@@ -3338,7 +3338,8 @@ class FloatingMiniAppWindow(
      */
     private fun createBottomRightSticker(context: Context): View {
         val density = context.resources.displayMetrics.density
-        val themedMode = usesSystemLightDarkTheme()
+        val pomodoroMode = isPomodoroApp()
+        val themedMode = usesSystemLightDarkTheme() || pomodoroMode
         val palette = com.example.feature.language.LanguageMiniAppUiHelper.resolvePalette(context)
         val sticker = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -3346,8 +3347,8 @@ class FloatingMiniAppWindow(
             val bg = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 10 * density // Rounded box / pill
-                setColor(if (themedMode) palette.cardBg else Color.parseColor("#252639"))
-                setStroke((1 * density).toInt().coerceAtLeast(1), if (themedMode) palette.border else Color.parseColor("#45475A"))
+                setColor(if (pomodoroMode) Color.parseColor("#F5FCFF") else if (themedMode) palette.cardBg else Color.parseColor("#252639"))
+                setStroke((1 * density).toInt().coerceAtLeast(1), if (pomodoroMode) Color.parseColor("#A9D9EC") else if (themedMode) palette.border else Color.parseColor("#45475A"))
             }
             bottomRightStickerBg = bg
             background = bg
@@ -3364,7 +3365,7 @@ class FloatingMiniAppWindow(
         }
 
         // 1. Close Button (×)
-        val closeBtn = createStickerButton(context, "×", if (themedMode) palette.dangerText else Color.parseColor("#F38BA8")) {
+        val closeBtn = createStickerButton(context, "×", if (pomodoroMode) Color.parseColor("#D95F5B") else if (themedMode) palette.dangerText else Color.parseColor("#F38BA8")) {
             LogKeeper.log(context, "FloatingMiniAppWindow", "CONTROL_CLOSE id=$instanceId")
             FloatingMiniAppBridge.getInstance(context).closeMiniApp(instanceId, deleteDurable = true)
         }
@@ -3379,7 +3380,7 @@ class FloatingMiniAppWindow(
         sticker.addView(primaryDivider)
 
         // 2. Fold / Sleep Button (—)
-        val sleepBtn = createStickerButton(context, "—", if (themedMode) palette.textPrimary else Color.parseColor("#CDD6F4")) {
+        val sleepBtn = createStickerButton(context, "—", if (pomodoroMode) Color.parseColor("#27536B") else if (themedMode) palette.textPrimary else Color.parseColor("#CDD6F4")) {
             LogKeeper.log(context, "FloatingMiniAppWindow", "CONTROL_SLEEP id=$instanceId")
             FloatingMiniAppBridge.getInstance(context).sleepMiniApp(instanceId)
         }
