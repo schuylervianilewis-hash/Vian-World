@@ -925,14 +925,16 @@ class ReaderMiniAppTest {
                 dragDeltaY = dragY,
                 edgeTolerancePx = 12,
                 minimumDragPx = 16,
-                maximumDragPx = 52
+                maximumDragPx = 40
             )
 
         assertEquals(1, direction(scrollY = 1000, range = 1000, dragY = -24f))
         assertEquals(-1, direction(scrollY = 0, range = 1000, dragY = 24f))
         assertEquals(0, direction(scrollY = 500, range = 1000, dragY = -24f))
         assertEquals(0, direction(scrollY = 1000, range = 1000, dragY = 24f))
-        assertEquals(0, direction(scrollY = 1000, range = 1000, dragY = -80f))
+        assertEquals(0, direction(scrollY = 1000, range = 1000, dragY = -48f))
+        assertEquals(1, direction(scrollY = 0, range = 0, dragY = -24f))
+        assertEquals(-1, direction(scrollY = 0, range = 0, dragY = 24f))
     }
 
 }
