@@ -96,6 +96,19 @@ class KnittingCameraFeedbackTest {
     }
 
     @Test
+    fun pendingSensorChecksAreNotReportedAsUnavailable() {
+        assertEquals("Checking phone level…", resolve(levelStatus = "Waiting for level sensor…").message)
+        assertEquals("Checking phone stability…", resolve(stabilityStatus = "Checking phone movement…").message)
+    }
+
+    @Test
+    fun unavailableMotionMeasurementIsNotPassedAsStable() {
+        val feedback = resolve(stabilityStatus = "Motion estimate unavailable")
+        assertEquals("Motion estimate unavailable", feedback.message)
+        assertFalse(feedback.isReady)
+    }
+
+    @Test
     fun reportsReadyOnlyWhenSupportedChecksAreUsable() {
         val feedback = resolve()
         assertEquals("Ready to capture", feedback.message)
