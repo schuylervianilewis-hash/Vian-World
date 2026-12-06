@@ -1,167 +1,149 @@
-# Work in Progress — RF Radar, Knitting Camera & Related UI Plan
+# Temporary Implementation Blueprint — RF Scanner, Knitting Camera & Floating Reader
 
-**Status:** Temporary working plan — not an approved implementation checklist  
-**Repository branch checked:** feature/floating-reader-pomodoro-20261206 (005)  
-**Last source check:** 6 December 2026  
-**Purpose:** Hold current design decisions and implementation approach separately from the permanent to-do list and blueprint. This file is temporary and may be revised or retired when the work is implemented and verified.
+**Status:** Active implementation blueprint — follow this file stage by stage  
+**Implementation branch:** `feature/rf-radar-knitting-camera-reader-20261206` (**006**)  
+**Base:** `feature/floating-reader-pomodoro-20261206` (**005**)  
+**Date:** 6 December 2026
 
-> This is a working plan, not a completion record. Nothing described below should be treated as implemented or device-tested unless a later implementation receipt explicitly says so.
+This temporary file is the working blueprint for this task. Update its stage status and verification evidence after each stage. Do not update the permanent blueprint or permanent to-do list as part of this task unless explicitly requested.
 
-## Scope and boundaries
+## Scope
 
-This plan now covers only RF Radar presentation and session history, Knitting Camera feedback/framing, and Literader icon rendering. Cellular/SIM information is explicitly out of scope; it will be handled later through the Map module.
+1. RF Scanner presentation and session-only Noted Points history.
+2. Knitting Camera framing and actionable feedback presentation while preserving the existing CameraX/capture/review engine.
+3. Literader icon consistency across the Floating Window Mini-Apps picker, Sidebar element and Launcher Home Screen element.
+4. Audit and finish the Reader floating mini-app only. Other floating mini-apps are explicitly out of scope.
 
-This is a planning document only. Do not merge these items into the permanent to-do list or blueprint as part of this update.
+## Hard boundaries
 
-### Historical Add Element / Folder notes — superseded; do not implement from this section
+- Cellular/SIM information is excluded; it belongs to the later Map module.
+- No physical vertical `+/-` indicator in RF Scanner.
+- No invented RF distance, compass bearing, or location. Radar point placement is illustrative; proximity labels may only be qualitative and derived from RSSI.
+- Noted Points exist only for the current RF Scanner activity session. No persistent history, background scanning, or retained data after close.
+- Preserve Wi-Fi scan throttling/cached-result honesty, permission checks, foreground-only BLE scanning, and error states.
+- Knitting Camera must not claim automatic knitted-piece boundary/corner detection. Manual reference points are framing aids only, not separate autofocus regions.
+- Preserve CameraX preview/capture, original JPEG quality, tap-to-focus, manual capture, explicit condition-driven Auto Capture, existing short capture window and maximum three successful Auto captures per session, torch, whole-piece confirmation, live analysis, temporary review, Save to device, Discard and Keep working.
+- Preserve photos as temporary session files; no permanent in-app photo library and no photos in the Vian World ZIP backup.
+- Keep camera UI compact and camera-specific. Do not replace it with a generic camera UI or add unapproved capture features.
+- Folded Reader bubble: simple grey book symbol inside the existing bubble. No full-colour Literader launcher art.
+- Normal Reader representations (Floating Window Mini-Apps picker, placed Sidebar element, Launcher Home Screen element): same original Literader adaptive launcher icon treatment. Do not flatten to an unmasked square.
+- Reader unfolded top bar remains icon-free.
+- Keep the existing Reader mini-app architecture and 005 functionality. Audit and fix only Reader-specific defects/incompleteness. Do not redesign Pomodoro, Note, Dictionary, Translation, or other mini-apps.
+- No unrelated refactors, Add Element flow changes, Folder changes, or permanent blueprint/to-do changes.
 
-The Folder-specific instruction below to return to the Folder editor after every selection is obsolete and inconsistent with the final unified Add Element flow. Mark this entire Add Element / Folder section as historical reference only. Do not treat it as outstanding work or use it to guide implementation. The current unified flow and its Folder transaction rules are already implemented on the active development line; remaining verification is separate device QA.
+## Stage 1 — RF Scanner
 
-### Explicit Add Element destination exceptions
+### Current source observations
+- `RfRadarActivity.kt` currently replaces Wi-Fi results on each scan.
+- `startBluetoothScanNow()` clears `bluetoothResults` and `bluetoothDevices` at each scan, so the activity does not retain session discoveries.
+- The radar currently draws a central sweep dot, not a distinct phone marker.
+- The existing device plot is explicitly synthetic and the detail dialog already discloses that bearing/distance are not supplied by Android.
 
-- **Launcher Home Screen:** keep its existing separate one-item result/placement flow. Do not force it into the repeated child-subpage flow.
-- **Widget Grid:** keep its existing one-item-at-a-time picker flow.
-- **Floating Trigger:** keep its existing single-item association flow.
-- **Folder:** use the unified child-picker experience, but retain Folder editor-owned provisional changes and explicit Save/Cancel semantics described below.
-- Other supported Sidebar grid destinations—including Sidebar Home Grid, Apps Grid and Hybrid Grid—should use the same ordinary multi-add experience.
+### Required implementation
+- Introduce one session-scoped Noted Points collection for both Wi-Fi and BLE devices.
+- Retain previously discovered devices across repeated scans, including when absent from a later scan.
+- Deduplicate by the best available stable identifier. Wi-Fi BSSID is the preferred key; BLE must avoid reading device address because current permission intent deliberately avoids address access. Use the strongest available non-address stable key and document limitations; do not mistake a per-process hash for a durable identity.
+- On rediscovery, update current signal/details/freshness without creating a duplicate.
+- Clearly distinguish a newly observed item from one retained from an earlier scan. Avoid claiming a retained item is currently present.
+- Add a compact Noted Points list below the radar, with Copy at the top. The radar remains the dominant visual.
+- Copy a readable text export containing kind, display name, RSSI, and current/last-observed context; use Android clipboard service and a short confirmation.
+- Clear session collection when the activity closes/destroys. Do not persist it.
+- Draw a distinct phone marker at the exact radar centre; keep sweep behind/around it.
+- Keep Near / Medium / Far qualitative labels only if thresholds are transparent and RSSI-derived. No metre values or vertical sign.
+- Keep one Start Scan action and Wi-Fi/BLE selectors.
+- Preserve current permission, throttle, timeout, foreground, and cached-result behaviours.
 
-No unrelated refactors or new features are included.
+### Stage 1 verification
+- Add/update unit tests for stable-key/deduplication and session merge semantics where practical.
+- Check Wi-Fi repeated scan merge, BLE repeated scan merge, no duplicate on rediscovery, retention when absent, latest RSSI update, Copy output, and session reset.
+- Run relevant unit tests and Android build/CI.
+- Source/CI verification is not physical-device verification. List device QA still required.
 
-## RF Radar
+**Status:** Not started.
 
-### Radar presentation
+## Stage 2 — Knitting Camera
 
-- Keep the radar as the primary visual area.
-- The exact centre of the radar represents the user's phone. Render a distinct phone marker at that exact centre.
-- Keep Wi-Fi and Bluetooth selection controls and one Start Scan action.
-- Device dots may be arranged around the phone marker, with compact approximate proximity tags.
-- Use qualitative **Near / Medium / Far** proximity derived from received signal strength. Do not show invented metre distances.
-- The current dot angle is synthetic, not a measured compass bearing. If retained as a visual arrangement, make clear that it is illustrative rather than a real direction reading.
-- **Do not show any physical-above/below + or − indication.** Ordinary Wi-Fi/Bluetooth scan data cannot determine whether another device is physically above or below the phone. Do not derive a sign from RSSI, hash, screen position, or any other proxy. Reconsider this only if a genuine supported vertical measurement becomes available; otherwise omit the indication completely.
+### Current source observations
+- `KnittingCameraScreen.kt` currently uses a large circular composition guide and generic-looking text/button layout.
+- `KnittingCameraActivity.kt` already owns CameraX preview, image capture and analysis; it also already handles tap-to-focus, manual capture, condition-driven Auto Capture, torch, temporary photo review and save/discard/keep-working.
+- Current frame analysis reports light, sharpness and motion/level information, but some estimates are not true focus or edge detection.
 
-### Session-only Noted Points
+### Required implementation
+- Keep the live preview almost full-screen; remove excess text and padding.
+- Replace the circular composition guide with document-scanner-style corner framing markers. They are static framing references, not detected workpiece edges.
+- Keep normal tap-to-focus and show a brief camera-style focus target at the tapped position if it can be added without interfering with CameraX metering.
+- Preserve the user's planned Knitting Camera-specific button arrangement and existing controls; improve their visual hierarchy and compactness rather than substituting generic Android camera controls.
+- Keep manual Capture immediately accessible.
+- Keep Focus, explicitly armed condition-driven Auto Capture, Torch and whole-piece confirmation available in a compact Controls area; do not silently remove any control.
+- Use short actionable status bubbles for supported conditions: tilt/level, lighting/glare, framing only where current analysis supports it, focus, sharpness and phone stability.
+- Prioritize one correction at a time. Brief red/green state-change feedback only; no continuous flashing.
+- Explain why Auto Capture is waiting with concise status, without paragraphs or bulky padding.
+- If a measurement is unavailable/unreliable, report unavailable rather than passing it.
+- Preserve existing review and save/discard workflow.
 
-- Add a Noted Points list below the radar; the radar remains visually dominant.
-- Retain devices discovered during the current open scanner session even if they disappear from later scans.
-- Deduplicate by the best stable identifier available and refresh the latest signal/details when rediscovered.
-- Place a Copy action at the top of the list.
-- Clear the list when RF Radar closes.
-- Do not add persistent storage or background collection.
-- Preserve existing scan throttling, cached-result reporting, foreground-only BLE scanning, permission checks and honest error states.
+### Stage 2 verification
+- Add/update focused UI/state tests where practical.
+- Check guide geometry, focus tap pass-through, manual capture, Auto Capture arming and gate, torch, whole-piece confirmation, session maximum, review, save, discard and keep-working.
+- Run relevant unit tests and Android build/CI.
+- Device camera, focus and sensor QA remains required.
 
-### Cellular / SIM information — out of scope
+**Status:** Not started.
 
-Do not implement Cellular/SIM information in this work. The user will add this capability later through the Map module.
+## Stage 3 — Literader icon consistency
 
-## Knitting Camera
+### Current source observations
+- `FloatingMiniAppLauncherBubble.kt` currently uses the full-colour Literader launcher artwork for the folded Reader bubble; this is opposite to the latest decision.
+- `FloatingWindowMiniAppsPickerActivity.kt` uses the Literader launcher drawable in a plain ImageView.
+- The placed Sidebar element and Launcher Home Screen have separate rendering paths and must be traced before changing.
+- The original Literader adaptive icon XML and foreground/background assets are available in the supplied Literader source archive; verify the actual repository resource equivalents before implementation.
 
-### Preview and framing UI
+### Required implementation
+- Folded Reader bubble: simple grey book symbol centred inside existing circular bubble; preserve bubble size, accent border, touch/drag behaviour and accessibility description.
+- Floating Window Mini-Apps picker: original Literader adaptive icon treatment.
+- Placed Sidebar Reader element: same adaptive icon treatment.
+- Launcher Home Screen Reader element: same adaptive icon treatment.
+- Unfolded Reader top bar: no app icon.
+- Reuse one shared resource/rendering helper if that is the smallest safe way to ensure consistent normal icon treatment. Preserve all other element icon paths.
+- Never use a flattened square substitute if the adaptive mask cannot be reproduced. Retain current icon and document limitation instead.
 
-- Use an almost-full-screen live preview, keeping the workpiece visible and avoiding unnecessary text/padding.
-- Replace the circular composition guide with document-scanner-style framing/corner markers.
-- Keep normal tap-to-focus as the primary focus interaction, using a normal camera-style focus/target marker.
-- Optional manual reference points may remain available: four corners for square/rectangular work, or four perimeter points plus centre for circular work.
-- These points are user-selected framing references, not independent autofocus regions.
-- Do not claim automatic knitted-piece boundary or corner detection unless a real detector is implemented and validated. Static guide marks must never be presented as detected workpiece edges.
+### Stage 3 verification
+- Trace each renderer and confirm it resolves the same source icon assets/layers.
+- Add/update tests for resource selection where feasible.
+- Run resource/build checks.
+- Visual device verification is required for the adaptive silhouette and folded grey symbol.
 
-### Feedback
+**Status:** Not started.
 
-Use compact, actionable feedback for conditions the camera and available sensors can actually assess:
+## Stage 4 — Floating Reader mini-app audit
 
-- Tilt/angle.
-- Lighting and glare.
-- Framing and relative size/distance, only to the extent supported by the current analysis.
-- Focus.
-- Sharpness and phone stability.
+### Required audit
+- Inspect 005 Reader floating-window implementation and its tests before editing.
+- Verify compact top bar and bottom toolbar; unfolded top bar remains icon-free.
+- Verify selection popup actions: Bookmark, Share, Dictionary, Close.
+- Bookmark must reuse the existing per-chapter bookmark record and selected reading position; do not store selected text or introduce a second bookmark type.
+- Share must use Android's native share chooser.
+- Dictionary must reuse the existing offline StarDict service and visibly report unavailable/disabled/no-match/error outcomes.
+- Verify one-second chapter-edge hold gestures, including cancellation on release/reversal/ordinary scrolling/active text selection.
+- Verify Reader lifecycle, fold/unfold and close behaviour without affecting Pomodoro or other mini-apps.
+- Fix only demonstrable Reader-specific defects. If existing 005 implementation already passes inspection and tests, leave it unchanged.
 
-Show the most important correction first, with short guidance such as “Tilt left”, “Move closer”, “Add light”, or “Hold still”. Keep status text concise and avoid explanatory paragraphs/padding in the camera view. Feedback should explain why Auto Capture is waiting. Use brief red/green flashes only when a condition changes state; avoid continuous flashing and keep the workpiece visible. If a sensor or estimate is unavailable or unreliable, show that state rather than treating it as passed.
+### Stage 4 verification
+- Run Reader and floating-window regression tests.
+- Verify fold/unfold, toolbar, selection actions, bookmark reuse, share, dictionary outcomes, gesture cancellation and close cleanup.
+- Verify no regressions in Pomodoro and other mini-app types.
 
-### Preserve the existing capture workflow and features
+**Status:** Not started.
 
-- Preserve the existing CameraX preview/capture pipeline and original JPEG quality.
-- Preserve normal tap-to-focus and manual capture.
-- Preserve explicitly armed, condition-driven Auto Capture; do not replace it with a fixed-interval loop or continuous burst.
-- Preserve the existing short capture window and maximum of three successful captures per session, subject to checking the current implementation before changing any threshold.
-- Preserve existing sensor/analysis capabilities and do not invent corner detection or additional measurements.
-- Preserve torch and other useful existing camera controls unless a specific control is deliberately relocated as part of the agreed compact UI.
-- Preserve whole-piece confirmation, live analysis/status information, temporary photo review, Save to device, Discard and Keep working behaviour.
-- Keep photos out of the Vian World ZIP backup and avoid creating a permanent in-app photo library.
+## Stage 5 — Integrated regression
 
-## Literader icon
+- Run all focused tests from Stages 1–4.
+- Run full Android debug build and repository CI workflow.
+- Inspect the final diff for scope creep and accidental changes to unrelated features.
+- Update this temporary blueprint with exact files changed, test/build results, limitations and remaining physical-device QA.
+- Do not claim device verification without a device run.
 
-- For the folded floating Reader button, use a simple grey book symbol centred inside the existing bubble. Do not use the full-colour Literader launcher artwork in the folded bubble.
-- Separately investigate using the standalone Literader adaptive icon XML and its foreground/background layers for the Add Element picker and placed Sidebar element.
-- Trace both the Add Element picker rendering and the placed Sidebar element renderer.
-- The picker and placed element should show a consistent launcher-style squircle.
-- The adaptive icon mask is what creates the launcher silhouette; a flattened square image or ordinary ImageView does not automatically reproduce it.
-- If consistent adaptive rendering cannot be achieved in both display locations, retain the current icon. Do not substitute a flattened square image.
-- Verify both locations visually on device before calling the icon work complete.
+**Status:** Not started.
 
-## Add Element / Folder flow — historical reference only; superseded
+## Execution log
 
-Everything in this section records earlier planning and is not outstanding work. The Folder instruction to return to the Folder editor after each selection is specifically obsolete. Do not implement or reintroduce that behaviour. The final unified flow is already implemented on the active development line.
-
-### Unified ordinary Add Element experience
-
-The goal is one shared Add Element interaction model for ordinary supported Sidebar grid destinations—not separate picker implementations that merely look alike.
-
-- Use the same root-to-child navigation pattern, selection behaviour, immediate placement/queueing rules, child-subpage retention/reopening behaviour, and error/cancel handling across supported ordinary Sidebar grid destinations.
-- When the user opens an ordinary child subpage and selects an item, add that item immediately to the selected destination and keep the user on that same child subpage. The user can select more items from the same subpage without being sent back to the root Add Element page.
-- Do not add a Save button to the root Add Element page or to ordinary child subpages. Selection is the add action for these destinations.
-- Apply the same behaviour regardless of which supported Sidebar grid destination launched Add Element: Sidebar Home Grid, Apps Grid, and Hybrid Grid.
-- The shared implementation should be a genuinely unified coordinator/flow, not duplicated destination-specific picker code with superficially matching UI. Destination-specific capabilities and persistence remain respected.
-- Filter available element types and child pages according to the actual destination's capabilities. For example, do not offer full-size Android widgets in Apps Grid.
-- Preserve the current destination, placement position/order, element identity, storage ownership, duplicate prevention, result contracts and Main/Heavy process boundaries. Do not silently route an item into a different grid or process.
-
-### Folder editor transaction
-
-Folder uses the same child-subpage selection experience, but Folder editor owns the final commit:
-
-1. From the open Folder editor, open an Add Element child subpage.
-2. Selecting an item adds it provisionally to the current Folder editing session.
-3. Return to the Folder editor after that selection. Do not commit the Folder to persistent storage yet.
-4. From the Folder editor, the user can open the same or another child subpage and add further items. Each child subpage uses the same selection model; it does not have its own Save button.
-5. The user commits the pending Folder changes only by tapping **Save in the Folder editor**.
-6. Cancel/Back out of the Folder editor without saving must discard all provisional changes from that edit session, including every item added through child subpages.
-7. Reopening a child subpage must retain the current pending Folder session and must not lose or duplicate previously selected items.
-
-Do not mistake “return to Folder editor after a selection” for “commit the Folder.” Returning is navigation; Save in the Folder editor is the commit boundary.
-
-### Exceptions and compatibility
-
-- Launcher Home Screen remains on its separate existing one-item flow; do not apply the repeated child-subpage behaviour to it.
-- Widget Grid remains one item at a time.
-- Floating Trigger remains a single-item association exception.
-- Preserve existing IDs, storage, destination filtering, duplicate prevention, cancellation semantics and process boundaries.
-- Do not broaden this into a redesign of Add Element or change unrelated picker categories.
-
-### Required audit and verification
-
-Before implementation, map every relevant caller and child picker, including Sidebar Home Grid, Apps Grid, Hybrid Grid, Folder, Launcher Home Screen, Widget Grid and Floating Trigger. Record each caller's destination identity, process, supported element types, selection result contract and persistence owner.
-
-Verify these scenarios independently:
-
-- Ordinary Sidebar grid: select multiple items from one child subpage without returning to root.
-- Ordinary Sidebar grid: navigate between child subpages and continue adding without losing the destination.
-- Apps Grid: unsupported element types (including full-size widgets) are not offered.
-- Hybrid Grid and Sidebar Home Grid: same ordinary multi-add interaction and correct placement.
-- Folder: add one item, return to Folder editor, reopen the child page, add another, then Save; both items persist exactly once.
-- Folder: repeat the same sequence but Cancel/Back; no provisional item is persisted.
-- Launcher Home Screen: existing one-item behaviour remains unchanged.
-- Widget Grid: existing one-item behaviour remains unchanged.
-- Floating Trigger: existing single-item association behaviour remains unchanged.
-- Process boundaries, cancellation, duplicate prevention and placement ordering remain correct.
-
-## Suggested implementation sequence
-
-The work can be staged so each area can be built and checked independently:
-
-1. RF Radar session history, Copy action, exact-centre phone marker and honest qualitative proximity presentation; explicitly omit physical + or −.
-2. Knitting Camera framing and compact feedback UI while preserving the existing capture/review engine and all useful camera features.
-3. Folded Reader bubble: replace the full-colour app artwork with a simple grey book symbol; separately investigate consistent adaptive-icon rendering in the Add Element picker and placed Sidebar element.
-
-## Verification expectations
-
-For each implemented stage, record the exact files changed, build/CI result, runtime behaviour verified, limitations and outstanding device QA. Do not mark physical-device behaviour as verified based on source inspection or compilation alone.
-
-**Current state:** Planning only. Cellular/SIM and Add Element/Folder are out of scope for this plan. The Folder return-to-editor wording is retained only as explicitly superseded historical reference. This plan update does not implement any feature, run a build, or record on-device QA.
+No code changes have been made yet. This file is the task-specific working blueprint. Record each stage here after implementation and verification; do not mark a stage complete until its checks pass.
