@@ -241,6 +241,8 @@ class KnittingCameraActivity : ComponentActivity() {
             ui.autoStatus = "Waiting for a clearer preview."
         } else if (!metrics.exposureAcceptable) {
             ui.autoStatus = "Waiting for more suitable lighting."
+        } else if (ui.stabilityStatus.contains("unavailable", ignoreCase = true)) {
+            ui.autoStatus = "Motion estimate unavailable; Auto Capture cannot verify stability."
         } else if (!latestMotionStable) {
             ui.autoStatus = "Waiting for a brief steady moment."
         } else {
