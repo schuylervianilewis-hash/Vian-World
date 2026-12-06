@@ -119,7 +119,6 @@ class RfRadarActivity : ComponentActivity() {
                     bluetoothStatus = bluetoothStatus,
                     wifiScanning = wifiScanning,
                     bluetoothScanning = bluetoothScanning,
-                    notedDevices = notedDevices,
                     onCopyNotedPoints = ::copyNotedPoints,
                     onStartScan = ::startSelectedScans,
                     onDeviceSelected = { selectedDevice = it },
