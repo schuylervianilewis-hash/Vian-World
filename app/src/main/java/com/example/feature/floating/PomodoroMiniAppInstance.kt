@@ -68,7 +68,7 @@ class PomodoroMiniAppInstance(
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(12), dp(6), dp(12), dp(10))
+            setPadding(dp(12), dp(6), dp(12), dp(42))
             setBackgroundColor(Color.parseColor("#DFF5FF"))
             isClickable = true
             isFocusable = true
