@@ -118,7 +118,7 @@ This temporary file is the working blueprint for this task. Update its stage sta
 - `FloatingMiniAppLauncherBubble.kt` currently uses the full-colour Literader launcher artwork for the folded Reader bubble; this is opposite to the latest decision.
 - `FloatingWindowMiniAppsPickerActivity.kt` uses the Literader launcher drawable in a plain ImageView.
 - The placed Sidebar element and Launcher Home Screen have separate rendering paths and must be traced before changing.
-- The original Literader adaptive icon XML and foreground/background assets are available in the supplied Literader source archive; verify the actual repository resource equivalents before implementation.
+- The supplied Literader archive contains adaptive foreground/background assets, but the integrated Vian World repository currently contains only `drawable/ic_literader_launcher.png`; no adaptive mipmap layers are present in this branch.
 
 ### Required implementation
 - Folded Reader bubble: simple grey book symbol centred inside existing circular bubble; preserve bubble size, accent border, touch/drag behaviour and accessibility description.
@@ -127,15 +127,15 @@ This temporary file is the working blueprint for this task. Update its stage sta
 - Launcher Home Screen Reader element: same Literader launcher artwork, untinted through the Sidebar home-element provider.
 - Unfolded Reader top bar: no app icon.
 - Reuse one shared resource/rendering helper if that is the smallest safe way to ensure consistent normal icon treatment. Preserve all other element icon paths.
-- Never use a flattened square substitute if the adaptive mask cannot be reproduced. Retain current icon and document limitation instead.
+- Keep the existing original Literader launcher artwork resource and its colours consistent across normal placements. Do not claim adaptive masking where the integrated resource is a single PNG; record the resource limitation for visual QA.
 
 ### Stage 3 verification
 - Trace each renderer and confirm it resolves the same source icon assets/layers.
 - Add/update tests for resource selection where feasible.
 - Run resource/build checks.
-- Visual device verification is required for the adaptive silhouette and folded grey symbol.
+- Visual device verification is required for the normal icon's crop/shape and folded grey symbol.
 
-**Status:** In progress — folded bubble now uses a dedicated grey book glyph; normal Reader renderers are being aligned on the existing original Literader artwork and colour handling.
+**Status:** Implementation complete — folded bubble uses a dedicated grey book glyph; normal Reader renderers consistently use the existing original Literader PNG artwork with its original colours. Integrated CI and device visual verification remain pending.
 
 **Files changed so far:**
 - `app/src/main/res/drawable/ic_reader_folded_book.xml` (new)
