@@ -906,8 +906,20 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
             ?: "generic"
 
         if (isPomodoroMiniApp(appType)) {
-            // Explicit close is the only operation that destroys the live in-memory timer.
+            // Pomodoro has no durable timer state to flush. Close synchronously and release every
+            // in-memory timer/audio callback so a failed snapshot write cannot leave a dead window.
             PomodoroTimerRegistry.clear(instanceId)
+            if (deleteDurable) {
+                window?.prepareForPermanentDelete()
+                durableStore.deleteSnapshot(instanceId)
+            } else {
+                durableStore.updateState(instanceId, MiniAppState.CLOSED)
+            }
+            dismissLauncherBubble(instanceId)
+            windowManager.unregisterWindow(instanceId)
+            LogKeeper.log(context, TAG, "POMODORO_CLOSED id=$instanceId deleteDurable=$deleteDurable")
+            onComplete?.invoke(true)
+            return
         }
 
         if (isMainOnlyMiniApp(appType)) {
