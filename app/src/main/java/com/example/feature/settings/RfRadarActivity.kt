@@ -429,6 +429,7 @@ class RfRadarActivity : ComponentActivity() {
             if (result.txPower != Int.MIN_VALUE) append("\nAdvertised TX power: ").append(result.txPower).append(" dBm")
             if (services.isNotBlank()) append("\nService UUIDs: ").append(services)
             append("\nDevice address is not read; RF Radar only requests scan access.")
+            append("\nA platform hash is used only for session deduplication; it is not a durable device identity.")
         }
         val key = "ble:${result.device.hashCode()}"
         handler.post {
@@ -450,7 +451,7 @@ class RfRadarActivity : ComponentActivity() {
     }
 
     private fun stopBluetoothScan(completed: Boolean) {
-        if (!completed) {
+        if (!completed && bluetoothScanning) {
             mergeSessionDevices(RadarKind.BLUETOOTH, emptyList(), markExistingStale = true)
         }
         val scanner = bluetoothScanner
