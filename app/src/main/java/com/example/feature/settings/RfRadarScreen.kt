@@ -207,6 +207,12 @@ internal fun RfRadarScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(if (selectedDevice.kind == RadarKind.WIFI) "Wi-Fi access point" else "Bluetooth Low Energy device")
                     Text("Signal: ${selectedDevice.rssi} dBm")
+                    Text(
+                        if (selectedDevice.isFresh) "Seen in latest scan for this radio"
+                        else "Retained from an earlier scan; not confirmed currently",
+                        color = RadarDimGreen,
+                        fontSize = 11.sp
+                    )
                     Text(selectedDevice.details, style = MaterialTheme.typography.bodySmall)
                     Text("Radar position is illustrative; Android does not provide bearing or distance.", color = RadarDimGreen, fontSize = 10.sp)
                 }
@@ -329,6 +335,7 @@ private fun RadarPlot(
             val position = RfRadarMath.position(device.id, device.rssi, index)
             val dotSize = 13.dp
             val dotColor = if (device.kind == RadarKind.WIFI) RadarGreen else Color(0xFF7CFFAA)
+            val dotAlpha = if (device.isFresh) 1f else 0.32f
             Box(
                 Modifier
                     .offset(
@@ -337,8 +344,8 @@ private fun RadarPlot(
                     )
                     .size(dotSize)
                     .clip(CircleShape)
-                    .background(dotColor.copy(alpha = 0.22f))
-                    .border(1.5.dp, dotColor, CircleShape)
+                    .background(dotColor.copy(alpha = 0.22f * dotAlpha))
+                    .border(1.5.dp, dotColor.copy(alpha = dotAlpha), CircleShape)
                     .clickable { onDeviceSelected(device) }
             )
         }
