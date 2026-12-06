@@ -684,7 +684,14 @@ class ReaderArchitectureAndBackupTest {
                 readingView.isUndoBannerVisibleForTesting()
             )
 
-            // 4. A jump of more than four chapters creates one Undo for Reader position and
+            // The short-chapter scenario above intentionally raised Tracker to 13.
+            // Reset the fixture baseline so this separate large-jump scenario can verify
+            // that a new destination high-water update is attached to the same Undo.
+            val trackerBeforeLargeJump = fakeDb.trackerDao().getByLinkedEpubId(bookId)!!
+            fakeDb.trackerDao().updateBook(trackerBeforeLargeJump.copy(readChapters = 2))
+            assertEquals(2, fakeDb.trackerDao().getByLinkedEpubId(bookId)!!.readChapters)
+
+            // 5. A jump of more than four chapters creates one Undo for Reader position and
             // any Tracker high-water update caused by reading the destination chapter.
             readingView.openChapter(2, initialScrollY = 0, isDirectJump = true)
             readingView.awaitPendingJobsForTesting()
