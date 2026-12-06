@@ -18,6 +18,7 @@ Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a littl
 | `003` | `feature/rf-radar-camera-minimal-ui-20261205` | RF Radar sweep independent of Android animation scales; minimal radar screen and expandable Knitting Camera controls |
 | `004` | `feature/sidebar-add-element-unified-flow-20261206` | Unified Add Element multi-add flow, destination capability filtering and Folder Save/Cancel transaction |
 | `005` | `feature/floating-reader-pomodoro-20261206` | Floating Reader refinements and lightweight on-demand Pomodoro mini-app |
+| `006` | `feature/rf-radar-knitting-camera-reader-20261206` | RF Scanner session history, Knitting Camera refinements and Reader icon/floating-window corrections |
 
 New branches created from this point onward receive the next number (`006`, `007`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
 
