@@ -59,7 +59,7 @@ This temporary file is the working blueprint for this task. Update its stage sta
 - Run relevant unit tests and Android build/CI.
 - Source/CI verification is not physical-device verification. List device QA still required.
 
-**Status:** Not started.
+**Status:** In progress — implementing session history, merge semantics, copy export and centre phone marker.
 
 ## Stage 2 — Knitting Camera
 
