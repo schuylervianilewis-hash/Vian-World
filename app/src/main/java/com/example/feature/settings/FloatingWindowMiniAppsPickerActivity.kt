@@ -154,6 +154,11 @@ class FloatingWindowMiniAppsPickerActivity : ComponentActivity() {
             tintIcon = false
         )
         addOption(
+            android.R.drawable.ic_lock_idle_alarm,
+            "Pomodoro",
+            "system:pomodoro_floating"
+        )
+        addOption(
             android.R.drawable.ic_menu_edit,
             "Note",
             "system:test_notes"

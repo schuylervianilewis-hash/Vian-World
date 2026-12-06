@@ -246,6 +246,10 @@ object ElementActionDispatcher {
                 MiniAppManager.toggleApp(context, "reader")
                 true
             }
+            "pomodoro_floating", "pomodoro" -> {
+                MiniAppManager.toggleApp(context, "pomodoro")
+                true
+            }
             "audio_record" -> {
                 com.example.feature.system_hub.RecordingActionHelper.startOrToggleAudioRecord(context)
                 true
