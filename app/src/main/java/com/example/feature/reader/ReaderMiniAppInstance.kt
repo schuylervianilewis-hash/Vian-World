@@ -97,7 +97,7 @@ class ReaderMiniAppInstance(
         when (currentScreenMode) {
             ReaderScreenMode.LIBRARY -> {
                 onReadingToolbarVisibilityChanged?.invoke(false)
-                libraryView?.loadBooks()
+                libraryView?.refreshBooksIfStale()
             }
             ReaderScreenMode.FOLDER_BROWSER -> {
                 onReadingToolbarVisibilityChanged?.invoke(false)
