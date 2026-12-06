@@ -334,10 +334,11 @@ class FloatingMiniAppLauncherBubble(
             PomodoroTimerRegistry.peek(instanceId)?.addObserver(observer)
             root.addView(timeView)
         } else {
-            // The Reader uses its original full-colour Literader app icon only while folded.
+            // The folded Reader trigger intentionally uses a neutral book glyph;
+            // normal Reader entries keep the full Literader launcher artwork.
             val readerBubble = appType == "reader" || appType == "ebook_reader"
             val iconRes = when (appType) {
-                "reader", "ebook_reader" -> com.example.R.drawable.ic_literader_launcher
+                "reader", "ebook_reader" -> com.example.R.drawable.ic_reader_folded_book
                 "floating_pwa" -> android.R.drawable.ic_menu_view
                 "dictionary" -> android.R.drawable.ic_menu_sort_alphabetically
                 "translation" -> android.R.drawable.ic_menu_compass
@@ -347,7 +348,7 @@ class FloatingMiniAppLauncherBubble(
 
             val iconView = android.widget.ImageView(viewContext).apply {
                 setImageResource(iconRes)
-                if (readerBubble) clearColorFilter() else setColorFilter(Color.WHITE)
+                if (readerBubble) setColorFilter(Color.LTGRAY) else setColorFilter(Color.WHITE)
                 scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
                 val iconPadding = (7 * density).toInt()
                 setPadding(iconPadding, iconPadding, iconPadding, iconPadding)
