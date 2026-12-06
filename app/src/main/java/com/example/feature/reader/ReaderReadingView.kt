@@ -162,9 +162,9 @@ class ReaderReadingView(
         }
 
         internal fun normalizeReaderParagraphSpacing(text: String): String =
-            text.replace("\\r\\n", "\\n")
-                .replace('\\r', '\\n')
-                .replace(Regex("\\n{2,}"), "\n")
+            text.replace("\r\n", "\n")
+                .replace('\r', '\n')
+                .replace(Regex("\n{2,}"), "\n")
 
         internal fun isCurrentChapterLoad(
             requestedGeneration: Long,
