@@ -1803,10 +1803,8 @@ class ReaderReadingView(
                                 // A real touch can happen before the first layout callback. Never
                                 // let deferred restore work overwrite the position the reader has
                                 // already reached manually.
-                                if (loadGeneration != chapterLoadGeneration ||
-                                    userTouchDownInReadingView ||
-                                    currentChapterIndex != chapterIndex
-                                ) {
+                                if (loadGeneration != chapterLoadGeneration) return
+                                if (userTouchDownInReadingView || currentChapterIndex != chapterIndex) {
                                     isProgrammaticScrollOrLoad = false
                                     return
                                 }
@@ -1824,10 +1822,11 @@ class ReaderReadingView(
                 }
                 // The view may receive input before this posted callback runs (notably while a
                 // short chapter is settling). In that case the user's current position wins.
-                if (loadGeneration != chapterLoadGeneration ||
-                    userTouchDownInReadingView ||
-                    currentChapterIndex != chapterIndex
-                ) {
+                if (loadGeneration != chapterLoadGeneration) {
+                    postedHandled = true
+                    return@post
+                }
+                if (userTouchDownInReadingView || currentChapterIndex != chapterIndex) {
                     isProgrammaticScrollOrLoad = false
                     postedHandled = true
                     return@post
