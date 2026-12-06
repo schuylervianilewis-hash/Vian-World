@@ -1,7 +1,7 @@
 # Work in Progress — RF Radar, Knitting Camera & Related UI Plan
 
 **Status:** Temporary working plan — not an approved implementation checklist  
-**Repository branch:** feature/rf-radar-camera-minimal-ui-20261205 (003)  
+**Repository branch checked:** feature/floating-reader-pomodoro-20261206 (005)  
 **Last source check:** 6 December 2026  
 **Purpose:** Hold current design decisions and implementation approach separately from the permanent to-do list and blueprint. This file is temporary and may be revised or retired when the work is implemented and verified.
 
@@ -9,9 +9,13 @@
 
 ## Scope and boundaries
 
-This plan covers RF Radar presentation and session history, a separate SIM/cellular information area, Knitting Camera feedback/framing, the Literader icon rendering investigation, and the remaining Add Element/Folder flow work.
+This plan now covers only RF Radar presentation and session history, Knitting Camera feedback/framing, and Literader icon rendering. Cellular/SIM information is explicitly out of scope; it will be handled later through the Map module.
 
 This is a planning document only. Do not merge these items into the permanent to-do list or blueprint as part of this update.
+
+### Historical Add Element / Folder notes — superseded; do not implement from this section
+
+The Folder-specific instruction below to return to the Folder editor after every selection is obsolete and inconsistent with the final unified Add Element flow. Mark this entire Add Element / Folder section as historical reference only. Do not treat it as outstanding work or use it to guide implementation. The current unified flow and its Folder transaction rules are already implemented on the active development line; remaining verification is separate device QA.
 
 ### Explicit Add Element destination exceptions
 
@@ -45,16 +49,9 @@ No unrelated refactors or new features are included.
 - Do not add persistent storage or background collection.
 - Preserve existing scan throttling, cached-result reporting, foreground-only BLE scanning, permission checks and honest error states.
 
-### Cellular / SIM information
+### Cellular / SIM information — out of scope
 
-Add a separate Cellular/SIM section rather than mixing cellular data into Wi-Fi/Bluetooth results. Show only information Android actually returns, such as:
-
-- Active SIM slots and subscription/carrier identity where accessible.
-- Network technology and service/registration state.
-- Signal information where available.
-- Serving and neighbouring cell information returned by Android, with stale/unavailable states made explicit.
-
-Android access to cell information is permission-, API-, device- and carrier-dependent. Results may be cached or incomplete. A normal third-party app cannot promise a complete scan of all nearby carriers or towers. Do not label this as a full cellular network scanner. Check runtime permission behaviour and target-device support before implementation. Do not imply that a standard app can perform a privileged all-carrier network scan.
+Do not implement Cellular/SIM information in this work. The user will add this capability later through the Map module.
 
 ## Knitting Camera
 
@@ -92,14 +89,17 @@ Show the most important correction first, with short guidance such as “Tilt le
 
 ## Literader icon
 
-- Investigate using the standalone Literader adaptive icon XML and its foreground/background layers.
+- For the folded floating Reader button, use a simple grey book symbol centred inside the existing bubble. Do not use the full-colour Literader launcher artwork in the folded bubble.
+- Separately investigate using the standalone Literader adaptive icon XML and its foreground/background layers for the Add Element picker and placed Sidebar element.
 - Trace both the Add Element picker rendering and the placed Sidebar element renderer.
 - The picker and placed element should show a consistent launcher-style squircle.
 - The adaptive icon mask is what creates the launcher silhouette; a flattened square image or ordinary ImageView does not automatically reproduce it.
 - If consistent adaptive rendering cannot be achieved in both display locations, retain the current icon. Do not substitute a flattened square image.
 - Verify both locations visually on device before calling the icon work complete.
 
-## Add Element / Folder flow
+## Add Element / Folder flow — historical reference only; superseded
+
+Everything in this section records earlier planning and is not outstanding work. The Folder instruction to return to the Folder editor after each selection is specifically obsolete. Do not implement or reintroduce that behaviour. The final unified flow is already implemented on the active development line.
 
 ### Unified ordinary Add Element experience
 
@@ -157,13 +157,11 @@ Verify these scenarios independently:
 The work can be staged so each area can be built and checked independently:
 
 1. RF Radar session history, Copy action, exact-centre phone marker and honest qualitative proximity presentation; explicitly omit physical + or −.
-2. Cellular/SIM information as a separate permission-aware section, after checking Android API and target-device behaviour.
-3. Knitting Camera framing and compact feedback UI while preserving the existing capture/review engine and all useful camera features.
-4. Literader adaptive icon investigation and consistent rendering, only if both display locations can be supported.
-5. Audit and complete the unified Add Element flow, with ordinary Sidebar grid destinations first and Folder's provisional editor transaction verified separately. Preserve Launcher Home Screen, Widget Grid and Floating Trigger exceptions.
+2. Knitting Camera framing and compact feedback UI while preserving the existing capture/review engine and all useful camera features.
+3. Folded Reader bubble: replace the full-colour app artwork with a simple grey book symbol; separately investigate consistent adaptive-icon rendering in the Add Element picker and placed Sidebar element.
 
 ## Verification expectations
 
 For each implemented stage, record the exact files changed, build/CI result, runtime behaviour verified, limitations and outstanding device QA. Do not mark physical-device behaviour as verified based on source inspection or compilation alone.
 
-**Current state:** Planning only. This plan update does not implement any feature, run a build, or record on-device QA.
+**Current state:** Planning only. Cellular/SIM and Add Element/Folder are out of scope for this plan. The Folder return-to-editor wording is retained only as explicitly superseded historical reference. This plan update does not implement any feature, run a build, or record on-device QA.
