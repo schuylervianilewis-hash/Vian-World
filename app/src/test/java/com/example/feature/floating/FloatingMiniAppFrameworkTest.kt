@@ -2810,6 +2810,24 @@ class FloatingMiniAppFrameworkTest {
         assertEquals("1.00 GiB", helper.formatDataBytes(1024L * 1024L * 1024L))
         assertEquals("--", helper.formatDataBytes(null))
     }
+    @Test
+    fun pomodoroUsesMainProcessAndEnforcesFixedWindowDimensions() {
+        val bridge = com.example.feature.floating.FloatingMiniAppBridge.getInstance(testContext)
+        assertTrue(bridge.isMainOnlyMiniApp("pomodoro"))
+
+        val window = com.example.feature.floating.FloatingMiniAppWindow(
+            "pomodoro_fixed_size_test",
+            testContext,
+            "pomodoro"
+        )
+        assertTrue(window.isPomodoroApp())
+        assertTrue(window.isMainOnlyApp())
+
+        window.setWindowBounds(WindowBounds(30, 40, 700, 900))
+        assertEquals(560, window.bounds.width)
+        assertEquals(720, window.bounds.height)
+    }
+
 }
 
 

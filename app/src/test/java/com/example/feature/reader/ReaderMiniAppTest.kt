@@ -892,4 +892,47 @@ class ReaderMiniAppTest {
         assertTrue("OnSurface text must be dark ink", scheme.onSurface.red < 0.15f && scheme.onSurface.green < 0.15f && scheme.onSurface.blue < 0.25f)
         assertTrue("Primary cobalt accent must contrast with white OnPrimary", scheme.primary != scheme.background && scheme.onPrimary.red > 0.95f)
     }
+    @Test
+    fun selectionBookmarkUpdatesTheExistingChapterBookmarkAtTheSelectedPosition() {
+        val first = ReaderBookmarkStore.addOrUpdateBookmark(
+            context = testContext,
+            bookId = 71,
+            chapterIndex = 4,
+            chapterTitle = "Chapter Five",
+            scrollY = 120
+        )
+        val updated = ReaderBookmarkStore.addOrUpdateBookmark(
+            context = testContext,
+            bookId = 71,
+            chapterIndex = 4,
+            chapterTitle = "Chapter Five",
+            scrollY = 460
+        )
+
+        val saved = ReaderBookmarkStore.getBookmarks(testContext, 71)
+        assertEquals(first.id, updated.id)
+        assertEquals(1, saved.size)
+        assertEquals(460, saved.single().scrollY)
+        assertEquals("Chapter Five", saved.single().chapterTitle)
+    }
+
+    @Test
+    fun chapterEdgeGestureRequiresCorrectEdgeDirectionAndSmallDrag() {
+        fun direction(scrollY: Int, range: Int, dragY: Float) =
+            ReaderReadingView.resolveChapterEdgeGestureDirection(
+                scrollY = scrollY,
+                scrollableRangePx = range,
+                dragDeltaY = dragY,
+                edgeTolerancePx = 12,
+                minimumDragPx = 16,
+                maximumDragPx = 52
+            )
+
+        assertEquals(1, direction(scrollY = 1000, range = 1000, dragY = -24f))
+        assertEquals(-1, direction(scrollY = 0, range = 1000, dragY = 24f))
+        assertEquals(0, direction(scrollY = 500, range = 1000, dragY = -24f))
+        assertEquals(0, direction(scrollY = 1000, range = 1000, dragY = 24f))
+        assertEquals(0, direction(scrollY = 1000, range = 1000, dragY = -80f))
+    }
+
 }
