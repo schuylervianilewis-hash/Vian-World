@@ -389,7 +389,10 @@ class ReaderMiniAppInstance(
                     val primary = repo.getLastActiveReaderBook()
                     val hint = coldStartSnapshotResume
                     // Snapshot recovery remains subordinate to the explicit last-active pointer.
-                    val snapshotBook = if (primary == null && hint != null && hint.bookId > 0) {
+                    val snapshotBook = if (
+                        hint != null && hint.bookId > 0 &&
+                        (primary == null || primary.id == hint.bookId)
+                    ) {
                         repo.getBook(hint.bookId)
                     } else {
                         null
@@ -414,22 +417,26 @@ class ReaderMiniAppInstance(
                     when {
                         candidate == null -> primary ?: snapshotBook
                         snapshotBook != null && candidate.id == snapshotBook.id && hint != null -> {
-                            val safeChapter = if (snapshotBook.totalChapters > 0) {
-                                hint.chapterIndex.coerceIn(0, snapshotBook.totalChapters - 1)
+                            // Keep the repository-resolved primary (which may already include a
+                            // newer sync checkpoint) as the base, then apply the host snapshot
+                            // only when it is newer still.
+                            val baseBook = primary?.takeIf { it.id == snapshotBook.id } ?: snapshotBook
+                            val safeChapter = if (baseBook.totalChapters > 0) {
+                                hint.chapterIndex.coerceIn(0, baseBook.totalChapters - 1)
                             } else {
                                 hint.chapterIndex.coerceAtLeast(0)
                             }
                             val safeScroll = hint.scrollY.coerceAtLeast(0)
-                            repo.setLastActiveReaderBookId(snapshotBook.id)
-                            if (hint.timestampMs >= snapshotBook.lastActivityTimestamp) {
-                                repo.saveResumePosition(snapshotBook.id, safeChapter, safeScroll, updateOpenRecency = true)
-                                snapshotBook.copy(
+                            repo.setLastActiveReaderBookId(baseBook.id)
+                            if (hint.timestampMs >= baseBook.lastActivityTimestamp) {
+                                repo.saveResumePosition(baseBook.id, safeChapter, safeScroll, updateOpenRecency = true)
+                                baseBook.copy(
                                     lastReadChapter = safeChapter,
                                     lastReadScrollY = safeScroll,
                                     lastActivityTimestamp = hint.timestampMs
                                 )
                             } else {
-                                snapshotBook
+                                baseBook
                             }
                         }
                         else -> candidate
