@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.TextView
 import com.example.core.FloatingWindow
 import com.example.core.FloatingWindowManager
 import com.example.core.WindowBounds
@@ -47,6 +48,8 @@ class FloatingMiniAppLauncherBubble(
     }
 
     private var bubbleContainerView: FrameLayout? = null
+    private var foldedTimeView: TextView? = null
+    private var pomodoroTimeObserver: ((PomodoroTimerSnapshot) -> Unit)? = null
     private var startRawX = 0f
     private var startRawY = 0f
     private var initialBoundsX = 0
@@ -104,6 +107,9 @@ class FloatingMiniAppLauncherBubble(
     override fun getView(): View? = bubbleContainerView
 
     override fun onDestroy() {
+        pomodoroTimeObserver?.let { observer -> PomodoroTimerRegistry.peek(instanceId)?.removeObserver(observer) }
+        pomodoroTimeObserver = null
+        foldedTimeView = null
         bubbleContainerView?.let { detachLifecycleStateListener(it) }
         bubbleContainerView?.removeAllViews()
         bubbleContainerView = null
@@ -302,30 +308,58 @@ class FloatingMiniAppLauncherBubble(
             layoutParams = FrameLayout.LayoutParams(bubbleSizePx, bubbleSizePx)
         }
 
-        // Centered App Icon (no text label, matching standalone Reader folded bubble)
-        val iconRes = when (appType) {
-            "reader", "ebook_reader" -> com.example.R.drawable.ic_library_books
-            "floating_pwa" -> android.R.drawable.ic_menu_view
-            "dictionary" -> android.R.drawable.ic_menu_sort_alphabetically
-            "translation" -> android.R.drawable.ic_menu_compass
-            "test_notes", "work_notes", "note" -> android.R.drawable.ic_menu_edit
-            else -> android.R.drawable.ic_menu_edit
-        }
+        if (appType == PomodoroMiniAppInstance.APP_TYPE) {
+            // The folded Pomodoro surface intentionally contains only its remaining time.
+            val timeView = TextView(viewContext).apply {
+                text = PomodoroTimerRegistry.peek(instanceId)?.snapshot()?.timeText ?: "--:--"
+                textSize = 8.5f
+                setTextColor(Color.WHITE)
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                maxLines = 1
+                scaleX = 0.92f
+                contentDescription = "Folded Pomodoro remaining time"
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    Gravity.CENTER
+                )
+            }
+            foldedTimeView = timeView
+            val observer: (PomodoroTimerSnapshot) -> Unit = { snapshot ->
+                timeView.text = snapshot.timeText
+            }
+            pomodoroTimeObserver = observer
+            PomodoroTimerRegistry.peek(instanceId)?.addObserver(observer)
+            root.addView(timeView)
+        } else {
+            // The Reader uses its original full-colour Literader app icon only while folded.
+            val readerBubble = appType == "reader" || appType == "ebook_reader"
+            val iconRes = when (appType) {
+                "reader", "ebook_reader" -> com.example.R.drawable.ic_literader_launcher
+                "floating_pwa" -> android.R.drawable.ic_menu_view
+                "dictionary" -> android.R.drawable.ic_menu_sort_alphabetically
+                "translation" -> android.R.drawable.ic_menu_compass
+                "test_notes", "work_notes", "note" -> android.R.drawable.ic_menu_edit
+                else -> android.R.drawable.ic_menu_edit
+            }
 
-        val iconView = android.widget.ImageView(viewContext).apply {
-            setImageResource(iconRes)
-            setColorFilter(Color.WHITE)
-            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-            val iconPadding = (7 * density).toInt()
-            setPadding(iconPadding, iconPadding, iconPadding, iconPadding)
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                Gravity.CENTER
-            )
-            contentDescription = "Folded $appType icon"
+            val iconView = android.widget.ImageView(viewContext).apply {
+                setImageResource(iconRes)
+                if (readerBubble) clearColorFilter() else setColorFilter(Color.WHITE)
+                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                val iconPadding = (7 * density).toInt()
+                setPadding(iconPadding, iconPadding, iconPadding, iconPadding)
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    Gravity.CENTER
+                )
+                contentDescription = "Folded $appType icon"
+            }
+            root.addView(iconView)
         }
-        root.addView(iconView)
 
         root.setOnTouchListener { _, event ->
             handleAcceptedTouchAction(
