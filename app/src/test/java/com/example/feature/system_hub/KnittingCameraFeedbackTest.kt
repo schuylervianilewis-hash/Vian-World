@@ -109,6 +109,17 @@ class KnittingCameraFeedbackTest {
     }
 
     @Test
+    fun unavailableLevelRemainsVisibleWhileAutoCaptureIsArmed() {
+        val feedback = resolve(
+            autoActive = true,
+            autoStatus = "Auto Capture active for about 4.5 seconds.",
+            levelStatus = "Level estimate unavailable"
+        )
+        assertEquals("Level estimate unavailable", feedback.message)
+        assertFalse(feedback.isReady)
+    }
+
+    @Test
     fun reportsReadyOnlyWhenSupportedChecksAreUsable() {
         val feedback = resolve()
         assertEquals("Ready to capture", feedback.message)
