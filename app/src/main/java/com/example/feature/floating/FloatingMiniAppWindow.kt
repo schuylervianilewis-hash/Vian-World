@@ -468,8 +468,10 @@ class FloatingMiniAppWindow(
         if (isPomodoroApp()) {
             val density = context.resources.displayMetrics.density
             val wm = manager
-            val screenW = (wm?.screenWidth ?: context.resources.displayMetrics.widthPixels).coerceAtLeast(1)
-            val screenH = (wm?.screenHeight ?: context.resources.displayMetrics.heightPixels).coerceAtLeast(1)
+            val screenW = wm?.screenWidth?.takeIf { it > 0 }
+                ?: context.resources.displayMetrics.widthPixels.coerceAtLeast(1)
+            val screenH = wm?.screenHeight?.takeIf { it > 0 }
+                ?: context.resources.displayMetrics.heightPixels.coerceAtLeast(1)
             val fixedWidth = (280 * density).toInt().coerceAtMost(screenW)
             val fixedHeight = (360 * density).toInt().coerceAtMost(screenH)
             val fixedBounds = newBounds.copyBounds().apply {
