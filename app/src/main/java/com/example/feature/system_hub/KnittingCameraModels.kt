@@ -112,6 +112,7 @@ internal object KnittingCameraFeedbackResolver {
         if (advisor.startsWith("Camera could not start", ignoreCase = true)) {
             return KnittingCameraFeedback("Camera could not start", false)
         }
+        if (isCapturing) return KnittingCameraFeedback("Capturing…", false)
         if (advisor.startsWith("Photo captured", ignoreCase = true)) {
             return KnittingCameraFeedback("Photo captured — review below", true)
         }
@@ -121,7 +122,6 @@ internal object KnittingCameraFeedbackResolver {
         if (advisor.startsWith("Torch is not available", ignoreCase = true)) {
             return KnittingCameraFeedback("Torch unavailable", false)
         }
-        if (isCapturing) return KnittingCameraFeedback("Capturing…", false)
 
         if (autoActive) {
             val shortStatus = when {
