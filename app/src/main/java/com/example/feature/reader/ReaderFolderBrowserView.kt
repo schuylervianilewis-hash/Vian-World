@@ -218,8 +218,8 @@ class ReaderFolderBrowserView(
             textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#0B0B10"))
-            minHeight = dp(28)
-            minimumHeight = dp(28)
+            minHeight = dp(32)
+            minimumHeight = dp(32)
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#89B4FA"))
                 cornerRadius = dpF(7f)
