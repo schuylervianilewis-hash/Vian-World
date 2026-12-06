@@ -2302,6 +2302,9 @@ class ReaderReadingView(
     }
 
     fun releaseResources() {
+        chapterLoadGeneration += 1L
+        pendingChapterLayoutListener?.let(readingContentTextView::removeOnLayoutChangeListener)
+        pendingChapterLayoutListener = null
         cancelChapterEdgeHold()
         dismissSelectionActionPopup()
         selectionActionMode = null
