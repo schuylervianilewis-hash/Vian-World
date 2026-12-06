@@ -614,7 +614,7 @@ class ReaderReadingView(
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32)).apply { marginEnd = dp(3) }
         })
         searchBarLayout.addView(createCompactToolButton("✕") { toggleSearchBar() }.apply {
-            layoutParams = LinearLayout.LayoutParams(dp(38), dp(36))
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(32))
         })
         bottomToolbarLayout.addView(searchBarLayout)
 
@@ -734,7 +734,7 @@ class ReaderReadingView(
         fullBookSeekBar = SeekBar(context).apply {
             max = PROGRESS_MAX_PERMILLE
             progress = 0
-            minimumHeight = dp(28)
+            minimumHeight = dp(24)
             contentDescription = "Book reading progress"
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = dp(4)
@@ -769,8 +769,8 @@ class ReaderReadingView(
             contentDescription = nextChapterContentDescState
             minWidth = dp(40)
             minimumWidth = dp(40)
-            minHeight = dp(32)
-            minimumHeight = dp(32)
+            minHeight = dp(30)
+            minimumHeight = dp(30)
             setPadding(dp(8), dp(1), dp(8), dp(1))
         }
         navSeekRow.addView(nextChapterButton)
