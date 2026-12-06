@@ -38,3 +38,11 @@ GitHub is used as the source of truth for this implementation branch.
 ## License
 
 GNU General Public License v3.0. See `LICENSE`. The upstream projects are also GPL-3.0 licensed.
+
+
+## Reader follow-up (branch 006)
+
+- Preserve Reader in the main process and keep the existing warm fold/unfold instance and rolling chapter cache.
+- Cold start prefers the saved last-active book, then a valid snapshot book, then the most recent Recent entry whose EPUB file exists.
+- Reader/Tracker share one Undo for direct jumps greater than four chapters; normal Next/Previous and smaller jumps do not create Undo.
+- The existing one-second chapter-edge hold-and-drag gesture remains in place.

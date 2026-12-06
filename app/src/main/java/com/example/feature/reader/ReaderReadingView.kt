@@ -86,6 +86,7 @@ class ReaderReadingView(
 
     companion object {
         const val PROGRESS_MAX_PERMILLE = 1000
+        internal const val UNDO_CHAPTER_JUMP_THRESHOLD = 4
         internal const val CHAPTER_EDGE_HOLD_MS = 1000L
 
         private fun chapterWeights(chapters: List<ChapterMeta>, totalChapters: Int): FloatArray {
@@ -161,7 +162,7 @@ class ReaderReadingView(
         }
 
         internal fun normalizeReaderParagraphSpacing(text: String): String =
-            text.replace(Regex("\\n{2,}"), "\\n")
+            text.replace(Regex("\\n{2,}"), "\n")
 
         internal fun isCurrentChapterLoad(
             requestedGeneration: Long,
@@ -239,6 +240,13 @@ class ReaderReadingView(
     private var chapterOpenedAtMs: Long = 0L
     internal var clockMsForTesting: (() -> Long)? = null
     private var lastHighWaterUpdate: HighWaterProgressUpdate? = null
+    private data class ReaderJumpUndoSnapshot(
+        val bookId: Int,
+        val previousChapterIndex: Int,
+        val previousScrollY: Int,
+        val targetChapterIndex: Int
+    )
+    private var pendingJumpUndoSnapshot: ReaderJumpUndoSnapshot? = null
     private var undoBannerHideJob: Job? = null
     private var chapterLoadGeneration: Long = 0L
     private var pendingChapterLayoutListener: View.OnLayoutChangeListener? = null
@@ -323,6 +331,7 @@ class ReaderReadingView(
     private val autoScrollSpeedDecreaseButton: Button
     private val autoScrollSpeedValueView: TextView
     private val autoScrollSpeedIncreaseButton: Button
+    private val autoScrollCloseButton: Button
     private val ttsBarLayout: LinearLayout
     private val ttsPlayPauseButton: Button
     private val ttsStatusView: TextView
@@ -705,7 +714,8 @@ class ReaderReadingView(
         autoScrollSpeedDecreaseButton.isEnabled = autoScrollSpeedMultiplier > 0.5f
         autoScrollSpeedIncreaseButton.isEnabled = autoScrollSpeedMultiplier < 3.0f
         autoScrollBarLayout.addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(0, 0, 1f) })
-        autoScrollBarLayout.addView(createCompactToolButton("✕") { toggleAutoScrollBar() })
+        autoScrollCloseButton = createCompactToolButton("✕") { toggleAutoScrollBar() }
+        autoScrollBarLayout.addView(autoScrollCloseButton)
         bottomToolbarLayout.addView(autoScrollBarLayout)
 
         // Expandable TTS Sub-bar
@@ -1755,6 +1765,27 @@ class ReaderReadingView(
         pendingChapterLayoutListener = null
         scrollSaveJob?.cancel()
 
+        val activeBookForUndo = currentBook
+        val previousChapterForUndo = currentChapterIndex
+        val previousScrollForUndo = readingScrollView.scrollY.coerceAtLeast(0)
+        if (isInitialRestore) {
+            clearJumpUndoState()
+        } else if (isDirectJump) {
+            if (activeBookForUndo != null &&
+                abs(chapterIndex - previousChapterForUndo) > UNDO_CHAPTER_JUMP_THRESHOLD
+            ) {
+                pendingJumpUndoSnapshot = ReaderJumpUndoSnapshot(
+                    bookId = activeBookForUndo.id,
+                    previousChapterIndex = previousChapterForUndo,
+                    previousScrollY = previousScrollForUndo,
+                    targetChapterIndex = chapterIndex
+                )
+                lastHighWaterUpdate = null
+                showJumpUndoBanner()
+            } else {
+                clearJumpUndoState()
+            }
+        }
         currentChapterIndex = chapterIndex
         currentScrollY = initialScrollY
         isProgrammaticScrollOrLoad = true
@@ -1961,31 +1992,71 @@ class ReaderReadingView(
         }
     }
 
-    private fun showHighWaterUndoBanner(update: HighWaterProgressUpdate) {
-        lastHighWaterUpdate = update
-        undoBannerTextView.text = "Tracker progress: Ch. ${update.previousReadChapters} → Ch. ${update.newReadChapters}"
+    private fun showJumpUndoBanner() {
+        val snapshot = pendingJumpUndoSnapshot ?: return
+        val trackerSuffix = if (lastHighWaterUpdate != null) " · Tracker progress updated" else ""
+        undoBannerTextView.text =
+            "Jumped from Ch. ${snapshot.previousChapterIndex + 1} to Ch. ${snapshot.targetChapterIndex + 1}$trackerSuffix"
         undoBannerLayout.visibility = View.VISIBLE
-
         undoBannerHideJob?.cancel()
         undoBannerHideJob = viewScope.launch {
             delay(6000L)
+            pendingJumpUndoSnapshot = null
+            lastHighWaterUpdate = null
             undoBannerLayout.visibility = View.GONE
         }
     }
 
-    fun performHighWaterProgressUndo() {
-        val update = lastHighWaterUpdate ?: return
+    private fun clearJumpUndoState() {
         undoBannerHideJob?.cancel()
-        undoBannerLayout.visibility = View.GONE
+        undoBannerHideJob = null
+        pendingJumpUndoSnapshot = null
         lastHighWaterUpdate = null
+        undoBannerLayout.visibility = View.GONE
+    }
+
+    private fun showHighWaterUndoBanner(update: HighWaterProgressUpdate) {
+        // Tracker progress is paired with the active large-jump Undo; it never creates a
+        // standalone Undo banner after ordinary reading or normal chapter navigation.
+        if (pendingJumpUndoSnapshot == null) return
+        val previousUpdate = lastHighWaterUpdate
+        lastHighWaterUpdate = if (
+            previousUpdate != null &&
+            previousUpdate.trackerBookId == update.trackerBookId &&
+            previousUpdate.epubBookId == update.epubBookId
+        ) {
+            // Preserve the original Tracker baseline if multiple chapters are completed
+            // while the same large-jump Undo remains active.
+            update.copy(previousReadChapters = previousUpdate.previousReadChapters)
+        } else {
+            update
+        }
+        showJumpUndoBanner()
+    }
+
+    fun performHighWaterProgressUndo() {
+        val snapshot = pendingJumpUndoSnapshot ?: return
+        val trackerUpdate = lastHighWaterUpdate
+        clearJumpUndoState()
 
         undoJob = viewScope.launch {
-            val ok = repository.undoHighWaterProgress(update)
-            if (ok) {
+            val trackerRestored = trackerUpdate?.let { repository.undoHighWaterProgress(it) } ?: true
+            val activeBook = currentBook
+            if (activeBook?.id == snapshot.bookId &&
+                snapshot.previousChapterIndex in chaptersList.indices
+            ) {
+                openChapter(
+                    chapterIndex = snapshot.previousChapterIndex,
+                    initialScrollY = snapshot.previousScrollY,
+                    isDirectJump = false,
+                    isInitialRestore = true
+                )
+            }
+            if (trackerUpdate != null && trackerRestored) {
                 try {
                     Toast.makeText(
                         appContext,
-                        "Reverted Tracker progress to Ch. ${update.previousReadChapters}",
+                        "Reading position and Tracker progress restored",
                         Toast.LENGTH_SHORT
                     )?.show()
                 } catch (_: Throwable) {}
@@ -2322,7 +2393,7 @@ class ReaderReadingView(
         openChapterJob?.cancel()
         highWaterJob?.cancel()
         undoJob?.cancel()
-        undoBannerHideJob?.cancel()
+        clearJumpUndoState()
         rawChapterText = ""
         readingContentTextView.text = ""
         EpubParser.releaseInMemoryWindow(currentBook?.id)
@@ -2355,17 +2426,18 @@ class ReaderReadingView(
     fun getAutoScrollSpeedIncreaseButtonForTesting(): Button = autoScrollSpeedIncreaseButton
     fun getAutoScrollSpeedForTesting(): Float = autoScrollSpeedMultiplier
     fun isUndoBannerOverlayForTesting(): Boolean = undoBannerLayout.parent is FrameLayout
-    fun getAutoScrollControlLabelsForTesting(): List<String> =
-        (0 until autoScrollBarLayout.childCount).mapNotNull { index ->
-            when (val child = autoScrollBarLayout.getChildAt(index)) {
-                is Button -> child.text?.toString()
-                is TextView -> child.text?.toString()
-                else -> null
-            }
-        }
+    fun getAutoScrollControlLabelsForTesting(): List<String> = listOf(
+        autoScrollPlayPauseButton.text?.toString().orEmpty(),
+        autoScrollSpeedDecreaseButton.text?.toString().orEmpty(),
+        autoScrollSpeedValueView.text?.toString().orEmpty(),
+        autoScrollSpeedIncreaseButton.text?.toString().orEmpty(),
+        autoScrollCloseButton.text?.toString().orEmpty()
+    )
     fun getChapterLoadGenerationForTesting(): Long = chapterLoadGeneration
     fun isTtsSpeakingForTesting(): Boolean = isTtsSpeaking
     fun isUndoBannerVisibleForTesting(): Boolean = undoBannerLayout.visibility == View.VISIBLE
+    fun hasPendingJumpUndoForTesting(): Boolean = pendingJumpUndoSnapshot != null
+    fun getPendingJumpUndoChapterForTesting(): Int? = pendingJumpUndoSnapshot?.previousChapterIndex
     fun getLastHighWaterUpdateForTesting(): HighWaterProgressUpdate? = lastHighWaterUpdate
     fun getTocRecyclerViewForTesting(): RecyclerView? = tocRecyclerView
     fun isBottomToolbarVisibleForTesting(): Boolean = isBottomToolbarVisible

@@ -50,6 +50,19 @@ class ReaderMiniAppInstance(
         const val KEY_SCROLL_Y = "scroll_y"
         const val KEY_FONT_SIZE = "font_size_sp"
         const val KEY_COLD_START = "cold_start"
+
+        internal fun selectColdStartBook(
+            primaryBook: EpubBook?,
+            snapshotBook: EpubBook?,
+            recentBooks: List<EpubBook>,
+            hasBinary: (EpubBook) -> Boolean
+        ): EpubBook? {
+            val preferred = listOfNotNull(primaryBook, snapshotBook).distinctBy { it.id }
+            preferred.firstOrNull(hasBinary)?.let { return it }
+            return recentBooks.firstOrNull { candidate ->
+                preferred.none { it.id == candidate.id } && hasBinary(candidate)
+            }
+        }
     }
 
     override var lifecycleState: MiniAppLifecycleState = MiniAppLifecycleState.UNINITIALIZED
@@ -374,50 +387,52 @@ class ReaderMiniAppInstance(
             val resolvedBook = withContext(Dispatchers.IO) {
                 try {
                     val primary = repo.getLastActiveReaderBook()
-                    if (primary != null) {
-                        val hint = coldStartSnapshotResume
-                        if (hint != null && hint.bookId == primary.id &&
-                            hint.timestampMs >= primary.lastActivityTimestamp &&
-                            (hint.chapterIndex != primary.lastReadChapter || hint.scrollY != primary.lastReadScrollY)
-                        ) {
-                            val safeCh = if (primary.totalChapters > 0) {
-                                hint.chapterIndex.coerceIn(0, primary.totalChapters - 1)
+                    val hint = coldStartSnapshotResume
+                    // Snapshot recovery remains subordinate to the explicit last-active pointer.
+                    val snapshotBook = if (primary == null && hint != null && hint.bookId > 0) {
+                        repo.getBook(hint.bookId)
+                    } else {
+                        null
+                    }
+
+                    val preferredHasBinary =
+                        (primary != null && repo.hasBookBinary(primary)) ||
+                        (snapshotBook != null && repo.hasBookBinary(snapshotBook))
+                    val recent = if (preferredHasBinary) {
+                        emptyList()
+                    } else {
+                        // Recent is a recovery fallback only after the saved identity is unusable.
+                        repo.getRecentBooks()
+                    }
+                    val candidate = selectColdStartBook(
+                        primaryBook = primary,
+                        snapshotBook = snapshotBook,
+                        recentBooks = recent,
+                        hasBinary = { repo.hasBookBinary(it) }
+                    )
+
+                    when {
+                        candidate == null -> primary ?: snapshotBook
+                        snapshotBook != null && candidate.id == snapshotBook.id && hint != null -> {
+                            val safeChapter = if (snapshotBook.totalChapters > 0) {
+                                hint.chapterIndex.coerceIn(0, snapshotBook.totalChapters - 1)
                             } else {
                                 hint.chapterIndex.coerceAtLeast(0)
                             }
                             val safeScroll = hint.scrollY.coerceAtLeast(0)
-                            repo.saveResumePosition(primary.id, safeCh, safeScroll, updateOpenRecency = true)
-                            primary.copy(
-                                lastReadChapter = safeCh,
-                                lastReadScrollY = safeScroll,
-                                lastActivityTimestamp = hint.timestampMs
-                            )
-                        } else {
-                            primary
-                        }
-                    } else {
-                        // Backward-compatible recovery ONLY if last_active_reader_book_id was unset
-                        // and snapshot identifies a valid non-deleted book in Room (never Recent[0])
-                        val hint = coldStartSnapshotResume
-                        if (hint != null && hint.bookId > 0) {
-                            repo.getBook(hint.bookId)?.let { book ->
-                                val safeCh = if (book.totalChapters > 0) {
-                                    hint.chapterIndex.coerceIn(0, book.totalChapters - 1)
-                                } else {
-                                    hint.chapterIndex.coerceAtLeast(0)
-                                }
-                                val safeScroll = hint.scrollY.coerceAtLeast(0)
-                                repo.setLastActiveReaderBookId(book.id)
-                                if (hint.timestampMs >= book.lastActivityTimestamp) {
-                                    repo.saveResumePosition(book.id, safeCh, safeScroll, updateOpenRecency = true)
-                                    book.copy(lastReadChapter = safeCh, lastReadScrollY = safeScroll)
-                                } else {
-                                    book
-                                }
+                            repo.setLastActiveReaderBookId(snapshotBook.id)
+                            if (hint.timestampMs >= snapshotBook.lastActivityTimestamp) {
+                                repo.saveResumePosition(snapshotBook.id, safeChapter, safeScroll, updateOpenRecency = true)
+                                snapshotBook.copy(
+                                    lastReadChapter = safeChapter,
+                                    lastReadScrollY = safeScroll,
+                                    lastActivityTimestamp = hint.timestampMs
+                                )
+                            } else {
+                                snapshotBook
                             }
-                        } else {
-                            null
                         }
+                        else -> candidate
                     }
                 } catch (_: Throwable) {
                     null

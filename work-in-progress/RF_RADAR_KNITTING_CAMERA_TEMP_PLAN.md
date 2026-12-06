@@ -150,7 +150,7 @@ This temporary file is the working blueprint for this task. Update its stage sta
 - Reader Library / File Explorer: sort folders and supported book files by name ascending, name descending, newest modification date or largest file size; keep folders grouped above files. Reduce folder and Back-button spacing below the top bar while retaining usable touch targets.
 - Chapter list: compact row vertical padding/margins and heading padding so more chapter rows fit.
 - Reading layout: use one newline between adjacent paragraphs instead of blank-line gaps, while retaining intentional single line breaks and paragraph boundaries.
-- Chapter navigation: ordinary Next/Previous navigation should not show a navigation Undo. Clarify the exact Undo semantics with the user before changing the existing Tracker high-water progress undo.
+- Chapter navigation Undo: use one shared Undo action for a deliberate direct jump greater than four chapters. It restores the pre-jump chapter/scroll position and, when a Tracker high-water update occurred from reading that destination, reverts that Tracker update too. No Undo is offered for jumps of four chapters or fewer, ordinary Next/Previous, or unrelated reading activity.
 - Floating Reader unfold: reduce avoidable repeated work without compromising Reader features or shared floating-window stability.
 - Auto-scroll: opening the reading toolbar pauses active auto-scroll; explicit Play resumes it. Order controls as Play, decrease speed, current speed value, increase speed, close.
 - Scroll-position jumps: guard stale chapter restoration callbacks, investigate chapter transitions and resume persistence, and prevent the Undo banner from changing the reading viewport geometry.
@@ -164,7 +164,7 @@ This temporary file is the working blueprint for this task. Update its stage sta
 - EPUB paragraph tags were converted to double newlines by `EpubParser.htmlToCleanText`; Reader displayed raw chapter text. The view now normalizes runs of 2+ newline characters to one newline. TTS now splits on newline runs to preserve spoken paragraph progression.
 - Auto-scroll previously continued when the reading toolbar appeared, and its speed control was one cycling button.
 - A one-second edge hold-and-drag gesture already existed at chapter boundaries. Its direction, selection, release, reversal and edge checks are now isolated and testable.
-- The existing Undo banner is for Tracker high-water progress, not a navigation-jump Undo. The user requested Undo only for jumps; confirm whether this refers to the existing Tracker banner or a separate navigation action before changing the behavior.
+- The existing Tracker high-water Undo banner is now the single shared Reader/Tracker Undo affordance. It is created only by a direct chapter jump whose absolute chapter-index delta is greater than four. Tracker updates are attached to that pending jump Undo; ordinary reading/progress updates do not create standalone Undo.
 - Chapter load uses posted scroll restoration and deferred layout callbacks. A generation token now prevents stale callbacks from applying after a newer chapter load, including A→B→A navigation. Pending layout listeners and debounced progress saves are cancelled when a new chapter opens.
 - The Tracker Undo banner is now overlaid on the reading viewport instead of participating in vertical layout, preventing its appearance/disappearance from shifting the reading content.
 - Warm Reader resume previously reloaded the Library database on every unfold. Library resume now skips redundant reloads for 15 seconds and still refreshes on explicit library events or when stale.
@@ -181,13 +181,15 @@ This temporary file is the working blueprint for this task. Update its stage sta
 - Run focused Reader tests, full unit suite, Android module build and CI artifact generation. Device QA remains separate.
 
 ### Stage 4 implementation and verification record
-- In progress — source changes and focused tests added. Full CI verification and the user's Undo clarification remain outstanding.
+- In progress — cold-start fallback to the most recent usable Recent book, shared >4-chapter Reader/Tracker Undo, and the three prior CI test corrections are implemented in source/tests. Full CI verification and physical-device QA remain outstanding.
 - Files changed: `ReaderFolderBrowserView.kt`, `ReaderLibraryView.kt`, `ReaderReadingView.kt`, `ReaderMiniAppInstance.kt`, `ReaderMiniAppTest.kt`.
-- Floating Reader lifecycle audit: existing warm instance retains its views and reading state across fold/unfold; release cleanup cancels jobs, stops auto-scroll/TTS and releases the rolling EPUB cache. No redesign or feature removal was made.
+- Cold-start recovery: keep the last-active book as first choice; if its file is missing, try a valid snapshot book, then the Recent list in actual recency order and select the first entry whose EPUB binary exists. If no recent entry has a usable file, retain the existing re-import/library behavior. This is deliberately a file-validity fallback, not a blind Recent[0] open.
+- Shared Undo: capture pre-jump chapter and live scroll position only for direct jumps with `abs(targetChapter - currentChapter) > 4`; retain that snapshot across a normal Next/Previous transition so a Tracker update caused by reading the destination can be attached. One Undo restores both states. Small direct jumps clear any previous Undo; ordinary navigation never creates one.
+- Floating Reader lifecycle audit: existing warm instance retains its views and reading state across fold/unfold; release cleanup cancels jobs, stops auto-scroll/TTS and releases the rolling EPUB cache. Library refresh remains throttled on warm resume. No process move, redesign or feature removal was made.
 
 ## Stage 5 — Integrated regression
 
-- Run all focused tests from Stages 1–4.
+- Run all focused tests from Stages 1–4, including saved-book/recent fallback selection, >4-chapter shared Undo, paragraph newline normalization, and auto-scroll control order.
 - Run full Android debug build and repository CI workflow.
 - Inspect the final diff for scope creep and accidental changes to unrelated features.
 - Update this temporary blueprint with exact files changed, test/build results, limitations and remaining physical-device QA.

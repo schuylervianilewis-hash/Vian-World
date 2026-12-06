@@ -104,6 +104,49 @@ class ReaderMiniAppTest {
     }
 
     @Test
+    fun coldStartPrefersSavedBookThenFallsBackToMostRecentUsableRecentBook() {
+        val saved = EpubBook(id = 10, title = "Saved", filePath = "/missing/saved.epub")
+        val snapshot = EpubBook(id = 11, title = "Snapshot", filePath = "/snapshot.epub")
+        val recentOlder = EpubBook(id = 12, title = "Recent older", filePath = "/older.epub")
+        val recentNewest = EpubBook(id = 13, title = "Recent newest", filePath = "/newest.epub")
+        val recent = listOf(recentNewest, recentOlder)
+
+        assertEquals(
+            "A valid saved identity must win over newer Recent entries",
+            snapshot,
+            ReaderMiniAppInstance.selectColdStartBook(
+                primaryBook = null,
+                snapshotBook = snapshot,
+                recentBooks = recent,
+                hasBinary = { it.id == 11 || it.id == 13 }
+            )
+        )
+        assertEquals(
+            "If saved and snapshot files are missing, choose the first Recent entry with a file",
+            recentNewest,
+            ReaderMiniAppInstance.selectColdStartBook(
+                primaryBook = saved,
+                snapshotBook = null,
+                recentBooks = recent,
+                hasBinary = { it.id == 13 || it.id == 12 }
+            )
+        )
+        assertEquals(
+            recentOlder,
+            ReaderMiniAppInstance.selectColdStartBook(
+                primaryBook = saved,
+                snapshotBook = null,
+                recentBooks = recent,
+                hasBinary = { it.id == 12 }
+            )
+        )
+        assertEquals(
+            null,
+            ReaderMiniAppInstance.selectColdStartBook(saved, null, recent) { false }
+        )
+    }
+
+    @Test
     fun testReaderMiniAppLifecycleWarmFoldUnfoldAndColdRestart() {
         val instanceId = "reader_lifecycle_test"
         ReaderSessionTracker.resetForTesting()
@@ -494,6 +537,11 @@ class ReaderMiniAppTest {
             ReaderReadingView.normalizeReaderParagraphSpacing(input)
         )
         assertEquals("", ReaderReadingView.normalizeReaderParagraphSpacing(""))
+        assertEquals(
+            "Windows line endings should normalize without leaving carriage returns",
+            "First.\\nSecond.",
+            ReaderReadingView.normalizeReaderParagraphSpacing("First.\\r\\n\\r\\nSecond.")
+        )
     }
 
     @Test

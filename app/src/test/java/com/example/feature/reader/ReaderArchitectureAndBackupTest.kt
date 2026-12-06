@@ -679,20 +679,43 @@ class ReaderArchitectureAndBackupTest {
                 13,
                 fakeDb.trackerDao().getByLinkedEpubId(bookId)!!.readChapters
             )
-            assertTrue("Undo banner must appear after short-chapter high-water increase", readingView.isUndoBannerVisibleForTesting())
+            assertFalse(
+                "A one-chapter jump and its ordinary Next must not show Undo",
+                readingView.isUndoBannerVisibleForTesting()
+            )
 
-            // 5. Undo reverts high-water back to 2 while keeping Reader resume at Chapter 13
+            // 4. A jump of more than four chapters creates one Undo for Reader position and
+            // any Tracker high-water update caused by reading the destination chapter.
+            readingView.openChapter(2, initialScrollY = 0, isDirectJump = true)
+            readingView.awaitPendingJobsForTesting()
+            assertTrue("A jump greater than four chapters must offer Reader Undo", readingView.isUndoBannerVisibleForTesting())
+            readingView.openChapter(12, initialScrollY = 0, isDirectJump = true)
+            readingView.awaitPendingJobsForTesting()
+            fakeNowMs += 5_000L
+            readingView.advanceToNextChapterByUser(scrollableRangeOverridePx = 0)
+            readingView.awaitPendingJobsForTesting()
+            assertEquals(13, readingView.currentChapterIndex)
+            assertEquals(
+                "Reading the destination short chapter advances Tracker high-water",
+                13,
+                fakeDb.trackerDao().getByLinkedEpubId(bookId)!!.readChapters
+            )
+            assertTrue("The large-jump Undo remains available with its Tracker update", readingView.isUndoBannerVisibleForTesting())
+
+            // 5. One Undo restores both the pre-jump Reader position and Tracker high-water.
             readingView.performHighWaterProgressUndo()
             readingView.awaitPendingJobsForTesting()
             assertEquals(2, fakeDb.trackerDao().getByLinkedEpubId(bookId)!!.readChapters)
-            assertEquals(13, fakeDb.epubDao().getBookById(bookId)!!.lastReadChapter)
+            assertEquals(2, readingView.currentChapterIndex)
+            assertEquals(2, fakeDb.epubDao().getBookById(bookId)!!.lastReadChapter)
 
-            // 6. Meaningful manual scrolling on Chapter 13 (normal chapter) advances Tracker to 14 and updates scrollY
+            // 6. Meaningful manual scrolling from the restored chapter advances Tracker by one
+            // while Reader resume position remains independent.
             readingView.simulateUserScrollForTesting(scrollY = 420, scrollableRangePx = 1200)
             readingView.awaitPendingJobsForTesting()
-            assertEquals(14, fakeDb.trackerDao().getByLinkedEpubId(bookId)!!.readChapters)
+            assertEquals(3, fakeDb.trackerDao().getByLinkedEpubId(bookId)!!.readChapters)
             val savedEpub = fakeDb.epubDao().getBookById(bookId)!!
-            assertEquals(13, savedEpub.lastReadChapter)
+            assertEquals(2, savedEpub.lastReadChapter)
             assertEquals(420, savedEpub.lastReadScrollY)
         } finally {
             readingView.releaseResources()
