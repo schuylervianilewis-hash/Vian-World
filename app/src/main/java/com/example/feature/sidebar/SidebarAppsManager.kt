@@ -684,8 +684,11 @@ class SidebarAppsManager(
         if (resId != 0) {
             val drawable = androidx.core.content.ContextCompat.getDrawable(context, resId)
             if (drawable != null) {
-                // Check if we need to tint it white for the folder preview
-                drawable.mutate().setColorFilter(android.graphics.Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN)
+                // Reader artwork is a full-colour brand icon, not a monochrome system glyph.
+                // Keep its original colours for both Sidebar and Launcher Home Screen consumers.
+                if (!(parsed is SidebarItem.SystemAction && parsed.action == "ebook_reader")) {
+                    drawable.mutate().setColorFilter(android.graphics.Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN)
+                }
                 return getBitmapFromDrawable(drawable)
             }
         }
