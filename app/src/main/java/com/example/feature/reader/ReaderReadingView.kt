@@ -884,13 +884,13 @@ class ReaderReadingView(
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply {
                 setMargins(dp(12), dp(12), dp(12), dp(48))
             }
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setPadding(dp(8), dp(6), dp(8), dp(6))
         }
 
         val tocHeader = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(2), dp(4), dp(8))
+            setPadding(dp(2), 0, dp(2), dp(3))
         }
         tocHeader.addView(TextView(context).apply {
             text = "Chapters"
@@ -2405,14 +2405,14 @@ class ReaderReadingView(
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(44)
+                minimumHeight = dp(36)
                 layoutParams = RecyclerView.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    setMargins(0, dp(2), 0, dp(2))
+                    setMargins(0, dp(1), 0, dp(1))
                 }
-                setPadding(dp(12), dp(10), dp(12), dp(10))
+                setPadding(dp(10), dp(5), dp(10), dp(5))
                 isClickable = true
                 isFocusable = true
             }
