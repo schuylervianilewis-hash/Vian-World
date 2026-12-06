@@ -168,14 +168,16 @@ internal object KnittingCameraFeedbackResolver {
         if (stabilityStatus.contains("moving", ignoreCase = true)) {
             return KnittingCameraFeedback("Hold still", false)
         }
-        if (levelStatus.contains("unavailable", ignoreCase = true) ||
-            levelStatus.contains("Waiting", ignoreCase = true)
-        ) {
+        if (levelStatus.contains("Waiting", ignoreCase = true)) {
+            return KnittingCameraFeedback("Checking phone level…", false)
+        }
+        if (levelStatus.contains("unavailable", ignoreCase = true)) {
             return KnittingCameraFeedback("Level estimate unavailable", false)
         }
-        if (stabilityStatus.contains("unavailable", ignoreCase = true) ||
-            stabilityStatus.contains("Checking", ignoreCase = true)
-        ) {
+        if (stabilityStatus.contains("Checking", ignoreCase = true)) {
+            return KnittingCameraFeedback("Checking phone stability…", false)
+        }
+        if (stabilityStatus.contains("unavailable", ignoreCase = true)) {
             return KnittingCameraFeedback("Motion estimate unavailable", false)
         }
         if (lightingStatus.contains("Checking", ignoreCase = true) ||
