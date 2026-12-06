@@ -218,8 +218,8 @@ class ReaderFolderBrowserView(
             textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#0B0B10"))
-            minHeight = dp(32)
-            minimumHeight = dp(32)
+            minHeight = dp(28)
+            minimumHeight = dp(28)
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#89B4FA"))
                 cornerRadius = dpF(7f)
@@ -230,7 +230,7 @@ class ReaderFolderBrowserView(
             ).apply {
                 marginEnd = dp(4)
             }
-            setPadding(dp(9), dp(2), dp(9), dp(2))
+            setPadding(dp(7), 0, dp(7), 0)
             setOnClickListener { launchFolderTreePicker() }
         }
         topBar.addView(pickFolderBtn)
