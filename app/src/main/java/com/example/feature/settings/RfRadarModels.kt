@@ -69,13 +69,13 @@ internal object RfRadarSession {
         if (devices.isEmpty()) return "No devices noted in this RF Scanner session."
         return devices
             .sortedWith(compareBy<RadarDevice> { it.kind.name }.thenBy { it.name.lowercase() }.thenBy { it.id })
-            .joinToString(separator = "\\n\\n") { device ->
+            .joinToString(separator = "\n\n") { device ->
                 buildString {
                     append(device.name)
-                    append("\\nType: ").append(if (device.kind == RadarKind.WIFI) "Wi-Fi" else "Bluetooth LE")
-                    append("\\nSignal: ").append(device.rssi).append(" dBm")
-                    append("\\nProximity: ").append(proximityLabel(device.rssi)).append(" (approximate RSSI category)")
-                    append("\\nObservation: ").append(
+                    append("\nType: ").append(if (device.kind == RadarKind.WIFI) "Wi-Fi" else "Bluetooth LE")
+                    append("\nSignal: ").append(device.rssi).append(" dBm")
+                    append("\nProximity: ").append(proximityLabel(device.rssi)).append(" (approximate RSSI category)")
+                    append("\nObservation: ").append(
                         if (device.isFresh) "Seen in latest scan for this radio"
                         else "Retained from an earlier scan; not confirmed in the latest scan"
                     )
