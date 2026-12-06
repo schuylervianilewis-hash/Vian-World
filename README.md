@@ -19,7 +19,7 @@ Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a littl
 | `004` | `feature/sidebar-add-element-unified-flow-20261206` | Unified Add Element multi-add flow, destination capability filtering and Folder Save/Cancel transaction |
 | `005` | `feature/floating-reader-pomodoro-20261206` | Floating Reader refinements and lightweight on-demand Pomodoro mini-app |
 
-New branches created from this point onward receive the next number (`005`, `006`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
+New branches created from this point onward receive the next number (`006`, `007`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
 
 ## Features
 
