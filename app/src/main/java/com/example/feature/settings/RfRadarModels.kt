@@ -54,7 +54,16 @@ internal object RfRadarSession {
             }
         }
         updates.filter { it.kind == kind }.forEach { updated ->
-            merged[updated.id] = updated
+            val previous = merged[updated.id]
+            // A cached/non-authoritative read must not downgrade a device that was
+            // confirmed in the last successful scan. An authoritative scan first marks
+            // the whole radio stale, so old observations still correctly become stale.
+            val resolved = if (!markExistingStale && previous?.isFresh == true && !updated.isFresh) {
+                previous
+            } else {
+                updated
+            }
+            merged[updated.id] = resolved
         }
         return merged.values.toList()
     }
