@@ -2345,6 +2345,10 @@ class ReaderReadingView(
     fun isAutoScrollRunningForTesting(): Boolean = isAutoScrollRunning
     fun startAutoScrollForTesting() = startAutoScroll()
     fun getAutoScrollPlayPauseButtonForTesting(): Button = autoScrollPlayPauseButton
+    fun getAutoScrollSpeedDecreaseButtonForTesting(): Button = autoScrollSpeedDecreaseButton
+    fun getAutoScrollSpeedIncreaseButtonForTesting(): Button = autoScrollSpeedIncreaseButton
+    fun getAutoScrollSpeedForTesting(): Float = autoScrollSpeedMultiplier
+    fun isUndoBannerOverlayForTesting(): Boolean = undoBannerLayout.parent is FrameLayout
     fun getAutoScrollControlLabelsForTesting(): List<String> =
         (0 until autoScrollBarLayout.childCount).mapNotNull { index ->
             when (val child = autoScrollBarLayout.getChildAt(index)) {
