@@ -89,6 +89,23 @@ class RfRadarSessionTest {
     }
 
     @Test
+    fun cachedResultsDoNotDowngradeLastSuccessfulObservation() {
+        val previouslyConfirmed = device("wifi:one", RadarKind.WIFI, -60, fresh = true)
+        val cachedExisting = previouslyConfirmed.copy(rssi = -65, isFresh = false)
+        val cachedNew = device("wifi:two", RadarKind.WIFI, -78, fresh = false)
+
+        val merged = RfRadarSession.merge(
+            existing = listOf(previouslyConfirmed),
+            kind = RadarKind.WIFI,
+            updates = listOf(cachedExisting, cachedNew)
+        ).associateBy { it.id }
+
+        assertTrue(merged.getValue("wifi:one").isFresh)
+        assertEquals(-60, merged.getValue("wifi:one").rssi)
+        assertFalse(merged.getValue("wifi:two").isFresh)
+    }
+
+    @Test
     fun proximityCategoriesUseRssiOnly() {
         assertEquals("Near", RfRadarSession.proximityLabel(-55))
         assertEquals("Medium", RfRadarSession.proximityLabel(-56))
