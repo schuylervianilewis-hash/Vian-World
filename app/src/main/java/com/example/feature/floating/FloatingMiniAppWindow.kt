@@ -269,6 +269,7 @@ class FloatingMiniAppWindow(
     private var readerInstance: com.example.feature.reader.ReaderMiniAppInstance? = null
     private var dictionaryInstance: com.example.feature.language.DictionaryMiniAppInstance? = null
     private var translationInstance: com.example.feature.language.TranslationMiniAppInstance? = null
+    private var pomodoroInstance: PomodoroMiniAppInstance? = null
     private var isReaderFocusRequested: Boolean = false
     var currentFontSizeSp: Float = 15f
         private set
@@ -367,7 +368,9 @@ class FloatingMiniAppWindow(
 
     fun isTranslationApp(): Boolean = appType == "translation"
 
-    fun isMainOnlyApp(): Boolean = isNoteApp() || isReaderApp() || isDictionaryApp() || isTranslationApp()
+    fun isPomodoroApp(): Boolean = appType == PomodoroMiniAppInstance.APP_TYPE
+
+    fun isMainOnlyApp(): Boolean = isNoteApp() || isReaderApp() || isDictionaryApp() || isTranslationApp() || isPomodoroApp()
 
     private fun usesSystemLightDarkTheme(): Boolean = isDictionaryApp() || isNoteApp() || isTranslationApp()
 
@@ -411,6 +414,7 @@ class FloatingMiniAppWindow(
     fun getReaderInstanceForTesting(): com.example.feature.reader.ReaderMiniAppInstance? = readerInstance
     fun getDictionaryInstanceForTesting(): com.example.feature.language.DictionaryMiniAppInstance? = dictionaryInstance
     fun getTranslationInstanceForTesting(): com.example.feature.language.TranslationMiniAppInstance? = translationInstance
+    fun getPomodoroInstanceForTesting(): PomodoroMiniAppInstance? = pomodoroInstance
     internal fun getWindowTitleForTesting(): String = windowTitle
 
     fun openReaderBookById(epubBookId: Int) {
@@ -449,7 +453,7 @@ class FloatingMiniAppWindow(
 
     fun getTopBarHeightPx(): Int {
         val density = context.resources.displayMetrics.density
-        return if (isReaderApp()) (32 * density).toInt() else (38 * density).toInt()
+        return if (isReaderApp()) (28 * density).toInt() else (38 * density).toInt()
     }
 
     fun getContentViewportHeight(windowHeight: Int): Int {
@@ -458,6 +462,23 @@ class FloatingMiniAppWindow(
     }
 
     override fun setWindowBounds(newBounds: WindowBounds) {
+        if (isPomodoroApp()) {
+            val density = context.resources.displayMetrics.density
+            val wm = manager
+            val screenW = (wm?.screenWidth ?: context.resources.displayMetrics.widthPixels).coerceAtLeast(1)
+            val screenH = (wm?.screenHeight ?: context.resources.displayMetrics.heightPixels).coerceAtLeast(1)
+            val fixedWidth = (280 * density).toInt().coerceAtMost(screenW)
+            val fixedHeight = (360 * density).toInt().coerceAtMost(screenH)
+            val fixedBounds = newBounds.copyBounds().apply {
+                width = fixedWidth
+                height = fixedHeight
+                x = x.coerceIn(0, (screenW - fixedWidth).coerceAtLeast(0))
+                y = y.coerceIn(0, (screenH - fixedHeight).coerceAtLeast(0))
+            }
+            super.setWindowBounds(fixedBounds)
+            if (!isMaximized && !isImeShifted) normalFloatingBounds = fixedBounds.copyBounds()
+            return
+        }
         super.setWindowBounds(newBounds)
         if (!isMaximized && !isImeShifted) {
             normalFloatingBounds = newBounds.copyBounds()
@@ -593,6 +614,7 @@ class FloatingMiniAppWindow(
         if (windowTitle.isEmpty()) {
             windowTitle = when {
                 isReaderApp() -> "Reader"
+                isPomodoroApp() -> "Pomodoro"
                 isDictionaryApp() -> "Dictionary"
                 isTranslationApp() -> "Translation"
                 else -> saved?.title?.takeIf { it.isNotEmpty() }
@@ -647,10 +669,10 @@ class FloatingMiniAppWindow(
         }.apply {
             val initialRadius = if (isMaximized) 0f else cardCornerRadius
             appliedCornerRadiusPx = initialRadius
-            val rootSurfaceColor = if (usesSystemLightDarkTheme()) {
-                com.example.feature.language.LanguageMiniAppUiHelper.resolvePalette(context).surfaceBg
-            } else {
-                Color.parseColor("#181825")
+            val rootSurfaceColor = when {
+                isPomodoroApp() -> Color.parseColor("#DFF5FF")
+                usesSystemLightDarkTheme() -> com.example.feature.language.LanguageMiniAppUiHelper.resolvePalette(context).surfaceBg
+                else -> Color.parseColor("#181825")
             }
             val bg = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
@@ -714,7 +736,7 @@ class FloatingMiniAppWindow(
             val containerBg = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, initialCornerRadius, initialCornerRadius, initialCornerRadius, initialCornerRadius)
-                setColor(Color.parseColor("#1E1E2E"))
+                setColor(if (isPomodoroApp()) Color.parseColor("#DFF5FF") else Color.parseColor("#1E1E2E"))
             }
             contentContainerBg = containerBg
             background = containerBg
@@ -760,6 +782,8 @@ class FloatingMiniAppWindow(
             setupNoteContentView(context, container)
         } else if (isReaderApp()) {
             setupReaderContentView(context, container)
+        } else if (isPomodoroApp()) {
+            setupPomodoroContentView(context, container)
         } else if (isDictionaryApp()) {
             setupDictionaryContentView(context, container)
         } else if (isTranslationApp()) {
@@ -1828,6 +1852,19 @@ class FloatingMiniAppWindow(
         }
     }
 
+    private fun setupPomodoroContentView(context: Context, container: FrameLayout) {
+        val instance = PomodoroMiniAppInstance(instanceId, appType)
+        pomodoroInstance = instance
+        instance.onCreate(null)
+        instance.onStart()
+        val view = instance.createContentView(context)
+        instance.onResume()
+        container.addView(view)
+        contentPlaceholderView?.visibility = View.GONE
+        isContentRevealed = true
+        LogKeeper.log(context, "FloatingMiniAppWindow", "CONTENT_CREATED id=$instanceId mode=main_native_pomodoro")
+    }
+
     private fun setupDictionaryContentView(context: Context, container: FrameLayout) {
         val savedSnapshot = durableStore.loadSnapshot(instanceId)
         val instance = com.example.feature.language.DictionaryMiniAppInstance(
@@ -2402,6 +2439,7 @@ class FloatingMiniAppWindow(
     private fun createTopBar(context: Context): LinearLayout {
         val density = context.resources.displayMetrics.density
         val readerMode = isReaderApp()
+        val pomodoroMode = isPomodoroApp()
         val themedMode = usesSystemLightDarkTheme()
         val palette = com.example.feature.language.LanguageMiniAppUiHelper.resolvePalette(context)
         val topBarHeight = getTopBarHeightPx()
@@ -2410,7 +2448,7 @@ class FloatingMiniAppWindow(
         val bar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(if (themedMode) palette.topBarBg else Color.parseColor("#2B2D42"))
+            setBackgroundColor(if (pomodoroMode) Color.parseColor("#BCE8F7") else if (themedMode) palette.topBarBg else Color.parseColor("#2B2D42"))
             setPadding(horizontalPad, 0, horizontalPad, 0)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -2452,7 +2490,7 @@ class FloatingMiniAppWindow(
         // Title
         titleView = TextView(context).apply {
             text = if (readerMode) windowTitle.ifBlank { "Reader" } else windowTitle
-            setTextColor(if (themedMode) palette.textPrimary else Color.WHITE)
+            setTextColor(if (pomodoroMode) Color.parseColor("#17394F") else if (themedMode) palette.textPrimary else Color.WHITE)
             textSize = if (readerMode) 12.5f else 14f
             typeface = Typeface.DEFAULT_BOLD
             maxLines = 1
@@ -3175,6 +3213,7 @@ class FloatingMiniAppWindow(
 
         val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDoubleTap(e: MotionEvent): Boolean {
+                if (isPomodoroApp()) return true
                 LogKeeper.log(context, "FloatingMiniAppWindow", "DOUBLE_TAP id=$instanceId wasMaximized=$isMaximized")
                 toggleMaximize()
                 return true
@@ -3372,7 +3411,7 @@ class FloatingMiniAppWindow(
     }
 
     private fun updateStickerResizeVisibility(maximized: Boolean) {
-        val visible = !maximized
+        val visible = !maximized && !isPomodoroApp()
         isStickerResizeVisible = visible
         isStickerResizeDividerVisible = visible
         isStickerResizeClickableState = visible
@@ -3783,6 +3822,7 @@ class FloatingMiniAppWindow(
      * Toggles between maximized state (filling maximum safe display bounds) and restored normal floating bounds.
      */
     fun toggleMaximize() {
+        if (isPomodoroApp()) return
         val wm = manager ?: FloatingWindowManager.getInstance(context)
 
         if (isMaximized) {
@@ -4080,11 +4120,31 @@ class FloatingMiniAppWindow(
             isReaderApp() -> {
                 saveReaderSnapshotInternal(targetState)
             }
+            isPomodoroApp() -> savePomodoroSnapshotState(targetState)
             isDictionaryApp() || isTranslationApp() -> {
                 saveLanguageMiniAppSnapshotInternal(targetState)
             }
             else -> false
         }
+    }
+
+    private fun savePomodoroSnapshotState(targetState: MiniAppState?): Boolean {
+        val normalBoundsToSave = if (!isMaximized) {
+            normalFloatingBounds.copyBounds()
+        } else {
+            maximizeRestoreBounds?.copyBounds() ?: normalFloatingBounds.copyBounds()
+        }
+        val snapshot = durableStore.loadSnapshot(instanceId) ?: MiniAppRecoverySnapshot(
+            instanceId = instanceId,
+            appType = appType,
+            state = targetState ?: MiniAppState.ACTIVE,
+            windowBounds = normalBoundsToSave
+        )
+        if (targetState != null) snapshot.state = targetState
+        snapshot.windowBounds = normalBoundsToSave
+        // Intentionally do not persist phase, deadline, or remaining time.
+        snapshot.payload.clear()
+        return durableStore.saveSnapshot(snapshot)
     }
 
     private fun saveLanguageMiniAppSnapshotInternal(targetState: MiniAppState?): Boolean {
@@ -4155,6 +4215,10 @@ class FloatingMiniAppWindow(
                     mainHandler.post { onComplete(ok) }
                 }
             }
+            isPomodoroApp() -> {
+                val ok = savePomodoroSnapshotState(targetState)
+                if (Looper.myLooper() == Looper.getMainLooper()) onComplete(ok) else mainHandler.post { onComplete(ok) }
+            }
             isDictionaryApp() || isTranslationApp() -> {
                 val ok = saveLanguageMiniAppSnapshotInternal(targetState)
                 if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -4201,6 +4265,8 @@ class FloatingMiniAppWindow(
                     instance?.getCurrentScreenModeForTesting() == com.example.feature.reader.ReaderScreenMode.READING &&
                         instance.getReadingViewForTesting()?.isBottomToolbarVisibleForTesting() == true
                 setReaderBottomRightStickerHidden(toolbarVisibleInReading)
+            } else if (isPomodoroApp()) {
+                pomodoroInstance?.onResume()
             } else if (isDictionaryApp()) {
                 dictionaryInstance?.onResume()
             } else if (isTranslationApp()) {
@@ -4257,6 +4323,8 @@ class FloatingMiniAppWindow(
                 notePersistence.scheduleDebouncedSave(0L)
             } else if (isReaderApp()) {
                 readerInstance?.onPause()
+            } else if (isPomodoroApp()) {
+                pomodoroInstance?.onPause()
             } else if (isDictionaryApp()) {
                 dictionaryInstance?.onPause()
             } else if (isTranslationApp()) {
@@ -4322,6 +4390,9 @@ class FloatingMiniAppWindow(
         } else if (isReaderApp()) {
             readerInstance?.onDestroy()
             readerInstance = null
+        } else if (isPomodoroApp()) {
+            pomodoroInstance?.onDestroy()
+            pomodoroInstance = null
         } else if (isDictionaryApp()) {
             dictionaryInstance?.onDestroy()
             dictionaryInstance = null
