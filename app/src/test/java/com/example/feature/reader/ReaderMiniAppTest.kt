@@ -436,6 +436,39 @@ class ReaderMiniAppTest {
     }
 
     @Test
+    fun chapterEdgeHoldRequiresOneSecondAndCancelsOnSelectionReleaseOrReversal() {
+        assertEquals(1000L, ReaderReadingView.CHAPTER_EDGE_HOLD_MS)
+        fun shouldTrigger(
+            down: Boolean = true,
+            selectedAtStart: Boolean = false,
+            selectedNow: Boolean = false,
+            triggered: Boolean = false,
+            atEdge: Boolean = true,
+            direction: Int = 1,
+            expected: Int = 1,
+            content: Boolean = true
+        ) = ReaderReadingView.shouldTriggerChapterEdgeHold(
+            touchStillDown = down,
+            hadSelectionAtStart = selectedAtStart,
+            hasSelectionNow = selectedNow,
+            alreadyTriggered = triggered,
+            stillAtEdge = atEdge,
+            currentDirection = direction,
+            expectedDirection = expected,
+            hasChapterContent = content
+        )
+
+        assertTrue(shouldTrigger())
+        assertFalse(shouldTrigger(down = false))
+        assertFalse(shouldTrigger(selectedAtStart = true))
+        assertFalse(shouldTrigger(selectedNow = true))
+        assertFalse(shouldTrigger(triggered = true))
+        assertFalse(shouldTrigger(atEdge = false))
+        assertFalse(shouldTrigger(direction = -1))
+        assertFalse(shouldTrigger(content = false))
+    }
+
+    @Test
     fun staleChapterRestoreCannotApplyEvenWhenNavigationReturnsToSameChapterIndex() {
         assertTrue(ReaderReadingView.isCurrentChapterLoad(7L, 7L, 3, 3))
         assertFalse("Older A→B→A restore must not be mistaken for the latest A load",
