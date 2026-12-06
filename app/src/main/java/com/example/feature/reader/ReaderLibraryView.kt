@@ -107,6 +107,7 @@ class ReaderLibraryView(
     private val viewScope = CoroutineScope(SupervisorJob() + ReaderDispatchers.main)
     private val repository = LibraryRepository(context)
     private var loadBooksJob: Job? = null
+    private var lastSuccessfulBooksLoadAtMs: Long = 0L
     private var bookTapJob: Job? = null
 
     var activeTab: ReaderLibraryTab = ReaderLibraryTab.RECENT
@@ -590,12 +591,20 @@ class ReaderLibraryView(
         updateTabVisuals()
     }
 
+    fun refreshBooksIfStale() {
+        if (loadBooksJob?.isActive == true) return
+        val ageMs = System.currentTimeMillis() - lastSuccessfulBooksLoadAtMs
+        if (lastSuccessfulBooksLoadAtMs > 0L && ageMs < 15_000L) return
+        loadBooks()
+    }
+
     fun loadBooks() {
         loadBooksJob?.cancel()
         loadBooksJob = viewScope.launch {
             try {
                 recentBooks = repository.getRecentBooks()
                 allBooks = repository.getAllBooks()
+                lastSuccessfulBooksLoadAtMs = System.currentTimeMillis()
                 if (selectedBookId <= 0) {
                     selectedBookId = recentBooks.firstOrNull()?.id ?: allBooks.firstOrNull()?.id ?: -1
                 }
