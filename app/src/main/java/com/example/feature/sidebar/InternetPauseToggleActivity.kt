@@ -1,6 +1,5 @@
 package com.example.feature.sidebar
 
-import android.app.AlertDialog
 import android.content.Intent
 import android.net.VpnService
 import android.os.Bundle
@@ -20,7 +19,6 @@ class InternetPauseToggleActivity : ComponentActivity() {
     private var enableFlowStarted = false
     private var preparationStarted = false
     private var pauseRequestSubmitted = false
-    private var progressDialog: AlertDialog? = null
 
     private val pollRunnable = object : Runnable {
         override fun run() {
@@ -35,7 +33,6 @@ class InternetPauseToggleActivity : ComponentActivity() {
                         return
                     }
                     pauseRequestSubmitted = true
-                    showProgress("Applying temporary internet block…")
                 }
 
                 if (InternetPauseManager.isApplied(this@InternetPauseToggleActivity)) {
@@ -89,7 +86,6 @@ class InternetPauseToggleActivity : ComponentActivity() {
             if (preparationStarted) {
                 if (deadline <= SystemClock.elapsedRealtime())
                     deadline = SystemClock.elapsedRealtime() + PREPARATION_TIMEOUT_MS
-                showProgress(if (pauseRequestSubmitted) "Applying temporary internet block…" else "Starting firewall…")
                 handler.post(pollRunnable)
             }
             return
@@ -124,29 +120,13 @@ class InternetPauseToggleActivity : ComponentActivity() {
         }
 
         preparationStarted = true
-        showProgress("Starting firewall…")
         deadline = SystemClock.elapsedRealtime() + PREPARATION_TIMEOUT_MS
         handler.removeCallbacks(pollRunnable)
         handler.post(pollRunnable)
     }
 
-    private fun showProgress(message: String) {
-        if (progressDialog?.isShowing == true) {
-            progressDialog?.setMessage(message)
-            return
-        }
-        progressDialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Internet Pause")
-            .setMessage(message)
-            .setCancelable(false)
-            .create()
-            .also { it.show() }
-    }
-
     private fun finishWithMessage(message: String) {
         handler.removeCallbacks(pollRunnable)
-        progressDialog?.dismiss()
-        progressDialog = null
         Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()
         finish()
         overridePendingTransition(0, 0)
@@ -162,8 +142,6 @@ class InternetPauseToggleActivity : ComponentActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(pollRunnable)
-        progressDialog?.dismiss()
-        progressDialog = null
         super.onDestroy()
     }
 

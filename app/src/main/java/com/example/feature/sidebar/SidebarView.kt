@@ -241,11 +241,9 @@ class SidebarView(
             windowType,
             WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                    WindowManager.LayoutParams.FLAG_DIM_BEHIND or
                     WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT
         ).apply {
-            dimAmount = 0.07f
             gravity = gravityEdge or gravityVertical
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED or
                     WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING

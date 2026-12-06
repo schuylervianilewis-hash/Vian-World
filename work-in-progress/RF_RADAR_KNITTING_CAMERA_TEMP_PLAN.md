@@ -187,6 +187,12 @@ This temporary file is the working blueprint for this task. Update its stage sta
 - Shared Undo: capture pre-jump chapter and live scroll position only for direct jumps with `abs(targetChapter - currentChapter) > 4`; retain that snapshot across a normal Next/Previous transition so a Tracker update caused by reading the destination can be attached. One Undo restores both states. Small direct jumps clear any previous Undo; ordinary navigation never creates one.
 - Floating Reader lifecycle audit: existing warm instance retains its views and reading state across fold/unfold; release cleanup cancels jobs, stops auto-scroll/TTS and releases the rolling EPUB cache. Library refresh remains throttled on warm resume. No process move, redesign or feature removal was made.
 
+## Stage 4 verification update — 7 December 2026
+
+- Latest integrated CI run `47703034589` at commit `e3f3cdbe597e12da7a509d83c1696209e6f879d2` completed 652 tests with 2 failures: `ReaderArchitectureAndBackupTest.testPreventFalseNextProgressShortChapterCompletionAndResumeSeparation` and `ReaderMiniAppTest.toolbarPausesAutoScrollAndPlayResumesItWithRequestedControlOrder`.
+- Because the unit-test task failed, debug APK assembly and artifact upload were skipped. Stage 4 is not CI-verified.
+- The two failures remain under investigation; do not mark Stage 4 complete until the full suite passes.
+
 ## Stage 5 — Integrated regression
 
 - Run all focused tests from Stages 1–4, including saved-book/recent fallback selection, >4-chapter shared Undo, paragraph newline normalization, and auto-scroll control order.

@@ -9,6 +9,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.FrameLayout.LayoutParams
 import com.example.core.LogKeeper
 
 /**
@@ -146,6 +147,23 @@ internal class SidebarTouchShield(
             setBackgroundColor(Color.TRANSPARENT)
             isClickable = true
             isFocusable = false
+            val contentDim = View(appContext).apply {
+                setBackgroundColor(Color.argb(18, 0, 0, 0))
+                isClickable = false
+                isFocusable = false
+            }
+            addView(contentDim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            setOnApplyWindowInsetsListener { _, insets ->
+                val dimParams = contentDim.layoutParams as LayoutParams
+                val topInset = insets.systemWindowInsetTop
+                val bottomInset = insets.systemWindowInsetBottom
+                if (dimParams.topMargin != topInset || dimParams.bottomMargin != bottomInset) {
+                    dimParams.topMargin = topInset
+                    dimParams.bottomMargin = bottomInset
+                    contentDim.layoutParams = dimParams
+                }
+                insets
+            }
             setOnTouchListener { _, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
