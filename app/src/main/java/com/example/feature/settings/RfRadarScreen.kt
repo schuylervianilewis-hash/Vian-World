@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -66,13 +68,14 @@ internal fun RfRadarScreen(
     onDeviceSelected: (RadarDevice) -> Unit,
     selectedDevice: RadarDevice?,
     onDismissDevice: () -> Unit,
+    onCopyNotedPoints: () -> Unit,
     onBack: () -> Unit
 ) {
     var includeWifi by rememberSaveable { mutableStateOf(true) }
     var includeBluetooth by rememberSaveable { mutableStateOf(true) }
     val scanning = wifiScanning || bluetoothScanning
     val devices = (wifiDevices + bluetoothDevices).distinctBy { it.id }
-        .sortedByDescending { it.rssi }
+        .sortedWith(compareByDescending<RadarDevice> { it.isFresh }.thenByDescending { it.rssi })
 
     Column(
         Modifier.fillMaxSize().background(RadarBackground)
@@ -121,7 +124,7 @@ internal fun RfRadarScreen(
         }
 
         Box(
-            modifier = Modifier.fillMaxWidth().weight(1f),
+            modifier = Modifier.fillMaxWidth().weight(0.64f),
             contentAlignment = Alignment.Center
         ) {
             RadarPlot(
@@ -129,6 +132,66 @@ internal fun RfRadarScreen(
                 onDeviceSelected = onDeviceSelected,
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(0.36f).padding(horizontal = 14.dp, vertical = 3.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "NOTED POINTS",
+                    color = RadarGreen,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
+                )
+                Spacer(Modifier.weight(1f))
+                Text("${devices.size}", color = RadarDimGreen, fontSize = 11.sp)
+                TextButton(onClick = onCopyNotedPoints, enabled = devices.isNotEmpty()) {
+                    Text("COPY", color = if (devices.isNotEmpty()) RadarGreen else RadarDimGreen)
+                }
+            }
+            if (devices.isEmpty()) {
+                Text(
+                    "No devices noted yet. Start a scan to discover nearby Wi-Fi and BLE broadcasts.",
+                    color = RadarDimGreen,
+                    fontSize = 11.sp,
+                    maxLines = 2
+                )
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    items(devices.take(80), key = { it.id }) { device ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .clickable { onDeviceSelected(device) }
+                                .padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    device.name,
+                                    color = RadarGreen,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    (if (device.kind == RadarKind.WIFI) "Wi-Fi" else "BLE") + " · " +
+                                        if (device.isFresh) "Seen in latest scan" else "Retained from earlier scan",
+                                    color = RadarDimGreen,
+                                    fontSize = 9.sp,
+                                    maxLines = 1
+                                )
+                            }
+                            Text(
+                                "${RfRadarSession.proximityLabel(device.rssi)} · ${device.rssi} dBm",
+                                color = RadarGreen,
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
+                }
+            }
         }
 
     }
@@ -231,7 +294,35 @@ private fun RadarPlot(
             )
             drawLine(RadarGreen.copy(alpha = 0.18f), center, sweepEnd, 7.dp.toPx())
             drawLine(RadarGreen.copy(alpha = 0.95f), center, sweepEnd, 1.8.dp.toPx())
-            drawCircle(RadarGreen.copy(alpha = 0.9f), radius = 3.dp.toPx(), center = center)
+            val phoneWidth = 16.dp.toPx()
+            val phoneHeight = 25.dp.toPx()
+            val phoneTopLeft = Offset(center.x - phoneWidth / 2f, center.y - phoneHeight / 2f)
+            val phoneSize = androidx.compose.ui.geometry.Size(phoneWidth, phoneHeight)
+            val phoneCorner = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())
+            drawRoundRect(
+                color = RadarBackground,
+                topLeft = phoneTopLeft,
+                size = phoneSize,
+                cornerRadius = phoneCorner
+            )
+            drawRoundRect(
+                color = RadarGreen,
+                topLeft = phoneTopLeft,
+                size = phoneSize,
+                cornerRadius = phoneCorner,
+                style = Stroke(width = 1.4.dp.toPx())
+            )
+            drawRoundRect(
+                color = RadarGreen.copy(alpha = 0.55f),
+                topLeft = Offset(center.x - phoneWidth * 0.30f, center.y - phoneHeight * 0.25f),
+                size = androidx.compose.ui.geometry.Size(phoneWidth * 0.60f, phoneHeight * 0.43f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.dp.toPx())
+            )
+            drawCircle(
+                color = RadarGreen,
+                radius = 0.9.dp.toPx(),
+                center = Offset(center.x, center.y + phoneHeight * 0.36f)
+            )
         }
 
         devices.take(32).forEachIndexed { index, device ->
