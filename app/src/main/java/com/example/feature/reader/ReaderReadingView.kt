@@ -86,6 +86,7 @@ class ReaderReadingView(
 
     companion object {
         const val PROGRESS_MAX_PERMILLE = 1000
+        private const val CHAPTER_EDGE_HOLD_MS = 1000L
 
         private fun chapterWeights(chapters: List<ChapterMeta>, totalChapters: Int): FloatArray {
             val count = maxOf(chapters.size, totalChapters).coerceAtLeast(1)
@@ -1164,6 +1165,143 @@ class ReaderReadingView(
     }
 
 
+    private fun showSelectionActionPopup() {
+        val start = readingContentTextView.selectionStart
+        val end = readingContentTextView.selectionEnd
+        if (start < 0 || end <= start) {
+            dismissSelectionActionPopup()
+            return
+        }
+        val selectedText = readingContentTextView.text?.subSequence(start, end)?.toString()?.trim().orEmpty()
+        if (selectedText.isEmpty()) {
+            dismissSelectionActionPopup()
+            return
+        }
+
+        dismissSelectionActionPopup()
+        val screenWidth = resources.displayMetrics.widthPixels
+        val popupWidth = minOf(dp(284), (screenWidth - dp(16)).coerceAtLeast(dp(220)))
+        val row = LinearLayout(appContext).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#252838"))
+                cornerRadius = dpF(9f)
+                setStroke(dp(1), Color.parseColor("#4A5066"))
+            }
+            setPadding(dp(3), dp(2), dp(3), dp(2))
+        }
+
+        fun addAction(label: String, onClick: () -> Unit) {
+            row.addView(TextView(appContext).apply {
+                text = label
+                textSize = 10f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#F2F4FA"))
+                gravity = Gravity.CENTER
+                minHeight = dp(34)
+                setPadding(dp(3), 0, dp(3), 0)
+                isClickable = true
+                isFocusable = true
+                background = GradientDrawable().apply {
+                    setColor(Color.TRANSPARENT)
+                    cornerRadius = dpF(7f)
+                }
+                layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
+                setOnClickListener { onClick() }
+            })
+        }
+
+        addAction("Bookmark") {
+            bookmarkSelectedTextPosition()
+            selectionActionMode?.finish()
+        }
+        addAction("Share") {
+            shareSelectedText(selectedText)
+            selectionActionMode?.finish()
+        }
+        addAction("Dictionary") {
+            lookupSelectedTextInDictionary(selectedText)
+            selectionActionMode?.finish()
+        }
+        addAction("Close") {
+            selectionActionMode?.finish()
+            dismissSelectionActionPopup()
+        }
+
+        val popup = PopupWindow(row, popupWidth, dp(42), false).apply {
+            isOutsideTouchable = true
+            setBackgroundDrawable(row.background)
+            elevation = dpF(12f)
+        }
+        selectionPopupWindow = popup
+
+        val textLayout = readingContentTextView.layout ?: return
+        val safeOffset = start.coerceIn(0, (readingContentTextView.text?.length ?: 0).coerceAtLeast(0))
+        val line = textLayout.getLineForOffset(safeOffset)
+        val horizontal = textLayout.getPrimaryHorizontal(safeOffset).toInt()
+        val location = IntArray(2)
+        readingContentTextView.getLocationOnScreen(location)
+        val x = (location[0] + horizontal - popupWidth / 2)
+            .coerceIn(dp(8), (screenWidth - popupWidth - dp(8)).coerceAtLeast(dp(8)))
+        val y = (location[1] + textLayout.getLineTop(line) - dp(48)).coerceAtLeast(dp(8))
+        try {
+            popup.showAtLocation(this, Gravity.TOP or Gravity.START, x, y)
+        } catch (_: Throwable) {
+            selectionPopupWindow = null
+        }
+    }
+
+    private fun dismissSelectionActionPopup() {
+        try { selectionPopupWindow?.dismiss() } catch (_: Throwable) {}
+        selectionPopupWindow = null
+    }
+
+    private fun shareSelectedText(selectedText: String) {
+        if (selectedText.isBlank()) return
+        try {
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, selectedText)
+            }
+            appContext.startActivity(
+                Intent.createChooser(sendIntent, "Share selected text").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (t: Throwable) {
+            Toast.makeText(appContext, "Could not open the share sheet.", Toast.LENGTH_SHORT).show()
+            LogKeeper.logError(appContext, "ReaderReadingView", "Selected-text share failed", t)
+        }
+    }
+
+    private fun lookupSelectedTextInDictionary(selectedText: String) {
+        val query = selectedText.trim()
+        if (query.isEmpty()) {
+            Toast.makeText(appContext, "Select a word first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val result = com.example.feature.floating.FloatingMiniAppBridge.getInstance(appContext)
+            .openDictionaryWithQueryResult(
+                query = query,
+                onLookupOutcome = { outcome ->
+                    when (outcome) {
+                        is com.example.feature.language.dictionary.DictionaryLookupOutcome.Found -> Unit
+                        is com.example.feature.language.dictionary.DictionaryLookupOutcome.NotFound ->
+                            Toast.makeText(appContext, "No definition found for \"$query\".", Toast.LENGTH_SHORT).show()
+                        com.example.feature.language.dictionary.DictionaryLookupOutcome.NoDictionariesInstalled ->
+                            Toast.makeText(appContext, "No offline dictionary installed.", Toast.LENGTH_SHORT).show()
+                        com.example.feature.language.dictionary.DictionaryLookupOutcome.AllDictionariesDisabled ->
+                            Toast.makeText(appContext, "All offline dictionaries are disabled.", Toast.LENGTH_SHORT).show()
+                        is com.example.feature.language.dictionary.DictionaryLookupOutcome.Error ->
+                            Toast.makeText(appContext, "Dictionary lookup failed.", Toast.LENGTH_SHORT).show()
+                        com.example.feature.language.dictionary.DictionaryLookupOutcome.EmptyQuery -> Unit
+                    }
+                }
+            )
+        if (result is com.example.feature.floating.FloatingMiniAppBridge.DictionaryHandoffResult.Failure) {
+            Toast.makeText(appContext, result.userMessage, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun toggleBottomToolbar() {
         setBottomToolbarVisible(!isBottomToolbarVisible)
     }
@@ -1342,6 +1480,35 @@ class ReaderReadingView(
         } else {
             "+ Bookmark Ch. ${currentChapterIndex + 1}"
         }
+    }
+
+    internal fun bookmarkSelectedTextPosition(): Boolean {
+        val book = currentBook ?: return false
+        val selectionStart = readingContentTextView.selectionStart
+        val textLayout = readingContentTextView.layout
+        val selectedPosition = if (selectionStart >= 0 && textLayout != null) {
+            val safeOffset = selectionStart.coerceIn(0, (readingContentTextView.text?.length ?: 0).coerceAtLeast(0))
+            val line = textLayout.getLineForOffset(safeOffset)
+            (readingContentTextView.top + textLayout.getLineTop(line) - dp(24)).coerceAtLeast(0)
+        } else {
+            currentScrollY
+        }
+        val title = chaptersList.getOrNull(currentChapterIndex)?.title?.takeIf { it.isNotBlank() }
+            ?: "Chapter ${currentChapterIndex + 1}"
+        // Reuse the existing per-chapter bookmark; selected text itself is never persisted.
+        ReaderBookmarkStore.addOrUpdateBookmark(
+            context = appContext,
+            bookId = book.id,
+            chapterIndex = currentChapterIndex,
+            chapterTitle = title,
+            scrollY = selectedPosition
+        )
+        updateBookmarkIconState()
+        if (bookmarkOverlayLayout.visibility == View.VISIBLE) renderBookmarksList()
+        try {
+            Toast.makeText(appContext, "Bookmark saved at selected passage.", Toast.LENGTH_SHORT).show()
+        } catch (_: Throwable) {}
+        return true
     }
 
     fun toggleCurrentChapterBookmark(): Boolean {
@@ -2031,6 +2198,9 @@ class ReaderReadingView(
     }
 
     fun releaseResources() {
+        cancelChapterEdgeHold()
+        dismissSelectionActionPopup()
+        selectionActionMode = null
         ReaderEventManager.unregisterSettingsListener(settingsListener)
         ReaderEventManager.unregisterListener(libraryChangedListener)
         stopAutoScroll()
@@ -2050,6 +2220,8 @@ class ReaderReadingView(
     }
 
     override fun onDetachedFromWindow() {
+        dismissSelectionActionPopup()
+        cancelChapterEdgeHold()
         super.onDetachedFromWindow()
     }
 
