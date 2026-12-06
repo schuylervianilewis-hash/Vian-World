@@ -2,6 +2,7 @@ package com.example.feature.system_hub
 
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -21,8 +22,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
@@ -34,11 +37,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.camera.view.PreviewView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.min
@@ -66,13 +71,55 @@ internal fun KnittingCameraScreen(
     onTogglePhoto: (String) -> Unit
 ) {
     var controlsExpanded by rememberSaveable { mutableStateOf(false) }
+    var focusTapPoint by remember { mutableStateOf<Offset?>(null) }
+    var focusTapSequence by remember { mutableStateOf(0) }
+    var focusTargetVisible by remember { mutableStateOf(false) }
+    var lastFeedbackReady by remember { mutableStateOf<Boolean?>(null) }
+    var feedbackFlash by remember { mutableStateOf<Color?>(null) }
+
+    val feedback = KnittingCameraFeedbackResolver.resolve(
+        analysisAvailable = ui.analysisAvailable,
+        advisor = ui.advisor,
+        wholePieceConfirmed = ui.wholePieceConfirmed,
+        isFocusing = ui.isFocusing,
+        focusReady = ui.focusReady,
+        isCapturing = ui.isCapturing,
+        autoActive = ui.autoActive,
+        autoStatus = ui.autoStatus,
+        levelStatus = ui.levelStatus,
+        lightingStatus = ui.lightingStatus,
+        sharpnessStatus = ui.sharpnessStatus,
+        stabilityStatus = ui.stabilityStatus
+    )
+    val feedbackBorder = when {
+        feedback.message.contains("failed", ignoreCase = true) ||
+            feedback.message.contains("could not start", ignoreCase = true) -> Color(0xFFFF7777)
+        feedback.isReady -> Color(0xFF62C88A)
+        else -> Color(0xFFE0B35B)
+    }
+
+    LaunchedEffect(focusTapSequence) {
+        if (focusTapSequence == 0) return@LaunchedEffect
+        focusTargetVisible = true
+        delay(700L)
+        focusTargetVisible = false
+    }
+    LaunchedEffect(feedback.isReady) {
+        val previous = lastFeedbackReady
+        if (previous != null && previous != feedback.isReady) {
+            feedbackFlash = if (feedback.isReady) Color(0xFF2F9B5D) else Color(0xFFB33D3D)
+            delay(180L)
+            feedbackFlash = null
+        }
+        lastFeedbackReady = feedback.isReady
+    }
 
     BackHandler(enabled = !ui.showExitReview) { onExit() }
 
     Surface(modifier = Modifier.fillMaxSize(), color = KnittingBackground) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
-                modifier = Modifier.fillMaxWidth().background(KnittingPanel).padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().background(KnittingPanel).padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(onClick = onExit) { Text("Close", color = KnittingText) }
@@ -92,44 +139,85 @@ internal fun KnittingCameraScreen(
                     },
                     modifier = Modifier.fillMaxSize()
                 )
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val radius = min(size.width, size.height) * 0.405f
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    drawCircle(Color.White.copy(alpha = 0.72f), radius, center, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.4.dp.toPx()))
-                    drawCircle(Color.White.copy(alpha = 0.25f), radius * 0.91f, center, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.8.dp.toPx()))
-                    drawLine(Color.White.copy(alpha = 0.45f), Offset(center.x - 12.dp.toPx(), center.y), Offset(center.x + 12.dp.toPx(), center.y), 1.dp.toPx())
-                    drawLine(Color.White.copy(alpha = 0.45f), Offset(center.x, center.y - 12.dp.toPx()), Offset(center.x, center.y + 12.dp.toPx()), 1.dp.toPx())
-                    val tick = 12.dp.toPx()
-                    val points = listOf(
-                        Offset(center.x, center.y - radius),
-                        Offset(center.x + radius, center.y),
-                        Offset(center.x, center.y + radius),
-                        Offset(center.x - radius, center.y)
-                    )
-                    points.forEach { point ->
-                        drawLine(Color.White.copy(alpha = 0.7f), Offset(point.x - tick / 2, point.y), Offset(point.x + tick / 2, point.y), 1.2.dp.toPx())
-                    }
-                }
                 Box(
                     modifier = Modifier.fillMaxSize().pointerInput(Unit) {
-                        detectTapGestures { point -> onTapToFocus(point.x, point.y) }
+                        detectTapGestures { point ->
+                            focusTapPoint = point
+                            focusTapSequence += 1
+                            onTapToFocus(point.x, point.y)
+                        }
                     }
                 )
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    // Static document-scanner-style framing references. These are not
+                    // detected workpiece edges or autofocus regions.
+                    val insetX = size.width * 0.085f
+                    val insetY = size.height * 0.085f
+                    val right = size.width - insetX
+                    val bottom = size.height - insetY
+                    val corner = min(size.width, size.height) * 0.095f
+                    val guide = Color.White.copy(alpha = 0.82f)
+                    val stroke = 2.2.dp.toPx()
+
+                    drawLine(guide, Offset(insetX, insetY), Offset(insetX + corner, insetY), stroke)
+                    drawLine(guide, Offset(insetX, insetY), Offset(insetX, insetY + corner), stroke)
+                    drawLine(guide, Offset(right - corner, insetY), Offset(right, insetY), stroke)
+                    drawLine(guide, Offset(right, insetY), Offset(right, insetY + corner), stroke)
+                    drawLine(guide, Offset(insetX, bottom - corner), Offset(insetX, bottom), stroke)
+                    drawLine(guide, Offset(insetX, bottom), Offset(insetX + corner, bottom), stroke)
+                    drawLine(guide, Offset(right - corner, bottom), Offset(right, bottom), stroke)
+                    drawLine(guide, Offset(right, bottom - corner), Offset(right, bottom), stroke)
+
+                    val target = focusTapPoint
+                    if (focusTargetVisible && target != null) {
+                        drawCircle(
+                            color = Color(0xFFB9E5FF),
+                            radius = 27.dp.toPx(),
+                            center = target,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.8.dp.toPx())
+                        )
+                        drawCircle(
+                            color = Color.White,
+                            radius = 15.dp.toPx(),
+                            center = target,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
+                        )
+                        val arm = 8.dp.toPx()
+                        drawLine(Color.White, Offset(target.x - arm, target.y), Offset(target.x + arm, target.y), 1.dp.toPx())
+                        drawLine(Color.White, Offset(target.x, target.y - arm), Offset(target.x, target.y + arm), 1.dp.toPx())
+                    }
+                }
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp).fillMaxWidth(0.88f),
+                    shape = RoundedCornerShape(50),
+                    color = feedbackFlash ?: if (feedback.isReady) Color(0xCC173D2A) else Color(0xCC332B1F),
+                    border = BorderStroke(1.dp, feedbackFlash ?: feedbackBorder)
+                ) {
+                    Text(
+                        feedback.message,
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
 
             }
 
             Column(
-                modifier = Modifier.fillMaxWidth().background(KnittingBackground).padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                modifier = Modifier.fillMaxWidth().background(KnittingBackground).padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Button(
                         onClick = onCapture,
                         enabled = !ui.isCapturing,
-                        modifier = Modifier.weight(1.2f),
+                        modifier = Modifier.weight(1.2f).height(44.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFD5D5D5),
                             contentColor = Color(0xFF171717)
@@ -139,7 +227,7 @@ internal fun KnittingCameraScreen(
                     }
                     OutlinedButton(
                         onClick = { controlsExpanded = !controlsExpanded },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).height(44.dp)
                     ) {
                         Text(if (controlsExpanded) "Hide controls" else "Controls", color = KnittingText)
                     }
@@ -151,47 +239,41 @@ internal fun KnittingCameraScreen(
                 }
 
                 if (controlsExpanded) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
                                 checked = ui.wholePieceConfirmed,
                                 onCheckedChange = onFrameConfirmation
                             )
-                            Text("Whole piece + complete border visible", color = KnittingText, fontSize = 12.sp)
+                            Text("Whole piece + complete border visible", color = KnittingText, fontSize = 11.sp)
                         }
 
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             OutlinedButton(
                                 onClick = onFocus,
                                 enabled = !ui.isFocusing,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).height(40.dp)
                             ) {
                                 Text(if (ui.isFocusing) "Focusing…" else "Focus", color = KnittingText)
                             }
                             OutlinedButton(
                                 onClick = { if (ui.autoActive) onStopAutoCapture() else onAutoCapture() },
                                 enabled = if (ui.autoActive) true else ui.analysisAvailable && ui.wholePieceConfirmed && !ui.isCapturing,
-                                modifier = Modifier.weight(1.25f)
+                                modifier = Modifier.weight(1.25f).height(40.dp)
                             ) {
                                 Text(if (ui.autoActive) "Stop Auto" else "Auto Capture", color = KnittingText)
                             }
                             OutlinedButton(
                                 onClick = { onTorch(!ui.torchOn) },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).height(40.dp)
                             ) {
                                 Text(if (ui.torchOn) "Torch on" else "Torch", color = KnittingText)
                             }
                         }
 
-                        if (ui.advisor.isNotBlank()) {
-                            Text(ui.advisor, color = KnittingMuted, fontSize = 10.sp, maxLines = 2)
-                        }
-                        if (ui.autoActive || ui.autoStatus.isNotBlank()) {
-                            Text(ui.autoStatus, color = KnittingMuted, fontSize = 10.sp, maxLines = 2)
-                        }
                     }
                 }
             }
