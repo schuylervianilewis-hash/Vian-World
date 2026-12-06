@@ -1062,21 +1062,45 @@ class ReaderReadingView(
     ) {
         when (actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                cancelChapterEdgeHold()
                 userTouchDownInReadingView = true
                 tapDownX = rawX
                 tapDownY = rawY
                 tapDownTimeMs = eventTimeMs
+                edgeHoldStartY = rawY
+                edgeHoldLastY = rawY
+                edgeHoldTriggered = false
                 hadSelectionAtTapDown = hasSelectionOverride ?: readingContentTextView.hasSelection()
             }
             MotionEvent.ACTION_MOVE -> {
                 userTouchDownInReadingView = true
+                edgeHoldLastY = rawY
+                val hasSelectionNow = hasSelectionOverride ?: readingContentTextView.hasSelection()
+                if (hadSelectionAtTapDown || hasSelectionNow) {
+                    cancelChapterEdgeHold()
+                } else {
+                    val direction = resolveChapterEdgeGestureDirection(
+                        scrollY = currentScrollY,
+                        scrollableRangePx = getScrollableRangePx(),
+                        dragDeltaY = rawY - edgeHoldStartY,
+                        edgeTolerancePx = dp(14),
+                        minimumDragPx = dp(16),
+                        maximumDragPx = dp(52)
+                    )
+                    if (direction != 0 && edgeHoldDirection == 0) {
+                        startChapterEdgeHold(direction)
+                    } else if (edgeHoldDirection != 0 && direction != edgeHoldDirection) {
+                        cancelChapterEdgeHold()
+                    }
+                }
             }
             MotionEvent.ACTION_UP -> {
                 val dx = abs(rawX - tapDownX)
                 val dy = abs(rawY - tapDownY)
                 val dt = (eventTimeMs - tapDownTimeMs).coerceAtLeast(0L)
                 val hasSelectionNow = hasSelectionOverride ?: readingContentTextView.hasSelection()
-                if (!hadSelectionAtTapDown &&
+                if (!edgeHoldTriggered &&
+                    !hadSelectionAtTapDown &&
                     !hasSelectionNow &&
                     dx < touchSlopPx &&
                     dy < touchSlopPx &&
@@ -1084,9 +1108,61 @@ class ReaderReadingView(
                 ) {
                     toggleBottomToolbar()
                 }
+                userTouchDownInReadingView = false
+                cancelChapterEdgeHold()
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                userTouchDownInReadingView = false
+                cancelChapterEdgeHold()
             }
         }
     }
+
+    private fun startChapterEdgeHold(direction: Int) {
+        cancelChapterEdgeHold()
+        edgeHoldDirection = direction
+        val runnable = Runnable {
+            edgeHoldRunnable = null
+            val range = getScrollableRangePx()
+            val stillAtEdge = if (direction > 0) {
+                range > 0 && range - currentScrollY <= dp(14)
+            } else {
+                currentScrollY <= dp(14)
+            }
+            val currentDirection = resolveChapterEdgeGestureDirection(
+                scrollY = currentScrollY,
+                scrollableRangePx = range,
+                dragDeltaY = edgeHoldLastY - edgeHoldStartY,
+                edgeTolerancePx = dp(14),
+                minimumDragPx = dp(16),
+                maximumDragPx = dp(52)
+            )
+            val hasSelectionNow = readingContentTextView.hasSelection()
+            if (userTouchDownInReadingView &&
+                !hadSelectionAtTapDown &&
+                !hasSelectionNow &&
+                stillAtEdge &&
+                currentDirection == direction
+            ) {
+                edgeHoldTriggered = true
+                if (direction > 0) {
+                    advanceToNextChapterByUser()
+                } else if (currentChapterIndex > 0) {
+                    openChapter(currentChapterIndex - 1, initialScrollY = 0, isDirectJump = false)
+                }
+            }
+            edgeHoldDirection = 0
+        }
+        edgeHoldRunnable = runnable
+        mainHandler.postDelayed(runnable, CHAPTER_EDGE_HOLD_MS)
+    }
+
+    private fun cancelChapterEdgeHold() {
+        edgeHoldRunnable?.let(mainHandler::removeCallbacks)
+        edgeHoldRunnable = null
+        edgeHoldDirection = 0
+    }
+
 
     private fun toggleBottomToolbar() {
         setBottomToolbarVisible(!isBottomToolbarVisible)
