@@ -106,12 +106,12 @@ internal fun KnittingCameraScreen(
     }
     LaunchedEffect(feedback.isReady) {
         val previous = lastFeedbackReady
+        lastFeedbackReady = feedback.isReady
         if (previous != null && previous != feedback.isReady) {
             feedbackFlash = if (feedback.isReady) Color(0xFF2F9B5D) else Color(0xFFB33D3D)
             delay(180L)
             feedbackFlash = null
         }
-        lastFeedbackReady = feedback.isReady
     }
 
     BackHandler(enabled = !ui.showExitReview) { onExit() }
