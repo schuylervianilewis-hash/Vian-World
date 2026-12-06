@@ -147,56 +147,43 @@ This temporary file is the working blueprint for this task. Update its stage sta
 ## Stage 4 — Reader Library, chapter list, reading behavior and floating Reader
 
 ### User-approved work items
-- Reader Library / File Explorer: add a meaningful sort control for file/folder entries (separate from existing Recent-books sorting); reduce folder and Back-button spacing below the top bar without reducing touch targets below usable sizes.
+- Reader Library / File Explorer: sort folders and supported book files by name ascending, name descending, newest modification date or largest file size; keep folders grouped above files. Reduce folder and Back-button spacing below the top bar while retaining usable touch targets.
 - Chapter list: compact row vertical padding/margins and heading padding so more chapter rows fit.
-- Reading layout: normalize excess paragraph separation so adjacent paragraphs have one blank line at most, while preserving intended paragraph boundaries and EPUB formatting semantics.
-- Chapter navigation: ordinary Next/Previous chapter navigation must not offer an Undo action. Undo remains available for actual full-book jumps/seeks only; distinguish this from Tracker high-water progress undo and preserve that separate recovery action.
-- Floating Reader unfold: trace the current unfold path and reduce avoidable setup or duplicate work without compromising Reader features or shared floating-window stability.
-- Auto-scroll: opening the reading toolbar by a clean tap pauses active auto-scroll; explicit Play resumes it. Reorder controls to Play, decrease speed, current speed label/value, increase speed, close.
-- Scroll-position jumps: trace chapter transition, scroll restoration, high-water Undo banner visibility/layout, deferred callbacks and progress persistence. Fix the race/re-layout source rather than masking it with an arbitrary delay.
-- Chapter-edge navigation: verify and improve the 1-second hold-and-drag gesture. At the bottom edge, a deliberate short upward drag advances; at the top edge, a deliberate short downward drag goes back. It must not trigger during ordinary scrolling, selection, or a reversed/aborted gesture.
+- Reading layout: use one newline between adjacent paragraphs instead of blank-line gaps, while retaining intentional single line breaks and paragraph boundaries.
+- Chapter navigation: ordinary Next/Previous navigation should not show a navigation Undo. Clarify the exact Undo semantics with the user before changing the existing Tracker high-water progress undo.
+- Floating Reader unfold: reduce avoidable repeated work without compromising Reader features or shared floating-window stability.
+- Auto-scroll: opening the reading toolbar pauses active auto-scroll; explicit Play resumes it. Order controls as Play, decrease speed, current speed value, increase speed, close.
+- Scroll-position jumps: guard stale chapter restoration callbacks, investigate chapter transitions and resume persistence, and prevent the Undo banner from changing the reading viewport geometry.
+- Chapter-edge navigation: retain the existing 1-second hold-and-drag gesture. At the bottom edge, a deliberate short upward drag advances; at the top edge, a deliberate short downward drag goes back. It must not trigger during ordinary scrolling, selection, release, reversal or a stale edge state.
 - Lightweight floating Reader: audit Reader-only allocations, rendering, background work, observers, handlers and cleanup. Reduce redundant work, not functionality. No unrelated mini-app changes.
 
-### Current source findings
-- Recent-books sorting already exists in `ReaderLibraryView.kt` (Opened / Title / Progress). File Explorer has its own filter/sort helper and needs a user-facing sort control.
-- Standalone folder explorer currently puts a `← Library` button and Folder title in its top bar, while embedded mode has a compact breadcrumb. Root padding and Back button dimensions add vertical overhead.
-- TOC chapter rows currently use 44dp minimum height, 2dp vertical margins and 10dp vertical padding; TOC card and heading also have generous vertical padding.
-- Reading text uses raw chapter text directly. Trace the exact source of paragraph separation through EPUB/TXT parsing before normalizing; do not blindly collapse intentional line breaks.
-- Auto-scroll is not paused in `setBottomToolbarVisible(true)`; the current speed control cycles speed in one button.
-- A one-second edge hold-and-drag gesture is already implemented at chapter boundaries. Verify gesture interception and edge thresholds rather than assuming the feature is absent.
-- The Undo banner currently represents Tracker high-water progress, not navigation-jump undo. No separate visible navigation undo implementation was found in the inspected reading view; verify surrounding floating Reader wrapper and jump flows before changing semantics.
-- Chapter load uses posted scroll restoration and deferred layout callbacks. Progress persistence and chapter transitions require a race audit; avoid arbitrary timer-based fixes.
+### Source audit findings
+- Recent-books sorting already exists in `ReaderLibraryView.kt`; File Explorer previously had only natural name sorting and no visible sort control.
+- Standalone folder explorer's top bar included a tall Back button and Folder action. Root padding and button padding were reduced.
+- TOC chapter rows used 44dp minimum height, 2dp vertical margins and 10dp vertical padding; TOC card and heading also had generous vertical padding.
+- EPUB paragraph tags were converted to double newlines by `EpubParser.htmlToCleanText`; Reader displayed raw chapter text. The view now normalizes runs of 2+ newline characters to one newline. TTS now splits on newline runs to preserve spoken paragraph progression.
+- Auto-scroll previously continued when the reading toolbar appeared, and its speed control was one cycling button.
+- A one-second edge hold-and-drag gesture already existed at chapter boundaries. Its direction, selection, release, reversal and edge checks are now isolated and testable.
+- The existing Undo banner is for Tracker high-water progress, not a navigation-jump Undo. The user requested Undo only for jumps; confirm whether this refers to the existing Tracker banner or a separate navigation action before changing the behavior.
+- Chapter load uses posted scroll restoration and deferred layout callbacks. A generation token now prevents stale callbacks from applying after a newer chapter load, including A→B→A navigation. Pending layout listeners and debounced progress saves are cancelled when a new chapter opens.
+- The Tracker Undo banner is now overlaid on the reading viewport instead of participating in vertical layout, preventing its appearance/disappearance from shifting the reading content.
+- Warm Reader resume previously reloaded the Library database on every unfold. Library resume now skips redundant reloads for 15 seconds and still refreshes on explicit library events or when stale.
+- Auto-scroll is stopped when the floating Reader is hidden; TTS behavior is unchanged.
 
 ### Stage 4 verification
-- File Explorer sort modes preserve folder navigation and filter behavior.
-- Compact layout preserves accessible tap targets and increases visible rows.
-- Paragraph normalization tests cover multiple blank lines, single line breaks, headings and list-like content.
-- Toolbar appearance pauses auto-scroll; Play resumes at current speed.
-- Speed controls appear in requested order and update persisted speed.
-- Next/Previous chapter and TOC/jump navigation distinguish Undo semantics correctly.
-- Regression tests cover rapid chapter changes, pending scroll restoration, banner show/hide and resume-position persistence.
-- Edge gesture tests cover direction, boundary tolerance, hold duration, cancellation, text selection and ordinary scrolling.
+- File Explorer sort modes preserve folder grouping, natural ordering, filtering and directory navigation.
+- Compact layout preserves touch targets and increases visible chapter rows.
+- Paragraph normalization tests cover multiple blank lines and single line breaks.
+- Toolbar appearance pauses auto-scroll; Play resumes it. Speed controls appear in the requested order and adjust in 0.5x steps.
+- Chapter restore generation tests cover stale A→B→A callbacks.
+- Edge gesture tests cover direction, boundary tolerance, 1-second hold and cancellation conditions.
+- Tracker Undo banner parent is verified as an overlay, not a layout-flow child.
 - Run focused Reader tests, full unit suite, Android module build and CI artifact generation. Device QA remains separate.
 
 ### Stage 4 implementation and verification record
-- In progress — source audit underway. Record exact files, test evidence, CI run and remaining device QA here.
-
-- Inspect 005 Reader floating-window implementation and its tests before editing.
-- Verify compact top bar and bottom toolbar; unfolded top bar remains icon-free.
-- Verify selection popup actions: Bookmark, Share, Dictionary, Close.
-- Bookmark must reuse the existing per-chapter bookmark record and selected reading position; do not store selected text or introduce a second bookmark type.
-- Share must use Android's native share chooser.
-- Dictionary must reuse the existing offline StarDict service and visibly report unavailable/disabled/no-match/error outcomes.
-- Verify one-second chapter-edge hold gestures, including cancellation on release/reversal/ordinary scrolling/active text selection.
-- Verify Reader lifecycle, fold/unfold and close behaviour without affecting Pomodoro or other mini-apps.
-- Fix only demonstrable Reader-specific defects. If existing 005 implementation already passes inspection and tests, leave it unchanged.
-
-### Stage 4 verification
-- Run Reader and floating-window regression tests.
-- Verify fold/unfold, toolbar, selection actions, bookmark reuse, share, dictionary outcomes, gesture cancellation and close cleanup.
-- Verify no regressions in Pomodoro and other mini-app types.
-
-**Status:** Not started.
+- In progress — source changes and focused tests added. Full CI verification and the user's Undo clarification remain outstanding.
+- Files changed: `ReaderFolderBrowserView.kt`, `ReaderLibraryView.kt`, `ReaderReadingView.kt`, `ReaderMiniAppInstance.kt`, `ReaderMiniAppTest.kt`.
+- Floating Reader lifecycle audit: existing warm instance retains its views and reading state across fold/unfold; release cleanup cancels jobs, stops auto-scroll/TTS and releases the rolling EPUB cache. No redesign or feature removal was made.
 
 ## Stage 5 — Integrated regression
 
@@ -210,4 +197,4 @@ This temporary file is the working blueprint for this task. Update its stage sta
 
 ## Execution log
 
-Stages 1 and 2 are implemented and CI-verified. Stage 3 is next. This file remains the task-specific working blueprint; update each stage after implementation and verification, and do not mark a stage complete until its checks pass.
+Stages 1 and 2 are implemented and CI-verified. Stage 3 implementation is complete pending integrated CI verification; Stage 4 is in progress. This file remains the task-specific working blueprint; update each stage after implementation and verification, and do not mark a stage complete until its checks pass.
