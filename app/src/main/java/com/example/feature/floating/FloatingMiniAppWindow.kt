@@ -376,10 +376,13 @@ class FloatingMiniAppWindow(
 
     fun isDictionaryReady(): Boolean = isDictionaryApp() && dictionaryInstance != null
 
-    fun openDictionaryQuery(query: String): Boolean {
+    fun openDictionaryQuery(
+        query: String,
+        onLookupOutcome: ((com.example.feature.language.dictionary.DictionaryLookupOutcome) -> Unit)? = null
+    ): Boolean {
         if (!isDictionaryApp()) return false
         val instance = dictionaryInstance ?: return false
-        instance.openQuery(query)
+        instance.openQuery(query, onLookupOutcome)
         return true
     }
 
