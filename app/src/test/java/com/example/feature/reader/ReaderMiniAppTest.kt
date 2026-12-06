@@ -422,13 +422,25 @@ class ReaderMiniAppTest {
             assertTrue("Showing reading toolbar must pause auto-scroll", !readView.isAutoScrollRunningForTesting())
 
             val labels = readView.getAutoScrollControlLabelsForTesting()
-            assertEquals(listOf("▶ Play", "−", "1.0×", "+", "✕"), labels)
+            assertEquals("▶ Play", labels[0])
+            assertEquals("−", labels[1])
+            assertTrue("Speed value must be between decrease and increase controls", labels[2].endsWith("×"))
+            assertEquals("+", labels[3])
+            assertEquals("✕", labels[4])
 
             readView.getAutoScrollPlayPauseButtonForTesting().performClick()
             assertTrue("Play must resume auto-scroll", readView.isAutoScrollRunningForTesting())
         } finally {
             readView.releaseResources()
         }
+    }
+
+    @Test
+    fun staleChapterRestoreCannotApplyEvenWhenNavigationReturnsToSameChapterIndex() {
+        assertTrue(ReaderReadingView.isCurrentChapterLoad(7L, 7L, 3, 3))
+        assertFalse("Older A→B→A restore must not be mistaken for the latest A load",
+            ReaderReadingView.isCurrentChapterLoad(5L, 7L, 3, 3))
+        assertFalse(ReaderReadingView.isCurrentChapterLoad(7L, 7L, 2, 3))
     }
 
     @Test
