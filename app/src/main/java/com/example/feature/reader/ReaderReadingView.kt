@@ -160,6 +160,9 @@ class ReaderReadingView(
             return fileName.substringBeforeLast('.').ifBlank { fileName }
         }
 
+        internal fun normalizeReaderParagraphSpacing(text: String): String =
+            text.replace(Regex("\\n{2,}"), "\\n")
+
         internal fun resolveChapterEdgeGestureDirection(
             scrollY: Int,
             scrollableRangePx: Int,
@@ -1696,11 +1699,6 @@ class ReaderReadingView(
             val clampedIdx = chapterIdx.coerceIn(0, (chaptersList.size - 1).coerceAtLeast(0))
             openChapter(clampedIdx, scrollY, isDirectJump = false, isInitialRestore = true)
         }
-    }
-
-    companion object {
-        internal fun normalizeReaderParagraphSpacing(text: String): String =
-            text.replace(Regex("\\n{2,}"), "\\n")
     }
 
     /**
