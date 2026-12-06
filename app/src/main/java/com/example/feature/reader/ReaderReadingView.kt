@@ -14,7 +14,10 @@ import android.text.Spanned
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.text.style.BackgroundColorSpan
+import android.view.ActionMode
 import android.view.Gravity
+import android.view.Menu
+import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -26,6 +29,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
@@ -154,6 +158,24 @@ class ReaderReadingView(
             val fileName = java.io.File(path).name
             return fileName.substringBeforeLast('.').ifBlank { fileName }
         }
+
+        internal fun resolveChapterEdgeGestureDirection(
+            scrollY: Int,
+            scrollableRangePx: Int,
+            dragDeltaY: Float,
+            edgeTolerancePx: Int,
+            minimumDragPx: Int,
+            maximumDragPx: Int
+        ): Int {
+            if (scrollableRangePx <= 0 || kotlin.math.abs(dragDeltaY) < minimumDragPx || kotlin.math.abs(dragDeltaY) > maximumDragPx) {
+                return 0
+            }
+            return when {
+                scrollableRangePx - scrollY <= edgeTolerancePx && dragDeltaY < 0f -> 1
+                scrollY <= edgeTolerancePx && dragDeltaY > 0f -> -1
+                else -> 0
+            }
+        }
     }
 
     private val appContext: Context = context
@@ -194,6 +216,13 @@ class ReaderReadingView(
     private var tapDownY = 0f
     private var tapDownTimeMs = 0L
     private var hadSelectionAtTapDown = false
+    private var edgeHoldStartY = 0f
+    private var edgeHoldLastY = 0f
+    private var edgeHoldDirection = 0
+    private var edgeHoldTriggered = false
+    private var edgeHoldRunnable: Runnable? = null
+    private var selectionActionMode: ActionMode? = null
+    private var selectionPopupWindow: PopupWindow? = null
     private val touchSlopPx: Int = try {
         ViewConfiguration.get(context)?.scaledTouchSlop?.takeIf { it > 0 } ?: dp(8)
     } catch (_: Throwable) {
@@ -472,6 +501,26 @@ class ReaderReadingView(
                 false
             }
         }
+        readingContentTextView.customSelectionActionModeCallback = object : ActionMode.Callback {
+            override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+                menu.clear()
+                selectionActionMode = mode
+                readingContentTextView.post { showSelectionActionPopup() }
+                return true
+            }
+
+            override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
+                readingContentTextView.post { showSelectionActionPopup() }
+                return true
+            }
+
+            override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean = false
+
+            override fun onDestroyActionMode(mode: ActionMode) {
+                if (selectionActionMode === mode) selectionActionMode = null
+                dismissSelectionActionPopup()
+            }
+        }
         contentInnerLayout.addView(readingContentTextView)
         readingScrollView.addView(contentInnerLayout)
         mainLayout.addView(readingScrollView)
@@ -485,8 +534,8 @@ class ReaderReadingView(
             isClickable = true
             isFocusable = true
             setBackgroundColor(Color.parseColor("#121219"))
-            bottomToolbarBottomPaddingPx = dp(6)
-            setPadding(dp(8), dp(4), dp(8), bottomToolbarBottomPaddingPx)
+            bottomToolbarBottomPaddingPx = dp(3)
+            setPadding(dp(8), dp(2), dp(8), bottomToolbarBottomPaddingPx)
         }
 
         fun createCompactToolButton(label: String, onClick: () -> Unit): Button {
@@ -494,15 +543,15 @@ class ReaderReadingView(
                 text = label
                 textSize = 11f
                 setTextColor(Color.parseColor("#F5F5F7"))
-                minWidth = dp(36)
-                minimumWidth = dp(36)
-                minHeight = dp(34)
-                minimumHeight = dp(34)
+                minWidth = dp(34)
+                minimumWidth = dp(34)
+                minHeight = dp(30)
+                minimumHeight = dp(30)
                 background = GradientDrawable().apply {
                     setColor(Color.parseColor("#1D1E2A"))
                     cornerRadius = dpF(8f)
                 }
-                setPadding(dp(7), dp(1), dp(7), dp(1))
+                setPadding(dp(7), 0, dp(7), 0)
                 setOnClickListener { onClick() }
             }
         }
@@ -512,7 +561,7 @@ class ReaderReadingView(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
-            setPadding(0, 0, 0, dp(6))
+            setPadding(0, 0, 0, dp(3))
         }
         searchEditText = com.example.feature.floating.EmbeddedInputEditText(context) { instanceId }.apply {
             hint = "Search chapter..."
@@ -555,13 +604,13 @@ class ReaderReadingView(
         }
         searchBarLayout.addView(searchCountView)
         searchBarLayout.addView(createCompactToolButton("▲") { navigateSearchMatch(-1) }.apply {
-            layoutParams = LinearLayout.LayoutParams(dp(38), dp(36)).apply { marginEnd = dp(3) }
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(32)).apply { marginEnd = dp(3) }
         })
         searchBarLayout.addView(createCompactToolButton("▼") { navigateSearchMatch(1) }.apply {
-            layoutParams = LinearLayout.LayoutParams(dp(38), dp(36)).apply { marginEnd = dp(3) }
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(32)).apply { marginEnd = dp(3) }
         })
         searchBarLayout.addView(createCompactToolButton("Book") { openSearchInBookDialog() }.apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)).apply { marginEnd = dp(3) }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32)).apply { marginEnd = dp(3) }
         })
         searchBarLayout.addView(createCompactToolButton("✕") { toggleSearchBar() }.apply {
             layoutParams = LinearLayout.LayoutParams(dp(38), dp(36))
@@ -674,8 +723,8 @@ class ReaderReadingView(
             contentDescription = prevChapterContentDescState
             minWidth = dp(40)
             minimumWidth = dp(40)
-            minHeight = dp(32)
-            minimumHeight = dp(32)
+            minHeight = dp(30)
+            minimumHeight = dp(30)
             setPadding(dp(8), dp(1), dp(8), dp(1))
         }
         navSeekRow.addView(prevChapterButton)
@@ -744,7 +793,7 @@ class ReaderReadingView(
                     cornerRadius = dpF(7f)
                 }
                 setPadding(dp(7), dp(7), dp(7), dp(7))
-                layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+                layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f).apply {
                     setMargins(dp(1), 0, dp(1), 0)
                 }
                 setOnClickListener { onClick() }
