@@ -97,7 +97,20 @@ This temporary file is the working blueprint for this task. Update its stage sta
 - Run relevant unit tests and Android build/CI.
 - Device camera, focus and sensor QA remains required.
 
-**Status:** In progress — source audit complete; implementing compact preview framing, status feedback and focus target while preserving CameraX capture behaviour.
+**Status:** Complete — implementation committed, focused feedback tests added, full CI unit-test job passed and debug APK assembled/uploaded.
+
+**Files changed:**
+- `app/src/main/java/com/example/feature/system_hub/KnittingCameraActivity.kt`
+- `app/src/main/java/com/example/feature/system_hub/KnittingCameraModels.kt`
+- `app/src/main/java/com/example/feature/system_hub/KnittingCameraScreen.kt`
+- `app/src/main/java/com/example/feature/system_hub/KnittingCameraSensorTracker.kt`
+- `app/src/test/java/com/example/feature/system_hub/KnittingCameraFeedbackTest.kt` (new; 14 focused tests)
+
+**Implementation:** Replaced the circular guide with static scanner-style corner markers; preserved CameraX preview and tap-to-focus while adding a brief visual focus target; added one compact actionable feedback bubble with a brief readiness transition pulse; condensed the header/control spacing; kept Capture prominent and Focus, Auto Capture, Torch and whole-piece confirmation in the expandable Controls area. Added explicit unavailable level/motion sensor handling and made Auto Capture report when stability cannot be verified. No knitted-piece boundary detection was introduced. Capture, review, save/discard/keep-working and the existing session cap were not redesigned.
+
+**Verification:** GitHub Actions run `47662042431` for commit `e1f97d5f2b500e6525872aab7c59ecc59d070301` completed successfully. The `Build and test Android modules` job passed, including the launcher/Firewall/host unit-test step, debug APK assembly and artifact uploads. The focused Knitting Camera feedback test file contains 14 test cases. The workflow uploaded `vian-world-debug` and `vian-world-unit-test-reports` artifacts. This is CI/source verification, not physical camera verification.
+
+**Remaining:** Physical-device QA for preview framing, tap-to-focus target alignment, sensor availability messages, Auto Capture gating and session cap, torch, photo review, Save, Discard and Keep working.
 
 ## Stage 3 — Literader icon consistency
 
@@ -156,4 +169,4 @@ This temporary file is the working blueprint for this task. Update its stage sta
 
 ## Execution log
 
-Stage 1 is implemented and verified. Stage 2 is now in progress. This file remains the task-specific working blueprint; update each stage after implementation and verification, and do not mark a stage complete until its checks pass.
+Stages 1 and 2 are implemented and CI-verified. Stage 3 is next. This file remains the task-specific working blueprint; update each stage after implementation and verification, and do not mark a stage complete until its checks pass.
