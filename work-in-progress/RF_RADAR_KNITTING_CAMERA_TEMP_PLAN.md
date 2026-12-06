@@ -59,7 +59,17 @@ This temporary file is the working blueprint for this task. Update its stage sta
 - Run relevant unit tests and Android build/CI.
 - Source/CI verification is not physical-device verification. List device QA still required.
 
-**Status:** In progress — implementing session history, merge semantics, copy export and centre phone marker.
+**Status:** Complete — implemented, unit-tested and APK-built on branch 006.
+
+**Files changed:**
+- `app/src/main/java/com/example/feature/settings/RfRadarActivity.kt`
+- `app/src/main/java/com/example/feature/settings/RfRadarModels.kt`
+- `app/src/main/java/com/example/feature/settings/RfRadarScreen.kt`
+- `app/src/test/java/com/example/feature/settings/RfRadarSessionTest.kt` (new)
+
+**Verification:** GitHub Actions run `1063` (commit `14b4691b2acd58fd9feeadc383b77865180eba9a`) passed. 636 unit-test cases, 0 failures, 0 errors; all 6 RF session tests passed. Vian World debug APK assembly and artifact upload succeeded. A prior full-suite attempt had one intermittent existing Reader resume-scroll assertion (expected 420, got 0); the rerun and final 636-test run both passed. No Reader source was changed for that failure.
+
+**Remaining:** Physical-device QA for repeated scans, clipboard, foreground/background transitions and session cleanup.
 
 ## Stage 2 — Knitting Camera
 
@@ -87,7 +97,7 @@ This temporary file is the working blueprint for this task. Update its stage sta
 - Run relevant unit tests and Android build/CI.
 - Device camera, focus and sensor QA remains required.
 
-**Status:** Not started.
+**Status:** In progress — source audit complete; implementing compact preview framing, status feedback and focus target while preserving CameraX capture behaviour.
 
 ## Stage 3 — Literader icon consistency
 
@@ -146,4 +156,4 @@ This temporary file is the working blueprint for this task. Update its stage sta
 
 ## Execution log
 
-No code changes have been made yet. This file is the task-specific working blueprint. Record each stage here after implementation and verification; do not mark a stage complete until its checks pass.
+Stage 1 is implemented and verified. Stage 2 is now in progress. This file remains the task-specific working blueprint; update each stage after implementation and verification, and do not mark a stage complete until its checks pass.
