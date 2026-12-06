@@ -211,6 +211,8 @@ class ReaderReadingView(
     internal var clockMsForTesting: (() -> Long)? = null
     private var lastHighWaterUpdate: HighWaterProgressUpdate? = null
     private var undoBannerHideJob: Job? = null
+    private var chapterLoadGeneration: Long = 0L
+    private var pendingChapterLayoutListener: View.OnLayoutChangeListener? = null
 
     // Clean-tap tracking (distinguishes single tap from scroll drag or text selection)
     private var tapDownX = 0f
@@ -289,7 +291,9 @@ class ReaderReadingView(
     private val searchCountView: TextView
     private val autoScrollBarLayout: LinearLayout
     private val autoScrollPlayPauseButton: Button
-    private val autoScrollSpeedButton: Button
+    private val autoScrollSpeedDecreaseButton: Button
+    private val autoScrollSpeedValueView: TextView
+    private val autoScrollSpeedIncreaseButton: Button
     private val ttsBarLayout: LinearLayout
     private val ttsPlayPauseButton: Button
     private val ttsStatusView: TextView
@@ -435,14 +439,12 @@ class ReaderReadingView(
             setOnClickListener { performHighWaterProgressUndo() }
         }
         undoBannerLayout.addView(undoBannerActionButton)
-        mainLayout.addView(undoBannerLayout)
 
         // --- Scrollable Reading Content ---
         readingScrollView = ScrollView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                1f
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
             )
             setOnTouchListener { _, ev ->
                 handleReadingTouchEvent(ev)
@@ -524,7 +526,21 @@ class ReaderReadingView(
         }
         contentInnerLayout.addView(readingContentTextView)
         readingScrollView.addView(contentInnerLayout)
-        mainLayout.addView(readingScrollView)
+        val readingContentFrame = FrameLayout(context).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+            addView(readingScrollView)
+            undoBannerLayout.layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP
+            )
+            addView(undoBannerLayout)
+        }
+        mainLayout.addView(readingContentFrame)
 
         // --- Hidden-By-Default Bottom Action Toolbar ---
         // Note: Floating window [ × — ↘ ] sticker hides while Reader bottom toolbar is visible,
@@ -631,14 +647,31 @@ class ReaderReadingView(
                 cornerRadius = dpF(8f)
             }
             setTextColor(Color.parseColor("#0B0B10"))
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1.15f)
         }
         autoScrollBarLayout.addView(autoScrollPlayPauseButton)
-        autoScrollSpeedButton = createCompactToolButton("Speed: ${autoScrollSpeedMultiplier}x") { cycleAutoScrollSpeed() }.apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(38)).apply {
-                marginStart = dp(6)
-            }
+        autoScrollSpeedDecreaseButton = createCompactToolButton("−") { adjustAutoScrollSpeed(-0.5f) }.apply {
+            minWidth = dp(34)
+            minimumWidth = dp(34)
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(38)).apply { marginStart = dp(4) }
         }
-        autoScrollBarLayout.addView(autoScrollSpeedButton)
+        autoScrollBarLayout.addView(autoScrollSpeedDecreaseButton)
+        autoScrollSpeedValueView = TextView(context).apply {
+            text = formatAutoScrollSpeed(autoScrollSpeedMultiplier)
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#F5F5F7"))
+            gravity = Gravity.CENTER
+            minWidth = dp(42)
+            layoutParams = LinearLayout.LayoutParams(dp(46), dp(38))
+        }
+        autoScrollBarLayout.addView(autoScrollSpeedValueView)
+        autoScrollSpeedIncreaseButton = createCompactToolButton("+") { adjustAutoScrollSpeed(0.5f) }.apply {
+            minWidth = dp(34)
+            minimumWidth = dp(34)
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(38))
+        }
+        autoScrollBarLayout.addView(autoScrollSpeedIncreaseButton)
         autoScrollBarLayout.addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(0, 0, 1f) })
         autoScrollBarLayout.addView(createCompactToolButton("✕") { toggleAutoScrollBar() })
         bottomToolbarLayout.addView(autoScrollBarLayout)
@@ -1314,6 +1347,7 @@ class ReaderReadingView(
         isBottomToolbarVisible = visible
         isTopProgressLineVisible = !visible
         if (visible) {
+            if (isAutoScrollRunning) stopAutoScroll()
             bottomToolbarLayout.visibility = View.VISIBLE
             topBookProgressBar.visibility = View.GONE
             updateFullBookProgressIndicators()
@@ -1371,8 +1405,10 @@ class ReaderReadingView(
         }
         currentLineSpacingMult = ReaderPreferences.getLineSpacingMultiplier(appContext)
         currentThemePreset = ReaderPreferences.getThemePreset(appContext)
-        autoScrollSpeedMultiplier = ReaderPreferences.getAutoScrollSpeed(appContext)
-        autoScrollSpeedButton.text = "Speed: ${autoScrollSpeedMultiplier}x"
+        autoScrollSpeedMultiplier = ReaderPreferences.getAutoScrollSpeed(appContext).coerceIn(0.5f, 3.0f)
+        autoScrollSpeedValueView.text = formatAutoScrollSpeed(autoScrollSpeedMultiplier)
+        autoScrollSpeedDecreaseButton.isEnabled = autoScrollSpeedMultiplier > 0.5f
+        autoScrollSpeedIncreaseButton.isEnabled = autoScrollSpeedMultiplier < 3.0f
         textToSpeech?.setSpeechRate(ReaderPreferences.getTtsSpeechRate(appContext))
 
         val palette = ReaderPreferences.getPalette(currentThemePreset)
@@ -1662,6 +1698,11 @@ class ReaderReadingView(
         }
     }
 
+    companion object {
+        internal fun normalizeReaderParagraphSpacing(text: String): String =
+            text.replace(Regex("\\n{2,}"), "\\n")
+    }
+
     /**
      * Loads and displays [chapterIndex].
      *
@@ -1678,6 +1719,11 @@ class ReaderReadingView(
     ) {
         val wasTtsSpeaking = isTtsSpeaking
         val wasAutoScrolling = isAutoScrollRunning
+        chapterLoadGeneration += 1L
+        val loadGeneration = chapterLoadGeneration
+        pendingChapterLayoutListener?.let(readingContentTextView::removeOnLayoutChangeListener)
+        pendingChapterLayoutListener = null
+        scrollSaveJob?.cancel()
 
         currentChapterIndex = chapterIndex
         currentScrollY = initialScrollY
@@ -1716,7 +1762,9 @@ class ReaderReadingView(
 
         openChapterJob?.cancel()
         openChapterJob = viewScope.launch {
-            rawChapterText = repository.getChapterText(book.id, chapterIndex)
+            val loadedText = repository.getChapterText(book.id, chapterIndex)
+            if (loadGeneration != chapterLoadGeneration) return@launch
+            rawChapterText = normalizeReaderParagraphSpacing(loadedText)
             readingContentTextView.text = rawChapterText
             chapterOpenedAtMs = nowMs()
 
@@ -1757,10 +1805,14 @@ class ReaderReadingView(
                                 // A real touch can happen before the first layout callback. Never
                                 // let deferred restore work overwrite the position the reader has
                                 // already reached manually.
-                                if (userTouchDownInReadingView || currentChapterIndex != chapterIndex) {
+                                if (loadGeneration != chapterLoadGeneration ||
+                                    userTouchDownInReadingView ||
+                                    currentChapterIndex != chapterIndex
+                                ) {
                                     isProgrammaticScrollOrLoad = false
                                     return
                                 }
+                                pendingChapterLayoutListener = null
                                 val resolvedY = applyRestoredScrollPosition()
                                 isProgrammaticScrollOrLoad = false
                                 if (pendingSeekFraction != null && resolvedY != initialScrollY) {
@@ -1769,11 +1821,15 @@ class ReaderReadingView(
                             }
                         }
                     }
+                    pendingChapterLayoutListener = layoutListener
                     readingContentTextView.addOnLayoutChangeListener(layoutListener)
                 }
                 // The view may receive input before this posted callback runs (notably while a
                 // short chapter is settling). In that case the user's current position wins.
-                if (userTouchDownInReadingView || currentChapterIndex != chapterIndex) {
+                if (loadGeneration != chapterLoadGeneration ||
+                    userTouchDownInReadingView ||
+                    currentChapterIndex != chapterIndex
+                ) {
                     isProgrammaticScrollOrLoad = false
                     postedHandled = true
                     return@post
@@ -2116,16 +2172,16 @@ class ReaderReadingView(
         mainHandler.removeCallbacks(autoScrollRunnable)
     }
 
-    private fun cycleAutoScrollSpeed() {
-        autoScrollSpeedMultiplier = when (autoScrollSpeedMultiplier) {
-            0.5f -> 1.0f
-            1.0f -> 2.0f
-            2.0f -> 3.0f
-            else -> 0.5f
-        }
+    private fun adjustAutoScrollSpeed(delta: Float) {
+        autoScrollSpeedMultiplier = (autoScrollSpeedMultiplier + delta).coerceIn(0.5f, 3.0f)
         ReaderPreferences.setAutoScrollSpeed(appContext, autoScrollSpeedMultiplier)
-        autoScrollSpeedButton.text = "Speed: ${autoScrollSpeedMultiplier}x"
+        autoScrollSpeedValueView.text = formatAutoScrollSpeed(autoScrollSpeedMultiplier)
+        autoScrollSpeedDecreaseButton.isEnabled = autoScrollSpeedMultiplier > 0.5f
+        autoScrollSpeedIncreaseButton.isEnabled = autoScrollSpeedMultiplier < 3.0f
     }
+
+    private fun formatAutoScrollSpeed(speed: Float): String =
+        "${"%.1f".format(Locale.US, speed)}×"
 
     // --- Text-to-Speech Feature ---
     private fun toggleTtsBar() {
@@ -2149,7 +2205,7 @@ class ReaderReadingView(
             return
         }
         if (ttsParagraphs.isEmpty()) {
-            ttsParagraphs = rawChapterText.split("\n\n").map { it.trim() }.filter { it.isNotBlank() }
+            ttsParagraphs = rawChapterText.split(Regex("\\n+")).map { it.trim() }.filter { it.isNotBlank() }
             ttsCurrentParagraphIndex = 0
         }
         if (ttsCurrentParagraphIndex >= ttsParagraphs.size) {
@@ -2240,6 +2296,8 @@ class ReaderReadingView(
     override fun onDetachedFromWindow() {
         dismissSelectionActionPopup()
         cancelChapterEdgeHold()
+        pendingChapterLayoutListener?.let(readingContentTextView::removeOnLayoutChangeListener)
+        pendingChapterLayoutListener = null
         super.onDetachedFromWindow()
     }
 
