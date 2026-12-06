@@ -26,7 +26,7 @@ This temporary file is the working blueprint for this task. Update its stage sta
 - Preserve photos as temporary session files; no permanent in-app photo library and no photos in the Vian World ZIP backup.
 - Keep camera UI compact and camera-specific. Do not replace it with a generic camera UI or add unapproved capture features.
 - Folded Reader bubble: simple grey book symbol inside the existing bubble. No full-colour Literader launcher art.
-- Normal Reader representations (Floating Window Mini-Apps picker, placed Sidebar element, Launcher Home Screen element): same original Literader adaptive launcher icon treatment. Do not flatten to an unmasked square.
+- Normal Reader representations (Floating Window Mini-Apps picker, placed Sidebar element, Launcher Home Screen element): same original full-colour Literader launcher artwork resource and original colours. Do not substitute a generic book glyph or apply a white tint.
 - Reader unfolded top bar remains icon-free.
 - Keep the existing Reader mini-app architecture and 005 functionality. Audit and fix only Reader-specific defects/incompleteness. Do not redesign Pomodoro, Note, Dictionary, Translation, or other mini-apps.
 - No unrelated refactors, Add Element flow changes, Folder changes, or permanent blueprint/to-do changes.
@@ -122,9 +122,9 @@ This temporary file is the working blueprint for this task. Update its stage sta
 
 ### Required implementation
 - Folded Reader bubble: simple grey book symbol centred inside existing circular bubble; preserve bubble size, accent border, touch/drag behaviour and accessibility description.
-- Floating Window Mini-Apps picker: original Literader adaptive icon treatment.
-- Placed Sidebar Reader element: same adaptive icon treatment.
-- Launcher Home Screen Reader element: same adaptive icon treatment.
+- Floating Window Mini-Apps picker: original Literader launcher artwork, untinted.
+- Placed Sidebar Reader element: same Literader launcher artwork, untinted.
+- Launcher Home Screen Reader element: same Literader launcher artwork, untinted through the Sidebar home-element provider.
 - Unfolded Reader top bar: no app icon.
 - Reuse one shared resource/rendering helper if that is the smallest safe way to ensure consistent normal icon treatment. Preserve all other element icon paths.
 - Never use a flattened square substitute if the adaptive mask cannot be reproduced. Retain current icon and document limitation instead.
@@ -135,7 +135,14 @@ This temporary file is the working blueprint for this task. Update its stage sta
 - Run resource/build checks.
 - Visual device verification is required for the adaptive silhouette and folded grey symbol.
 
-**Status:** Not started.
+**Status:** In progress — folded bubble now uses a dedicated grey book glyph; normal Reader renderers are being aligned on the existing original Literader artwork and colour handling.
+
+**Files changed so far:**
+- `app/src/main/res/drawable/ic_reader_folded_book.xml` (new)
+- `app/src/main/java/com/example/feature/floating/FloatingMiniAppLauncherBubble.kt`
+- `app/src/main/java/com/example/feature/sidebar/SidebarAppsManager.kt`
+
+**Renderer audit:** The picker already references `ic_literader_launcher` without tint. The placed Sidebar element references the same drawable through `ALL_FLOATING_WINDOWS` and its binder clears tint for `ebook_reader`. Launcher Home Screen obtains the Sidebar icon bitmap through `SidebarHomeElementProvider`; its call to `SidebarAppsManager.getIconBitmap` previously applied a white tint to all resource-backed system actions. That path now preserves the original Literader colours. The unfolded Reader top bar remains icon-free.
 
 ## Stage 4 — Floating Reader mini-app audit
 
