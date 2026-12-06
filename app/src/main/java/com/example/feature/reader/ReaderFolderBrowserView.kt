@@ -55,8 +55,11 @@ class ReaderFolderBrowserView(
         val name: String,
         val isDirectory: Boolean,
         val sizeBytes: Long = 0L,
-        val document: DocumentFile? = null
+        val document: DocumentFile? = null,
+        val lastModifiedMs: Long = 0L
     )
+
+    enum class FolderSortOption { NAME_ASCENDING, NAME_DESCENDING, MODIFIED_NEWEST, SIZE_LARGEST }
 
     companion object {
         fun isSupportedBookFile(name: String?): Boolean {
@@ -64,7 +67,11 @@ class ReaderFolderBrowserView(
             return lower.endsWith(".epub") || lower.endsWith(".txt")
         }
 
-        fun filterAndSortEntries(entries: List<FolderEntry>, query: String): List<FolderEntry> {
+        fun filterAndSortEntries(
+            entries: List<FolderEntry>,
+            query: String,
+            sortOption: FolderSortOption = FolderSortOption.NAME_ASCENDING
+        ): List<FolderEntry> {
             val cleanQuery = query.trim().lowercase()
             val visible = entries.filter { entry ->
                 val allowedType = entry.isDirectory || isSupportedBookFile(entry.name)
@@ -72,9 +79,17 @@ class ReaderFolderBrowserView(
                 allowedType && matchesQuery
             }
             return visible.sortedWith { a, b ->
-                when {
-                    a.isDirectory != b.isDirectory -> if (a.isDirectory) -1 else 1
-                    else -> EpubParser.naturalCompare(a.name, b.name)
+                if (a.isDirectory != b.isDirectory) {
+                    if (a.isDirectory) -1 else 1
+                } else {
+                    when (sortOption) {
+                        FolderSortOption.NAME_ASCENDING -> EpubParser.naturalCompare(a.name, b.name)
+                        FolderSortOption.NAME_DESCENDING -> EpubParser.naturalCompare(b.name, a.name)
+                        FolderSortOption.MODIFIED_NEWEST -> b.lastModifiedMs.compareTo(a.lastModifiedMs)
+                            .takeIf { it != 0 } ?: EpubParser.naturalCompare(a.name, b.name)
+                        FolderSortOption.SIZE_LARGEST -> b.sizeBytes.compareTo(a.sizeBytes)
+                            .takeIf { it != 0 } ?: EpubParser.naturalCompare(a.name, b.name)
+                    }
                 }
             }
         }
@@ -89,6 +104,8 @@ class ReaderFolderBrowserView(
 
     private val breadcrumbView: TextView
     private val searchToggleBtn: ImageButton
+    private val sortButton: Button
+    private var folderSortOption: FolderSortOption = FolderSortOption.NAME_ASCENDING
     private val searchRowLayout: LinearLayout
     private val searchBox: EmbeddedInputEditText
     private val clearSearchBtn: ImageButton
@@ -121,9 +138,9 @@ class ReaderFolderBrowserView(
             orientation = LinearLayout.VERTICAL
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
             if (embeddedInLibrary) {
-                setPadding(0, dp(1), 0, 0)
+                setPadding(0, 0, 0, 0)
             } else {
-                setPadding(dp(6), dp(4), dp(6), dp(38))
+                setPadding(dp(3), dp(1), dp(3), dp(38))
             }
         }
 
@@ -141,13 +158,13 @@ class ReaderFolderBrowserView(
                 textSize = 11.5f
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(Color.parseColor("#89B4FA"))
-                minHeight = dp(34)
-                minimumHeight = dp(34)
+                minHeight = dp(30)
+                minimumHeight = dp(30)
                 background = GradientDrawable().apply {
                     setColor(Color.parseColor("#252538"))
                     cornerRadius = dpF(8f)
                 }
-                setPadding(dp(8), dp(2), dp(8), dp(2))
+                setPadding(dp(7), 0, dp(7), 0)
                 setOnClickListener {
                     clearSearchFocus()
                     onBackToLibrary()
@@ -217,6 +234,26 @@ class ReaderFolderBrowserView(
             setOnClickListener { launchFolderTreePicker() }
         }
         topBar.addView(pickFolderBtn)
+
+        sortButton = Button(context).apply {
+            text = "↕ Name"
+            textSize = 9.5f
+            typeface = Typeface.DEFAULT_BOLD
+            minWidth = dp(52)
+            minimumWidth = dp(52)
+            minHeight = dp(32)
+            minimumHeight = dp(32)
+            setTextColor(Color.parseColor("#CDD6F4"))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#14141D"))
+                cornerRadius = dpF(7f)
+                setStroke(1, Color.parseColor("#232432"))
+            }
+            setPadding(dp(3), 0, dp(3), 0)
+            contentDescription = "Sort file explorer entries"
+            setOnClickListener { cycleFolderSortOption() }
+        }
+        topBar.addView(sortButton)
 
         searchToggleBtn = ImageButton(context).apply {
             setImageResource(R.drawable.ic_search)
@@ -539,7 +576,8 @@ class ReaderFolderBrowserView(
                             name = docName,
                             isDirectory = isDir,
                             sizeBytes = doc.length(),
-                            document = doc
+                            document = doc,
+                            lastModifiedMs = doc.lastModified()
                         )
                     }
                 } catch (t: Throwable) {
@@ -561,9 +599,23 @@ class ReaderFolderBrowserView(
         }
     }
 
+    private fun cycleFolderSortOption() {
+        val values = FolderSortOption.entries
+        folderSortOption = values[(folderSortOption.ordinal + 1) % values.size]
+        sortButton.text = when (folderSortOption) {
+            FolderSortOption.NAME_ASCENDING -> "↕ Name"
+            FolderSortOption.NAME_DESCENDING -> "↕ Z–A"
+            FolderSortOption.MODIFIED_NEWEST -> "↕ Date"
+            FolderSortOption.SIZE_LARGEST -> "↕ Size"
+        }
+        renderEntries()
+    }
+
+    fun getFolderSortOptionForTesting(): FolderSortOption = folderSortOption
+
     private fun renderEntries() {
         itemsContainer.removeAllViews()
-        val sorted = filterAndSortEntries(currentEntries, currentQuery)
+        val sorted = filterAndSortEntries(currentEntries, currentQuery, folderSortOption)
         renderedEntriesForTesting = sorted
 
         if (folderStack.size > 1) {
