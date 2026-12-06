@@ -131,6 +131,8 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
 
     fun isTranslationMiniApp(appType: String): Boolean = appType == "translation"
 
+    fun isPomodoroMiniApp(appType: String): Boolean = appType == com.example.feature.floating.PomodoroMiniAppInstance.APP_TYPE
+
     private fun isLanguageMiniApp(appType: String): Boolean =
         isDictionaryMiniApp(appType) || isTranslationMiniApp(appType)
 
@@ -220,7 +222,8 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
         isNoteMiniApp(appType) ||
             isReaderMiniApp(appType) ||
             isDictionaryMiniApp(appType) ||
-            isTranslationMiniApp(appType)
+            isTranslationMiniApp(appType) ||
+            isPomodoroMiniApp(appType)
 
     /**
      * Opens or wakes the Main-process floating Reader window and loads the specified [epubBookId]
@@ -527,7 +530,8 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
      */
     fun openDictionaryWithQueryResult(
         query: String,
-        instanceId: String = DEFAULT_DICTIONARY_INSTANCE_ID
+        instanceId: String = DEFAULT_DICTIONARY_INSTANCE_ID,
+        onLookupOutcome: ((com.example.feature.language.dictionary.DictionaryLookupOutcome) -> Unit)? = null
     ): DictionaryHandoffResult {
         if (!languageFeatureSettings.isDictionaryEnabled()) {
             return DictionaryHandoffResult.Failure(
@@ -567,7 +571,7 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
                 )
             }
 
-            if (trimmed.isNotEmpty() && !window.openDictionaryQuery(trimmed)) {
+            if (trimmed.isNotEmpty() && !window.openDictionaryQuery(trimmed, onLookupOutcome)) {
                 LogKeeper.logError(
                     context,
                     TAG,
@@ -901,6 +905,11 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
             ?: durableStore.loadSnapshot(instanceId)?.appType
             ?: "generic"
 
+        if (isPomodoroMiniApp(appType)) {
+            // Explicit close is the only operation that destroys the live in-memory timer.
+            PomodoroTimerRegistry.clear(instanceId)
+        }
+
         if (isMainOnlyMiniApp(appType)) {
             LogKeeper.log(context, TAG, "CLOSE_MAIN_ONLY id=$instanceId type=$appType (skipping Heavy)")
 
@@ -1075,6 +1084,11 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
                 !languageFeatureSettings.isMiniAppEnabled(snapshot.appType)
             ) {
                 closeLanguageMiniAppForDisable(snapshot.instanceId)
+                continue
+            }
+            if (isPomodoroMiniApp(snapshot.appType) && !PomodoroTimerRegistry.contains(snapshot.instanceId)) {
+                // A process restart loses the deliberately in-memory-only timer. Do not silently restart it.
+                durableStore.updateState(snapshot.instanceId, MiniAppState.CLOSED)
                 continue
             }
             when (snapshot.state) {
