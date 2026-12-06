@@ -1754,6 +1754,13 @@ class ReaderReadingView(
                         ) {
                             if (readingScrollView.height > 0 && readingContentTextView.height > 0) {
                                 readingContentTextView.removeOnLayoutChangeListener(this)
+                                // A real touch can happen before the first layout callback. Never
+                                // let deferred restore work overwrite the position the reader has
+                                // already reached manually.
+                                if (userTouchDownInReadingView || currentChapterIndex != chapterIndex) {
+                                    isProgrammaticScrollOrLoad = false
+                                    return
+                                }
                                 val resolvedY = applyRestoredScrollPosition()
                                 isProgrammaticScrollOrLoad = false
                                 if (pendingSeekFraction != null && resolvedY != initialScrollY) {
@@ -1763,6 +1770,13 @@ class ReaderReadingView(
                         }
                     }
                     readingContentTextView.addOnLayoutChangeListener(layoutListener)
+                }
+                // The view may receive input before this posted callback runs (notably while a
+                // short chapter is settling). In that case the user's current position wins.
+                if (userTouchDownInReadingView || currentChapterIndex != chapterIndex) {
+                    isProgrammaticScrollOrLoad = false
+                    postedHandled = true
+                    return@post
                 }
                 val resolvedY = applyRestoredScrollPosition()
                 if (!needsLayoutWait) {
