@@ -16,7 +16,7 @@ Branch `006` is a focused implementation follow-up to branch `005`. It covers:
 
 - RF Scanner session-only Noted Points history, Copy, a distinct exact-centre phone marker and honest qualitative signal presentation.
 - Knitting Camera compact framing and actionable feedback refinements while preserving its existing CameraX, capture, Auto Capture and review workflow.
-- Correct Literader icon treatment: grey book symbol only in the folded Reader bubble; consistent original adaptive launcher icon for the Floating Window Mini-Apps picker, Sidebar element and Launcher Home Screen element.
+- Correct Literader icon treatment: grey book symbol only in the folded Reader bubble; consistent original full-colour Literader launcher artwork for the Floating Window Mini-Apps picker, Sidebar element and Launcher Home Screen element.
 - A focused audit of the existing Floating Reader mini-app, preserving working branch 005 functionality and fixing only Reader-specific defects.
 
 Cellular/SIM information, other floating mini-app redesigns, Add Element/Folder changes and unrelated refactors are out of scope.
