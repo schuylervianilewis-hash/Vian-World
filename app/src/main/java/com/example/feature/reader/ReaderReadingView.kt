@@ -1077,7 +1077,7 @@ class ReaderReadingView(
                 userTouchDownInReadingView = true
                 edgeHoldLastY = rawY
                 val hasSelectionNow = hasSelectionOverride ?: readingContentTextView.hasSelection()
-                if (hadSelectionAtTapDown || hasSelectionNow) {
+                if (hadSelectionAtTapDown || hasSelectionNow || edgeHoldTriggered) {
                     cancelChapterEdgeHold()
                 } else {
                     val direction = resolveChapterEdgeGestureDirection(
