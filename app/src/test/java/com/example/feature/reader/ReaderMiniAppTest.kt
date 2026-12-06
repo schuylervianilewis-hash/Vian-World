@@ -241,6 +241,36 @@ class ReaderMiniAppTest {
 
         val filtered = ReaderFolderBrowserView.filterAndSortEntries(raw, "chapter")
         assertEquals(listOf("Chapter_2.epub", "Chapter_10.epub"), filtered.map { it.name })
+        val sortable = listOf(
+            ReaderFolderBrowserView.FolderEntry("Alpha", isDirectory = true, lastModifiedMs = 100L),
+            ReaderFolderBrowserView.FolderEntry("Zulu", isDirectory = true, lastModifiedMs = 200L),
+            ReaderFolderBrowserView.FolderEntry("small.epub", isDirectory = false, sizeBytes = 10L, lastModifiedMs = 100L),
+            ReaderFolderBrowserView.FolderEntry("large.epub", isDirectory = false, sizeBytes = 100L, lastModifiedMs = 200L)
+        )
+        assertEquals(
+            listOf("Alpha", "Zulu", "large.epub", "small.epub"),
+            ReaderFolderBrowserView.filterAndSortEntries(
+                sortable, "", ReaderFolderBrowserView.FolderSortOption.NAME_ASCENDING
+            ).map { it.name }
+        )
+        assertEquals(
+            listOf("Zulu", "Alpha", "large.epub", "small.epub"),
+            ReaderFolderBrowserView.filterAndSortEntries(
+                sortable, "", ReaderFolderBrowserView.FolderSortOption.MODIFIED_NEWEST
+            ).map { it.name }
+        )
+        assertEquals(
+            listOf("Alpha", "Zulu", "large.epub", "small.epub"),
+            ReaderFolderBrowserView.filterAndSortEntries(
+                sortable, "", ReaderFolderBrowserView.FolderSortOption.SIZE_LARGEST
+            ).map { it.name }
+        )
+        assertEquals(
+            listOf("Zulu", "Alpha", "small.epub", "large.epub"),
+            ReaderFolderBrowserView.filterAndSortEntries(
+                sortable, "", ReaderFolderBrowserView.FolderSortOption.NAME_DESCENDING
+            ).map { it.name }
+        )
     }
 
     @Test
@@ -378,6 +408,37 @@ class ReaderMiniAppTest {
         } finally {
             readView.releaseResources()
         }
+    }
+
+    @Test
+    fun toolbarPausesAutoScrollAndPlayResumesItWithRequestedControlOrder() {
+        val readView = ReaderReadingView(context = testContext, instanceId = "auto_scroll_toolbar_test", onBackToLibrary = {})
+        try {
+            readView.startAutoScrollForTesting()
+            assertTrue(readView.isAutoScrollRunningForTesting())
+
+            readView.handleCleanTapOnReadingAreaForTesting()
+            assertTrue(readView.isBottomToolbarVisibleForTesting())
+            assertTrue("Showing reading toolbar must pause auto-scroll", !readView.isAutoScrollRunningForTesting())
+
+            val labels = readView.getAutoScrollControlLabelsForTesting()
+            assertEquals(listOf("▶ Play", "−", "1.0×", "+", "✕"), labels)
+
+            readView.getAutoScrollPlayPauseButtonForTesting().performClick()
+            assertTrue("Play must resume auto-scroll", readView.isAutoScrollRunningForTesting())
+        } finally {
+            readView.releaseResources()
+        }
+    }
+
+    @Test
+    fun paragraphSpacingNormalizationKeepsSingleLineBreaksAndRemovesBlankParagraphGaps() {
+        val input = "First paragraph.\n\n\nSecond paragraph.\nThird line."
+        assertEquals(
+            "First paragraph.\nSecond paragraph.\nThird line.",
+            ReaderReadingView.normalizeReaderParagraphSpacing(input)
+        )
+        assertEquals("", ReaderReadingView.normalizeReaderParagraphSpacing(""))
     }
 
     @Test
