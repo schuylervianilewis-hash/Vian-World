@@ -114,6 +114,7 @@ class ReaderMiniAppInstance(
 
     override fun onPause() {
         lifecycleState = MiniAppLifecycleState.PAUSED
+        readingView?.pauseAutoScrollForHostPause()
         readingView?.saveCurrentProgressImmediately()
     }
 
