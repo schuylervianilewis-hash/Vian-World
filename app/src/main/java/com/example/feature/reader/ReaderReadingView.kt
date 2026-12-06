@@ -163,6 +163,14 @@ class ReaderReadingView(
         internal fun normalizeReaderParagraphSpacing(text: String): String =
             text.replace(Regex("\\n{2,}"), "\\n")
 
+        internal fun isCurrentChapterLoad(
+            requestedGeneration: Long,
+            currentGeneration: Long,
+            requestedChapterIndex: Int,
+            currentChapterIndex: Int
+        ): Boolean = requestedGeneration == currentGeneration &&
+            requestedChapterIndex == currentChapterIndex
+
         internal fun resolveChapterEdgeGestureDirection(
             scrollY: Int,
             scrollableRangePx: Int,
@@ -1761,7 +1769,7 @@ class ReaderReadingView(
         openChapterJob?.cancel()
         openChapterJob = viewScope.launch {
             val loadedText = repository.getChapterText(book.id, chapterIndex)
-            if (loadGeneration != chapterLoadGeneration) return@launch
+            if (!isCurrentChapterLoad(loadGeneration, chapterLoadGeneration, chapterIndex, currentChapterIndex)) return@launch
             rawChapterText = normalizeReaderParagraphSpacing(loadedText)
             readingContentTextView.text = rawChapterText
             chapterOpenedAtMs = nowMs()
@@ -1822,7 +1830,7 @@ class ReaderReadingView(
                 }
                 // The view may receive input before this posted callback runs (notably while a
                 // short chapter is settling). In that case the user's current position wins.
-                if (loadGeneration != chapterLoadGeneration) {
+                if (!isCurrentChapterLoad(loadGeneration, chapterLoadGeneration, chapterIndex, currentChapterIndex)) {
                     postedHandled = true
                     return@post
                 }
@@ -2157,6 +2165,10 @@ class ReaderReadingView(
             cornerRadius = dpF(8f)
         }
         mainHandler.post(autoScrollRunnable)
+    }
+
+    fun pauseAutoScrollForHostPause() {
+        if (isAutoScrollRunning) stopAutoScroll()
     }
 
     fun stopAutoScroll() {
