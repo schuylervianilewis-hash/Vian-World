@@ -120,6 +120,23 @@ class KnittingCameraFeedbackTest {
     }
 
     @Test
+    fun activeCaptureOverridesPreviousCaptureMessage() {
+        val feedback = resolve(
+            advisor = "Photo captured. Review it before saving to your device.",
+            isCapturing = true
+        )
+        assertEquals("Capturing…", feedback.message)
+        assertFalse(feedback.isReady)
+    }
+
+    @Test
+    fun successfulCapturePromptsForReview() {
+        val feedback = resolve(advisor = "Photo captured. Review it before saving to your device.")
+        assertEquals("Photo captured — review below", feedback.message)
+        assertTrue(feedback.isReady)
+    }
+
+    @Test
     fun reportsReadyOnlyWhenSupportedChecksAreUsable() {
         val feedback = resolve()
         assertEquals("Ready to capture", feedback.message)
