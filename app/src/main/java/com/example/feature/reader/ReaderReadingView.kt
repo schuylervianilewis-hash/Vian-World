@@ -1166,12 +1166,15 @@ class ReaderReadingView(
 
 
     private fun showSelectionActionPopup() {
-        val start = readingContentTextView.selectionStart
-        val end = readingContentTextView.selectionEnd
-        if (start < 0 || end <= start) {
+        val rawStart = readingContentTextView.selectionStart
+        val rawEnd = readingContentTextView.selectionEnd
+        if (rawStart < 0 || rawEnd < 0 || rawStart == rawEnd) {
             dismissSelectionActionPopup()
             return
         }
+        val start = minOf(rawStart, rawEnd)
+        val end = maxOf(rawStart, rawEnd)
+        val textLayout = readingContentTextView.layout ?: return
         val selectedText = readingContentTextView.text?.subSequence(start, end)?.toString()?.trim().orEmpty()
         if (selectedText.isEmpty()) {
             dismissSelectionActionPopup()
@@ -1236,7 +1239,6 @@ class ReaderReadingView(
         }
         selectionPopupWindow = popup
 
-        val textLayout = readingContentTextView.layout ?: return
         val safeOffset = start.coerceIn(0, (readingContentTextView.text?.length ?: 0).coerceAtLeast(0))
         val line = textLayout.getLineForOffset(safeOffset)
         val horizontal = textLayout.getPrimaryHorizontal(safeOffset).toInt()
@@ -1484,7 +1486,7 @@ class ReaderReadingView(
 
     internal fun bookmarkSelectedTextPosition(): Boolean {
         val book = currentBook ?: return false
-        val selectionStart = readingContentTextView.selectionStart
+        val selectionStart = minOf(readingContentTextView.selectionStart, readingContentTextView.selectionEnd)
         val textLayout = readingContentTextView.layout
         val selectedPosition = if (selectionStart >= 0 && textLayout != null) {
             val safeOffset = selectionStart.coerceIn(0, (readingContentTextView.text?.length ?: 0).coerceAtLeast(0))
