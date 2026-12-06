@@ -1,8 +1,8 @@
 # Vian World
 
-**Branch number:** `004`  
-**Branch role:** Numbered Add Element implementation  
-**Based on:** `feature/rf-radar-camera-minimal-ui-20261205`  
+**Branch number:** `005`  
+**Branch role:** Floating Reader refinements and lightweight Pomodoro mini-app  
+**Based on:** `feature/sidebar-add-element-unified-flow-20261206`  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -12,21 +12,18 @@ Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a littl
 
 ## Purpose
 
-Branch `004` is a focused follow-up to branch `003`. It implements the unified Add Element and Folder editing flow:
+Branch `005` is a focused follow-up to branch `004`. It implements two Main-process floating mini-app improvements:
 
-- One destination capability policy filters full-size Android widgets, Popup Widgets, Folders, Floating Trigger and Quick Calls according to the target grid or Folder context.
-- Ordinary Apps Grid and Hybrid Grid child pickers return selections to the Add Element coordinator, which owns placement and reopens the same child subpage after successful selection.
-- Apps Grid omits both Android Widget and Popup Widget choices by destination policy; Folder only offers element types its popup can render and execute.
-- Folder editor changes remain provisional while adding, removing or reordering children. Only the Folder editor's explicit Save returns an updated Folder; Cancel and Back discard the pending edit.
-- Original Folder JSON metadata is retained when committing child changes.
-- Launcher Home Screen retains its native folder/widget routes and existing Popup Widget option; Widget Grid and Floating Trigger retain their existing exception flows.
-- Focused destination-policy and Folder transaction regression tests.
+- Floating eBook Reader: use the original full-colour Literader launcher icon only in the folded bubble; keep the unfolded top bar icon-free; reduce the top bar and bottom toolbar dimensions; add a compact Bookmark/Share/Dictionary/Close selection popup; save the selected passage's reading position through the existing per-chapter bookmark record without storing selected text; and add a deliberate one-second chapter-edge drag gesture.
+- Pomodoro: add a dedicated fixed-size Main-process mini-app with 25-minute focus and 5-minute break phases, explicit acknowledgement between phases, pause/resume, a lightweight in-memory timer, a folded time-only bubble, and explicit close cleanup. It uses no background service, scheduled alarm, notification, boot receiver, or persistent timer state.
+- Reuse the existing offline StarDict service for Reader dictionary handoff and report unavailable/no-match lookup outcomes with Toasts.
+- Focused regression tests for bookmark reuse, chapter-edge gesture direction, Pomodoro phase transitions, pause/resume and fixed window sizing.
 
 The exact implementation and verification state must be checked against the branch commits and CI/device QA; this README is a branch guide, not proof that every item has passed testing.
 
 ## Numbering
 
-This is branch number `004`. New branches created from this point onward receive the next number (`005`, `006`, and so on). Branch `000` is reserved for `main`. Older branches created before this numbering scheme are intentionally left unnumbered and untouched.
+This is branch number `005`. New branches created from this point onward receive the next number (`006`, `007`, and so on). Branch `000` is reserved for `main`. Older branches created before this numbering scheme are intentionally left unnumbered and untouched.
 
 ## Features
 
