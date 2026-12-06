@@ -428,8 +428,18 @@ class ReaderMiniAppTest {
             assertEquals("+", labels[3])
             assertEquals("✕", labels[4])
 
+            val initialSpeed = readView.getAutoScrollSpeedForTesting()
+            if (initialSpeed < 3.0f) {
+                readView.getAutoScrollSpeedIncreaseButtonForTesting().performClick()
+                assertEquals(initialSpeed + 0.5f, readView.getAutoScrollSpeedForTesting(), 0.001f)
+                readView.getAutoScrollSpeedDecreaseButtonForTesting().performClick()
+                assertEquals(initialSpeed, readView.getAutoScrollSpeedForTesting(), 0.001f)
+            }
+
             readView.getAutoScrollPlayPauseButtonForTesting().performClick()
             assertTrue("Play must resume auto-scroll", readView.isAutoScrollRunningForTesting())
+            assertTrue("Tracker Undo banner must overlay content instead of reflowing it",
+                readView.isUndoBannerOverlayForTesting())
         } finally {
             readView.releaseResources()
         }
