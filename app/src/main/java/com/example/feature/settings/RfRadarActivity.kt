@@ -7,6 +7,8 @@ import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -17,6 +19,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
@@ -38,9 +41,9 @@ class RfRadarActivity : ComponentActivity() {
     private var bluetoothScanner: BluetoothLeScanner? = null
     private var bluetoothCallback: ScanCallback? = null
     private var bluetoothStopRunnable: Runnable? = null
-    private val bluetoothResults = linkedMapOf<String, RadarDevice>()
     private var bluetoothAfterWifiPermission = false
 
+    private var notedDevices by mutableStateOf<List<RadarDevice>>(emptyList())
     private var wifiDevices by mutableStateOf<List<RadarDevice>>(emptyList())
     private var bluetoothDevices by mutableStateOf<List<RadarDevice>>(emptyList())
     private var wifiStatus by mutableStateOf("Ready. Start a scan when you want to look for nearby access points.")
@@ -55,12 +58,13 @@ class RfRadarActivity : ComponentActivity() {
             wifiTimeout?.let(handler::removeCallbacks)
             wifiTimeout = null
             val updated = intent.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, false)
-            wifiDevices = readWifiResults(updated)
+            val results = readWifiResults(updated)
+            mergeSessionDevices(RadarKind.WIFI, results)
             wifiScanning = false
             wifiStatus = when {
-                updated && wifiDevices.isNotEmpty() -> "Fresh Wi-Fi scan results"
-                updated -> "Scan completed. No Wi-Fi access points were returned."
-                wifiDevices.isNotEmpty() -> "Android did not update this scan; showing cached results."
+                updated && results.any { it.isFresh } -> "Fresh Wi-Fi scan results"
+                updated -> "Scan completed. No fresh Wi-Fi access points were returned."
+                results.isNotEmpty() -> "Android did not update this scan; showing cached results."
                 else -> "No updated results. The scan may have been throttled or unavailable."
             }
         }
@@ -69,6 +73,8 @@ class RfRadarActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        @Suppress("UNCHECKED_CAST")
+        (lastCustomNonConfigurationInstance as? List<RadarDevice>)?.let(::restoreSessionDevices)
 
         locationPermissionLauncher = registerForActivityResult(
             ActivityResultContracts.RequestMultiplePermissions()
@@ -113,6 +119,8 @@ class RfRadarActivity : ComponentActivity() {
                     bluetoothStatus = bluetoothStatus,
                     wifiScanning = wifiScanning,
                     bluetoothScanning = bluetoothScanning,
+                    notedDevices = notedDevices,
+                    onCopyNotedPoints = ::copyNotedPoints,
                     onStartScan = ::startSelectedScans,
                     onDeviceSelected = { selectedDevice = it },
                     selectedDevice = selectedDevice,
@@ -122,6 +130,8 @@ class RfRadarActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onRetainCustomNonConfigurationInstance(): Any? = notedDevices.toList()
 
     override fun onStart() {
         super.onStart()
@@ -140,6 +150,7 @@ class RfRadarActivity : ComponentActivity() {
         wifiTimeout?.let(handler::removeCallbacks)
         wifiTimeout = null
         if (wifiScanning) {
+            mergeSessionDevices(RadarKind.WIFI, emptyList(), markExistingStale = true)
             wifiScanning = false
             wifiStatus = "Wi-Fi scan paused when the scanner left the foreground. Start a new scan when it is open."
         }
@@ -156,7 +167,46 @@ class RfRadarActivity : ComponentActivity() {
         bluetoothStopRunnable?.let(handler::removeCallbacks)
         bluetoothAfterWifiPermission = false
         stopBluetoothScan(completed = false)
+        if (!isChangingConfigurations) {
+            notedDevices = emptyList()
+            wifiDevices = emptyList()
+            bluetoothDevices = emptyList()
+            selectedDevice = null
+        }
         super.onDestroy()
+    }
+
+    private fun restoreSessionDevices(restored: List<RadarDevice>) {
+        notedDevices = restored
+        wifiDevices = restored.filter { it.kind == RadarKind.WIFI }.sortedByDescending { it.rssi }
+        bluetoothDevices = restored.filter { it.kind == RadarKind.BLUETOOTH }.sortedByDescending { it.rssi }
+    }
+
+    private fun mergeSessionDevices(
+        kind: RadarKind,
+        updates: List<RadarDevice>,
+        markExistingStale: Boolean = false
+    ) {
+        notedDevices = RfRadarSession.merge(
+            existing = notedDevices,
+            kind = kind,
+            updates = updates,
+            markExistingStale = markExistingStale
+        )
+        wifiDevices = notedDevices.filter { it.kind == RadarKind.WIFI }.sortedByDescending { it.rssi }
+        bluetoothDevices = notedDevices.filter { it.kind == RadarKind.BLUETOOTH }.sortedByDescending { it.rssi }
+        selectedDevice?.let { selected ->
+            selectedDevice = notedDevices.firstOrNull { it.id == selected.id }
+        }
+    }
+
+    private fun copyNotedPoints() {
+        if (notedDevices.isEmpty()) return
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(
+            ClipData.newPlainText("RF Scanner Noted Points", RfRadarSession.formatForClipboard(notedDevices))
+        )
+        Toast.makeText(this, "Copied ${notedDevices.size} Noted Points", Toast.LENGTH_SHORT).show()
     }
 
     private fun startSelectedScans(includeWifi: Boolean, includeBluetooth: Boolean) {
@@ -214,8 +264,9 @@ class RfRadarActivity : ComponentActivity() {
 
         if (!accepted) {
             wifiScanning = false
-            wifiDevices = readWifiResults(updated = false)
-            wifiStatus = if (wifiDevices.isEmpty()) {
+            val cachedResults = readWifiResults(updated = false)
+            mergeSessionDevices(RadarKind.WIFI, cachedResults)
+            wifiStatus = if (cachedResults.isEmpty()) {
                 "Android declined the request. Wi-Fi scans are throttled by the system; try again later."
             } else {
                 "New scan not accepted, possibly due to Android scan throttling. Showing cached results."
@@ -223,12 +274,14 @@ class RfRadarActivity : ComponentActivity() {
             return
         }
 
+        mergeSessionDevices(RadarKind.WIFI, emptyList(), markExistingStale = true)
         wifiTimeout?.let(handler::removeCallbacks)
         wifiTimeout = Runnable {
             if (wifiScanning) {
                 wifiScanning = false
-                wifiDevices = readWifiResults(updated = false)
-                wifiStatus = if (wifiDevices.isEmpty()) {
+                val cachedResults = readWifiResults(updated = false)
+                mergeSessionDevices(RadarKind.WIFI, cachedResults)
+                wifiStatus = if (cachedResults.isEmpty()) {
                     "No scan completion was received. Try again later."
                 } else {
                     "Scan timed out; showing cached results, not a confirmed fresh scan."
@@ -241,11 +294,16 @@ class RfRadarActivity : ComponentActivity() {
         return try {
             val nowMicros = SystemClock.elapsedRealtimeNanos() / 1_000L
             wifiManager.scanResults.orEmpty()
-                .distinctBy { it.BSSID ?: it.SSID }
+                .distinctBy { result ->
+                    result.BSSID?.takeIf { it.isNotBlank() }
+                        ?: "ssid:${result.SSID}|${result.frequency}|${result.capabilities.orEmpty()}"
+                }
                 .map { result ->
                     val ageSeconds = ((nowMicros - result.timestamp).coerceAtLeast(0L) / 1_000_000L)
                     val name = result.SSID.takeIf { it.isNotBlank() } ?: "Hidden Wi-Fi network"
-                    val bssid = result.BSSID ?: "Unavailable"
+                    val bssid = result.BSSID?.takeIf { it.isNotBlank() } ?: "Unavailable"
+                    val identity = result.BSSID?.takeIf { it.isNotBlank() }
+                        ?: "ssid:${result.SSID}|${result.frequency}|${result.capabilities.orEmpty()}"
                     val details = buildString {
                         append("Network: ").append(name)
                         append("\nBSSID: ").append(bssid)
@@ -254,7 +312,7 @@ class RfRadarActivity : ComponentActivity() {
                         append("\nLast seen: ").append(ageSeconds).append(" seconds ago")
                     }
                     RadarDevice(
-                        id = "wifi:$bssid",
+                        id = "wifi:$identity",
                         name = name,
                         kind = RadarKind.WIFI,
                         rssi = result.level,
@@ -314,8 +372,7 @@ class RfRadarActivity : ComponentActivity() {
             return
         }
 
-        bluetoothResults.clear()
-        bluetoothDevices = emptyList()
+        mergeSessionDevices(RadarKind.BLUETOOTH, emptyList(), markExistingStale = true)
         bluetoothScanner = scanner
         bluetoothStatus = "Scanning for nearby BLE broadcasts for up to 10 seconds…"
         bluetoothScanning = true
@@ -377,19 +434,26 @@ class RfRadarActivity : ComponentActivity() {
         val key = "ble:${result.device.hashCode()}"
         handler.post {
             if (!bluetoothScanning) return@post
-            bluetoothResults[key] = RadarDevice(
-                id = key,
-                name = name,
-                kind = RadarKind.BLUETOOTH,
-                rssi = result.rssi,
-                details = details,
-                isFresh = true
+            mergeSessionDevices(
+                RadarKind.BLUETOOTH,
+                listOf(
+                    RadarDevice(
+                        id = key,
+                        name = name,
+                        kind = RadarKind.BLUETOOTH,
+                        rssi = result.rssi,
+                        details = details,
+                        isFresh = true
+                    )
+                )
             )
-            bluetoothDevices = bluetoothResults.values.sortedByDescending { it.rssi }
         }
     }
 
     private fun stopBluetoothScan(completed: Boolean) {
+        if (!completed) {
+            mergeSessionDevices(RadarKind.BLUETOOTH, emptyList(), markExistingStale = true)
+        }
         val scanner = bluetoothScanner
         val callback = bluetoothCallback
         if (scanner != null && callback != null) {
