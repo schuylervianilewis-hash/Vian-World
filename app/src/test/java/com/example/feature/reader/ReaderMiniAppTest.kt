@@ -539,8 +539,8 @@ class ReaderMiniAppTest {
         assertEquals("", ReaderReadingView.normalizeReaderParagraphSpacing(""))
         assertEquals(
             "Windows line endings should normalize without leaving carriage returns",
-            "First.\\nSecond.",
-            ReaderReadingView.normalizeReaderParagraphSpacing("First.\\r\\n\\r\\nSecond.")
+            "First.\nSecond.",
+            ReaderReadingView.normalizeReaderParagraphSpacing("First.\r\n\r\nSecond.")
         )
     }
 
