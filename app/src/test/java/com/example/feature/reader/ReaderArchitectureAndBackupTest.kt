@@ -585,7 +585,7 @@ class ReaderArchitectureAndBackupTest {
      * Tests Next-click & reading progress rules end-to-end in ReaderReadingView:
      * - Direct jump to an unread chapter followed immediately by Next must NOT advance Tracker high-water progress.
      * - Waiting on a normal long chapter without scrolling/TTS/auto-scroll followed by Next must NOT advance progress.
-     * - Meaningful reading activity (scrolling past threshold) advances Tracker high-water progress and shows Undo.
+     * - Meaningful reading activity advances Tracker high-water progress; it joins Undo only while a qualifying >4-chapter jump is pending.
      * - Short chapters advance fairly on Next once meaningful dwell time (or bottom scroll) is met, without false immediate skips.
      * - Undo restores previous high-water value while keeping Reader resume chapter/scroll completely separate.
      */
@@ -701,6 +701,8 @@ class ReaderArchitectureAndBackupTest {
                 fakeDb.trackerDao().getByLinkedEpubId(bookId)!!.readChapters
             )
             assertTrue("The large-jump Undo remains available with its Tracker update", readingView.isUndoBannerVisibleForTesting())
+            assertTrue("The qualifying jump snapshot must remain active", readingView.hasPendingJumpUndoForTesting())
+            assertNotNull("The destination Tracker update must be attached to the same Undo", readingView.getLastHighWaterUpdateForTesting())
 
             // 5. One Undo restores both the pre-jump Reader position and Tracker high-water.
             readingView.performHighWaterProgressUndo()

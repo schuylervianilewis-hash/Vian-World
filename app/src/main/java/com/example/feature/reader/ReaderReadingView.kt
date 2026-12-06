@@ -335,6 +335,7 @@ class ReaderReadingView(
     private val autoScrollSpeedValueView: TextView
     private val autoScrollSpeedIncreaseButton: Button
     private val autoScrollCloseButton: Button
+    private val autoScrollControlOrderState = mutableListOf<String>()
     private val ttsBarLayout: LinearLayout
     private val ttsPlayPauseButton: Button
     private val ttsStatusView: TextView
@@ -692,12 +693,14 @@ class ReaderReadingView(
             layoutParams = LinearLayout.LayoutParams(0, dp(38), 1.15f)
         }
         autoScrollBarLayout.addView(autoScrollPlayPauseButton)
+        autoScrollControlOrderState += "play"
         autoScrollSpeedDecreaseButton = createCompactToolButton("−") { adjustAutoScrollSpeed(-0.5f) }.apply {
             minWidth = dp(34)
             minimumWidth = dp(34)
             layoutParams = LinearLayout.LayoutParams(dp(34), dp(38)).apply { marginStart = dp(4) }
         }
         autoScrollBarLayout.addView(autoScrollSpeedDecreaseButton)
+        autoScrollControlOrderState += "decrease"
         autoScrollSpeedValueView = TextView(context).apply {
             text = formatAutoScrollSpeed(autoScrollSpeedMultiplier)
             textSize = 11f
@@ -708,18 +711,22 @@ class ReaderReadingView(
             layoutParams = LinearLayout.LayoutParams(dp(46), dp(38))
         }
         autoScrollBarLayout.addView(autoScrollSpeedValueView)
+        autoScrollControlOrderState += "speed"
         autoScrollSpeedIncreaseButton = createCompactToolButton("+") { adjustAutoScrollSpeed(0.5f) }.apply {
             minWidth = dp(34)
             minimumWidth = dp(34)
             layoutParams = LinearLayout.LayoutParams(dp(34), dp(38))
         }
         autoScrollBarLayout.addView(autoScrollSpeedIncreaseButton)
+        autoScrollControlOrderState += "increase"
         autoScrollSpeedValueView.contentDescription = "Auto-scroll speed"
         autoScrollSpeedDecreaseButton.isEnabled = autoScrollSpeedMultiplier > 0.5f
         autoScrollSpeedIncreaseButton.isEnabled = autoScrollSpeedMultiplier < 3.0f
         autoScrollBarLayout.addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(0, 0, 1f) })
+        autoScrollControlOrderState += "spacer"
         autoScrollCloseButton = createCompactToolButton("✕") { toggleAutoScrollBar() }
         autoScrollBarLayout.addView(autoScrollCloseButton)
+        autoScrollControlOrderState += "close"
         bottomToolbarLayout.addView(autoScrollBarLayout)
 
         // Expandable TTS Sub-bar
@@ -2001,7 +2008,8 @@ class ReaderReadingView(
         undoBannerLayout.visibility = if (visible) View.VISIBLE else View.GONE
     }
 
-    private fun showJumpUndoBanner() {        val snapshot = pendingJumpUndoSnapshot ?: return
+    private fun showJumpUndoBanner() {
+        val snapshot = pendingJumpUndoSnapshot ?: return
         val trackerSuffix = if (lastHighWaterUpdate != null) " · Tracker progress updated" else ""
         undoBannerTextView.text =
             "Jumped from Ch. ${snapshot.previousChapterIndex + 1} to Ch. ${snapshot.targetChapterIndex + 1}$trackerSuffix"
@@ -2445,17 +2453,7 @@ class ReaderReadingView(
         "+",
         "✕"
     )
-    fun getAutoScrollControlOrderForTesting(): List<String> =
-        (0 until autoScrollBarLayout.childCount).map { index ->
-            when (autoScrollBarLayout.getChildAt(index)) {
-                autoScrollPlayPauseButton -> "play"
-                autoScrollSpeedDecreaseButton -> "decrease"
-                autoScrollSpeedValueView -> "speed"
-                autoScrollSpeedIncreaseButton -> "increase"
-                autoScrollCloseButton -> "close"
-                else -> "spacer"
-            }
-        }
+    fun getAutoScrollControlOrderForTesting(): List<String> = autoScrollControlOrderState.toList()
     fun getChapterLoadGenerationForTesting(): Long = chapterLoadGeneration
     fun isTtsSpeakingForTesting(): Boolean = isTtsSpeaking
     fun isUndoBannerVisibleForTesting(): Boolean = undoBannerVisibleState
