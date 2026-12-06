@@ -2297,8 +2297,12 @@ class ReaderReadingView(
     }
 
     private fun adjustAutoScrollSpeed(delta: Float) {
-        autoScrollSpeedMultiplier = (autoScrollSpeedMultiplier + delta).coerceIn(0.5f, 3.0f)
-        ReaderPreferences.setAutoScrollSpeed(appContext, autoScrollSpeedMultiplier)
+        val updatedSpeed = (autoScrollSpeedMultiplier + delta).coerceIn(0.5f, 3.0f)
+        // Persist first: ReaderPreferences synchronously notifies active Reader views, which
+        // may re-apply preferences before this click handler returns. Keep this interaction's
+        // runtime value authoritative after that notification completes.
+        ReaderPreferences.setAutoScrollSpeed(appContext, updatedSpeed)
+        autoScrollSpeedMultiplier = updatedSpeed
         autoScrollSpeedValueView.text = formatAutoScrollSpeed(autoScrollSpeedMultiplier)
         autoScrollSpeedDecreaseButton.isEnabled = autoScrollSpeedMultiplier > 0.5f
         autoScrollSpeedIncreaseButton.isEnabled = autoScrollSpeedMultiplier < 3.0f
