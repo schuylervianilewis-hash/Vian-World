@@ -409,6 +409,9 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         if (resolved == currentIndicatorState) return
 
         currentIndicatorState = resolved
+        // Never carry a pre-disconnect rate into a restored connection or leave
+        // stale throughput visible while the status icon is stopped.
+        lastSpeedData = NetSpeedManager.createSpeedData(0L, 0L)
         LogKeeper.log(
             this,
             "NetSpeedManager",
