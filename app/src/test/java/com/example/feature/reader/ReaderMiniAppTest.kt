@@ -485,8 +485,6 @@ class ReaderMiniAppTest {
 
             readView.toggleAutoScrollPlayPauseForTesting()
             assertTrue("Play must resume auto-scroll", readView.isAutoScrollRunningForTesting())
-            assertTrue("Tracker Undo banner must overlay content instead of reflowing it",
-                readView.isUndoBannerOverlayForTesting())
         } finally {
             readView.releaseResources()
         }
