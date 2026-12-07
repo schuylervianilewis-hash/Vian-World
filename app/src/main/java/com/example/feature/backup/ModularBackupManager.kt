@@ -171,8 +171,18 @@ object ModularBackupManager {
                 ModuleRestoreOutcome(warnings = result.warnings, details = result.details)
             }
             ModularBackupArchive.MODULE_READER_SETTINGS -> {
-                ReaderSettingsBackupModule.restore(context, payload)
-                ModuleRestoreOutcome(details = listOf("Reader settings restored"))
+                ReaderSettingsBackupModule.restore(context, payload, exactRollback)
+                ModuleRestoreOutcome(
+                    details = listOf(
+                        "Reader settings restored",
+                        if (payload.optInt("schemaVersion", 1) >= 2) {
+                            "Book Tracker records merged by backup origin key; existing local EPUB links preserved"
+                        } else {
+                            "Legacy Reader Settings archive: Book Tracker records left unchanged"
+                        },
+                        "EPUB binaries, Reader library and reading resume state were not restored"
+                    )
+                )
             }
             else -> error("Unsupported backup module: $module")
         }

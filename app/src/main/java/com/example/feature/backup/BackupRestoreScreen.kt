@@ -68,8 +68,8 @@ private val backupModuleChoices = listOf(
     ),
     BackupModuleChoice(
         ModularBackupArchive.MODULE_READER_SETTINGS,
-        "Reader Settings",
-        "Default font size, line spacing, theme, auto-scroll speed and text-to-speech rate. Does not include books, library files, reading progress or Book Tracker data."
+        "Reader Settings & Book Tracker",
+        "Reader appearance, auto-scroll and text-to-speech settings, plus Book Tracker records. EPUB binaries, Reader library, reading resume state and SAF folder grants are excluded."
     )
 )
 
@@ -248,7 +248,7 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
                             }
                         }
                         Text(
-                            "Not included: WireGuard profiles or secrets, floating mini-app runtime data, Reader/EPUB content, PWA package/site data, App Lock credentials and biometric enrollment, Notification History records or its pending buffer, pinned shortcut IDs, active notifications and media sessions. Export Notification History separately from its screen. Android widget positions/provider hints are preserved, but widget instances must be rebound on this device.",
+                            "Not included: WireGuard profiles or secrets, floating mini-app runtime data, EPUB binaries, Reader library/resume state and SAF folder grants, PWA package/site data, App Lock credentials and biometric enrollment, Notification History records or its pending buffer, pinned shortcut IDs, active notifications and media sessions. Reader Settings and Book Tracker records are included when that module is selected. Export Notification History separately from its screen. Android widget positions/provider hints are preserved, but widget instances must be rebound on this device.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error
                         )

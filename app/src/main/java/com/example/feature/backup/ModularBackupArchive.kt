@@ -44,7 +44,7 @@ object ModularBackupArchive {
         MODULE_LAUNCHER to 2,
         MODULE_FIREWALL to 1,
         MODULE_SIDEBAR to 3,
-        MODULE_READER_SETTINGS to 1
+        MODULE_READER_SETTINGS to 2
     )
 
     data class Parsed(

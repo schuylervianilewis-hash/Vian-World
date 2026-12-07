@@ -22,7 +22,7 @@ class ModularBackupArchiveTest {
             mapOf(
                 ModularBackupArchive.MODULE_LAUNCHER to JSONObject().put("schema_version", 2),
                 ModularBackupArchive.MODULE_SIDEBAR to JSONObject().put("schemaVersion", 3),
-                ModularBackupArchive.MODULE_READER_SETTINGS to JSONObject().put("schemaVersion", 1)
+                ModularBackupArchive.MODULE_READER_SETTINGS to JSONObject().put("schemaVersion", 2).put("trackerBooks", org.json.JSONArray())
             )
         )
 
@@ -35,7 +35,7 @@ class ModularBackupArchiveTest {
         assertEquals(setOf("launcher", "sidebar", "reader_settings"), parsed.modules.keys)
         assertEquals(2, parsed.modules.getValue("launcher").getInt("schema_version"))
         assertEquals(3, parsed.moduleSchemaVersions.getValue("sidebar"))
-        assertEquals(1, parsed.moduleSchemaVersions.getValue("reader_settings"))
+        assertEquals(2, parsed.moduleSchemaVersions.getValue("reader_settings"))
     }
 
     @Test

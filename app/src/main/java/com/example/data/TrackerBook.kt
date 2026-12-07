@@ -63,6 +63,9 @@ interface TrackerDao {
     @Query("SELECT * FROM tracker_books WHERE backupOriginKey = :originKey AND backupOriginKey != '' LIMIT 1")
     suspend fun getByBackupOriginKey(originKey: String): TrackerBook?
 
+    @Query("DELETE FROM tracker_books")
+    suspend fun deleteAllBooks()
+
     @Query("UPDATE tracker_books SET linkedEpubBookId = NULL WHERE linkedEpubBookId = :epubBookId")
     suspend fun unlinkEpubBook(epubBookId: Int)
 }
