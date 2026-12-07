@@ -19,6 +19,7 @@ Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a littl
 | `004` | `feature/sidebar-add-element-unified-flow-20261206` | Unified Add Element multi-add flow, destination capability filtering and Folder Save/Cancel transaction |
 | `005` | `feature/floating-reader-pomodoro-20261206` | Floating Reader refinements and lightweight on-demand Pomodoro mini-app |
 | `006` | `feature/rf-radar-knitting-camera-reader-20261206` | RF Scanner session history, Knitting Camera refinements and Reader icon/floating-window corrections |
+| `007` | `feature/sidebar-reader-interaction-and-integration-repairs-20261207` | Reader selection/chapter gesture/lifecycle and settings+Book Tracker backup; Sidebar activity return routing, Pomodoro catalogue, new Folder editor flow and notification/toolbar repairs |
 
 New branches created from this point onward receive the next number (`007`, `008`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
 
@@ -30,7 +31,7 @@ New branches created from this point onward receive the next number (`007`, `008
 
 GitHub is used mainly to build the APK.
 
-> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; the latest Floating Reader and Pomodoro implementation is tracked on branch `005`; branch `004` remains its parent Add Element/Folder transaction line, branch `003` its parent UI refinement line, branch `002` its parent corrective line and branch `001` the preceding development line. Do not assume `main` contains the latest app changes.
+> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; branch `007` is the latest Reader/Sidebar integration repair line, based on branch `006`. Branches `005` and `004` retain the preceding Floating Reader/Pomodoro and Add Element/Folder transaction work, followed by the earlier UI and corrective lines. Do not assume `main` contains the latest app changes.
 
 ## License
 
