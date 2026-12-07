@@ -75,6 +75,7 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.3.4")
     implementation("androidx.camera:camera-view:1.3.4")
     testImplementation(libs.junit)
+    testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation(libs.json)
 }
 
