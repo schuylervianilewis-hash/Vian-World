@@ -1,8 +1,8 @@
 # Vian World
 
-**Branch number:** `007`  
-**Branch role:** Reader interaction, lifecycle, backup and integrated Sidebar device-QA repairs  
-**Based on:** `feature/rf-radar-knitting-camera-reader-20261206` (`006`)  
+**Branch number:** `008`  
+**Branch role:** Connectivity-aware Internet Speed Monitor status-bar indicator  
+**Based on:** `feature/sidebar-reader-interaction-and-integration-repairs-20261207` (`007`)  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -12,7 +12,22 @@ Made on a low-end phone using GitHub, ChatGPT and Android tooling.
 
 ## Purpose
 
-Branch `007` implements the agreed Reader and Sidebar device-QA repair plan without rewriting the existing 006 feature work.
+Branch `008` adds connectivity-aware status-bar states on top of the complete branch 007 implementation.
+
+- Keep the combined upload + download speed number visible only while Android reports a validated default network and neither Internet Pause nor a fail-closed WireGuard data-path failure is active.
+- Use one monochrome stop symbol for both checking and disconnected states.
+- Preserve the existing combined throughput calculation, per-direction notification values, sampling cadence and foreground-service ownership.
+- Debounce ordinary network handovers so a successful Wi-Fi-to-cellular transition does not flash a false disconnected state.
+
+The task-specific implementation plan is `work-in-progress/NET_SPEED_CONNECTIVITY_INDICATOR_PLAN.md`. The exact implementation and verification state must be checked against commits, CI, artifacts and physical-device QA; this README is not proof of device success.
+
+## Boundaries
+
+- Preserve all branch 007 Reader, Sidebar, backup and lifecycle changes.
+- Do not alter the combined upload/download calculation or separate notification rates.
+- Do not treat an idle zero-byte sample as disconnection.
+- Do not change Internet Pause or WireGuard enforcement/recovery semantics.
+- Do not merge to `main` without approval.
 
 - Restore Reader text selection and its ActionMode/selection-handle lifecycle in the focusable floating window without summoning the keyboard.
 - Repair the one-second chapter edge hold-and-drag interaction, prevent ScrollView interception from swallowing the gesture, and show a direction-aware circular progress ring.
@@ -37,7 +52,7 @@ The task-specific implementation/build plan is `work-in-progress/SIDEBAR_READER_
 
 ## Numbering
 
-This is branch number `007`. New branches created from this point onward receive the next sequential number (`008`, `009`, and so on). Branch `000` is reserved for `main`. Older branches created before this numbering scheme are intentionally left unnumbered and untouched.
+This is branch number `008`. New branches created from this point onward receive the next sequential number (`009`, `010`, and so on). Branch `000` is reserved for `main`. Older branches created before this numbering scheme are intentionally left unnumbered and untouched.
 
 ## Features
 
