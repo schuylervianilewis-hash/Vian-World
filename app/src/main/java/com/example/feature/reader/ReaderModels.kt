@@ -242,6 +242,15 @@ object ReaderSessionTracker {
 }
 
 /**
+ * A Reader session is warm only when the durable record says it was folded to sleep
+ * and the matching in-memory runtime still belongs to this process.
+ */
+internal fun shouldRestoreReaderWarmSession(
+    snapshotState: String?,
+    sameProcessWarmSession: Boolean
+): Boolean = snapshotState == "SLEEPING" && sameProcessWarmSession
+
+/**
  * Reader appearance and behavior preferences shared across `:heavy` (ReaderSettingsScreen)
  * and Main (Floating Reader).
  */

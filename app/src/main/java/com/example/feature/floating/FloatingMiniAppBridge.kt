@@ -470,7 +470,22 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
             )
 
         val isReader = isReaderMiniApp(appType)
-        val isWarmReaderSession = isReader && com.example.feature.reader.ReaderSessionTracker.isWarmSession(instanceId)
+        val sameProcessWarmReaderSession = isReader &&
+            com.example.feature.reader.ReaderSessionTracker.isWarmSession(instanceId)
+        val isWarmReaderSession = isReader &&
+            com.example.feature.reader.shouldRestoreReaderWarmSession(
+                snapshotState = savedSnapshot?.state?.name,
+                sameProcessWarmSession = sameProcessWarmReaderSession
+            )
+        LogKeeper.log(
+            context,
+            "ReaderLifecycle",
+            "OPEN_DECISION id=" + instanceId +
+                " priorState=" + (savedSnapshot?.state?.name ?: "MISSING") +
+                " sameProcessWarm=" + sameProcessWarmReaderSession +
+                " restoreWarm=" + isWarmReaderSession +
+                " coldStart=" + (!isWarmReaderSession)
+        )
 
         // Ensure snapshot exists and is marked ACTIVE
         if (savedSnapshot == null) {
@@ -930,6 +945,9 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
                 dismissLauncherBubble(instanceId)
                 windowManager.unregisterWindow(instanceId)
                 durableStore.deleteSnapshot(instanceId)
+                if (isReaderMiniApp(appType)) {
+                    com.example.feature.reader.ReaderSessionTracker.clearWarmSession(instanceId)
+                }
                 LogKeeper.log(context, TAG, "RECOVERY_DELETED id=$instanceId")
                 LogKeeper.log(context, TAG, "INSTANCE_CLOSED id=$instanceId")
                 LogKeeper.log(context, TAG, "FLOATING_SESSION_END id=$instanceId reason=close")
@@ -943,6 +961,9 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
                     if (success) {
                         dismissLauncherBubble(instanceId)
                         windowManager.unregisterWindow(instanceId)
+                        if (isReaderMiniApp(appType)) {
+                            com.example.feature.reader.ReaderSessionTracker.clearWarmSession(instanceId)
+                        }
                         LogKeeper.log(context, TAG, "RECOVERY_RETAINED id=$instanceId state=CLOSED")
                         LogKeeper.log(context, TAG, "INSTANCE_CLOSED id=$instanceId")
                         LogKeeper.log(context, TAG, "FLOATING_SESSION_END id=$instanceId reason=close")
@@ -957,6 +978,9 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
                 dismissLauncherBubble(instanceId)
                 windowManager.unregisterWindow(instanceId)
                 durableStore.updateState(instanceId, MiniAppState.CLOSED)
+                if (isReaderMiniApp(appType)) {
+                    com.example.feature.reader.ReaderSessionTracker.clearWarmSession(instanceId)
+                }
                 LogKeeper.log(context, TAG, "RECOVERY_RETAINED id=$instanceId state=CLOSED (no active window)")
                 LogKeeper.log(context, TAG, "INSTANCE_CLOSED id=$instanceId")
                 LogKeeper.log(context, TAG, "FLOATING_SESSION_END id=$instanceId reason=close")

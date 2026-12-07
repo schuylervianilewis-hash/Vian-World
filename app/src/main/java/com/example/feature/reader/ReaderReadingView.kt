@@ -2,11 +2,15 @@ package com.example.feature.reader
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.text.Editable
 import android.text.SpannableString
@@ -53,6 +57,66 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+/**
+ * Direction-aware progress ring for the one-second chapter-edge hold gesture.
+ * It is deliberately non-interactive so it never steals the reading touch stream.
+ */
+internal class ChapterEdgeProgressView(context: Context) : View(context) {
+    private val density = context.resources.displayMetrics.density.coerceAtLeast(1f)
+    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 3.5f * density
+        color = Color.parseColor("#88FFFFFF")
+    }
+    private val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 3.5f * density
+        strokeCap = Paint.Cap.ROUND
+        color = Color.parseColor("#89B4FA")
+    }
+    private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.parseColor("#E611141D")
+    }
+    private val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+        textSize = 23f * density
+        typeface = Typeface.DEFAULT_BOLD
+    }
+    private var direction = 1
+    private var progress = 0f
+
+    init {
+        isClickable = false
+        isFocusable = false
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+    }
+
+    fun setProgress(direction: Int, progress: Float) {
+        this.direction = if (direction >= 0) 1 else -1
+        this.progress = progress.coerceIn(0f, 1f)
+        val target = if (this.direction > 0) "next" else "previous"
+        contentDescription = "Hold to move to " + target + " chapter, " +
+            (this.progress * 100f).toInt() + " percent"
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val cy = height / 2f
+        val radius = minOf(width, height) * 0.34f
+        canvas.drawCircle(cx, cy, radius, backgroundPaint)
+        canvas.drawCircle(cx, cy, radius, trackPaint)
+        val arcBounds = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+        canvas.drawArc(arcBounds, -90f, 360f * progress, false, progressPaint)
+        val arrow = if (direction > 0) "↑" else "↓"
+        val baseline = cy - (arrowPaint.ascent() + arrowPaint.descent()) / 2f
+        canvas.drawText(arrow, cx, baseline, arrowPaint)
+    }
+}
 
 /**
  * ReaderReadingView: Distraction-free dark reading surface inside the floating Reader mini-app.
@@ -264,7 +328,12 @@ class ReaderReadingView(
     private var edgeHoldLastY = 0f
     private var edgeHoldDirection = 0
     private var edgeHoldTriggered = false
+    private var edgeHoldInterceptPending = false
+    private var edgeHoldStartedAtMs = 0L
     private var edgeHoldRunnable: Runnable? = null
+    private var edgeHoldProgressRunnable: Runnable? = null
+    private var edgeHoldHideRunnable: Runnable? = null
+    private lateinit var chapterEdgeProgressView: ChapterEdgeProgressView
     private var selectionActionMode: ActionMode? = null
     private var selectionPopupWindow: PopupWindow? = null
     private val touchSlopPx: Int = try {
@@ -540,6 +609,8 @@ class ReaderReadingView(
 
         readingContentTextView = TextView(context).apply {
             setTextIsSelectable(true)
+            isFocusable = true
+            isFocusableInTouchMode = true
             textSize = currentFontSizeSp
             setTextColor(Color.parseColor("#F5F5F7"))
             setLineSpacing(0f, currentLineSpacingMult)
@@ -552,6 +623,8 @@ class ReaderReadingView(
             override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
                 menu.clear()
                 selectionActionMode = mode
+                requestReadingTextWindowFocus()
+                readingContentTextView.parent?.requestDisallowInterceptTouchEvent(true)
                 readingContentTextView.post { showSelectionActionPopup() }
                 return true
             }
@@ -566,6 +639,9 @@ class ReaderReadingView(
             override fun onDestroyActionMode(mode: ActionMode) {
                 if (selectionActionMode === mode) selectionActionMode = null
                 dismissSelectionActionPopup()
+                readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
+                readingContentTextView.clearFocus()
+                onRequestWindowFocusable?.invoke(false)
             }
         }
         contentInnerLayout.addView(readingContentTextView)
@@ -583,6 +659,15 @@ class ReaderReadingView(
                 Gravity.TOP
             )
             addView(undoBannerLayout)
+            chapterEdgeProgressView = ChapterEdgeProgressView(context).apply {
+                visibility = View.GONE
+            }
+            addView(
+                chapterEdgeProgressView,
+                FrameLayout.LayoutParams(dp(54), dp(54), Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply {
+                    bottomMargin = dp(12)
+                }
+            )
         }
         mainLayout.addView(readingContentFrame)
 
@@ -683,22 +768,23 @@ class ReaderReadingView(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
-            setPadding(0, 0, 0, dp(6))
+            setPadding(0, 0, 0, dp(2))
         }
-        autoScrollPlayPauseButton = createCompactToolButton("▶ Play") { toggleAutoScrollPlayPause() }.apply {
+        autoScrollPlayPauseButton = createCompactToolButton("▶") { toggleAutoScrollPlayPause() }.apply {
+            contentDescription = "Start auto-scroll"
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#89B4FA"))
                 cornerRadius = dpF(8f)
             }
             setTextColor(Color.parseColor("#0B0B10"))
-            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1.15f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(34), 1.15f)
         }
         autoScrollBarLayout.addView(autoScrollPlayPauseButton)
         autoScrollControlOrderState += "play"
         autoScrollSpeedDecreaseButton = createCompactToolButton("−") { adjustAutoScrollSpeed(-0.5f) }.apply {
             minWidth = dp(34)
             minimumWidth = dp(34)
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(38)).apply { marginStart = dp(4) }
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginStart = dp(4) }
         }
         autoScrollBarLayout.addView(autoScrollSpeedDecreaseButton)
         autoScrollControlOrderState += "decrease"
@@ -709,14 +795,14 @@ class ReaderReadingView(
             setTextColor(Color.parseColor("#F5F5F7"))
             gravity = Gravity.CENTER
             minWidth = dp(42)
-            layoutParams = LinearLayout.LayoutParams(dp(46), dp(38))
+            layoutParams = LinearLayout.LayoutParams(dp(46), dp(34))
         }
         autoScrollBarLayout.addView(autoScrollSpeedValueView)
         autoScrollControlOrderState += "speed"
         autoScrollSpeedIncreaseButton = createCompactToolButton("+") { adjustAutoScrollSpeed(0.5f) }.apply {
             minWidth = dp(34)
             minimumWidth = dp(34)
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(38))
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
         }
         autoScrollBarLayout.addView(autoScrollSpeedIncreaseButton)
         autoScrollControlOrderState += "increase"
@@ -800,7 +886,7 @@ class ReaderReadingView(
         navSeekRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(1), 0, dp(3))
+            setPadding(0, 0, 0, dp(1))
         }
 
         prevChapterButton = createCompactToolButton("◀") {
@@ -1141,6 +1227,22 @@ class ReaderReadingView(
         handleReadingTouchRaw(ev.actionMasked, ev.rawX, ev.rawY, ev.eventTime)
     }
 
+    private fun requestReadingTextWindowFocus() {
+        // The floating Reader window is normally FLAG_NOT_FOCUSABLE. Selection handles and
+        // ActionMode require a focusable window, but selection must never summon the keyboard.
+        onRequestWindowFocusable?.invoke(true)
+        readingContentTextView.isFocusableInTouchMode = true
+        if (!readingContentTextView.hasFocus()) readingContentTextView.requestFocus()
+    }
+
+    private fun isAtChapterEdge(): Boolean {
+        val range = getScrollableRangePx()
+        return range >= 0 && (
+            currentScrollY <= dp(14) ||
+                range - currentScrollY <= dp(14)
+            )
+    }
+
     internal fun handleReadingTouchRaw(
         actionMasked: Int,
         rawX: Float,
@@ -1151,6 +1253,7 @@ class ReaderReadingView(
         when (actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 cancelChapterEdgeHold()
+                requestReadingTextWindowFocus()
                 userTouchDownInReadingView = true
                 tapDownX = rawX
                 tapDownY = rawY
@@ -1159,6 +1262,12 @@ class ReaderReadingView(
                 edgeHoldLastY = rawY
                 edgeHoldTriggered = false
                 hadSelectionAtTapDown = hasSelectionOverride ?: readingContentTextView.hasSelection()
+                edgeHoldInterceptPending = isAtChapterEdge() || hadSelectionAtTapDown
+                if (edgeHoldInterceptPending) {
+                    // Give the child the first 16dp of movement so the edge gesture can be
+                    // distinguished before ScrollView's smaller touch-slop intercepts it.
+                    readingContentTextView.parent?.requestDisallowInterceptTouchEvent(true)
+                }
             }
             MotionEvent.ACTION_MOVE -> {
                 userTouchDownInReadingView = true
@@ -1166,6 +1275,9 @@ class ReaderReadingView(
                 val hasSelectionNow = hasSelectionOverride ?: readingContentTextView.hasSelection()
                 if (hadSelectionAtTapDown || hasSelectionNow || edgeHoldTriggered) {
                     cancelChapterEdgeHold()
+                    if (hasSelectionNow || hadSelectionAtTapDown) {
+                        readingContentTextView.parent?.requestDisallowInterceptTouchEvent(true)
+                    }
                 } else {
                     val direction = resolveChapterEdgeGestureDirection(
                         scrollY = currentScrollY,
@@ -1173,12 +1285,19 @@ class ReaderReadingView(
                         dragDeltaY = rawY - edgeHoldStartY,
                         edgeTolerancePx = dp(14),
                         minimumDragPx = dp(16),
-                        maximumDragPx = dp(40)
+                        maximumDragPx = if (edgeHoldDirection != 0) Int.MAX_VALUE else dp(40)
                     )
                     if (direction != 0 && edgeHoldDirection == 0) {
                         startChapterEdgeHold(direction)
                     } else if (edgeHoldDirection != 0 && direction != edgeHoldDirection) {
                         cancelChapterEdgeHold()
+                    } else if (edgeHoldDirection == 0 && edgeHoldInterceptPending &&
+                        abs(rawY - edgeHoldStartY) >= dp(16)
+                    ) {
+                        // The drag is not the chapter-change direction; hand it back to
+                        // ScrollView so ordinary scrolling from the edge still works.
+                        readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
+                        edgeHoldInterceptPending = false
                     }
                 }
             }
@@ -1197,18 +1316,63 @@ class ReaderReadingView(
                     toggleBottomToolbar()
                 }
                 userTouchDownInReadingView = false
-                cancelChapterEdgeHold()
+                cancelChapterEdgeHold(hideIndicator = !edgeHoldTriggered)
+                if (!hasSelectionNow && selectionActionMode == null) {
+                    readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
+                    readingContentTextView.clearFocus()
+                    onRequestWindowFocusable?.invoke(false)
+                }
             }
             MotionEvent.ACTION_CANCEL -> {
                 userTouchDownInReadingView = false
-                cancelChapterEdgeHold()
+                cancelChapterEdgeHold(hideIndicator = !edgeHoldTriggered)
+                if (!readingContentTextView.hasSelection() && selectionActionMode == null) {
+                    readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
+                    readingContentTextView.clearFocus()
+                    onRequestWindowFocusable?.invoke(false)
+                }
             }
         }
+    }
+
+    private fun showChapterEdgeProgress(direction: Int, progress: Float) {
+        val params = chapterEdgeProgressView.layoutParams as? FrameLayout.LayoutParams
+        if (params != null) {
+            params.gravity = Gravity.CENTER_HORIZONTAL or
+                if (direction > 0) Gravity.BOTTOM else Gravity.TOP
+            params.topMargin = dp(12)
+            params.bottomMargin = dp(12)
+            chapterEdgeProgressView.layoutParams = params
+        }
+        chapterEdgeProgressView.setProgress(direction, progress)
+        chapterEdgeProgressView.visibility = View.VISIBLE
+    }
+
+    private fun hideChapterEdgeProgress() {
+        chapterEdgeProgressView.visibility = View.GONE
+        chapterEdgeProgressView.setProgress(1, 0f)
     }
 
     private fun startChapterEdgeHold(direction: Int) {
         cancelChapterEdgeHold()
         edgeHoldDirection = direction
+        edgeHoldStartedAtMs = SystemClock.uptimeMillis()
+        edgeHoldInterceptPending = false
+        readingContentTextView.parent?.requestDisallowInterceptTouchEvent(true)
+        showChapterEdgeProgress(direction, 0f)
+
+        val progressRunnable = object : Runnable {
+            override fun run() {
+                if (edgeHoldDirection != direction || !userTouchDownInReadingView) return
+                val elapsed = (SystemClock.uptimeMillis() - edgeHoldStartedAtMs).coerceAtLeast(0L)
+                val progress = (elapsed.toFloat() / CHAPTER_EDGE_HOLD_MS.toFloat()).coerceIn(0f, 1f)
+                showChapterEdgeProgress(direction, progress)
+                if (progress < 1f) mainHandler.postDelayed(this, 16L)
+            }
+        }
+        edgeHoldProgressRunnable = progressRunnable
+        mainHandler.post(progressRunnable)
+
         val runnable = Runnable {
             edgeHoldRunnable = null
             val range = getScrollableRangePx()
@@ -1217,13 +1381,15 @@ class ReaderReadingView(
             } else {
                 currentScrollY <= dp(14)
             }
+            // Once the direction has been latched, do not cancel just because the finger
+            // continues beyond the initial 40dp recognition distance.
             val currentDirection = resolveChapterEdgeGestureDirection(
                 scrollY = currentScrollY,
                 scrollableRangePx = range,
                 dragDeltaY = edgeHoldLastY - edgeHoldStartY,
                 edgeTolerancePx = dp(14),
                 minimumDragPx = dp(16),
-                maximumDragPx = dp(52)
+                maximumDragPx = Int.MAX_VALUE
             )
             val hasSelectionNow = readingContentTextView.hasSelection()
             if (shouldTriggerChapterEdgeHold(
@@ -1238,24 +1404,43 @@ class ReaderReadingView(
                 )
             ) {
                 edgeHoldTriggered = true
+                edgeHoldProgressRunnable?.let(mainHandler::removeCallbacks)
+                edgeHoldProgressRunnable = null
+                showChapterEdgeProgress(direction, 1f)
                 if (direction > 0) {
                     advanceToNextChapterByUser()
                 } else if (currentChapterIndex > 0) {
                     openChapter(currentChapterIndex - 1, initialScrollY = 0, isDirectJump = false)
                 }
+                edgeHoldDirection = 0
+                readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
+                edgeHoldHideRunnable = Runnable {
+                    hideChapterEdgeProgress()
+                    edgeHoldHideRunnable = null
+                }
+                mainHandler.postDelayed(edgeHoldHideRunnable!!, 320L)
+            } else {
+                cancelChapterEdgeHold()
             }
-            edgeHoldDirection = 0
         }
         edgeHoldRunnable = runnable
         mainHandler.postDelayed(runnable, CHAPTER_EDGE_HOLD_MS)
     }
 
-    private fun cancelChapterEdgeHold() {
+    private fun cancelChapterEdgeHold(hideIndicator: Boolean = true) {
         edgeHoldRunnable?.let(mainHandler::removeCallbacks)
         edgeHoldRunnable = null
+        edgeHoldProgressRunnable?.let(mainHandler::removeCallbacks)
+        edgeHoldProgressRunnable = null
         edgeHoldDirection = 0
+        edgeHoldInterceptPending = false
+        readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
+        if (hideIndicator) {
+            edgeHoldHideRunnable?.let(mainHandler::removeCallbacks)
+            edgeHoldHideRunnable = null
+            hideChapterEdgeProgress()
+        }
     }
-
 
     private fun showSelectionActionPopup() {
         val rawStart = readingContentTextView.selectionStart
@@ -2278,6 +2463,8 @@ class ReaderReadingView(
     private fun setAutoScrollPlayPauseLabel(label: String) {
         autoScrollPlayPauseLabelState = label
         autoScrollPlayPauseButton.text = label
+        autoScrollPlayPauseButton.contentDescription =
+            if (label == "▶") "Start auto-scroll" else "Pause auto-scroll"
     }
 
     private fun toggleAutoScrollPlayPause() {        if (isAutoScrollRunning) stopAutoScroll() else startAutoScroll()
@@ -2285,7 +2472,7 @@ class ReaderReadingView(
 
     private fun startAutoScroll() {
         isAutoScrollRunning = true
-        setAutoScrollPlayPauseLabel("⏸ Pause")
+        setAutoScrollPlayPauseLabel("⏸")
         autoScrollPlayPauseButton.background = GradientDrawable().apply {
             setColor(Color.parseColor("#FAB387"))
             cornerRadius = dpF(8f)
@@ -2299,7 +2486,7 @@ class ReaderReadingView(
 
     fun stopAutoScroll() {
         isAutoScrollRunning = false
-        setAutoScrollPlayPauseLabel("▶ Play")
+        setAutoScrollPlayPauseLabel("▶")
         autoScrollPlayPauseButton.background = GradientDrawable().apply {
             setColor(Color.parseColor("#89B4FA"))
             cornerRadius = dpF(8f)
@@ -2413,6 +2600,8 @@ class ReaderReadingView(
         cancelChapterEdgeHold()
         dismissSelectionActionPopup()
         selectionActionMode = null
+        readingContentTextView.clearFocus()
+        onRequestWindowFocusable?.invoke(false)
         ReaderEventManager.unregisterSettingsListener(settingsListener)
         ReaderEventManager.unregisterListener(libraryChangedListener)
         stopAutoScroll()

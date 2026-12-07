@@ -147,6 +147,41 @@ class ReaderMiniAppTest {
     }
 
     @Test
+    fun warmRestoreRequiresSleepingSnapshotAndSameProcessSession() {
+        assertTrue(shouldRestoreReaderWarmSession("SLEEPING", true))
+        assertFalse(shouldRestoreReaderWarmSession("CLOSED", true))
+        assertFalse(shouldRestoreReaderWarmSession("ACTIVE", true))
+        assertFalse(shouldRestoreReaderWarmSession("SLEEPING", false))
+        assertFalse(shouldRestoreReaderWarmSession(null, true))
+    }
+
+    @Test
+    fun chapterEdgeDirectionRemainsValidAfterTheInitialRecognitionDistance() {
+        assertEquals(
+            1,
+            ReaderReadingView.resolveChapterEdgeGestureDirection(
+                scrollY = 100,
+                scrollableRangePx = 100,
+                dragDeltaY = -96f,
+                edgeTolerancePx = 14,
+                minimumDragPx = 16,
+                maximumDragPx = Int.MAX_VALUE
+            )
+        )
+        assertEquals(
+            -1,
+            ReaderReadingView.resolveChapterEdgeGestureDirection(
+                scrollY = 0,
+                scrollableRangePx = 100,
+                dragDeltaY = 96f,
+                edgeTolerancePx = 14,
+                minimumDragPx = 16,
+                maximumDragPx = Int.MAX_VALUE
+            )
+        )
+    }
+
+    @Test
     fun testReaderMiniAppLifecycleWarmFoldUnfoldAndColdRestart() {
         val instanceId = "reader_lifecycle_test"
         ReaderSessionTracker.resetForTesting()
