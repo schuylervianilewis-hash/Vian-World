@@ -47,6 +47,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -2056,6 +2057,14 @@ class ReaderReadingView(
         clearJumpUndoState()
 
         undoJob = viewScope.launch {
+            // Resume writes use NonCancellable IO so a cancelled save may still finish.
+            // Drain any save captured at the jumped-to chapter before restoring the older
+            // position; otherwise that stale write can land after the Undo save.
+            scrollSaveJob?.cancelAndJoin()
+            scrollSaveJob = null
+            openChapterJob?.cancelAndJoin()
+            openChapterJob = null
+
             val trackerRestored = trackerUpdate?.let { repository.undoHighWaterProgress(it) } ?: true
             val activeBook = currentBook
             if (activeBook?.id == snapshot.bookId &&
@@ -2067,6 +2076,8 @@ class ReaderReadingView(
                     isDirectJump = false,
                     isInitialRestore = true
                 )
+                // Ensure the restored resume position is persisted before Undo completes.
+                openChapterJob?.join()
             }
             if (trackerUpdate != null && trackerRestored) {
                 try {
