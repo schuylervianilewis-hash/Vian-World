@@ -140,7 +140,7 @@ internal class DefaultNetworkConnectivityMonitor(
     }
 
     private fun refreshFromActiveNetwork() {
-        val network = connectivityManager.activeNetwork ?: activeNetwork
+        val network = connectivityManager.activeNetwork
         if (network == null) {
             activeNetwork = null
             scheduleState(NetworkIndicatorState.DISCONNECTED, HANDOVER_GRACE_MS)
