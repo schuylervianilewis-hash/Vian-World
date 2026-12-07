@@ -415,8 +415,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         LogKeeper.log(
             this,
             "NetSpeedManager",
-            "CONNECTIVITY_STATE",
-            "state=$resolved defaultNetwork=$networkIndicatorNetworkState internetPause=$internetPauseRequested wireGuardBlocked=$wireGuardBlocked"
+            "CONNECTIVITY_STATE state=$resolved defaultNetwork=$networkIndicatorNetworkState internetPause=$internetPauseRequested wireGuardBlocked=$wireGuardBlocked"
         )
         updateSpeedNotification(lastSpeedData ?: NetSpeedManager.createSpeedData(0L, 0L), fromSpeedSample = false)
     }
