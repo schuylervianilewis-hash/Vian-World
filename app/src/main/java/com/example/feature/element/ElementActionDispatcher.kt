@@ -7,6 +7,7 @@ import android.os.Build
 import android.provider.Settings
 import com.example.core.LogKeeper
 import com.example.feature.miniapps.MiniAppManager
+import com.example.feature.sidebar.SidebarActivityLauncher
 import com.example.feature.sidebar.SidebarItem
 import com.example.feature.sidebar.SidebarManager
 import com.example.feature.system_hub.DisplayHandler
@@ -76,9 +77,8 @@ object ElementActionDispatcher {
                         putExtra("PERM_MICROPHONE", policy.microphoneAllowed)
                         putExtra("PERM_LOCATION", policy.locationAllowed)
                         putExtra("PERM_SOUND", policy.soundAllowed)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
-                    context.startActivity(pwaIntent)
+                    SidebarActivityLauncher.launch(context, pwaIntent)
                     true
                 }
 
@@ -193,9 +193,8 @@ object ElementActionDispatcher {
         return when (action) {
             "internet_pause" -> {
                 val intent = Intent(context, com.example.feature.sidebar.InternetPauseToggleActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                context.startActivity(intent)
+                SidebarActivityLauncher.launch(context, intent)
                 true
             }
             "force_stop_running_apps" -> {
@@ -206,24 +205,21 @@ object ElementActionDispatcher {
                 }
                 val confirmationIntent = Intent(context, com.example.feature.sidebar.ForceStopConfirmationActivity::class.java).apply {
                     putExtra(com.example.feature.sidebar.ForceStopConfirmationActivity.EXTRA_CONTAINER_ID, containerId)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                context.startActivity(confirmationIntent)
+                SidebarActivityLauncher.launch(context, confirmationIntent)
                 true
             }
             "log_keeper" -> {
                 val intent = Intent(context, com.example.LogKeeperActivity::class.java).apply {
                     putExtra(com.example.LogKeeperActivity.EXTRA_LAUNCH_SOURCE, com.example.LogKeeperActivity.SOURCE_SIDEBAR)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
                 }
-                context.startActivity(intent)
+                SidebarActivityLauncher.launch(context, intent)
                 true
             }
             "screen_record" -> {
                 val intent = Intent(context, com.example.feature.sidebar.ScreenRecordActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                context.startActivity(intent)
+                SidebarActivityLauncher.launch(context, intent)
                 true
             }
             "dictionary_floating", "dictionary_full" -> {
@@ -264,37 +260,32 @@ object ElementActionDispatcher {
             }
             "rf_radar" -> {
                 val intent = Intent(context, com.example.feature.settings.RfRadarActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                context.startActivity(intent)
+                SidebarActivityLauncher.launch(context, intent)
                 true
             }
             "knitting_camera" -> {
                 val intent = Intent(context, com.example.feature.system_hub.KnittingCameraActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                context.startActivity(intent)
+                SidebarActivityLauncher.launch(context, intent)
                 true
             }
             "camera_measure" -> {
                 val intent = Intent(context, com.example.feature.system_hub.CameraMeasureActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                context.startActivity(intent)
+                SidebarActivityLauncher.launch(context, intent)
                 true
             }
             "arrangement_checker", "ghost_camera" -> {
                 val intent = Intent(context, com.example.feature.system_hub.GhostCameraActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                context.startActivity(intent)
+                SidebarActivityLauncher.launch(context, intent)
                 true
             }
             "settings" -> {
                 val intent = Intent(context, com.example.SettingsActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                context.startActivity(intent)
+                SidebarActivityLauncher.launch(context, intent)
                 true
             }
             else -> {
