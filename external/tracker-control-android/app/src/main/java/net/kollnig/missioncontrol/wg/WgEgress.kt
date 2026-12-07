@@ -637,6 +637,7 @@ object WgEgress {
                 notifyStateChanged()
                 return@postDelayed
             }
+            connectivityBlocked = true
             lastError = providerFailureReason ?: "WireGuard tunnel unresponsive"
             notifyStateChanged()
             notifyBrokenCb?.run()
