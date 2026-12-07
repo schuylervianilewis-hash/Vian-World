@@ -300,12 +300,13 @@ object WgEgress {
         verificationGeneration++
         val wantRunning = wgEnabled && !configText.isNullOrEmpty()
         val desiredFd = vpnFd.fd
+        val hadConnectivityFailure = connectivityBlocked || lastError != null
         lastError = null
 
         if (!wantRunning) {
             clearRecoveryState()
             clearAllEndpointState()
-            val wasConnectivityBlocked = connectivityBlocked
+            val wasConnectivityBlocked = connectivityBlocked || hadConnectivityFailure
             connectivityBlocked = false
             if (tunnel != null) {
                 Log.i(TAG, "WG disabled — tearing down tunnel")
