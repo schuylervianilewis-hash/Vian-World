@@ -174,5 +174,6 @@ Preserve the 006 implementation and existing Add Element multi-add behavior. Kee
 ### Latest verification checkpoint
 
 - Latest UI/test commit: `7b0ab1dd71a1f0a81378dc949c8338bc29eee700`.
-- Push workflow [#1146](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/47879354387) was in progress at the time this plan update was written. No pass/fail or APK claim is made for #1146 until its final status and artifact metadata are checked.
+- Push workflow [#1146](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/47879354387) initially cancelled during Android SDK setup before tests ran; the job log ended with `The operation was canceled` while sdkmanager was fetching remote repository metadata. No test failure was reported and no artifact was produced by that attempt.
+- The cancelled job was rerun. Latest observed state: JDK 21, Android SDK, Gradle cache, Firewall Rust toolchain and locked dependencies all passed; launcher/Firewall/host unit tests were running. APK assembly and upload were still pending. No pass/fail or APK claim is made until the rerun completes and its artifact metadata is checked.
 - Device QA remains pending. In particular, verify the new button's tap target, that it opens the chapter list, that the larger list does not collide with the floating control pill, and that selecting a chapter still navigates and closes the list.
