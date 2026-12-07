@@ -47,7 +47,9 @@ class ReaderSettingsBackupModuleTest {
     }
 
     @Test fun rejectsMissingTrackerArrayInSchemaTwo() {
-        assertTrue(runCatching { ReaderSettingsBackupModule.validate(validPayload().remove("trackerBooks")) }.isFailure)
+        val payload = validPayload()
+        payload.remove("trackerBooks")
+        assertTrue(runCatching { ReaderSettingsBackupModule.validate(payload) }.isFailure)
     }
 
     @Test fun rejectsDuplicateTrackerOriginKeys() {
