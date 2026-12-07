@@ -203,9 +203,10 @@ object ElementActionDispatcher {
                     return res.success
                 }
                 val confirmationIntent = Intent(context, com.example.feature.sidebar.ForceStopConfirmationActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     putExtra(com.example.feature.sidebar.ForceStopConfirmationActivity.EXTRA_CONTAINER_ID, containerId)
                 }
-                SidebarActivityLauncher.launch(context, confirmationIntent)
+                context.startActivity(confirmationIntent)
                 true
             }
             "log_keeper" -> {
@@ -277,8 +278,10 @@ object ElementActionDispatcher {
                 true
             }
             "settings" -> {
-                val intent = Intent(context, com.example.SettingsActivity::class.java)
-                SidebarActivityLauncher.launch(context, intent)
+                val intent = Intent(context, com.example.SettingsActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
                 true
             }
             else -> {

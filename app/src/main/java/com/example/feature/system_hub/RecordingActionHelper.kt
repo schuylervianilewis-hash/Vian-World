@@ -55,8 +55,9 @@ object RecordingActionHelper {
     fun openCallRecorderSettings(context: Context) {
         LogKeeper.log(context, TAG, "Opening Call Recorder Settings")
         val intent = Intent(context, SettingsActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             putExtra("start_route", "call_recorder")
         }
-        SidebarActivityLauncher.launch(context, intent)
+        context.startActivity(intent)
     }
 }
