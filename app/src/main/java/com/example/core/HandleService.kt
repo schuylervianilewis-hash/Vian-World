@@ -13,7 +13,9 @@ import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
@@ -27,6 +29,8 @@ import com.example.MainActivity
 import com.example.R
 import com.example.feature.sidebar.SidebarManager
 import eu.faircode.netguard.ShieldNotificationFactory
+import net.kollnig.missioncontrol.data.InternetPauseManager
+import net.kollnig.missioncontrol.wg.WgEgress
 
 /**
  * HandleService: Persistent resident foreground service in the Main process (com.example).
@@ -39,6 +43,15 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
     private lateinit var notificationManager: NotificationManager
 
     private var netSpeedManager: NetSpeedManager? = null
+    private var networkConnectivityMonitor: DefaultNetworkConnectivityMonitor? = null
+    private var networkIndicatorNetworkState = NetworkIndicatorState.CHECKING
+    private var currentIndicatorState = NetworkIndicatorState.CHECKING
+    private var lastSpeedData: SpeedData? = null
+    private var wireGuardStateListenerRegistered = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val wireGuardStateListener = Runnable {
+        mainHandler.post { refreshNetworkIndicatorState() }
+    }
     private val activeHandleViews = mutableListOf<TriggerHandleView>()
 
     private val prefs: SharedPreferences by lazy {
@@ -84,6 +97,10 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                     if (activeHandleViews.isEmpty()) {
                         attachHandles()
                     }
+                }
+                InternetPauseManager.ACTION_STATE_CHANGED -> {
+                    networkConnectivityMonitor?.refresh()
+                    refreshNetworkIndicatorState()
                 }
                 ACTION_RELOAD_HANDLES -> {
                     LogKeeper.logLifecycle(context, "HandleService", "RELOAD_HANDLES", "Reloading handles on configuration change")
@@ -190,7 +207,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         val initialContentText: String
         if (isSpeedMonitorEnabled) {
             initialTitle = "Data: ${getTodayDataFormatted()} • ${formatElapsedTime()}"
-            initialIconResId = SpeedIconProvider.resolve("0", "kB/s").resId
+            initialIconResId = SpeedIconProvider.stopped().resId
             initialContentText = "Down: 0 kB/s   Up: 0 kB/s"
         } else {
             initialTitle = "Handles Active"
@@ -244,6 +261,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(ACTION_RELOAD_HANDLES)
+            addAction(InternetPauseManager.ACTION_STATE_CHANGED)
             addAction(OverlayAccessPolicy.ACTION_POLICY_CHANGED)
             addAction(OverlaySyncManager.ACTION_SYNC_PREF)
         }
@@ -324,6 +342,17 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
             isSpeedMonitorEnabled = false
         }
         if (isSpeedMonitorEnabled) {
+            if (networkConnectivityMonitor == null) {
+                networkConnectivityMonitor = DefaultNetworkConnectivityMonitor(this) { state ->
+                    networkIndicatorNetworkState = state
+                    refreshNetworkIndicatorState()
+                }
+                networkConnectivityMonitor?.start()
+            }
+            if (!wireGuardStateListenerRegistered) {
+                WgEgress.addStateListener(wireGuardStateListener)
+                wireGuardStateListenerRegistered = true
+            }
             if (netSpeedManager == null) {
                 netSpeedManager = NetSpeedManager { speedData ->
                     if (isScreenOn) {
@@ -332,10 +361,12 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                 }
             }
             netSpeedManager?.start()
+            refreshNetworkIndicatorState()
             LogKeeper.logLifecycle(this, "NetSpeedManager", "STARTED", "enabled=true screenOn=" + isScreenOn)
         } else {
             netSpeedManager?.stop()
             netSpeedManager = null
+            stopNetworkIndicatorSources()
             // Update to a static handles active notification
             val handlesTitle = "Handles Active"
             val handlesIconResId = resolveSafeIconResId(R.drawable.ic_view_sidebar)
@@ -345,23 +376,71 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         }
     }
 
-    private fun updateSpeedNotification(speedData: SpeedData) {
+    private fun stopNetworkIndicatorSources() {
+        networkConnectivityMonitor?.stop()
+        networkConnectivityMonitor = null
+        if (wireGuardStateListenerRegistered) {
+            WgEgress.removeStateListener(wireGuardStateListener)
+            wireGuardStateListenerRegistered = false
+        }
+        networkIndicatorNetworkState = NetworkIndicatorState.CHECKING
+        currentIndicatorState = NetworkIndicatorState.CHECKING
+        lastSpeedData = null
+    }
+
+    private fun refreshNetworkIndicatorState() {
+        if (!isSpeedMonitorEnabled) return
+
+        val internetPauseRequested = try {
+            InternetPauseManager.isPauseEnforcementRequested(this)
+        } catch (_: RuntimeException) {
+            true
+        }
+        val wireGuardBlocked = try {
+            WgEgress.isConnectivityBlocked()
+        } catch (_: RuntimeException) {
+            true
+        }
+        val resolved = NetworkIndicatorStatePolicy.resolve(
+            networkIndicatorNetworkState,
+            internetPauseRequested,
+            wireGuardBlocked
+        )
+        if (resolved == currentIndicatorState) return
+
+        currentIndicatorState = resolved
+        LogKeeper.log(
+            this,
+            "NetSpeedManager",
+            "CONNECTIVITY_STATE",
+            "state=$resolved defaultNetwork=$networkIndicatorNetworkState internetPause=$internetPauseRequested wireGuardBlocked=$wireGuardBlocked"
+        )
+        updateSpeedNotification(lastSpeedData ?: NetSpeedManager.createSpeedData(0L, 0L), fromSpeedSample = false)
+    }
+
+    private fun updateSpeedNotification(speedData: SpeedData, fromSpeedSample: Boolean = true) {
         if (!FeaturePermissionChecks.hasNotificationPermission(this)) {
             isSpeedMonitorEnabled = false
             netSpeedManager?.stop()
             netSpeedManager = null
+            stopNetworkIndicatorSources()
             LogKeeper.log(this, "HandleService", "Speed monitor stopped because notification permission is unavailable")
             return
         }
+        lastSpeedData = speedData
         try {
-            // One status-bar indicator represents combined upload + download throughput.
-            // The notification body deliberately retains the two independent directions.
+            // The combined rate is shown only while the default network is validated
+            // and neither Internet Pause nor WireGuard fail-closed is active.
+            // CHECKING and DISCONNECTED deliberately share the same stop symbol.
+            // The notification body retains the separate upload and download rates.
             val speedVal = speedData.totalValue
             val speedUnit = speedData.totalUnit
 
-            // Final Pre-Rendered Resource Lookup:
-            // speed value -> display formatting -> resource ID lookup -> Notification.Builder.setSmallIcon(resourceId)
-            val iconInfo = SpeedIconProvider.resolve(speedVal, speedUnit)
+            val iconInfo = if (NetworkIndicatorStatePolicy.shouldShowStopIcon(currentIndicatorState)) {
+                SpeedIconProvider.stopped()
+            } else {
+                SpeedIconProvider.resolve(speedVal, speedUnit)
+            }
             val selectedResId = iconInfo.resId
             val selectedResName = iconInfo.resName
 
@@ -372,7 +451,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
             notificationManager.notify(NOTIFICATION_ID, notification)
 
             val now = System.currentTimeMillis()
-            if (isFirstSpeedCallback) {
+            if (fromSpeedSample && isFirstSpeedCallback) {
                 isFirstSpeedCallback = false
                 val tFirst = now - serviceStartTime
                 LogKeeper.log(
@@ -387,7 +466,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
             val valChanged = (speedVal != lastLiveLoggedVal || speedUnit != lastLiveLoggedUnit)
             val timeElapsed = (now - lastLiveLogTimestamp) > 10000L
 
-            if (valChanged || timeElapsed) {
+            if (fromSpeedSample && (valChanged || timeElapsed)) {
                 lastLiveLoggedVal = speedVal
                 lastLiveLoggedUnit = speedUnit
                 lastLiveLogTimestamp = now
@@ -707,6 +786,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
 
         netSpeedManager?.stop()
         netSpeedManager = null
+        stopNetworkIndicatorSources()
 
         CallRecorderManager.getInstance(this).stopListening()
         SidebarManager.getInstance(this).dismiss()
