@@ -40,7 +40,9 @@ object SidebarActivityLauncher {
         var current: Context = context
         while (current is ContextWrapper) {
             if (current is Activity) return current
-            val base = current.baseContext
+            // Test contexts and a few custom wrappers may have no base context.
+            // Treat those as non-Activity contexts instead of dereferencing null.
+            val base = current.baseContext ?: break
             if (base === current) break
             current = base
         }
