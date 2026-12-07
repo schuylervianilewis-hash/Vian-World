@@ -154,6 +154,11 @@ class ReaderArchitectureAndBackupTest {
             return rows.values.firstOrNull { it.backupOriginKey == originKey }
         }
 
+        override suspend fun deleteAllBooks() {
+            rows.clear()
+            refreshFlow()
+        }
+
         override suspend fun unlinkEpubBook(epubBookId: Int) {
             for ((k, v) in ArrayList(rows.entries)) {
                 if (v.linkedEpubBookId == epubBookId) {
