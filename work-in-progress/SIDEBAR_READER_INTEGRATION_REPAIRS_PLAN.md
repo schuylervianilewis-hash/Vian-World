@@ -1,6 +1,6 @@
 # Temporary Implementation & Rebuild Plan — Reader and Sidebar Integration Repairs
 
-**Status:** Implementation committed to branch 007; CI/build and physical-device verification pending  
+**Status:** Main repair scope implemented on branch 007; run #1144 passed for commit `a81e464`; latest Reader book-details/chapter-list refinement awaits CI run #1146 and physical-device QA  
 **Branch:** `feature/sidebar-reader-interaction-and-integration-repairs-20261207` (**007**)  
 **Base:** `feature/rf-radar-knitting-camera-reader-20261206` (**006**)  
 **Date:** 7 December 2026
@@ -147,7 +147,32 @@ Preserve the 006 implementation and existing Add Element multi-add behavior. Kee
 ## Current implementation checkpoint
 
 - Reader interaction/lifecycle, backup, activity routing, Pomodoro, Folder flow, notification and toolbar changes are committed to branch 007.
-- Latest code commit before documentation: `663e555cddf58f547e58e2baf19ccec220688a2a`.
-- GitHub Actions push run: pending; no build/test success claim yet.
+- Branch 007 remains separate from `main`; no merge or branch-number changes were made.
 - Physical-device QA: pending.
 - Permanent blueprint and permanent to-do list: unchanged.
+
+## Follow-up — CI #1143 diagnosis and Reader book-details/chapter-list refinement (7 December 2026)
+
+### CI diagnosis and recovery
+
+- Run [#1143](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/47818022751) tested commit `a93c82e3289754f8237df891d6a57e2518a53886` and failed in the Reader unit-test stage.
+- Checkout, JDK 21, Android SDK, Gradle setup, Firewall Rust toolchain and locked dependency fetch all passed. APK assembly and upload were skipped.
+- The only failed assertion expected `getAutoScrollPlayPauseButtonForTesting().contentDescription` to return `Start auto-scroll`. The production button sets this accessibility description, but the local JVM Android stub returns `null` from the View getter. This was a test-environment assertion defect, not evidence of a production control failure.
+- Commit `a81e4646eea41c75a718eb68102f0e92f7b5a704` removed only that invalid getter assertion; production auto-scroll behavior was not changed.
+- Run [#1144](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/47860466583) passed on `a81e464`: 667 tests, 0 failures, 0 errors, 0 skipped. APK assembly and upload both succeeded.
+- Verified APK artifact: `vian-world-debug`, 52,858,680 bytes, artifact ID `16076854514`, artifact ZIP SHA-256 `5cd50d9df9bc48dc042aa4428c63f71759137541308c8c0bbf003ec1df40822e`. This artifact predates the book-details/chapter-list refinement below and must not be treated as a build of that newer UI.
+
+### Reader book details and chapter list
+
+- Removed the full book-name TextView from the toolbar header row.
+- Added a compact 40dp book/chapter icon button with accessibility description `Book details and chapters`; it opens the existing scrollable chapter list.
+- Removed the duplicate Chapters icon from the bottom action row; the row now contains six actions.
+- Expanded the chapter-list card using 6dp top/side margins and 6dp/4dp internal padding. Retained a 44dp bottom clearance for the floating window's shared bottom-right control pill rather than allowing the list to cover it.
+- Added regression coverage for the compact button, opening/closing the chapter list, card insets and updated action count.
+- Commits: `dc60956075b2f8ad913f3aa50adfba2e776f6d10` (UI) and `7b0ab1dd71a1f0a81378dc949c8338bc29eee700` (tests).
+
+### Latest verification checkpoint
+
+- Latest UI/test commit: `7b0ab1dd71a1f0a81378dc949c8338bc29eee700`.
+- Push workflow [#1146](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/47879354387) was in progress at the time this plan update was written. No pass/fail or APK claim is made for #1146 until its final status and artifact metadata are checked.
+- Device QA remains pending. In particular, verify the new button's tap target, that it opens the chapter list, that the larger list does not collide with the floating control pill, and that selecting a chapter still navigates and closes the list.
