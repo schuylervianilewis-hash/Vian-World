@@ -3,7 +3,7 @@
     android:id="@+id/notificationRoot"
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:gravity="center_vertical" android:orientation="horizontal"
-    android:paddingStart="8dp" android:paddingEnd="4dp" android:paddingTop="4dp" android:paddingBottom="4dp">
+    android:paddingStart="8dp" android:paddingEnd="4dp" android:paddingTop="3dp" android:paddingBottom="3dp">
     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
         android:orientation="vertical" android:paddingEnd="6dp">
         <TextView android:id="@+id/notificationTitle" android:layout_width="match_parent" android:layout_height="wrap_content"

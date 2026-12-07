@@ -17,6 +17,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import androidx.core.app.NotificationCompat;
@@ -120,7 +121,8 @@ public final class ShieldNotificationFactory {
 
         String pauseLabel = getPauseLabel(context);
         RemoteViews expanded = new RemoteViews(context.getPackageName(), R.layout.notification_shield_expanded);
-        bind(expanded, title, content, pauseLabel, pause, open, speedEnabled);
+        bindContent(expanded, title, content, speedEnabled);
+        bindActions(expanded, pauseLabel, pause, open);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(icon > 0 ? icon : R.drawable.ic_rocket_white)
                 .setContentTitle(title).setContentText(content).setContentIntent(open)
@@ -134,21 +136,33 @@ public final class ShieldNotificationFactory {
                 .setColor(Color.rgb(48, 48, 48)).setColorized(speedEnabled);
 
         RemoteViews compact = new RemoteViews(context.getPackageName(), R.layout.notification_shield_compact);
-        bind(compact, title, content, pauseLabel, pause, open, speedEnabled);
+        bindContent(compact, title, content, speedEnabled);
+        if (speedEnabled) {
+            // The folded speed-monitor row is for live throughput only. Actions remain
+            // available in the expanded presentation where they do not replace the data.
+            compact.setViewVisibility(R.id.actionPause, View.GONE);
+            compact.setViewVisibility(R.id.actionOpen, View.GONE);
+        } else {
+            // Shield-only notifications retain their compact actions when speed monitoring is off.
+            bindActions(compact, pauseLabel, pause, open);
+        }
         builder.setCustomContentView(compact);
         return builder.build();
     }
 
-    private static void bind(RemoteViews views, String title, String content, String pauseLabel, PendingIntent pause, PendingIntent open, boolean speedEnabled) {
+    private static void bindContent(RemoteViews views, String title, String content, boolean speedEnabled) {
         views.setTextViewText(R.id.notificationTitle, title);
         views.setTextViewText(R.id.notificationContent, content);
         if (speedEnabled) {
             views.setInt(R.id.notificationRoot, "setBackgroundResource", R.drawable.bg_notification_speed_dark);
             views.setTextColor(R.id.notificationTitle, Color.WHITE);
             views.setTextColor(R.id.notificationContent, Color.rgb(224, 224, 224));
-            views.setTextColor(R.id.actionPause, Color.WHITE);
-            views.setTextColor(R.id.actionOpen, Color.WHITE);
         }
+    }
+
+    private static void bindActions(RemoteViews views, String pauseLabel, PendingIntent pause, PendingIntent open) {
+        views.setViewVisibility(R.id.actionPause, View.VISIBLE);
+        views.setViewVisibility(R.id.actionOpen, View.VISIBLE);
         views.setTextViewText(R.id.actionPause, pauseLabel);
         views.setTextViewText(R.id.actionOpen, "Open Shield");
         views.setContentDescription(R.id.actionPause, pauseLabel);
