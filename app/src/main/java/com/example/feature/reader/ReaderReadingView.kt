@@ -1346,7 +1346,7 @@ class ReaderReadingView(
         if (params != null) {
             params.gravity = Gravity.CENTER_HORIZONTAL or
                 (if (direction > 0) Gravity.BOTTOM else Gravity.TOP)
-            params.topMargin = dp(12)
+            params.topMargin = if (direction > 0) dp(12) else dp(52)
             params.bottomMargin = dp(12)
             chapterEdgeProgressView.layoutParams = params
         }
@@ -1407,7 +1407,7 @@ class ReaderReadingView(
                     currentDirection = currentDirection,
                     expectedDirection = direction,
                     hasChapterContent = rawChapterText.isNotBlank() && chaptersList.isNotEmpty() &&
-                        if (direction > 0) currentChapterIndex < chaptersList.lastIndex else currentChapterIndex > 0
+                        (if (direction > 0) currentChapterIndex < chaptersList.lastIndex else currentChapterIndex > 0)
                 )
             ) {
                 edgeHoldTriggered = true

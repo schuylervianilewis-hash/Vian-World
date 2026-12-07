@@ -192,8 +192,7 @@ object ElementActionDispatcher {
         }
         return when (action) {
             "internet_pause" -> {
-                val intent = Intent(context, com.example.feature.sidebar.InternetPauseToggleActivity::class.java).apply {
-                }
+                val intent = Intent(context, com.example.feature.sidebar.InternetPauseToggleActivity::class.java)
                 SidebarActivityLauncher.launch(context, intent)
                 true
             }
@@ -217,8 +216,7 @@ object ElementActionDispatcher {
                 true
             }
             "screen_record" -> {
-                val intent = Intent(context, com.example.feature.sidebar.ScreenRecordActivity::class.java).apply {
-                }
+                val intent = Intent(context, com.example.feature.sidebar.ScreenRecordActivity::class.java)
                 SidebarActivityLauncher.launch(context, intent)
                 true
             }
@@ -259,32 +257,27 @@ object ElementActionDispatcher {
                 true
             }
             "rf_radar" -> {
-                val intent = Intent(context, com.example.feature.settings.RfRadarActivity::class.java).apply {
-                }
+                val intent = Intent(context, com.example.feature.settings.RfRadarActivity::class.java)
                 SidebarActivityLauncher.launch(context, intent)
                 true
             }
             "knitting_camera" -> {
-                val intent = Intent(context, com.example.feature.system_hub.KnittingCameraActivity::class.java).apply {
-                }
+                val intent = Intent(context, com.example.feature.system_hub.KnittingCameraActivity::class.java)
                 SidebarActivityLauncher.launch(context, intent)
                 true
             }
             "camera_measure" -> {
-                val intent = Intent(context, com.example.feature.system_hub.CameraMeasureActivity::class.java).apply {
-                }
+                val intent = Intent(context, com.example.feature.system_hub.CameraMeasureActivity::class.java)
                 SidebarActivityLauncher.launch(context, intent)
                 true
             }
             "arrangement_checker", "ghost_camera" -> {
-                val intent = Intent(context, com.example.feature.system_hub.GhostCameraActivity::class.java).apply {
-                }
+                val intent = Intent(context, com.example.feature.system_hub.GhostCameraActivity::class.java)
                 SidebarActivityLauncher.launch(context, intent)
                 true
             }
             "settings" -> {
-                val intent = Intent(context, com.example.SettingsActivity::class.java).apply {
-                }
+                val intent = Intent(context, com.example.SettingsActivity::class.java)
                 SidebarActivityLauncher.launch(context, intent)
                 true
             }

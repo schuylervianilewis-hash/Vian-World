@@ -125,7 +125,16 @@ object ReaderSettingsBackupModule {
                 items.size
             } else {
                 items.forEach { item ->
-                    val existing = dao.getByBackupOriginKey(item.getString("backupOriginKey"))
+                    val sourceIdHint = item.optInt("sourceId", 0).takeIf { it > 0 }
+                    val existingByOrigin = dao.getByBackupOriginKey(item.getString("backupOriginKey"))
+                    val existing = existingByOrigin ?: sourceIdHint?.let { sourceId ->
+                        dao.getBookById(sourceId)?.takeIf { local ->
+                            local.backupOriginKey.isBlank() &&
+                                local.title == item.optString("title", "") &&
+                                local.author == item.optString("author", "") &&
+                                local.addedTimestamp == item.optLong("addedTimestamp", -1L)
+                        }
+                    }
                     val record = item.toTrackerBook(
                         exactRollback = false,
                         localId = existing?.id ?: 0,
