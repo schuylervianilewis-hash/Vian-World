@@ -551,7 +551,8 @@ class ReaderMiniAppTest {
             assertTrue("Showing reading toolbar must pause auto-scroll", !readView.isAutoScrollRunningForTesting())
 
             val labels = readView.getAutoScrollControlLabelsForTesting()
-            assertEquals("▶ Play", labels[0])
+            assertEquals("▶", labels[0])
+            assertEquals("Start auto-scroll", readView.getAutoScrollPlayPauseButtonForTesting().contentDescription)
             assertEquals("−", labels[1])
             assertTrue("Speed value must be between decrease and increase controls", labels[2].endsWith("×"))
             assertEquals("+", labels[3])
