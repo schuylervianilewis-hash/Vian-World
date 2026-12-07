@@ -91,7 +91,7 @@ internal class ChapterEdgeProgressView(context: Context) : View(context) {
     init {
         isClickable = false
         isFocusable = false
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
     }
 
     fun setProgress(direction: Int, progress: Float) {
@@ -424,7 +424,7 @@ class ReaderReadingView(
 
     // Auto-scroll state
     private var isAutoScrollRunning = false
-    private var autoScrollPlayPauseLabelState: String = "▶ Play"
+    private var autoScrollPlayPauseLabelState: String = "▶"
     private var autoScrollSpeedMultiplier = ReaderPreferences.getAutoScrollSpeed(context)
     private var autoScrollPixelsAccumulated = 0
     private val autoScrollRunnable = object : Runnable {
@@ -623,6 +623,7 @@ class ReaderReadingView(
             override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
                 menu.clear()
                 selectionActionMode = mode
+                cancelChapterEdgeHold()
                 requestReadingTextWindowFocus()
                 readingContentTextView.parent?.requestDisallowInterceptTouchEvent(true)
                 readingContentTextView.post { showSelectionActionPopup() }
@@ -1230,6 +1231,7 @@ class ReaderReadingView(
     private fun requestReadingTextWindowFocus() {
         // The floating Reader window is normally FLAG_NOT_FOCUSABLE. Selection handles and
         // ActionMode require a focusable window, but selection must never summon the keyboard.
+        if (searchEditText.hasFocus()) return
         onRequestWindowFocusable?.invoke(true)
         readingContentTextView.isFocusableInTouchMode = true
         if (!readingContentTextView.hasFocus()) readingContentTextView.requestFocus()
@@ -1285,7 +1287,7 @@ class ReaderReadingView(
                         dragDeltaY = rawY - edgeHoldStartY,
                         edgeTolerancePx = dp(14),
                         minimumDragPx = dp(16),
-                        maximumDragPx = if (edgeHoldDirection != 0) Int.MAX_VALUE else dp(40)
+                        maximumDragPx = Int.MAX_VALUE
                     )
                     if (direction != 0 && edgeHoldDirection == 0) {
                         startChapterEdgeHold(direction)
@@ -1317,7 +1319,9 @@ class ReaderReadingView(
                 }
                 userTouchDownInReadingView = false
                 cancelChapterEdgeHold(hideIndicator = !edgeHoldTriggered)
-                if (!hasSelectionNow && selectionActionMode == null) {
+                if (hasSelectionNow || selectionActionMode != null) {
+                    readingContentTextView.parent?.requestDisallowInterceptTouchEvent(true)
+                } else if (!searchEditText.hasFocus()) {
                     readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
                     readingContentTextView.clearFocus()
                     onRequestWindowFocusable?.invoke(false)
@@ -1326,7 +1330,9 @@ class ReaderReadingView(
             MotionEvent.ACTION_CANCEL -> {
                 userTouchDownInReadingView = false
                 cancelChapterEdgeHold(hideIndicator = !edgeHoldTriggered)
-                if (!readingContentTextView.hasSelection() && selectionActionMode == null) {
+                if (readingContentTextView.hasSelection() || selectionActionMode != null) {
+                    readingContentTextView.parent?.requestDisallowInterceptTouchEvent(true)
+                } else if (!searchEditText.hasFocus()) {
                     readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
                     readingContentTextView.clearFocus()
                     onRequestWindowFocusable?.invoke(false)
@@ -1339,7 +1345,7 @@ class ReaderReadingView(
         val params = chapterEdgeProgressView.layoutParams as? FrameLayout.LayoutParams
         if (params != null) {
             params.gravity = Gravity.CENTER_HORIZONTAL or
-                if (direction > 0) Gravity.BOTTOM else Gravity.TOP
+                (if (direction > 0) Gravity.BOTTOM else Gravity.TOP)
             params.topMargin = dp(12)
             params.bottomMargin = dp(12)
             chapterEdgeProgressView.layoutParams = params
@@ -1400,7 +1406,8 @@ class ReaderReadingView(
                     stillAtEdge = stillAtEdge,
                     currentDirection = currentDirection,
                     expectedDirection = direction,
-                    hasChapterContent = rawChapterText.isNotBlank() && chaptersList.isNotEmpty()
+                    hasChapterContent = rawChapterText.isNotBlank() && chaptersList.isNotEmpty() &&
+                        if (direction > 0) currentChapterIndex < chaptersList.lastIndex else currentChapterIndex > 0
                 )
             ) {
                 edgeHoldTriggered = true
