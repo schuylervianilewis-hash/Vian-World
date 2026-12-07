@@ -367,7 +367,16 @@ class ReaderReadingView(
     // Hidden-by-default bottom action toolbar
     private var isBottomToolbarVisible: Boolean = false
     private val bottomToolbarLayout: LinearLayout
-    private val toolbarBookTitleView: TextView
+    private val bookDetailsButton: ImageButton
+    private val bookDetailsButtonContentDescriptionState = "Book details and chapters"
+    private var tocOverlayVisibleState: Boolean = false
+    private val tocCardHorizontalInsetDp: Int = 6
+    private val tocCardTopInsetDp: Int = 6
+    // Keep clearance for the floating window's shared bottom-right control pill.
+    private val tocCardBottomInsetDp: Int = 44
+    private val tocCardHorizontalInsetPx: Int = dp(tocCardHorizontalInsetDp)
+    private val tocCardTopInsetPx: Int = dp(tocCardTopInsetDp)
+    private val tocCardBottomInsetPx: Int = dp(tocCardBottomInsetDp)
     private val navSeekRow: LinearLayout
     private val iconRowLayout: LinearLayout
     private val fullBookSeekBar: SeekBar
@@ -383,8 +392,6 @@ class ReaderReadingView(
     // Tracked Kotlin UI state for mockable android.jar unit test compatibility
     private var minimalHeaderTitleState: String = "Chapter"
     private var topHeaderVerticalPaddingPx: Int = 0
-    private var toolbarBookTitleTextState: String = ""
-    private val toolbarBookTitleMaxLinesState: Int = 3
     private val navSeekRowChildrenForTesting = mutableListOf<View>()
     private val iconRowActionsForTesting = mutableListOf<Pair<ImageButton, String>>()
     private val prevChapterContentDescState: String = "Previous chapter"
@@ -858,19 +865,24 @@ class ReaderReadingView(
             setPadding(dp(2), 0, dp(2), dp(2))
         }
 
-        toolbarBookTitleView = TextView(context).apply {
-            text = ""
-            textSize = 11.5f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#F5F5F7"))
-            maxLines = 3
-            isSingleLine = false
-            ellipsize = TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+        // A compact book-details control replaces the space-hungry full book title.
+        // It opens the scrollable chapter list previously reached from the icon row.
+        bookDetailsButton = ImageButton(context).apply {
+            setImageResource(R.drawable.ic_chapters_list)
+            setColorFilter(Color.parseColor("#E2E5F0"))
+            contentDescription = bookDetailsButtonContentDescriptionState
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#1B1C27"))
+                cornerRadius = dpF(7f)
+            }
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
                 marginEnd = dp(8)
             }
+            setOnClickListener { toggleTocOverlay() }
         }
-        toolbarHeaderRow.addView(toolbarBookTitleView)
+        toolbarHeaderRow.addView(bookDetailsButton)
 
         fullBookProgressLabelView = TextView(context).apply {
             text = "Ch. 1/1 • 0%"
@@ -951,7 +963,8 @@ class ReaderReadingView(
         navSeekRowChildrenForTesting.add(nextChapterButton)
         bottomToolbarLayout.addView(navSeekRow)
 
-        // 7-Icon Action Row: Library, TOC, Bookmark, TTS, Auto-Scroll, Search, Reader Settings
+        // 6-Icon Action Row: Library, Bookmark, TTS, Auto-Scroll, Search, Reader Settings.
+        // Chapters are opened by the compact book-details button above.
         iconRowLayout = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -979,9 +992,6 @@ class ReaderReadingView(
 
         iconRowLayout.addView(createToolbarIcon(R.drawable.ic_library_books, "Back to Library") {
             navigateBackToLibrary()
-        })
-        iconRowLayout.addView(createToolbarIcon(R.drawable.ic_chapters_list, "Chapters / Table of Contents") {
-            toggleTocOverlay()
         })
         bookmarkToolbarIcon = createToolbarIcon(R.drawable.ic_bookmark_outline, "Bookmarks") {
             toggleBookmarkOverlay()
@@ -1011,7 +1021,7 @@ class ReaderReadingView(
             isClickable = true
             isFocusable = true
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
-            setOnClickListener { visibility = View.GONE }
+            setOnClickListener { setTocOverlayVisible(false) }
         }
 
         val tocCard = LinearLayout(context).apply {
@@ -1023,9 +1033,9 @@ class ReaderReadingView(
                 setStroke(1, Color.parseColor("#252635"))
             }
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply {
-                setMargins(dp(12), dp(12), dp(12), dp(48))
+                setMargins(tocCardHorizontalInsetPx, tocCardTopInsetPx, tocCardHorizontalInsetPx, tocCardBottomInsetPx)
             }
-            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setPadding(dp(6), dp(4), dp(6), dp(4))
         }
 
         val tocHeader = LinearLayout(context).apply {
@@ -1048,13 +1058,14 @@ class ReaderReadingView(
             minimumWidth = dp(40)
             minHeight = dp(40)
             minimumHeight = dp(40)
+            contentDescription = "Close chapters"
             background = GradientDrawable().apply { setColor(Color.TRANSPARENT) }
-            setOnClickListener { tocOverlayLayout.visibility = View.GONE }
+            setOnClickListener { setTocOverlayVisible(false) }
         })
         tocCard.addView(tocHeader)
 
         tocAdapter = TocChapterAdapter { selectedChapter ->
-            tocOverlayLayout.visibility = View.GONE
+            setTocOverlayVisible(false)
             openChapter(selectedChapter.index, initialScrollY = 0, isDirectJump = true)
         }
         tocRecyclerView = try {
@@ -1671,7 +1682,6 @@ class ReaderReadingView(
         readingContentTextView.setLineSpacing(0f, currentLineSpacingMult)
         chapterHeadingView.setTextColor(palette.accentColor)
         chapterTitleTopView.setTextColor(palette.secondaryTextColor)
-        toolbarBookTitleView.setTextColor(palette.textColor)
         fullBookProgressLabelView.setTextColor(palette.secondaryTextColor)
     }
 
@@ -1750,9 +1760,6 @@ class ReaderReadingView(
         minimalHeaderTitleState = chTitle
         chapterTitleTopView.text = chTitle
         onChapterTitleChanged?.invoke(chTitle)
-        val bookName = resolveDisplayBookName(currentBook)
-        toolbarBookTitleTextState = bookName
-        toolbarBookTitleView.text = bookName
     }
 
     private fun updateBookmarkIconState() {
@@ -1918,12 +1925,9 @@ class ReaderReadingView(
         fontSizeSp: Float? = null
     ) {
         currentBook = book
-        val displayTitle = resolveDisplayBookName(book)
-        toolbarBookTitleTextState = displayTitle
-        toolbarBookTitleView.text = displayTitle
         onActiveBookChanged?.invoke(book)
         setBottomToolbarVisible(false) // Toolbar always hidden by default on reading start
-        tocOverlayLayout.visibility = View.GONE
+        setTocOverlayVisible(false)
         bookmarkOverlayLayout.visibility = View.GONE
         searchBookOverlayLayout.visibility = View.GONE
 
@@ -2591,12 +2595,17 @@ class ReaderReadingView(
         ttsStatusView.text = "TTS Stopped"
     }
 
+    private fun setTocOverlayVisible(visible: Boolean) {
+        tocOverlayVisibleState = visible
+        tocOverlayLayout.visibility = if (visible) View.VISIBLE else View.GONE
+    }
+
     private fun toggleTocOverlay() {
-        if (tocOverlayLayout.visibility == View.VISIBLE) {
-            tocOverlayLayout.visibility = View.GONE
+        if (tocOverlayVisibleState) {
+            setTocOverlayVisible(false)
         } else {
             tocAdapter.submitChapters(chaptersList, currentChapterIndex)
-            tocOverlayLayout.visibility = View.VISIBLE
+            setTocOverlayVisible(true)
             tocRecyclerView?.scrollToPosition(currentChapterIndex.coerceIn(0, (chaptersList.size - 1).coerceAtLeast(0)))
         }
     }
@@ -2679,11 +2688,13 @@ class ReaderReadingView(
     fun getMinimalHeaderTitleForTesting(): String =
         chapterTitleTopView.text?.toString()?.takeIf { it.isNotEmpty() } ?: minimalHeaderTitleState
     fun getTopHeaderVerticalPaddingPxForTesting(): Int = topHeaderVerticalPaddingPx
-    fun getToolbarBookTitleViewForTesting(): TextView = toolbarBookTitleView
-    fun getToolbarBookTitleTextForTesting(): String =
-        toolbarBookTitleView.text?.toString()?.takeIf { it.isNotEmpty() } ?: toolbarBookTitleTextState
-    fun getToolbarBookTitleMaxLinesForTesting(): Int =
-        toolbarBookTitleView.maxLines.takeIf { it > 0 } ?: toolbarBookTitleMaxLinesState
+    fun getBookDetailsButtonForTesting(): ImageButton = bookDetailsButton
+    fun getBookDetailsButtonContentDescriptionForTesting(): String = bookDetailsButtonContentDescriptionState
+    fun openBookDetailsForTesting() = toggleTocOverlay()
+    fun isTocOverlayVisibleForTesting(): Boolean = tocOverlayVisibleState
+    fun getTocCardInsetsDpForTesting(): List<Int> = listOf(
+        tocCardHorizontalInsetDp, tocCardTopInsetDp, tocCardBottomInsetDp
+    )
     fun getNavSeekRowForTesting(): LinearLayout = navSeekRow
     fun getNavSeekRowChildrenForTesting(): List<View> = navSeekRowChildrenForTesting.toList()
     fun getTopHeaderLayoutForTesting(): LinearLayout = topHeaderLayout
