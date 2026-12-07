@@ -11,6 +11,10 @@ object SpeedIconProvider {
 
     data class IconInfo(val resId: Int, val resName: String)
 
+    /** Shared monochrome stop symbol for checking and disconnected states. */
+    fun stopped(): IconInfo =
+        IconInfo(R.drawable.ic_stat_speed_stopped, "ic_stat_speed_stopped")
+
     private val kbIcons = intArrayOf(
         R.drawable.ic_stat_speed_0_k, // 0 kB/s
         R.drawable.ic_stat_speed_1_k, // 1 kB/s
