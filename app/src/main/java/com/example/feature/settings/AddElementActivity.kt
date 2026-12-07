@@ -24,6 +24,8 @@ import kotlinx.coroutines.withContext
 import androidx.room.Room
 
 
+private const val REQUEST_NEW_FOLDER_EDITOR = 800
+
 class AddElementActivity : ComponentActivity() {
     private val folderSessionElementIds = arrayListOf<String>()
     private var lastChildPickerIntent: Intent? = null
@@ -326,7 +328,7 @@ class AddElementActivity : ComponentActivity() {
                                         put("popupRows", 3)
                                     }
                                     val folderId = "folder:$uuid:${folderJson.toString()}"
-                                    handleElementSelected(folderId, folderName)
+                                    launchNewFolderEditor(folderId)
                                 }
                                 .setNegativeButton("Cancel", null)
                                 .show()
@@ -557,8 +559,58 @@ class AddElementActivity : ComponentActivity() {
         finish()
     }
     
+    private fun launchNewFolderEditor(folderId: String) {
+        val uuid = folderId.removePrefix("folder:").substringBefore(":")
+        val containerId = intent.getStringExtra("CONTAINER_ID") ?: "sidebar"
+        val editorIntent = Intent(this, com.example.SidebarEditActivity::class.java).apply {
+            putExtra("FOLDER_UUID", uuid)
+            putExtra("FOLDER_FULL_ID", folderId)
+            putExtra("PAGE_ID", intent.getStringExtra("PAGE_ID") ?: "default_apps")
+            putExtra("CONTAINER_ID", containerId)
+            putExtra("HANDLE_ID", intent.getStringExtra("HANDLE_ID") ?: containerId)
+            putExtra("PAGE_TYPE", intent.getStringExtra("PAGE_TYPE") ?: "apps")
+            putExtra("IS_HYBRID_GRID", intent.getBooleanExtra("IS_HYBRID_GRID", false))
+        }
+        com.example.core.LogKeeper.writeLog(
+            "FolderElement",
+            "opened new Folder editor before parent placement; uuid=$uuid containerId=$containerId"
+        )
+        startActivityForResult(editorIntent, REQUEST_NEW_FOLDER_EDITOR)
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_NEW_FOLDER_EDITOR) {
+            if (resultCode == Activity.RESULT_OK && data != null) {
+                val updatedFolder = data.getStringExtra("UPDATED_FOLDER")
+                val uuid = data.getStringExtra("FOLDER_UUID")
+                if (!updatedFolder.isNullOrBlank() && !uuid.isNullOrBlank() &&
+                    updatedFolder.startsWith("folder:" + uuid + ":")
+                ) {
+                    val folderName = runCatching {
+                        JSONObject(updatedFolder.substringAfter("folder:" + uuid + ":"))
+                            .optString("name", "Folder")
+                    }.getOrDefault("Folder")
+                    com.example.core.LogKeeper.writeLog(
+                        "FolderElement",
+                        "new Folder editor saved; uuid=$uuid; returning completed folder to original Add Element destination"
+                    )
+                    handleElementSelected(updatedFolder, folderName)
+                } else {
+                    com.example.core.LogKeeper.writeLog(
+                        "FolderElement",
+                        "new Folder editor returned invalid result; pending folder not placed"
+                    )
+                    android.widget.Toast.makeText(this, "Folder could not be saved", Toast.LENGTH_LONG).show()
+                }
+            } else {
+                com.example.core.LogKeeper.writeLog(
+                    "FolderElement",
+                    "new Folder editor cancelled; pending folder discarded; parent unchanged"
+                )
+            }
+            return
+        }
         com.example.core.LogKeeper.writeLog("AddElementActivity", "onActivityResult req=$requestCode res=$resultCode data=$data")
         if (resultCode == Activity.RESULT_OK && data != null) {
             val id = data.getStringExtra("ELEMENT_ID")

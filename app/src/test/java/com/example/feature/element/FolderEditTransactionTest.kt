@@ -28,6 +28,41 @@ class FolderEditTransactionTest {
     }
 
     @Test
+    fun newlyCreatedFolderStaysPendingUntilEditorSaveAndCancelDiscardsIt() {
+        val transaction = FolderEditTransaction(
+            folderUuid = "new-folder",
+            originalFolderJson = """{"name":"New Folder","colorHex":"#444444","items":[]}""",
+            initialChildren = emptyList()
+        )
+        transaction.replaceChildren(listOf("app:one", "system:screenshot"))
+        assertNull(transaction.committedResult())
+
+        val committed = transaction.commit(
+            name = "New Folder",
+            colorHex = "#444444",
+            folderStyle = 0,
+            popupColumns = 3,
+            popupRows = 3
+        )
+        assertEquals(committed, transaction.committedResult())
+        assertEquals(
+            listOf("app:one", "system:screenshot"),
+            (0 until JSONObject(committed.substringAfter("folder:new-folder:")).getJSONArray("items").length())
+                .map { JSONObject(committed.substringAfter("folder:new-folder:")).getJSONArray("items").getString(it) }
+        )
+
+        val cancelled = FolderEditTransaction(
+            folderUuid = "cancelled-folder",
+            originalFolderJson = """{"name":"Discard me","items":[]}""",
+            initialChildren = emptyList()
+        )
+        cancelled.replaceChildren(listOf("app:temporary"))
+        cancelled.cancel()
+        assertNull(cancelled.committedResult())
+        assertTrue(cancelled.pendingChildren().isEmpty())
+    }
+
+    @Test
     fun explicitCommitIncludesPendingChildrenAndPreservesUnknownMetadata() {
         val transaction = FolderEditTransaction(
             folderUuid = "folder-2",

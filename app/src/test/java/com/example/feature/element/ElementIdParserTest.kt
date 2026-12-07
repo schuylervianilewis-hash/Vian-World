@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import com.example.core.FakeSharedPreferences
+import com.example.feature.sidebar.ALL_FLOATING_WINDOWS
 import com.example.feature.sidebar.ALL_UTILITIES_ACTIONS
 import com.example.feature.sidebar.SidebarItem
 import org.junit.Assert.*
@@ -78,6 +79,21 @@ class ElementIdParserTest {
         assertNotNull(camera)
         assertTrue(camera is SidebarItem.SystemAction)
         assertEquals("knitting_camera", (camera as SidebarItem.SystemAction).action)
+    }
+
+    @Test
+    fun pomodoroIsRegisteredInFloatingWindowsAndParsesToItsExistingActionRoute() {
+        val entry = ALL_FLOATING_WINDOWS
+            .filterIsInstance<SidebarItem.SystemAction>()
+            .firstOrNull { it.action == "pomodoro_floating" }
+        assertNotNull("Pomodoro must be present in the Floating Window Mini-Apps catalogue", entry)
+        assertEquals("Pomodoro", entry!!.label)
+
+        val parsed = ElementIdParser.parse(context, "system:pomodoro_floating")
+        assertNotNull(parsed)
+        assertTrue(parsed is SidebarItem.SystemAction)
+        assertEquals("pomodoro_floating", (parsed as SidebarItem.SystemAction).action)
+        assertEquals("Pomodoro", parsed.label)
     }
 
     @Test
