@@ -133,6 +133,9 @@ object WgEgress {
     private val tunnelGeneration = java.util.concurrent.atomic.AtomicLong(0)
     private val tunnelLifecycleLock = Any()
     @Volatile private var lastError: String? = null
+    // Remains asserted across tunnel restarts until decrypted return traffic proves
+    // that the WireGuard data path is working again. A handshake alone is weaker.
+    @Volatile private var connectivityBlocked: Boolean = false
     // A provider's own explanation for why the tunnel cannot come up — an
     // exhausted device limit, a lapsed account. It outlives the failover
     // attempt that learned it, because the generic recovery check runs
@@ -253,6 +256,24 @@ object WgEgress {
 
     fun addStateListener(l: Runnable) { listeners.add(l) }
     fun removeStateListener(l: Runnable) { listeners.remove(l) }
+
+    /** True while a known WireGuard data-path failure is still fail-closed. */
+    fun isConnectivityBlocked(): Boolean = connectivityBlocked || lastError != null
+
+    private fun markConnectivityBlocked() {
+        if (connectivityBlocked) return
+        connectivityBlocked = true
+        notifyStateChanged()
+    }
+
+    private fun markConnectivityHealthy() {
+        val changed = connectivityBlocked || lastError != null || providerFailureReason != null
+        connectivityBlocked = false
+        lastError = null
+        providerFailureReason = null
+        if (changed) notifyStateChanged()
+    }
+
     private fun notifyStateChanged() {
         for (l in listeners) try { l.run() } catch (e: Throwable) { Log.w(TAG, "listener threw", e) }
     }
@@ -284,9 +305,13 @@ object WgEgress {
         if (!wantRunning) {
             clearRecoveryState()
             clearAllEndpointState()
+            val wasConnectivityBlocked = connectivityBlocked
+            connectivityBlocked = false
             if (tunnel != null) {
                 Log.i(TAG, "WG disabled — tearing down tunnel")
                 stopInternal(stopSocketpair)
+                notifyStateChanged()
+            } else if (wasConnectivityBlocked) {
                 notifyStateChanged()
             }
             return true
@@ -318,6 +343,7 @@ object WgEgress {
             WgConfigParser.parse(configText!!)
         } catch (e: Exception) {
             lastError = "Invalid WireGuard config: ${e.message}"
+            connectivityBlocked = true
             Log.e(TAG, "config parse: ${e.message}")
             notifyStateChanged()
             return false
@@ -327,6 +353,7 @@ object WgEgress {
             withResolvedEndpoints(parsed)
         } catch (e: Exception) {
             lastError = "WireGuard endpoint resolution failed: ${e.message}"
+            connectivityBlocked = true
             Log.e(TAG, "endpoint resolve: ${e.message}")
             notifyStateChanged()
             return false
@@ -335,6 +362,7 @@ object WgEgress {
         val rxFd = startSocketpair()
         if (rxFd < 0) {
             lastError = "Could not create WireGuard packet socket"
+            connectivityBlocked = true
             Log.e(TAG, "jni_wireguard_start failed")
             notifyStateChanged()
             return false
@@ -361,6 +389,7 @@ object WgEgress {
             )
         } catch (e: Throwable) {
             lastError = "WireGuard tunnel failed to start: ${e.message ?: e.javaClass.simpleName}"
+            connectivityBlocked = true
             Log.e(TAG, "Wgbridge.startTunnel failed", e)
             stopSocketpair()
             notifyStateChanged()
@@ -413,11 +442,14 @@ object WgEgress {
             },
             onBroken = { if (isCurrent(expected)) onMonitorBroken(expected) },
             onConnected = { if (isCurrent(expected)) notifyStateChanged() },
-            // Reset the restart backoff only on observed return traffic:
-            // a fresh handshake shortly after a restart is exactly the
-            // signal a handshake-passes-but-data-drops failure loop also
-            // produces, so resetting on it would defeat the backoff.
-            onRxAdvanced = { if (isCurrent(expected)) restartAttempts = 0 },
+            // Reset the restart backoff and clear the status-bar block only on
+            // observed decrypted return traffic, never on handshake freshness.
+            onRxAdvanced = {
+                if (isCurrent(expected)) {
+                    restartAttempts = 0
+                    markConnectivityHealthy()
+                }
+            },
             isInteractive = { currentInteractive },
             isCurrent = { isCurrent(expected) }
         )
@@ -434,6 +466,9 @@ object WgEgress {
 
     private fun onMonitorBroken(expected: TunnelSnapshot) {
         if (!isCurrent(expected)) return
+        // Publish fail-closed immediately, including while a recovery restart
+        // is already queued. Clear only after return traffic is observed.
+        markConnectivityBlocked()
         // A full restart is already queued; it will rebind everything anyway.
         if (forceRestartPending) return
 
@@ -686,8 +721,14 @@ object WgEgress {
     fun stop(stopSocketpair: () -> Unit) {
         clearRecoveryState()
         clearAllEndpointState()
+        val wasConnectivityBlocked = connectivityBlocked
+        connectivityBlocked = false
         if (tunnel != null) {
             stopInternal(stopSocketpair)
+            notifyStateChanged()
+        } else if (wasConnectivityBlocked || lastError != null) {
+            lastError = null
+            providerFailureReason = null
             notifyStateChanged()
         }
     }
@@ -885,6 +926,7 @@ object WgEgress {
             true
         } catch (e: Throwable) {
             lastError = "WireGuard tunnel failed to update: ${e.message ?: e.javaClass.simpleName}"
+            connectivityBlocked = true
             Log.e(TAG, "WG keepalive update failed", e)
             notifyStateChanged()
             false
