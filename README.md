@@ -20,8 +20,9 @@ Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a littl
 | `005` | `feature/floating-reader-pomodoro-20261206` | Floating Reader refinements and lightweight on-demand Pomodoro mini-app |
 | `006` | `feature/rf-radar-knitting-camera-reader-20261206` | RF Scanner session history, Knitting Camera refinements and Reader icon/floating-window corrections |
 | `007` | `feature/sidebar-reader-interaction-and-integration-repairs-20261207` | Reader selection/chapter gesture/lifecycle and settings+Book Tracker backup; Sidebar activity return routing, Pomodoro catalogue, new Folder editor flow and notification/toolbar repairs |
+| `008` | `feature/net-speed-connectivity-indicator-20261208` | Connectivity-aware Internet Speed Monitor status-bar indicator; preserves the branch 007 Reader and Sidebar integration work |
 
-New branches created from this point onward receive the next number (`007`, `008`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
+New branches created from this point onward receive the next sequential number (`009`, `010`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
 
 ## Features
 
@@ -31,7 +32,7 @@ New branches created from this point onward receive the next number (`007`, `008
 
 GitHub is used mainly to build the APK.
 
-> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; branch `007` is the latest Reader/Sidebar integration repair line, based on branch `006`. Branches `005` and `004` retain the preceding Floating Reader/Pomodoro and Add Element/Folder transaction work, followed by the earlier UI and corrective lines. Do not assume `main` contains the latest app changes.
+> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; branch `008` is the latest development line, adding the connectivity-aware Internet Speed Monitor on top of branch `007`. Branches `007` through `004` retain the preceding Reader/Sidebar integration, Floating Reader/Pomodoro and Add Element/Folder transaction work. Do not assume `main` contains the latest app changes.
 
 ## License
 
