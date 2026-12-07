@@ -536,7 +536,14 @@
   - Added persistent daily adjustment state with automatic midnight expiration (`yyyy-MM-dd`).
   - Added "Overall Daily Data Total" control in `NetSpeedSettingsScreen.kt` with Material 3 adjustment dialog, unit selector, validation, and reset button.
   - `HandleService.kt` notification displays corrected daily totals automatically.
-- **Testing**: 78/78 tests in `FloatingMiniAppFrameworkTest` passing 100%.
+- **4. Connectivity-aware Internet Speed Monitor status icon**:
+  - The combined upload + download speed number is shown only while Android's default network has both `NET_CAPABILITY_INTERNET` and `NET_CAPABILITY_VALIDATED`.
+  - Network handovers use a 750 ms grace period; checking and disconnected states share one monochrome stop icon.
+  - The indicator is forced to stop while Internet Pause is requested or WireGuard reports a fail-closed data-path failure.
+  - WireGuard failure state survives tunnel restart and clears only after decrypted return traffic confirms recovery; disabling/stopping WireGuard clears the override.
+  - Connected idle traffic remains a numeric zero; a zero-byte TrafficStats sample is never treated as disconnection.
+  - Existing combined-rate calculation, separate upload/download notification rates and sampling cadence remain unchanged.
+- **Testing**: 78/78 tests in `FloatingMiniAppFrameworkTest` passing 100%; 5 connectivity-indicator policy tests pass in CI run #1165. Launcher, Firewall and Vian World host unit-test tasks passed; debug APK assembly and upload succeeded. Physical-device QA remains pending.
 
 ---
 
