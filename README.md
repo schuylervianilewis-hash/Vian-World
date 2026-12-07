@@ -1,8 +1,8 @@
 # Vian World
 
-**Branch number:** `006`  
-**Branch role:** RF Scanner, Knitting Camera and Floating Reader corrections  
-**Based on:** `feature/floating-reader-pomodoro-20261206` (`005`)  
+**Branch number:** `007`  
+**Branch role:** Reader interaction, lifecycle, backup and integrated Sidebar device-QA repairs  
+**Based on:** `feature/rf-radar-knitting-camera-reader-20261206` (`006`)  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -12,20 +12,32 @@ Made on a low-end phone using GitHub, ChatGPT and Android tooling.
 
 ## Purpose
 
-Branch `006` is a focused implementation follow-up to branch `005`. It covers:
+Branch `007` implements the agreed Reader and Sidebar device-QA repair plan without rewriting the existing 006 feature work.
 
-- RF Scanner session-only Noted Points history, Copy, a distinct exact-centre phone marker and honest qualitative signal presentation.
-- Knitting Camera compact framing and actionable feedback refinements while preserving its existing CameraX, capture, Auto Capture and review workflow.
-- Correct Literader icon treatment: grey book symbol only in the folded Reader bubble; consistent original full-colour Literader launcher artwork for the Floating Window Mini-Apps picker, Sidebar element and Launcher Home Screen element.
-- A focused audit of the existing Floating Reader mini-app, preserving working branch 005 functionality and fixing only Reader-specific defects.
+- Restore Reader text selection and its ActionMode/selection-handle lifecycle in the focusable floating window without summoning the keyboard.
+- Repair the one-second chapter edge hold-and-drag interaction, prevent ScrollView interception from swallowing the gesture, and show a direction-aware circular progress ring.
+- Distinguish a Reader folded to `SLEEPING` from one explicitly closed as `CLOSED`; preserve warm fold/wake and reopen the last-used book after explicit close or cold process restart.
+- Extend the main modular Backup & Restore Reader module to Reader Settings and Book Tracker records only. Do not include EPUB binaries, the Reader library, resume state or SAF folder grants.
+- Route Sidebar-origin internal full-screen activities in a separate task when launched from non-Activity contexts, so Back can return to the foreground task. Preserve external app/link/Android Settings routing and the Launcher Home Screen shortcut-jump exception.
+- Register Pomodoro in the Floating Window Mini-Apps catalogue.
+- Open a newly created Folder in the existing Folder editor before the folder is placed in its parent.
+- Separate folded speed-monitor throughput presentation from expanded Firewall actions, and tighten expanded notification spacing.
+- Tighten Reader auto-scroll controls and use symbol-only play/pause labels.
 
-Cellular/SIM information, other floating mini-app redesigns, Add Element/Folder changes and unrelated refactors are out of scope.
+The task-specific implementation/build plan is `work-in-progress/SIDEBAR_READER_INTEGRATION_REPAIRS_PLAN.md`. The exact implementation and verification state must be checked against commits, CI, artifacts and physical-device QA; this README is not proof of device success.
 
-The task-specific implementation blueprint is `work-in-progress/RF_RADAR_KNITTING_CAMERA_TEMP_PLAN.md`. The exact implementation and verification state must be checked against commits, tests, CI and device QA; this README is a branch guide, not proof of completion.
+## Boundaries
+
+- Keep the Main-process lightweight floating mini-app architecture and heavy-process memory reclamation.
+- Do not change the Reader icon.
+- Do not change the Launcher Home Screen shortcut-jump element's destination.
+- Do not include EPUB binaries, full Reader library or reading resume state in the main modular backup.
+- Do not alter external app, browser/link or Android Settings launches.
+- No unrelated refactors, no new features beyond the agreed plan, and no merge to `main` without approval.
 
 ## Numbering
 
-This is branch number `006`. New branches created from this point onward receive the next sequential number (`007`, `008`, and so on). Branch `000` is reserved for `main`. Older branches created before this numbering scheme are intentionally left unnumbered and untouched.
+This is branch number `007`. New branches created from this point onward receive the next sequential number (`008`, `009`, and so on). Branch `000` is reserved for `main`. Older branches created before this numbering scheme are intentionally left unnumbered and untouched.
 
 ## Features
 
@@ -33,16 +45,8 @@ This is branch number `006`. New branches created from this point onward receive
 - **Firewall** — adapted from [TrackerControl for Android](https://github.com/TrackerControl/tracker-control-android).
 - **Sidebar** — built with Google AI Studio, Claude and ChatGPT.
 
-GitHub is used as the source of truth for this implementation branch.
+GitHub is the source of truth for this implementation branch.
 
 ## License
 
 GNU General Public License v3.0. See `LICENSE`. The upstream projects are also GPL-3.0 licensed.
-
-
-## Reader follow-up (branch 006)
-
-- Preserve Reader in the main process and keep the existing warm fold/unfold instance and rolling chapter cache.
-- Cold start prefers the saved last-active book, then a valid snapshot book, then the most recent Recent entry whose EPUB file exists.
-- Reader/Tracker share one Undo for direct jumps greater than four chapters; normal Next/Previous and smaller jumps do not create Undo.
-- The existing one-second chapter-edge hold-and-drag gesture remains in place.
