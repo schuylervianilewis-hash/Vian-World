@@ -158,6 +158,17 @@ class ReaderMiniAppTest {
     @Test
     fun chapterEdgeDirectionRemainsValidAfterTheInitialRecognitionDistance() {
         assertEquals(
+            0,
+            ReaderReadingView.resolveChapterEdgeGestureDirection(
+                scrollY = 100,
+                scrollableRangePx = 100,
+                dragDeltaY = -96f,
+                edgeTolerancePx = 14,
+                minimumDragPx = 16,
+                maximumDragPx = 40
+            )
+        )
+        assertEquals(
             1,
             ReaderReadingView.resolveChapterEdgeGestureDirection(
                 scrollY = 100,
@@ -177,6 +188,46 @@ class ReaderMiniAppTest {
                 edgeTolerancePx = 14,
                 minimumDragPx = 16,
                 maximumDragPx = Int.MAX_VALUE
+            )
+        )
+    }
+
+    @Test
+    fun chapterEdgeHoldRequiresAValidUnselectedHeldGesture() {
+        assertTrue(
+            ReaderReadingView.shouldTriggerChapterEdgeHold(
+                touchStillDown = true,
+                hadSelectionAtStart = false,
+                hasSelectionNow = false,
+                alreadyTriggered = false,
+                stillAtEdge = true,
+                currentDirection = 1,
+                expectedDirection = 1,
+                hasChapterContent = true
+            )
+        )
+        assertFalse(
+            ReaderReadingView.shouldTriggerChapterEdgeHold(
+                touchStillDown = true,
+                hadSelectionAtStart = false,
+                hasSelectionNow = true,
+                alreadyTriggered = false,
+                stillAtEdge = true,
+                currentDirection = 1,
+                expectedDirection = 1,
+                hasChapterContent = true
+            )
+        )
+        assertFalse(
+            ReaderReadingView.shouldTriggerChapterEdgeHold(
+                touchStillDown = false,
+                hadSelectionAtStart = false,
+                hasSelectionNow = false,
+                alreadyTriggered = false,
+                stillAtEdge = true,
+                currentDirection = 1,
+                expectedDirection = 1,
+                hasChapterContent = true
             )
         )
     }

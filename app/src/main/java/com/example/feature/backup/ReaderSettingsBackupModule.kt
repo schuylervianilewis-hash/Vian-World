@@ -135,10 +135,26 @@ object ReaderSettingsBackupModule {
                                 local.addedTimestamp == item.optLong("addedTimestamp", -1L)
                         }
                     }
-                    val record = item.toTrackerBook(
+                    val imported = item.toTrackerBook(
                         exactRollback = false,
                         localId = existing?.id ?: 0,
                         localLinkedEpubBookId = existing?.linkedEpubBookId
+                    )
+                    val record = if (existing == null) imported else imported.copy(
+                        // Match LiteReader's established high-water merge semantics: restoring
+                        // an older archive must not move local tracker progress backwards.
+                        totalChapters = maxOf(existing.totalChapters, imported.totalChapters),
+                        readChapters = maxOf(existing.readChapters, imported.readChapters),
+                        isFinished = existing.isFinished || imported.isFinished,
+                        lastUpdatedTimestamp = maxOf(existing.lastUpdatedTimestamp, imported.lastUpdatedTimestamp),
+                        lastReadingActivityTimestamp = maxOf(
+                            existing.lastReadingActivityTimestamp,
+                            imported.lastReadingActivityTimestamp
+                        ),
+                        lastMetadataEditTimestamp = maxOf(
+                            existing.lastMetadataEditTimestamp,
+                            imported.lastMetadataEditTimestamp
+                        )
                     )
                     if (existing == null) dao.insertBook(record) else dao.updateBook(record)
                 }

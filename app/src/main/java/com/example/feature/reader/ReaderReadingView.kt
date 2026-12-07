@@ -2474,7 +2474,8 @@ class ReaderReadingView(
             if (label == "▶") "Start auto-scroll" else "Pause auto-scroll"
     }
 
-    private fun toggleAutoScrollPlayPause() {        if (isAutoScrollRunning) stopAutoScroll() else startAutoScroll()
+    private fun toggleAutoScrollPlayPause() {
+        if (isAutoScrollRunning) stopAutoScroll() else startAutoScroll()
     }
 
     private fun startAutoScroll() {
