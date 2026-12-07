@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.core.LogKeeper
+import com.example.feature.sidebar.SidebarActivityLauncher
 import com.example.core.ipc.HeavyProcessHost
 import com.example.core.ipc.MainActionType
 import com.example.core.ipc.MainCommandRequest
@@ -162,13 +163,12 @@ class BookTrackerActivity : ComponentActivity() {
         ) {
             try {
                 val intent = Intent(context, BookTrackerActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     putExtra(EXTRA_OPEN_BACKUP_PANEL, openBackupPanel)
                     if (!restoreReaderInstanceId.isNullOrBlank()) {
                         putExtra(EXTRA_RESTORE_READER_INSTANCE_ID, restoreReaderInstanceId)
                     }
                 }
-                context.startActivity(intent)
+                SidebarActivityLauncher.launch(context, intent)
             } catch (e: Exception) {
                 LogKeeper.log(context, "BookTrackerActivity", "Failed to launch BookTrackerActivity: ${e.message}")
             }
@@ -181,13 +181,12 @@ class BookTrackerActivity : ComponentActivity() {
         ) {
             try {
                 val intent = Intent(context, BookTrackerActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     putExtra(EXTRA_EDIT_EPUB_BOOK_ID, epubBookId)
                     if (!restoreReaderInstanceId.isNullOrBlank()) {
                         putExtra(EXTRA_RESTORE_READER_INSTANCE_ID, restoreReaderInstanceId)
                     }
                 }
-                context.startActivity(intent)
+                SidebarActivityLauncher.launch(context, intent)
             } catch (e: Exception) {
                 LogKeeper.log(context, "BookTrackerActivity", "Failed to launch BookTrackerActivity for epubId=$epubBookId: ${e.message}")
             }
