@@ -931,7 +931,8 @@ class SidebarView(
                 state.currentPageIndex
             }
             if (viewPager.currentItem != targetIdx) {
-                viewPager.setCurrentItem(targetIdx, true)
+                // A hidden cached shell should switch pages immediately without running a scroll animation.
+                viewPager.setCurrentItem(targetIdx, isWindowActive)
             }
         }
     }
