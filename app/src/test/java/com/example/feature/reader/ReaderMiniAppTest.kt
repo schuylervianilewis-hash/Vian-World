@@ -411,7 +411,10 @@ class ReaderMiniAppTest {
         val readerAction = com.example.feature.sidebar.ALL_FLOATING_WINDOWS.single { it.action == "ebook_reader" }
         assertEquals(com.example.R.mipmap.ic_literader, readerAction.iconResId)
 
-        val icon = testContext.getDrawable(com.example.R.mipmap.ic_literader)
+        // MockReaderTestContext intentionally has an empty AssetManager; resolve app resources
+        // through the real target application context instead.
+        val resourceContext = androidx.test.core.app.ApplicationProvider.getApplicationContext<Context>()
+        val icon = resourceContext.getDrawable(com.example.R.mipmap.ic_literader)
         assertNotNull("The Lite Reader adaptive icon resource must resolve", icon)
         assertTrue("The Lite Reader icon must retain native Android adaptive masking", icon is android.graphics.drawable.AdaptiveIconDrawable)
     }
@@ -451,16 +454,19 @@ class ReaderMiniAppTest {
             assertTrue(fwm.registerWindow(retainedWindow))
             assertTrue(fwm.showWindow(retainedWindow.windowId))
             assertEquals(1, addCount)
+            val retainedRoot = retainedWindow.getView()
+            assertNotNull(retainedRoot)
 
             assertTrue(fwm.foldWindow(retainedWindow.windowId))
             assertEquals(com.example.core.WindowState.FOLDED, retainedWindow.state)
             assertTrue("Fast-folded window must remain attached", retainedWindow.isAttached)
-            assertEquals(android.view.View.GONE, retainedWindow.getView()?.visibility)
+            assertEquals(android.view.View.GONE, retainedRoot?.visibility)
             assertEquals("Fast fold must not remove the overlay root", 0, removeCount)
 
             assertTrue(fwm.unfoldWindow(retainedWindow.windowId))
             assertEquals(com.example.core.WindowState.VISIBLE, retainedWindow.state)
-            assertEquals(android.view.View.VISIBLE, retainedWindow.getView()?.visibility)
+            assertTrue("Fast unfold must reuse the same root view", retainedRoot === retainedWindow.getView())
+            assertEquals(android.view.View.VISIBLE, retainedRoot?.visibility)
             assertEquals("Fast unfold must reuse the original WindowManager attachment", 1, addCount)
             assertEquals("Fast unfold must not detach the overlay root", 0, removeCount)
 
@@ -856,17 +862,27 @@ class ReaderMiniAppTest {
             assertEquals("Duplicate restore call must remain idempotent", 1, addViewCount)
             assertEquals(com.example.core.WindowState.VISIBLE, readerWin.state)
 
-            // Contrast with foldWindow -> detaches view and marks FOLDED
-            fwm.foldWindow("reader_wm_fix")
+            // Fast Reader fold retains the root; memory-pressure foldAll is responsible for detaching it.
+            val retainedRoot = readerWin.getView()
+            assertTrue(fwm.foldWindow("reader_wm_fix"))
             assertEquals(com.example.core.WindowState.FOLDED, readerWin.state)
-            assertTrue("Folded window must be detached (isAttached == false)", !readerWin.isAttached)
-            assertEquals(1, removeViewCount)
+            assertTrue("Fast-folded Reader remains attached", readerWin.isAttached)
+            assertEquals(android.view.View.GONE, retainedRoot?.visibility)
+            assertEquals("Fast fold must not remove the Reader root", 0, removeViewCount)
 
-            // Unfold from FOLDED -> cleanly re-attaches via addView once
-            fwm.unfoldWindow("reader_wm_fix")
+            // Unfold reuses the retained root without a duplicate WindowManager attachment.
+            assertTrue(fwm.unfoldWindow("reader_wm_fix"))
             assertEquals(com.example.core.WindowState.VISIBLE, readerWin.state)
             assertTrue(readerWin.isAttached)
-            assertEquals(2, addViewCount)
+            assertTrue("Reader root must be reused after fold", retainedRoot === readerWin.getView())
+            assertEquals(1, addViewCount)
+            assertEquals(0, removeViewCount)
+
+            // Memory-pressure folding still detaches the retained Reader root.
+            assertTrue(fwm.foldWindow("reader_wm_fix"))
+            fwm.foldAll()
+            assertFalse("Bulk memory fold must detach the retained Reader root", readerWin.isAttached)
+            assertEquals(1, removeViewCount)
         } finally {
             instanceField.set(null, prevFwm)
             bridgeField.set(null, prevBridge)
