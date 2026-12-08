@@ -7,6 +7,10 @@ import android.net.Uri;
 import android.provider.OpenableColumns;
 import android.text.InputType;
 import android.view.MenuItem;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import com.google.android.material.appbar.MaterialToolbar;
 import android.widget.EditText;
 import android.widget.Toast;
 
@@ -59,14 +63,31 @@ public class ActivityBlocklists extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         boolean customListsAllowed = !BlockingMode.isPlayStoreBuild();
 
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        MaterialToolbar toolbar = new MaterialToolbar(this);
+        toolbar.setTitle(R.string.dashboard_ad_filter);
+        toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material);
+        toolbar.setNavigationContentDescription(android.R.string.cancel);
+        toolbar.setNavigationOnClickListener(view -> finish());
+        root.addView(toolbar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        setSupportActionBar(toolbar);
+        if (getSupportActionBar() != null)
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+
         ComposeView composeView = new ComposeView(this);
         // A stable ID gives Compose's saveable state registry a key to persist
         // under, so the LazyColumn scroll position survives recreation.
         composeView.setId(R.id.compose_blocklists);
-        setContentView(composeView);
-
-        getSupportActionBar().setTitle(R.string.dashboard_ad_filter);
-        getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        root.addView(composeView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        setContentView(root);
 
         if (customListsAllowed) {
             manager = BlocklistManager.getInstance(this);
