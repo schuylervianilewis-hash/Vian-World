@@ -892,17 +892,17 @@ class SidebarView(
             .start()
     }
 
-    /** Suspend/resume the selected page while keeping the lightweight Sidebar shell warm. */
-    fun setWindowActive(active: Boolean) {
-        if (isDisposed || isWindowActive == active) return
-        isWindowActive = active
+    /** Finds the selected ViewPager holder after layout and applies its page lifecycle. */
+    private fun updateSelectedPageLifecycle(active: Boolean, retry: Int = 0) {
         val recyclerView = viewPager.getChildAt(0) as? RecyclerView
+        var found = false
         if (recyclerView != null) {
             val currentPosition = viewPager.currentItem
             for (index in 0 until recyclerView.childCount) {
                 val child = recyclerView.getChildAt(index)
                 val holder = recyclerView.getChildViewHolder(child) as? SidebarPageViewHolder ?: continue
                 if (holder.bindingAdapterPosition != currentPosition) continue
+                found = true
                 if (active) {
                     holder.ensureLoaded()
                     (holder.pageView as? SidebarPageControllable)?.onPageSelected()
@@ -912,6 +912,19 @@ class SidebarView(
                 break
             }
         }
+        if (active && !found && retry < 3) {
+            // A hidden ViewPager can defer its RecyclerView bind until the next visible layout.
+            viewPager.postOnAnimation {
+                if (isWindowActive && !isDisposed) updateSelectedPageLifecycle(true, retry + 1)
+            }
+        }
+    }
+
+    /** Suspend/resume the selected page while keeping the lightweight Sidebar shell warm. */
+    fun setWindowActive(active: Boolean) {
+        if (isDisposed || isWindowActive == active) return
+        isWindowActive = active
+        updateSelectedPageLifecycle(active)
         if (!active) {
             // A closed Sidebar must not reopen with a stale popup dim layer or dismissal grace.
             outsideDismissGrace.clear()
