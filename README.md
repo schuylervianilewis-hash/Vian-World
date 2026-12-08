@@ -21,8 +21,9 @@ Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a littl
 | `006` | `feature/rf-radar-knitting-camera-reader-20261206` | RF Scanner session history, Knitting Camera refinements and Reader icon/floating-window corrections |
 | `007` | `feature/sidebar-reader-interaction-and-integration-repairs-20261207` | Reader selection/chapter gesture/lifecycle and settings+Book Tracker backup; Sidebar activity return routing, Pomodoro catalogue, new Folder editor flow and notification/toolbar repairs |
 | `008` | `feature/net-speed-connectivity-indicator-20261208` | Connectivity-aware Internet Speed Monitor status-bar indicator; preserves the branch 007 Reader and Sidebar integration work |
+| `009` | `feature/sidebar-reader-performance-20261209` | Faster Main-process Sidebar Home Grid reopen/close and Reader fold/unfold; on-demand Reader screens and TTS, with memory-trim eviction |
 
-New branches created from this point onward receive the next sequential number (`009`, `010`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
+New branches created from this point onward receive the next sequential number (`010`, `011`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
 
 ## Features
 
@@ -32,7 +33,7 @@ New branches created from this point onward receive the next sequential number (
 
 GitHub is used mainly to build the APK.
 
-> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; branch `008` is the latest development line, adding the connectivity-aware Internet Speed Monitor on top of branch `007`. Branches `007` through `004` retain the preceding Reader/Sidebar integration, Floating Reader/Pomodoro and Add Element/Folder transaction work. Do not assume `main` contains the latest app changes.
+> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; branch `009` is the latest development line, improving Sidebar Home Grid open/close and Reader fold/unfold responsiveness on top of branch `008`'s connectivity-aware Internet Speed Monitor. Branches `008` through `004` retain the preceding Reader/Sidebar integration, Floating Reader/Pomodoro and Add Element/Folder transaction work. Do not assume `main` contains the latest app changes.
 
 ## License
 
