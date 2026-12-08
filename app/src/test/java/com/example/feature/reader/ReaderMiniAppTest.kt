@@ -407,6 +407,16 @@ class ReaderMiniAppTest {
     }
 
     @Test
+    fun liteReaderUsesOriginalAdaptiveIconInSidebarCatalog() {
+        val readerAction = com.example.feature.sidebar.ALL_FLOATING_WINDOWS.single { it.action == "ebook_reader" }
+        assertEquals(com.example.R.mipmap.ic_literader, readerAction.iconResId)
+
+        val icon = testContext.getDrawable(com.example.R.mipmap.ic_literader)
+        assertNotNull("The Lite Reader adaptive icon resource must resolve", icon)
+        assertTrue("The Lite Reader icon must retain native Android adaptive masking", icon is android.graphics.drawable.AdaptiveIconDrawable)
+    }
+
+    @Test
     fun retainedFoldHidesAndUnfoldsWithoutWindowManagerDetachOrReattach() {
         var addCount = 0
         var removeCount = 0

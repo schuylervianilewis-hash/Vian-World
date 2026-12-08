@@ -19,6 +19,7 @@ Branch `009` targets the slow, frequently used Sidebar and Reader interactions w
 - Keep the Reader's existing floating view tree attached but `GONE` during a normal fold, so unfold can reveal the same live view instead of removing and re-adding the overlay. Bulk/memory-trim folding still detaches it.
 - Instantiate Reader Library, Reading and Folder Browser screens only when each screen is first needed. Create Android TextToSpeech only when the user taps Speak.
 - Add transition-only timing diagnostics for Sidebar open/close and Reader fold/unfold. Diagnostics must not capture book titles, text, paths, selections or network payloads.
+- Replace the Lite Reader's approximate tile artwork with the original Android adaptive-icon layers in both the Add Element picker and Sidebar catalog. Keep the folded Reader control's separate simple book glyph unchanged.
 
 The task-specific plan is `work-in-progress/SIDEBAR_READER_PERFORMANCE_PLAN.md`. Verify implementation and build status against source, CI, APK artifacts and physical-device QA; this README is not proof of device success.
 

@@ -831,12 +831,14 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 - [x] Instantiate Reader Library, Reading and Folder Browser views on first use rather than creating all three during initial view construction.
 - [x] Defer Android TextToSpeech engine creation until Speak is tapped; guard asynchronous initialization against stop/release races.
 - [x] Add transition-only Sidebar and Reader timing diagnostics. No book content, selected text, file paths or network payloads are logged.
+- [x] Restore the original Lite Reader adaptive-icon foreground/background layers for both the Add Element picker and Sidebar catalog, using one shared native adaptive resource. The folded Reader control keeps its separate simple book glyph.
 
 ### Validation still required
 
 - [ ] GitHub Actions: launcher, Firewall and app unit tests; debug APK assembly and upload. Record test totals and APK artifact/hash in `receipts/RECEIPTS_119.md`.
 - [ ] Physical-device QA: cold and repeated Sidebar open/close, all handle edges, Home Grid widgets, outside-touch shield, back, popup, keyboard, edit and folder flows.
 - [ ] Physical-device QA: repeat Reader fold/unfold and verify no lost book/chapter/scroll/selection state; test TOC, bookmarks, search, auto-scroll and TTS.
+- [ ] Physical-device QA: verify Lite Reader adaptive mask, color layers and consistent icon appearance in Add Element and Sidebar; verify the folded control remains the separate simple book glyph.
 - [ ] Run Firewall and Internet Speed Monitor throughout the tests; verify enforcement, notifications and sampling remain active.
 - [ ] Apply memory pressure and confirm hidden Sidebar cache and folded Reader roots are detached; verify subsequent reopen/recovery.
 - [ ] Verify Notes behavior remains unchanged. Device QA is a separate gate; CI does not prove OEM WindowManager or memory-pressure behavior.

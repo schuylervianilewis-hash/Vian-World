@@ -148,7 +148,7 @@ class FloatingWindowMiniAppsPickerActivity : ComponentActivity() {
             languageSettings.isTranslationEnabled()
         )
         addOption(
-            com.example.R.drawable.ic_literader_launcher,
+            com.example.R.mipmap.ic_literader,
             "eBook Reader",
             "system:ebook_reader",
             tintIcon = false

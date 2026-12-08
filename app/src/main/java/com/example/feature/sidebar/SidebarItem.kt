@@ -367,7 +367,7 @@ val ALL_UTILITIES_ACTIONS = listOf(
 
 val ALL_FLOATING_WINDOWS = listOf(
     SidebarItem.SystemAction("test_notes", "Note", android.R.drawable.ic_menu_edit),
-    SidebarItem.SystemAction("ebook_reader", "eBook Reader", com.example.R.drawable.ic_literader_launcher),
+    SidebarItem.SystemAction("ebook_reader", "eBook Reader", com.example.R.mipmap.ic_literader),
     SidebarItem.SystemAction("pomodoro_floating", "Pomodoro", android.R.drawable.ic_lock_idle_alarm),
     SidebarItem.SystemAction("dictionary_floating", "Dictionary (Floating)", android.R.drawable.ic_menu_sort_alphabetically),
     SidebarItem.SystemAction("translation_floating", "Translation (Floating)", android.R.drawable.ic_menu_compass),

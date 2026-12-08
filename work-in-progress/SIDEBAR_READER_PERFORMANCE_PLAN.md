@@ -4,6 +4,7 @@
 **Base:** Branch 008, commit `382b6cd47bc5734e2bc039d194e259da0ac886b0`  
 **Scope:** Main-process Sidebar first Home Grid open/close; Floating Reader fold/unfold and on-demand initialization.  
 **Explicitly out of scope:** Floating Notes, Add Element redesign, Firewall enforcement changes, NetSpeedManager sampling/service ownership, unrelated UI refactors.
+**Separate, independent resource commit in this branch:** restore the original Lite Reader adaptive icon for the Add Element picker and Sidebar catalog; do not alter the folded Reader control glyph.
 
 ## Source audit
 
@@ -75,3 +76,10 @@
 - Source implementation and regression tests are staged in branch 009.
 - CI and APK verification: pending.
 - Physical-device QA: pending. CI cannot prove Android WindowManager, AppWidgetHost, overlay touch, process-pressure or OEM behavior.
+
+## Separate Lite Reader icon commit
+
+- Copy the original foreground/background adaptive-icon layers from the public `Viabhron-Core-Dev/Literader` source repository, preserving all supplied density variants.
+- Register one `mipmap-anydpi-v26/ic_literader.xml` adaptive resource and reference that same `R.mipmap.ic_literader` from both the Add Element mini-app picker and Sidebar floating-window catalog.
+- Keep the folded Reader bubble/book symbol independent; it is intentionally not the app/tile icon.
+- Add a resource regression test that resolves the adaptive drawable and checks the Sidebar catalog mapping.
