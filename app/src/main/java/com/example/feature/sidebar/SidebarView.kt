@@ -896,19 +896,29 @@ class SidebarView(
     fun setWindowActive(active: Boolean) {
         if (isDisposed || isWindowActive == active) return
         isWindowActive = active
-        val recyclerView = viewPager.getChildAt(0) as? RecyclerView ?: return
-        val currentPosition = viewPager.currentItem
-        for (index in 0 until recyclerView.childCount) {
-            val child = recyclerView.getChildAt(index)
-            val holder = recyclerView.getChildViewHolder(child) as? SidebarPageViewHolder ?: continue
-            if (holder.bindingAdapterPosition != currentPosition) continue
-            if (active) {
-                holder.ensureLoaded()
-                (holder.pageView as? SidebarPageControllable)?.onPageSelected()
-            } else {
-                (holder.pageView as? SidebarPageControllable)?.onPageUnselected()
+        val recyclerView = viewPager.getChildAt(0) as? RecyclerView
+        if (recyclerView != null) {
+            val currentPosition = viewPager.currentItem
+            for (index in 0 until recyclerView.childCount) {
+                val child = recyclerView.getChildAt(index)
+                val holder = recyclerView.getChildViewHolder(child) as? SidebarPageViewHolder ?: continue
+                if (holder.bindingAdapterPosition != currentPosition) continue
+                if (active) {
+                    holder.ensureLoaded()
+                    (holder.pageView as? SidebarPageControllable)?.onPageSelected()
+                } else {
+                    (holder.pageView as? SidebarPageControllable)?.onPageUnselected()
+                }
+                break
             }
-            break
+        }
+        if (!active) {
+            // A closed Sidebar must not reopen with a stale popup dim layer or dismissal grace.
+            outsideDismissGrace.clear()
+            isTransientUiDimmed = false
+            dimOverlay.animate().cancel()
+            dimOverlay.alpha = 0f
+            dimOverlay.visibility = View.GONE
         }
     }
 

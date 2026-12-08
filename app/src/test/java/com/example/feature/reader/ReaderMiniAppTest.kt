@@ -453,6 +453,13 @@ class ReaderMiniAppTest {
             assertEquals(android.view.View.VISIBLE, retainedWindow.getView()?.visibility)
             assertEquals("Fast unfold must reuse the original WindowManager attachment", 1, addCount)
             assertEquals("Fast unfold must not detach the overlay root", 0, removeCount)
+
+            // Bulk/memory folding must still release the retained Reader root.
+            assertTrue(fwm.foldWindow(retainedWindow.windowId))
+            assertTrue(retainedWindow.isAttached)
+            fwm.foldAll()
+            assertFalse("Bulk fold must detach a previously retained Reader root", retainedWindow.isAttached)
+            assertEquals("Bulk fold must perform the memory-release detach", 1, removeCount)
             fwm.unregisterWindow(retainedWindow.windowId)
         } finally {
             manager?.unregisterWindow("retained_reader_test")

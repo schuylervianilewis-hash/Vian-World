@@ -101,7 +101,7 @@ class SidebarWindowCoordinator private constructor(context: Context) {
             }
 
             try {
-                val touchShield = createTouchShield() ?: return@runOnMain
+                if (createTouchShield() == null) return@runOnMain
 
                 val window = SidebarWindow(
                     windowId = SidebarWindow.WINDOW_ID,
@@ -115,7 +115,8 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                         closeSidebar()
                     },
                     onImeLayerChanged = { aboveIme ->
-                        touchShield.setAboveIme(aboveIme)
+                        // The shield is replaced after each close; never retain the original instance.
+                        activeTouchShield?.setAboveIme(aboveIme)
                     }
                 )
                 window.addLifecycleListener(object : WindowLifecycleListener {
