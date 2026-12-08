@@ -34,6 +34,17 @@ class ActivityBlocklistsTest {
             Configuration.Builder().setExecutor(SynchronousExecutor()).build())
     }
 
+    @Test fun adFilterScreenProvidesToolbarTitleAndUpNavigation() {
+        val controller = Robolectric.buildActivity(ActivityBlocklists::class.java).setup()
+        val activity = controller.get()
+        assertNotNull(activity.supportActionBar)
+        assertEquals(activity.getString(R.string.dashboard_ad_filter),
+            activity.supportActionBar!!.title.toString())
+        assertTrue(activity.supportActionBar!!.displayOptions and
+            androidx.appcompat.app.ActionBar.DISPLAY_HOME_AS_UP != 0)
+        controller.pause().stop().destroy()
+    }
+
     @Test fun addingListQueuesConstrainedDownloadWithoutReplacingCachedHosts() {
         org.junit.Assume.assumeFalse(BlockingMode.isPlayStoreBuild())
         val cached = java.io.File(context.filesDir, "hosts.txt")
