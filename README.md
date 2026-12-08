@@ -44,7 +44,7 @@ This is branch number `009`. New branches created from this point onward receive
 
 - **Launcher** — adapted from [Fossify Launcher](https://github.com/FossifyOrg/Launcher).
 - **Firewall** — adapted from [TrackerControl for Android](https://github.com/TrackerControl/tracker-control-android).
-- **Sidebar** — built with Google AI Studio, Claude and ChatGPT.
+- **Sidebar** — Vian World's integrated Sidebar, developed and maintained directly in this repository.
 
 GitHub is the source of truth for this implementation branch.
 
