@@ -1301,6 +1301,7 @@ object SidebarBackupV2 {
         }
         if (payload.has("forceStopWhitelists")) {
             restoreForceStopWhitelists(
+                prefs,
                 payload.getJSONObject("forceStopWhitelists"),
                 exactRollback,
                 bulkValues,
@@ -1904,6 +1905,7 @@ object SidebarBackupV2 {
     }
 
     private fun restoreForceStopWhitelists(
+        prefs: SharedPreferences,
         whitelists: JSONObject,
         exactRollback: Boolean,
         bulkValues: MutableMap<String, Any>,
@@ -1924,9 +1926,8 @@ object SidebarBackupV2 {
             } else {
                 "handle_${containerId}_app_tracker_whitelist"
             }
-            val existingForceStop = bulkValues[forceStopKey] as? Set<*>
-            val merged = if (exactRollback || existingForceStop == null) values
-                else existingForceStop.filterIsInstance<String>().toSet() + values
+            val existingForceStop = prefs.getStringSet(forceStopKey, emptySet())?.toSet().orEmpty()
+            val merged = if (exactRollback) values else existingForceStop + values
             bulkValues[forceStopKey] = merged
             bulkRemovals.remove(forceStopKey)
             bulkValues[trackerKey] = merged
