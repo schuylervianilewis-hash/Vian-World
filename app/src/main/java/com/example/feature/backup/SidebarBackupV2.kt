@@ -148,16 +148,50 @@ object SidebarBackupV2 {
         // currently present in a container. Always snapshot them so backup/rollback
         // cannot silently omit orphaned Scheduler tasks or App Tracker settings.
         payload.put("scheduler", exportScheduler(context, prefs))
+        // Keep the legacy App Tracker cache for older restore paths, and also
+        // snapshot each container's Force Stop whitelist independently. The
+        // Force Stop element stores its settings by container ID today.
         val whitelist = prefs.getStringSet("app_tracker_whitelist_cache", emptySet()) ?: emptySet()
         payload.put("appTrackerWhitelist", JSONArray().apply {
             whitelist.sorted().forEach(::put)
         })
+        payload.put("forceStopWhitelists", exportForceStopWhitelists(prefs, containersJson))
 
         require(payload.toString().toByteArray(Charsets.UTF_8).size <= MAX_PAYLOAD_BYTES) {
             "Sidebar backup is too large. Reduce the number or size of custom icons and try again."
         }
         validate(payload)
         return payload
+    }
+
+    private fun exportForceStopWhitelists(
+        prefs: SharedPreferences,
+        containers: JSONArray
+    ): JSONObject {
+        val result = JSONObject()
+        for (index in 0 until containers.length()) {
+            val containerId = containers.getJSONObject(index).optString("containerId")
+            if (containerId.isBlank()) continue
+            val forceStopKey = if (containerId == "sidebar") {
+                "force_stop_whitelist_current"
+            } else {
+                "handle_${containerId}_force_stop_whitelist"
+            }
+            val trackerKey = if (containerId == "sidebar") {
+                "app_tracker_whitelist_current"
+            } else {
+                "handle_${containerId}_app_tracker_whitelist"
+            }
+            val saved = prefs.getStringSet(forceStopKey, null)
+                ?: prefs.getStringSet(trackerKey, null)
+                ?: if (containerId == "sidebar") {
+                    prefs.getStringSet("app_tracker_whitelist_cache", null)
+                } else null
+            if (saved != null) {
+                result.put(containerId, JSONArray().apply { saved.sorted().forEach(::put) })
+            }
+        }
+        return result
     }
 
     private fun exportNotificationFilters(context: Context): JSONObject {
@@ -698,6 +732,18 @@ object SidebarBackupV2 {
         if (payload.has("scheduler")) validateScheduler(payload.getJSONObject("scheduler"))
         if (payload.has("appTrackerWhitelist")) {
             validateStringArray(payload.getJSONArray("appTrackerWhitelist"), 1000, 256, "App Tracker package")
+        }
+        if (payload.has("forceStopWhitelists")) {
+            val whitelists = payload.getJSONObject("forceStopWhitelists")
+            require(whitelists.length() <= MAX_CONTAINERS) { "Too many Force Stop whitelist containers" }
+            val keys = whitelists.keys()
+            while (keys.hasNext()) {
+                val containerId = keys.next()
+                require(containerId == "sidebar" || Regex("^[a-zA-Z0-9_]{1,128}$").matches(containerId)) {
+                    "Invalid Force Stop whitelist container"
+                }
+                validateStringArray(whitelists.getJSONArray(containerId), 1000, 256, "Force Stop package")
+            }
         }
     }
 
@@ -1245,6 +1291,14 @@ object SidebarBackupV2 {
 
         if (payload.has("appTrackerWhitelist")) {
             restoreAppTrackerWhitelist(prefs, payload.getJSONArray("appTrackerWhitelist"), exactRollback, bulkValues)
+        }
+        if (payload.has("forceStopWhitelists")) {
+            restoreForceStopWhitelists(
+                payload.getJSONObject("forceStopWhitelists"),
+                exactRollback,
+                bulkValues,
+                bulkRemovals
+            )
         }
         val notificationFilterCount = payload.optJSONObject("notificationFilters")?.let {
             restoreNotificationFilters(context, it, exactRollback)
@@ -1840,6 +1894,37 @@ object SidebarBackupV2 {
             check(!prefs.contains(key)) { "Notification filter removal read-back failed for $key" }
         }
         return expected.values.sumOf { it.size }
+    }
+
+    private fun restoreForceStopWhitelists(
+        whitelists: JSONObject,
+        exactRollback: Boolean,
+        bulkValues: MutableMap<String, Any>,
+        bulkRemovals: MutableSet<String>
+    ) {
+        val keys = whitelists.keys()
+        while (keys.hasNext()) {
+            val containerId = keys.next()
+            val incoming = whitelists.getJSONArray(containerId)
+            val values = (0 until incoming.length()).map { incoming.getString(it) }.toSet()
+            val forceStopKey = if (containerId == "sidebar") {
+                "force_stop_whitelist_current"
+            } else {
+                "handle_${containerId}_force_stop_whitelist"
+            }
+            val trackerKey = if (containerId == "sidebar") {
+                "app_tracker_whitelist_current"
+            } else {
+                "handle_${containerId}_app_tracker_whitelist"
+            }
+            val existingForceStop = bulkValues[forceStopKey] as? Set<*>
+            val merged = if (exactRollback || existingForceStop == null) values
+                else existingForceStop.filterIsInstance<String>().toSet() + values
+            bulkValues[forceStopKey] = merged
+            bulkRemovals.remove(forceStopKey)
+            bulkValues[trackerKey] = merged
+            bulkRemovals.remove(trackerKey)
+        }
     }
 
     private fun restoreAppTrackerWhitelist(
