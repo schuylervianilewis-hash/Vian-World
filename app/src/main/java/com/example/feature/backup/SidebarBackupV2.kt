@@ -182,10 +182,14 @@ object SidebarBackupV2 {
             } else {
                 "handle_${containerId}_app_tracker_whitelist"
             }
+            val isPrimaryContainer = containerId == "sidebar" ||
+                containerId == "handle_1" || containerId == "handle_1_swipe_left"
             val saved = prefs.getStringSet(forceStopKey, null)
                 ?: prefs.getStringSet(trackerKey, null)
-                ?: if (containerId == "sidebar") {
-                    prefs.getStringSet("app_tracker_whitelist_cache", null)
+                ?: if (isPrimaryContainer) {
+                    prefs.getStringSet("force_stop_whitelist_current", null)
+                        ?: prefs.getStringSet("app_tracker_whitelist_current", null)
+                        ?: prefs.getStringSet("app_tracker_whitelist_cache", null)
                 } else null
             if (saved != null) {
                 result.put(containerId, JSONArray().apply { saved.sorted().forEach(::put) })
@@ -1932,6 +1936,13 @@ object SidebarBackupV2 {
             bulkRemovals.remove(forceStopKey)
             bulkValues[trackerKey] = merged
             bulkRemovals.remove(trackerKey)
+            if (containerId == "sidebar" || containerId == "handle_1" ||
+                containerId == "handle_1_swipe_left") {
+                bulkValues["force_stop_whitelist_current"] = merged
+                bulkValues["app_tracker_whitelist_current"] = merged
+                bulkRemovals.remove("force_stop_whitelist_current")
+                bulkRemovals.remove("app_tracker_whitelist_current")
+            }
         }
     }
 
