@@ -6,7 +6,7 @@
 **Creator:** Lewis  
 **Package:** `com.aistudio.applet.aehugr`
 
-Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a little Claude along the way.
+Made on a low-end phone using GitHub and ChatGPT, with a little Claude along the way.
 
 ## Branch directory
 
@@ -21,7 +21,7 @@ Made on a low-end phone using Google AI Studio, GitHub and ChatGPT, with a littl
 | `006` | `feature/rf-radar-knitting-camera-reader-20261206` | RF Scanner session history, Knitting Camera refinements and Reader icon/floating-window corrections |
 | `007` | `feature/sidebar-reader-interaction-and-integration-repairs-20261207` | Reader selection/chapter gesture/lifecycle and settings+Book Tracker backup; Sidebar activity return routing, Pomodoro catalogue, new Folder editor flow and notification/toolbar repairs |
 | `008` | `feature/net-speed-connectivity-indicator-20261208` | Connectivity-aware Internet Speed Monitor status-bar indicator; preserves the branch 007 Reader and Sidebar integration work |
-| `009` | `feature/sidebar-reader-performance-20261209` | Faster Main-process Sidebar Home Grid reopen/close and Reader fold/unfold; on-demand Reader screens and TTS, with memory-trim eviction |
+| `009` | `feature/sidebar-reader-performance-20261209` | Faster Main-process Sidebar Home Grid reopen/close and Reader fold/unfold; on-demand Reader screens/TTS; original adaptive Lite Reader icon |
 
 New branches created from this point onward receive the next sequential number (`010`, `011`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
 
@@ -29,11 +29,11 @@ New branches created from this point onward receive the next sequential number (
 
 - **Launcher** — adapted from [Fossify Launcher](https://github.com/FossifyOrg/Launcher).
 - **Firewall** — adapted from [TrackerControl for Android](https://github.com/TrackerControl/tracker-control-android).
-- **Sidebar** — built with Google AI Studio, Claude and ChatGPT.
+- **Sidebar** — Vian World's integrated Sidebar, developed and maintained directly in this repository.
 
-GitHub is used mainly to build the APK.
+GitHub is the source of truth for Vian World. ChatGPT edits this repository directly; GitHub Actions builds and tests the APK.
 
-> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; branch `009` is the latest development line, improving Sidebar Home Grid open/close and Reader fold/unfold responsiveness on top of branch `008`'s connectivity-aware Internet Speed Monitor. Branches `008` through `004` retain the preceding Reader/Sidebar integration, Floating Reader/Pomodoro and Add Element/Folder transaction work. Do not assume `main` contains the latest app changes.
+> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; branch `009` is the latest development line, improving Sidebar Home Grid open/close and Reader fold/unfold responsiveness, deferring Reader initialization, and restoring the original adaptive Lite Reader icon on top of branch `008`'s connectivity-aware Internet Speed Monitor. Branches `008` through `004` retain the preceding Reader/Sidebar integration, Floating Reader/Pomodoro and Add Element/Folder transaction work. Do not assume `main` contains the latest app changes.
 
 ## License
 
