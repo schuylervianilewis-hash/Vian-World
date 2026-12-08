@@ -34,7 +34,7 @@ New branches created from this point onward receive the next sequential number (
 
 GitHub is the source of truth for Vian World. ChatGPT edits this repository directly; GitHub Actions builds and tests the APK.
 
-> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; branch `009` is the latest development line, improving Sidebar Home Grid open/close and Reader fold/unfold responsiveness, deferring Reader initialization, and restoring the original adaptive Lite Reader icon on top of branch `008`'s connectivity-aware Internet Speed Monitor. Branches `008` through `004` retain the preceding Reader/Sidebar integration, Floating Reader/Pomodoro and Add Element/Folder transaction work. Do not assume `main` contains the latest app changes.
+> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; branch `010` is the latest numbered development line, based on branch `009` and focused on the Shield Ad Filter toolbar crash and Force Stop Apps whitelist backup/restore. Branch `009` contains the Sidebar Home Grid and Reader responsiveness work on top of branch `008`'s connectivity-aware Internet Speed Monitor. Branches `008` through `004` retain the preceding Reader/Sidebar integration, Floating Reader/Pomodoro and Add Element/Folder transaction work. Do not assume `main` contains the latest app changes.
 
 ## License
 
