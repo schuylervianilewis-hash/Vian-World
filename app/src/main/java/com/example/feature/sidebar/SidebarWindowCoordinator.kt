@@ -50,11 +50,11 @@ class SidebarWindowCoordinator private constructor(context: Context) {
     fun showSidebar(state: SidebarRuntimeState, edge: HandleEdge) {
         runOnMain {
             val showStartedAt = android.os.SystemClock.elapsedRealtime()
-            closeAnimationGeneration += 1L
             if (!canDrawOverlays()) {
                 LogKeeper.log(appContext, TAG, "Cannot attach SidebarWindow: overlay permission not granted.")
                 return@runOnMain
             }
+            closeAnimationGeneration += 1L
 
             val currentWindow = activeSidebarWindow
             val currentView = currentWindow?.sidebarView
@@ -372,6 +372,9 @@ class SidebarWindowCoordinator private constructor(context: Context) {
      */
     fun detachSidebarImmediate() {
         runOnMain {
+            // Invalidate any close animation callback before tearing down or finding no window.
+            closeAnimationGeneration += 1L
+            isCloseAnimationRunning = false
             val window = activeSidebarWindow
             if (window == null) {
                 activeTouchShield?.detach()

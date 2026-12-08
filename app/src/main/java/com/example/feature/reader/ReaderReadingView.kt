@@ -1651,23 +1651,27 @@ class ReaderReadingView(
             val engine = TextToSpeech(
                 appContext,
                 TextToSpeech.OnInitListener { status ->
-                    if (generation != ttsEngineGeneration || textToSpeech == null) return@OnInitListener
-                    if (status == TextToSpeech.SUCCESS) {
-                        isTtsInitialized = true
-                        textToSpeech?.language = Locale.getDefault()
-                        textToSpeech?.setSpeechRate(ReaderPreferences.getTtsSpeechRate(appContext))
-                        ttsStatusView.text = "TTS Ready"
-                        if (pendingTtsStart) {
+                    // Defer callback handling until after the constructor has returned and
+                    // textToSpeech has been assigned, even if a TTS provider calls back inline.
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        if (generation != ttsEngineGeneration || textToSpeech == null) return@post
+                        if (status == TextToSpeech.SUCCESS) {
+                            isTtsInitialized = true
+                            textToSpeech?.language = Locale.getDefault()
+                            textToSpeech?.setSpeechRate(ReaderPreferences.getTtsSpeechRate(appContext))
+                            ttsStatusView.text = "TTS Ready"
+                            if (pendingTtsStart) {
+                                pendingTtsStart = false
+                                startTts()
+                            }
+                        } else {
+                            isTtsInitialized = false
                             pendingTtsStart = false
-                            startTts()
+                            ttsStatusView.text = "TTS Unavailable"
+                            val failedEngine = textToSpeech
+                            textToSpeech = null
+                            try { failedEngine?.shutdown() } catch (_: Throwable) {}
                         }
-                    } else {
-                        isTtsInitialized = false
-                        pendingTtsStart = false
-                        ttsStatusView.text = "TTS Unavailable"
-                        val failedEngine = textToSpeech
-                        textToSpeech = null
-                        try { failedEngine?.shutdown() } catch (_: Throwable) {}
                     }
                 }
             )
