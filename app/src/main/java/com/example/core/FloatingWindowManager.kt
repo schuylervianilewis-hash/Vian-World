@@ -553,13 +553,14 @@ class FloatingWindowManager private constructor(context: Context) {
         val view = window.getView()
         if (retainView && window.retainViewWhenFolded && view != null && window.isAttached) {
             val startedAt = android.os.SystemClock.elapsedRealtime()
-            view.visibility = View.GONE
             window.isFolded = true
             val oldState = window.state
             if (oldState != WindowState.FOLDED) {
                 window.notifyStateChanged(oldState, WindowState.FOLDED)
                 window.onFold(true)
             }
+            // Lifecycle callbacks may update child UI; the retained root must remain hidden.
+            view.visibility = View.GONE
             if (focusedWindowId == windowId) setFocus(getTopVisibleWindow()?.windowId)
             android.util.Log.d("FloatingWindowPerf", "reader_fold_retained id=$windowId durationMs=${android.os.SystemClock.elapsedRealtime() - startedAt}")
             return true
