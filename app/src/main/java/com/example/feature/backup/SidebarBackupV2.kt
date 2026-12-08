@@ -744,7 +744,7 @@ object SidebarBackupV2 {
                 }
                 val packages = whitelists.getJSONArray(containerId)
                 validateStringArray(packages, 1000, 256, "Force Stop package")
-                val packagePattern = Regex("^[A-Za-z0-9_]+(\\\\.[A-Za-z0-9_]+)+$")
+                val packagePattern = Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$")
                 for (index in 0 until packages.length()) {
                     require(packagePattern.matches(packages.getString(index))) {
                         "Invalid Force Stop package name"
