@@ -742,7 +742,14 @@ object SidebarBackupV2 {
                 require(containerId == "sidebar" || Regex("^[a-zA-Z0-9_]{1,128}$").matches(containerId)) {
                     "Invalid Force Stop whitelist container"
                 }
-                validateStringArray(whitelists.getJSONArray(containerId), 1000, 256, "Force Stop package")
+                val packages = whitelists.getJSONArray(containerId)
+                validateStringArray(packages, 1000, 256, "Force Stop package")
+                val packagePattern = Regex("^[A-Za-z0-9_]+(\\\\.[A-Za-z0-9_]+)+$")
+                for (index in 0 until packages.length()) {
+                    require(packagePattern.matches(packages.getString(index))) {
+                        "Invalid Force Stop package name"
+                    }
+                }
             }
         }
     }
