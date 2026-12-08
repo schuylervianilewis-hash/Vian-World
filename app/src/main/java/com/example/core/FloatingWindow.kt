@@ -138,6 +138,10 @@ open class FloatingWindow(
         get() = (getView()?.isAttachedToWindow == true) || isOverlayViewAttached
     val isVisible: Boolean get() = state == WindowState.VISIBLE
 
+    /** Opt-in for windows that keep their existing view tree attached while folded. */
+    open val retainViewWhenFolded: Boolean
+        get() = false
+
     /**
      * Standard LayoutParams for Android overlay window.
      */

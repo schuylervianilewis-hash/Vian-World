@@ -293,7 +293,16 @@ class ReaderMiniAppInstance(
         }
         rootContainer = container
 
-        libraryView = ReaderLibraryView(
+
+        showCurrentScreen()
+        if (pendingAutoOpenLastReadBook) {
+            tryAutoOpenLastReadBook()
+        }
+        return container
+    }
+
+    private fun createLibraryView(context: Context): ReaderLibraryView {
+        return ReaderLibraryView(
             context = context,
             instanceId = instanceId,
             onRequestWindowFocusable = { focusable ->
@@ -316,8 +325,10 @@ class ReaderMiniAppInstance(
                 openBook(selectedBook)
             }
         )
+    }
 
-        readingView = ReaderReadingView(
+    private fun createReadingView(context: Context): ReaderReadingView {
+        return ReaderReadingView(
             context = context,
             instanceId = instanceId,
             onRequestWindowFocusable = { focusable ->
@@ -350,8 +361,10 @@ class ReaderMiniAppInstance(
                 showCurrentScreen()
             }
         )
+    }
 
-        folderBrowserView = ReaderFolderBrowserView(
+    private fun createFolderBrowserView(context: Context): ReaderFolderBrowserView {
+        return ReaderFolderBrowserView(
             context = context,
             instanceId = instanceId,
             onBackToLibrary = {
@@ -367,12 +380,6 @@ class ReaderMiniAppInstance(
                 onRequestWindowFocusable?.invoke(focusable)
             }
         )
-
-        showCurrentScreen()
-        if (pendingAutoOpenLastReadBook) {
-            tryAutoOpenLastReadBook()
-        }
-        return container
     }
 
     private fun tryAutoOpenLastReadBook() {
@@ -561,7 +568,7 @@ class ReaderMiniAppInstance(
 
         when {
             currentScreenMode == ReaderScreenMode.READING && currentBookId > 0 -> {
-                val rView = readingView ?: return
+                val rView = readingView ?: createReadingView(ctx).also { readingView = it }
                 container.addView(rView)
                 onReadingToolbarVisibilityChanged?.invoke(rView.isBottomToolbarVisibleForTesting())
 
@@ -599,7 +606,7 @@ class ReaderMiniAppInstance(
                 onChapterTitleChanged?.invoke(null)
                 onActiveBookChanged?.invoke(null)
                 onReadingToolbarVisibilityChanged?.invoke(false)
-                val fView = folderBrowserView ?: return
+                val fView = folderBrowserView ?: createFolderBrowserView(ctx).also { folderBrowserView = it }
                 container.addView(fView)
                 fView.loadRootFolder()
             }
@@ -607,7 +614,7 @@ class ReaderMiniAppInstance(
                 onChapterTitleChanged?.invoke(null)
                 onActiveBookChanged?.invoke(null)
                 onReadingToolbarVisibilityChanged?.invoke(false)
-                val lView = libraryView ?: return
+                val lView = libraryView ?: createLibraryView(ctx).also { libraryView = it }
                 container.addView(lView)
                 lView.loadBooks()
             }
@@ -620,6 +627,10 @@ class ReaderMiniAppInstance(
     }
     fun getLibraryViewForTesting(): ReaderLibraryView? = libraryView
     fun getReadingViewForTesting(): ReaderReadingView? = readingView
+    fun createReadingViewForTesting(): ReaderReadingView? {
+        val context = hostContext ?: return null
+        return readingView ?: createReadingView(context).also { readingView = it }
+    }
     fun getFolderBrowserViewForTesting(): ReaderFolderBrowserView? = folderBrowserView
     fun getCurrentBookIdForTesting(): Int = currentBookId
     fun getCurrentScreenModeForTesting(): ReaderScreenMode = currentScreenMode

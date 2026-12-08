@@ -14,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -319,6 +320,7 @@ class ReaderMiniAppTest {
         assertNotNull(view)
         assertEquals(ReaderScreenMode.LIBRARY, instance.getCurrentScreenModeForTesting())
         assertNotNull(instance.getLibraryViewForTesting())
+        assertNull("Reading view must not be constructed while Library is the active screen", instance.getReadingViewForTesting())
     }
 
     @Test
@@ -328,12 +330,14 @@ class ReaderMiniAppTest {
         instance.createContentView(testContext)
 
         val libView = instance.getLibraryViewForTesting()
-        val readView = instance.getReadingViewForTesting()
+        assertNull("Reading view stays lazy until requested", instance.getReadingViewForTesting())
+        val readView = instance.createReadingViewForTesting()
         assertNotNull(libView)
         assertNotNull(readView)
 
         assertTrue("Library viewScope must be active initially", libView!!.isViewScopeActiveForTesting())
         assertTrue("Reading viewScope must be active initially", readView!!.isViewScopeActiveForTesting())
+        assertFalse("Android TextToSpeech engine must remain uncreated until the user taps Speak", readView.isTtsEngineCreatedForTesting())
 
         // Simulate removeAllViews() detaching/reattaching views during screen transitions
         val detachLib = libView.javaClass.getDeclaredMethod("onDetachedFromWindow").apply { isAccessible = true }
@@ -400,6 +404,60 @@ class ReaderMiniAppTest {
                 sortable, "", ReaderFolderBrowserView.FolderSortOption.NAME_DESCENDING
             ).map { it.name }
         )
+    }
+
+    @Test
+    fun retainedFoldHidesAndUnfoldsWithoutWindowManagerDetachOrReattach() {
+        var addCount = 0
+        var removeCount = 0
+        val countingWm = java.lang.reflect.Proxy.newProxyInstance(
+            android.view.WindowManager::class.java.classLoader,
+            arrayOf(android.view.WindowManager::class.java)
+        ) { _, method, _ ->
+            when (method.name) {
+                "addView" -> addCount++
+                "removeViewImmediate" -> removeCount++
+            }
+            null
+        } as android.view.WindowManager
+        val wmContext = object : ContextWrapper(testContext) {
+            override fun getApplicationContext(): Context = this
+            override fun getSystemService(name: String): Any? =
+                if (name == Context.WINDOW_SERVICE) countingWm else super.getSystemService(name)
+        }
+        val instanceField = com.example.core.FloatingWindowManager::class.java.getDeclaredField("instance").apply {
+            isAccessible = true
+        }
+        val previousInstance = instanceField.get(null)
+        instanceField.set(null, null)
+        var manager: com.example.core.FloatingWindowManager? = null
+        try {
+            val fwm = com.example.core.FloatingWindowManager.getInstance(wmContext)
+            manager = fwm
+            val retainedWindow = object : com.example.core.FloatingWindow("retained_reader_test", wmContext, "test") {
+                override val retainViewWhenFolded: Boolean = true
+                override fun createContentView(context: Context): android.view.View = android.widget.FrameLayout(context)
+            }
+            assertTrue(fwm.registerWindow(retainedWindow))
+            assertTrue(fwm.showWindow(retainedWindow.windowId))
+            assertEquals(1, addCount)
+
+            assertTrue(fwm.foldWindow(retainedWindow.windowId))
+            assertEquals(com.example.core.WindowState.FOLDED, retainedWindow.state)
+            assertTrue("Fast-folded window must remain attached", retainedWindow.isAttached)
+            assertEquals(android.view.View.GONE, retainedWindow.getView()?.visibility)
+            assertEquals("Fast fold must not remove the overlay root", 0, removeCount)
+
+            assertTrue(fwm.unfoldWindow(retainedWindow.windowId))
+            assertEquals(com.example.core.WindowState.VISIBLE, retainedWindow.state)
+            assertEquals(android.view.View.VISIBLE, retainedWindow.getView()?.visibility)
+            assertEquals("Fast unfold must reuse the original WindowManager attachment", 1, addCount)
+            assertEquals("Fast unfold must not detach the overlay root", 0, removeCount)
+            fwm.unregisterWindow(retainedWindow.windowId)
+        } finally {
+            manager?.unregisterWindow("retained_reader_test")
+            instanceField.set(null, previousInstance)
+        }
     }
 
     @Test
@@ -873,7 +931,7 @@ class ReaderMiniAppTest {
             assertTrue("Sticker must be visible in Note", noteWin.isBottomRightStickerVisible)
 
             val readerInstance = readerWin.getReaderInstanceForTesting()!!
-            val readingView = readerInstance.getReadingViewForTesting()!!
+            val readingView = readerInstance.createReadingViewForTesting()!!
             // Switch instance into READING mode via reflection/open flow
             val modeField = ReaderMiniAppInstance::class.java.getDeclaredField("currentScreenMode").apply { isAccessible = true }
             modeField.set(readerInstance, ReaderScreenMode.READING)
@@ -931,7 +989,7 @@ class ReaderMiniAppTest {
         try {
             readerWin.createContentView(testContext)
             val instance = readerWin.getReaderInstanceForTesting()!!
-            val readView = instance.getReadingViewForTesting()!!
+            val readView = instance.createReadingViewForTesting()!!
 
             val epubFile = File(testContext.cacheDir, "fallback_named_book.epub").apply { writeText("stub") }
             val bookWithTitle = EpubBook(

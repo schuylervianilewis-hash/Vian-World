@@ -538,12 +538,32 @@ class FloatingWindowManager private constructor(context: Context) {
 
     // Dormant Folding & Memory Trim (Historical Reference: RECEIPTS_008 & 009)
     @Synchronized
-    fun foldWindow(windowId: String): Boolean {
+    fun foldWindow(windowId: String): Boolean = foldWindowInternal(windowId, retainView = true)
+
+    @Synchronized
+    private fun foldWindowInternal(
+        windowId: String,
+        retainView: Boolean,
+        forceDetach: Boolean = false
+    ): Boolean {
         val window = windows[windowId] ?: return false
         if (window.state == WindowState.DESTROYED) return false
-        if (window.isFolded && !window.isAttached && window.state == WindowState.FOLDED) return true
+        if (window.isFolded && window.state == WindowState.FOLDED && (!forceDetach || !window.isAttached)) return true
 
         val view = window.getView()
+        if (retainView && window.retainViewWhenFolded && view != null && window.isAttached) {
+            val startedAt = android.os.SystemClock.elapsedRealtime()
+            view.visibility = View.GONE
+            window.isFolded = true
+            val oldState = window.state
+            if (oldState != WindowState.FOLDED) {
+                window.notifyStateChanged(oldState, WindowState.FOLDED)
+                window.onFold(true)
+            }
+            if (focusedWindowId == windowId) setFocus(getTopVisibleWindow()?.windowId)
+            android.util.Log.d("FloatingWindowPerf", "reader_fold_retained id=$windowId durationMs=${android.os.SystemClock.elapsedRealtime() - startedAt}")
+            return true
+        }
         if (view != null && window.isAttached) {
             try {
                 windowManager.removeViewImmediate(view)
@@ -590,6 +610,8 @@ class FloatingWindowManager private constructor(context: Context) {
         if (window.isAttached) {
             val container = window.getView()
             if (container != null) {
+                val retainedFold = window.retainViewWhenFolded && window.isFolded
+                val startedAt = android.os.SystemClock.elapsedRealtime()
                 container.visibility = View.VISIBLE
                 window.isFolded = false
                 val oldState = window.state
@@ -598,6 +620,12 @@ class FloatingWindowManager private constructor(context: Context) {
                 }
                 window.onFold(false)
                 bringToFront(windowId)
+                if (retainedFold) {
+                    android.util.Log.d("FloatingWindowPerf", "reader_unfold_attached id=$windowId durationMs=${android.os.SystemClock.elapsedRealtime() - startedAt}")
+                    container.postOnAnimation {
+                        android.util.Log.d("FloatingWindowPerf", "reader_unfold_next_frame id=$windowId delayMs=${android.os.SystemClock.elapsedRealtime() - startedAt}")
+                    }
+                }
                 return true
             }
             window.isOverlayViewAttached = false
@@ -647,8 +675,10 @@ class FloatingWindowManager private constructor(context: Context) {
     fun foldAllExceptActive() {
         val activeId = focusedWindowId
         for (window in windows.values) {
-            if (window.windowId != activeId && window.isVisible && !window.isFolded) {
-                foldWindow(window.windowId)
+            val needsDetach = window.isVisible && !window.isFolded ||
+                (window.isFolded && window.retainViewWhenFolded && window.isAttached)
+            if (window.windowId != activeId && needsDetach) {
+                foldWindowInternal(window.windowId, retainView = false, forceDetach = true)
             }
         }
     }
@@ -656,8 +686,10 @@ class FloatingWindowManager private constructor(context: Context) {
     @Synchronized
     fun foldAll() {
         for (window in windows.values) {
-            if (window.isVisible && !window.isFolded) {
-                foldWindow(window.windowId)
+            val needsDetach = window.isVisible && !window.isFolded ||
+                (window.isFolded && window.retainViewWhenFolded && window.isAttached)
+            if (needsDetach) {
+                foldWindowInternal(window.windowId, retainView = false, forceDetach = true)
             }
         }
     }

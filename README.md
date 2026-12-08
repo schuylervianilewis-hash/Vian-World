@@ -1,8 +1,8 @@
 # Vian World
 
-**Branch number:** `008`  
-**Branch role:** Connectivity-aware Internet Speed Monitor status-bar indicator  
-**Based on:** `feature/sidebar-reader-interaction-and-integration-repairs-20261207` (`007`)  
+**Branch number:** `009`  
+**Branch role:** Sidebar Home Grid and Floating Reader responsiveness  
+**Based on:** `feature/net-speed-connectivity-indicator-20261208` (`008`) at `382b6cd47bc5734e2bc039d194e259da0ac886b0`  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -12,31 +12,32 @@ Made on a low-end phone using GitHub, ChatGPT and Android tooling.
 
 ## Purpose
 
-Branch `008` adds connectivity-aware status-bar states on top of the branch 007 implementation.
+Branch `009` targets the slow, frequently used Sidebar and Reader interactions without redesigning their existing features.
 
-- Show the existing combined upload + download speed number only while Android reports a validated default network and neither Internet Pause nor a fail-closed WireGuard data-path failure is active.
-- Use one monochrome stop symbol for both checking and disconnected states.
-- Preserve the combined throughput calculation, separate upload/download notification values, sampling cadence and foreground-service ownership.
-- Allow a short network-handover grace period so a successful Wi-Fi-to-cellular transition does not flash a false disconnected state.
-- Keep idle connected traffic at a numeric zero; a zero-byte sample alone is never treated as disconnection.
+- Reuse the existing Sidebar window shell after a normal close. Suspend the selected page, release element runtime instances and detach the outside-touch shield; recreate the shield and resume the page on the next open.
+- Evict the hidden Sidebar shell when Android reports background-level memory pressure. Keep the existing lazy page creation and ViewPager2 behavior.
+- Keep the Reader's existing floating view tree attached but `GONE` during a normal fold, so unfold can reveal the same live view instead of removing and re-adding the overlay. Bulk/memory-trim folding still detaches it.
+- Instantiate Reader Library, Reading and Folder Browser screens only when each screen is first needed. Create Android TextToSpeech only when the user taps Speak.
+- Add transition-only timing diagnostics for Sidebar open/close and Reader fold/unfold. Diagnostics must not capture book titles, text, paths, selections or network payloads.
 
-The task-specific implementation plan is `work-in-progress/NET_SPEED_CONNECTIVITY_INDICATOR_PLAN.md`. Verify implementation and build status against commits, CI, artifacts and physical-device QA; this README is not proof of device success.
+The task-specific plan is `work-in-progress/SIDEBAR_READER_PERFORMANCE_PLAN.md`. Verify implementation and build status against source, CI, APK artifacts and physical-device QA; this README is not proof of device success.
 
 ## Preserved inherited work
 
-Branch 008 retains branch 007's Reader text selection and chapter edge gesture/lifecycle work, Reader Settings and Book Tracker backup, Sidebar activity return routing, Pomodoro catalogue registration, Folder editor transaction, and notification/Reader toolbar refinements. It also retains the branch 006 RF Scanner, Knitting Camera and Reader work, plus the earlier Add Element flow changes.
+Branch 009 retains branch 008's connectivity-aware Internet Speed Monitor and all inherited Firewall, Sidebar, Launcher, Reader, backup, Folder, RF Scanner and Knitting Camera work.
 
 ## Boundaries
 
-- Do not alter the existing combined throughput calculation or the notification's separate upload/download rates.
-- Do not infer connectivity from TrafficStats speed being zero.
-- Do not change Internet Pause or WireGuard enforcement/recovery semantics; only expose their effective blocked state to the indicator.
-- Do not refactor unrelated Reader, Sidebar, Launcher or Firewall code.
-- Do not merge to `main` without approval.
+- Do not change Firewall enforcement, Internet Pause, WireGuard behavior, HandleService process ownership or NetSpeedManager sampling/lifecycle.
+- Optimize the Main-process Sidebar first page/Home Grid; other existing Heavy-process pages may remain heavier.
+- Preserve Home Grid layout, placement, scroll position, widgets, folder interactions, edit state and all existing Sidebar pages.
+- Preserve Reader book/chapter/scroll state, selection, bookmarks, TOC, search, auto-scroll and TTS behavior.
+- Do not change Floating Notes in this branch.
+- Do not refactor unrelated features or merge to `main` without approval.
 
 ## Numbering
 
-This is branch number `008`. New branches created from this point onward receive the next sequential number (`009`, `010`, and so on). Branch `000` is reserved for `main`. Older branches created before this numbering scheme are intentionally left unnumbered and untouched.
+This is branch number `009`. New branches created from this point onward receive the next sequential number (`010`, `011`, and so on). Branch `000` is reserved for `main`. Older branches created before this numbering scheme are intentionally left unnumbered and untouched.
 
 ## Features
 

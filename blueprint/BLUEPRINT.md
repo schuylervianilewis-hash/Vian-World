@@ -819,3 +819,24 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 - [x] Register the child Activity in the existing :heavy process.
 - [ ] Physical-device QA: verify each item from normal Sidebar, Hybrid Grid, Apps Grid multi-add and Folder multi-add entry points; verify cancellation leaves Add Element open and each selected item is placed/queued exactly once.
 - [ ] Physical-device QA: verify Floating Trigger association and Folder creation remain unchanged; verify Utilities still opens the existing picker and Knitting Camera remains under Utilities.
+
+
+## Sidebar first-open/reopen and Floating Reader fold/unfold responsiveness (9 December 2026; branch 009)
+
+- [x] Retain the lightweight Sidebar window shell after normal close instead of unregistering and rebuilding it on every open. Suspend the selected page, release element runtime instances and detach the outside-touch shield on close; recreate the shield and resume the selected page on reopen.
+- [x] Keep Sidebar page creation lazy. Evict a hidden cached Sidebar shell at Android background-level memory pressure; full teardown remains the fallback for edge changes and attach failures.
+- [x] Make Sidebar view disposal idempotent so page scopes and page-factory resources are released even after WindowManager detached the root first.
+- [x] Add a Reader-only attached-but-hidden normal fold path so unfolding reuses the same overlay root. Notes and other mini-apps retain their previous detach-on-fold behavior.
+- [x] Preserve actual detach behavior for bulk folding and memory-trim paths, including Reader windows already folded but retained.
+- [x] Instantiate Reader Library, Reading and Folder Browser views on first use rather than creating all three during initial view construction.
+- [x] Defer Android TextToSpeech engine creation until Speak is tapped; guard asynchronous initialization against stop/release races.
+- [x] Add transition-only Sidebar and Reader timing diagnostics. No book content, selected text, file paths or network payloads are logged.
+
+### Validation still required
+
+- [ ] GitHub Actions: launcher, Firewall and app unit tests; debug APK assembly and upload. Record test totals and APK artifact/hash in `receipts/RECEIPTS_119.md`.
+- [ ] Physical-device QA: cold and repeated Sidebar open/close, all handle edges, Home Grid widgets, outside-touch shield, back, popup, keyboard, edit and folder flows.
+- [ ] Physical-device QA: repeat Reader fold/unfold and verify no lost book/chapter/scroll/selection state; test TOC, bookmarks, search, auto-scroll and TTS.
+- [ ] Run Firewall and Internet Speed Monitor throughout the tests; verify enforcement, notifications and sampling remain active.
+- [ ] Apply memory pressure and confirm hidden Sidebar cache and folded Reader roots are detached; verify subsequent reopen/recovery.
+- [ ] Verify Notes behavior remains unchanged. Device QA is a separate gate; CI does not prove OEM WindowManager or memory-pressure behavior.

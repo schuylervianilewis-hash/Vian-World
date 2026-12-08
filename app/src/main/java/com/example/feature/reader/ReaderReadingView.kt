@@ -142,7 +142,7 @@ class ReaderReadingView(
     private val onOpenReaderSettings: (() -> Unit)? = null,
     private val onToolbarVisibilityChanged: ((Boolean) -> Unit)? = null,
     private val onBackToLibrary: () -> Unit
-) : FrameLayout(context), TextToSpeech.OnInitListener {
+) : FrameLayout(context) {
 
     data class SeekTarget(
         val chapterIndex: Int,
@@ -455,6 +455,8 @@ class ReaderReadingView(
     private var textToSpeech: TextToSpeech? = null
     private var isTtsInitialized = false
     private var isTtsSpeaking = false
+    private var pendingTtsStart = false
+    private var ttsEngineGeneration = 0
     private var ttsParagraphs = listOf<String>()
     private var ttsCurrentParagraphIndex = 0
 
@@ -1228,11 +1230,6 @@ class ReaderReadingView(
         ReaderEventManager.registerListener(libraryChangedListener)
         applyReaderPreferences()
 
-        try {
-            textToSpeech = TextToSpeech(context, this)
-        } catch (e: Exception) {
-            LogKeeper.log(context, "ReaderReadingView", "TTS init exception: ${e.message}")
-        }
     }
 
     private fun handleReadingTouchEvent(ev: MotionEvent) {
@@ -1646,14 +1643,40 @@ class ReaderReadingView(
         }
     }
 
-    override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            isTtsInitialized = true
-            textToSpeech?.language = Locale.getDefault()
-            textToSpeech?.setSpeechRate(ReaderPreferences.getTtsSpeechRate(appContext))
-            ttsStatusView.text = "TTS Ready"
-        } else {
+    private fun ensureTtsEngine() {
+        if (textToSpeech != null) return
+        val generation = ++ttsEngineGeneration
+        ttsStatusView.text = "Initializing…"
+        try {
+            val engine = TextToSpeech(
+                appContext,
+                TextToSpeech.OnInitListener { status ->
+                    if (generation != ttsEngineGeneration || textToSpeech == null) return@OnInitListener
+                    if (status == TextToSpeech.SUCCESS) {
+                        isTtsInitialized = true
+                        textToSpeech?.language = Locale.getDefault()
+                        textToSpeech?.setSpeechRate(ReaderPreferences.getTtsSpeechRate(appContext))
+                        ttsStatusView.text = "TTS Ready"
+                        if (pendingTtsStart) {
+                            pendingTtsStart = false
+                            startTts()
+                        }
+                    } else {
+                        isTtsInitialized = false
+                        pendingTtsStart = false
+                        ttsStatusView.text = "TTS Unavailable"
+                        val failedEngine = textToSpeech
+                        textToSpeech = null
+                        try { failedEngine?.shutdown() } catch (_: Throwable) {}
+                    }
+                }
+            )
+            textToSpeech = engine
+        } catch (e: Exception) {
+            pendingTtsStart = false
+            isTtsInitialized = false
             ttsStatusView.text = "TTS Unavailable"
+            LogKeeper.log(appContext, "ReaderReadingView", "TTS init exception: ${e.message}")
         }
     }
 
@@ -2535,9 +2558,11 @@ class ReaderReadingView(
 
     private fun startTts() {
         if (!isTtsInitialized || textToSpeech == null) {
-            try { Toast.makeText(appContext, "TTS not initialized.", Toast.LENGTH_SHORT)?.show() } catch (_: Throwable) {}
+            pendingTtsStart = true
+            ensureTtsEngine()
             return
         }
+        pendingTtsStart = false
         if (ttsParagraphs.isEmpty()) {
             ttsParagraphs = rawChapterText.split(Regex("\\n+")).map { it.trim() }.filter { it.isNotBlank() }
             ttsCurrentParagraphIndex = 0
@@ -2587,6 +2612,7 @@ class ReaderReadingView(
     }
 
     fun stopTts() {
+        pendingTtsStart = false
         isTtsSpeaking = false
         ttsCurrentParagraphIndex = 0
         ttsParagraphs = emptyList()
@@ -2623,6 +2649,8 @@ class ReaderReadingView(
         ReaderEventManager.unregisterListener(libraryChangedListener)
         stopAutoScroll()
         stopTts()
+        ttsEngineGeneration += 1
+        isTtsInitialized = false
         try { textToSpeech?.shutdown() } catch (_: Throwable) {}
         textToSpeech = null
         scrollSaveJob?.cancel()
@@ -2648,6 +2676,8 @@ class ReaderReadingView(
     // Testing helpers
     fun isViewScopeActiveForTesting(): Boolean =
         viewScope.coroutineContext[kotlinx.coroutines.Job]?.isActive == true
+
+    fun isTtsEngineCreatedForTesting(): Boolean = textToSpeech != null
 
     internal suspend fun awaitPendingJobsForTesting() {
         loadBookJob?.join()

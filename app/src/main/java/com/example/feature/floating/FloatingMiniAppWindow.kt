@@ -364,6 +364,9 @@ class FloatingMiniAppWindow(
 
     fun isReaderApp(): Boolean = (appType == "reader" || appType == "ebook_reader")
 
+    override val retainViewWhenFolded: Boolean
+        get() = isReaderApp()
+
     fun isDictionaryApp(): Boolean = (appType == com.example.feature.language.DictionaryMiniAppInstance.APP_TYPE)
 
     fun isTranslationApp(): Boolean = appType == "translation"

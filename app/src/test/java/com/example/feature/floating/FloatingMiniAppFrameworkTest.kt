@@ -92,6 +92,19 @@ class FloatingMiniAppFrameworkTest {
     }
 
     @Test
+    fun readerAloneOptsIntoRetainedFoldedView() {
+        val reader = FloatingMiniAppWindow("reader_fold_policy", testContext, "reader")
+        val ebookReader = FloatingMiniAppWindow("ebook_fold_policy", testContext, "ebook_reader")
+        val notes = FloatingMiniAppWindow("notes_fold_policy", testContext, "test_notes")
+        val dictionary = FloatingMiniAppWindow("dictionary_fold_policy", testContext, "dictionary")
+
+        assertTrue("Reader folding should retain the already-created view tree for fast unfolding", reader.retainViewWhenFolded)
+        assertTrue("The legacy eBook Reader app type must use the same fast fold path", ebookReader.retainViewWhenFolded)
+        assertFalse("Notes must keep the existing detach-on-fold memory behavior", notes.retainViewWhenFolded)
+        assertFalse("Other mini-apps must keep the existing detach-on-fold behavior", dictionary.retainViewWhenFolded)
+    }
+
+    @Test
     fun testSnapshotSerializationAndDeserialization() {
         val store = DurableMiniAppStore.getInstance(testContext)
 

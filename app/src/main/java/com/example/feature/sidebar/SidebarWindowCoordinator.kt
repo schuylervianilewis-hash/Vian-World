@@ -34,12 +34,16 @@ class SidebarWindowCoordinator private constructor(context: Context) {
     private var activeSidebarWindow: SidebarWindow? = null
     private var activeTouchShield: SidebarTouchShield? = null
     private var activeEdge: HandleEdge? = null
+    private var closeAnimationGeneration: Long = 0L
+    private var isCloseAnimationRunning: Boolean = false
 
     /**
      * Attaches and displays the Sidebar overlay for the active container state and docking edge.
      */
     fun showSidebar(state: SidebarRuntimeState, edge: HandleEdge) {
         runOnMain {
+            val showStartedAt = android.os.SystemClock.elapsedRealtime()
+            closeAnimationGeneration += 1L
             if (!canDrawOverlays()) {
                 LogKeeper.log(appContext, TAG, "Cannot attach SidebarWindow: overlay permission not granted.")
                 return@runOnMain
@@ -48,24 +52,45 @@ class SidebarWindowCoordinator private constructor(context: Context) {
             val currentWindow = activeSidebarWindow
             val currentView = currentWindow?.sidebarView
 
-            // If already attached with matching edge, update state in place and bring to front
+            // Reuse the hidden shell after a normal close. Only the selected page is resumed;
+            // the touch shield is recreated for each visible session.
             if (currentWindow != null && currentView != null && activeEdge == edge && currentWindow.isAttached) {
-                if (activeTouchShield?.isAttached != true) {
-                    LogKeeper.log(appContext, TAG, "Sidebar touch shield missing; rebuilding overlay pair")
-                    detachSidebarImmediate()
-                } else {
-                    currentView.updateState(state)
-                    activeTouchShield?.setAboveIme(
-                        currentWindow.layoutParams.flags and WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM != 0
-                    )
-                    if (!currentWindow.isVisible) {
-                        floatingWindowManager.showWindow(SidebarWindow.WINDOW_ID)
-                    } else {
-                        activeTouchShield?.setVisible(true)
-                        floatingWindowManager.bringToFront(SidebarWindow.WINDOW_ID)
-                    }
+                val staleShield = activeTouchShield
+                if (staleShield?.isAttached != true) {
+                    staleShield?.detach()
+                    activeTouchShield = null
+                }
+                val touchShield = activeTouchShield ?: createTouchShield()
+                if (touchShield == null) {
+                    if (currentWindow.isVisible) detachSidebarImmediate()
                     return@runOnMain
                 }
+
+                val wasHidden = !currentWindow.isVisible
+                val wasClosing = isCloseAnimationRunning
+                currentView.updateState(state)
+                touchShield.setAboveIme(
+                    currentWindow.layoutParams.flags and WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM != 0
+                )
+                if (wasHidden) {
+                    if (!floatingWindowManager.showWindow(SidebarWindow.WINDOW_ID)) {
+                        touchShield.detach()
+                        if (activeTouchShield === touchShield) activeTouchShield = null
+                        return@runOnMain
+                    }
+                    currentView.setWindowActive(true)
+                    currentView.animateIn()
+                } else if (wasClosing) {
+                    currentView.animateIn()
+                } else {
+                    touchShield.setVisible(true)
+                    floatingWindowManager.bringToFront(SidebarWindow.WINDOW_ID)
+                }
+                isCloseAnimationRunning = false
+                currentView.postOnAnimation {
+                    android.util.Log.d("SidebarPerf", "reopen_frame window=${currentWindow.windowId} elapsedMs=${android.os.SystemClock.elapsedRealtime() - showStartedAt}")
+                }
+                return@runOnMain
             }
 
             // If edge changed or previously attached, detach cleanly first to avoid duplicate windows
@@ -76,21 +101,7 @@ class SidebarWindowCoordinator private constructor(context: Context) {
             }
 
             try {
-                val touchShield = SidebarTouchShield(
-                    context = appContext,
-                    onOutsideGestureStarted = {
-                        activeSidebarWindow?.sidebarView?.hasTransientUiForOutsideTap() == true
-                    },
-                    onOutsideTap = { popupWasOpen ->
-                        handleOutsideTap(popupWasOpen)
-                    }
-                )
-                activeTouchShield = touchShield
-                if (!touchShield.attach()) {
-                    activeTouchShield = null
-                    LogKeeper.logError(appContext, TAG, "Failed to attach Sidebar outside-touch shield")
-                    return@runOnMain
-                }
+                val touchShield = createTouchShield() ?: return@runOnMain
 
                 val window = SidebarWindow(
                     windowId = SidebarWindow.WINDOW_ID,
@@ -115,23 +126,21 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                     ) {
                         runOnMain {
                             when (newState) {
-                                WindowState.VISIBLE -> touchShield.setVisible(true)
+                                WindowState.VISIBLE -> activeTouchShield?.setVisible(true)
                                 WindowState.DESTROYED -> {
                                     if (window.isAttached) {
                                         // WindowManager teardown failed; keep blocking click-through.
-                                        touchShield.setVisible(true)
+                                        activeTouchShield?.setVisible(true)
                                     } else {
-                                        touchShield.detach()
-                                        if (activeTouchShield === touchShield) {
-                                            activeTouchShield = null
-                                        }
+                                        activeTouchShield?.detach()
+                                        activeTouchShield = null
                                         if (activeSidebarWindow === window) {
                                             activeSidebarWindow = null
                                             activeEdge = null
                                         }
                                     }
                                 }
-                                else -> touchShield.setVisible(false)
+                                else -> activeTouchShield?.setVisible(false)
                             }
                         }
                     }
@@ -150,6 +159,9 @@ class SidebarWindowCoordinator private constructor(context: Context) {
 
                 window.sidebarView?.updateState(state)
                 window.sidebarView?.animateIn()
+                window.sidebarView?.postOnAnimation {
+                    android.util.Log.d("SidebarPerf", "first_open_frame container=${state.containerId} elapsedMs=${android.os.SystemClock.elapsedRealtime() - showStartedAt}")
+                }
                 LogKeeper.log(appContext, TAG, "SidebarWindow attached successfully via FloatingWindowManager for container=${state.containerId}, edge=$edge")
             } catch (e: Exception) {
                 LogKeeper.logError(appContext, TAG, "Failed to attach SidebarWindow overlay", e)
@@ -256,7 +268,14 @@ class SidebarWindowCoordinator private constructor(context: Context) {
     /** Forwards Android memory pressure to the active Sidebar page views. */
     fun onTrimMemory(level: Int) {
         runOnMain {
-            activeSidebarWindow?.sidebarView?.onTrimMemory(level)
+            val window = activeSidebarWindow
+            window?.sidebarView?.onTrimMemory(level)
+            if (window != null && !window.isVisible &&
+                level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
+            ) {
+                LogKeeper.log(appContext, TAG, "Evicting hidden Sidebar cache for memory trim level=$level")
+                detachSidebarImmediate()
+            }
         }
     }
 
@@ -265,6 +284,7 @@ class SidebarWindowCoordinator private constructor(context: Context) {
      */
     fun closeSidebar() {
         runOnMain {
+            val closeStartedAt = android.os.SystemClock.elapsedRealtime()
             val window = activeSidebarWindow
             if (window == null) {
                 activeTouchShield?.detach()
@@ -276,10 +296,16 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                 detachSidebarImmediate()
                 return@runOnMain
             }
+            if (!window.isVisible) return@runOnMain
 
             if (view.isKeyboardActive()) view.hideKeyboard()
+            val closeToken = ++closeAnimationGeneration
+            isCloseAnimationRunning = true
             view.closeWithAnimation {
-                detachSidebarImmediate()
+                if (closeToken == closeAnimationGeneration) {
+                    hideSidebarRetainingWindow()
+                    android.util.Log.d("SidebarPerf", "close_hidden window=${window.windowId} elapsedMs=${android.os.SystemClock.elapsedRealtime() - closeStartedAt}")
+                }
             }
         }
     }
@@ -291,6 +317,44 @@ class SidebarWindowCoordinator private constructor(context: Context) {
         runOnMain {
             activeSidebarWindow?.sidebarView?.setDimmed(dimmed)
         }
+    }
+
+    private fun createTouchShield(): SidebarTouchShield? {
+        val shield = SidebarTouchShield(
+            context = appContext,
+            onOutsideGestureStarted = {
+                activeSidebarWindow?.sidebarView?.hasTransientUiForOutsideTap() == true
+            },
+            onOutsideTap = { popupWasOpen -> handleOutsideTap(popupWasOpen) }
+        )
+        if (!shield.attach()) {
+            LogKeeper.logError(appContext, TAG, "Failed to attach Sidebar outside-touch shield")
+            return null
+        }
+        activeTouchShield = shield
+        return shield
+    }
+
+    private fun releaseSidebarElementRuntime() {
+        try {
+            com.example.feature.element.ElementRuntimeResolver.getInstance(appContext).releaseAll()
+        } catch (e: Exception) {
+            LogKeeper.logError(appContext, TAG, "Failed to release Sidebar element runtime state", e)
+        }
+    }
+
+    private fun hideSidebarRetainingWindow() {
+        val window = activeSidebarWindow ?: return
+        window.sidebarView?.setWindowActive(false)
+        releaseSidebarElementRuntime()
+        if (!floatingWindowManager.hideWindow(window.windowId)) {
+            LogKeeper.logError(appContext, TAG, "Failed to hide Sidebar shell; falling back to full teardown")
+            detachSidebarImmediate()
+            return
+        }
+        activeTouchShield?.detach()
+        activeTouchShield = null
+        isCloseAnimationRunning = false
     }
 
     /**
@@ -305,11 +369,9 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                 return@runOnMain
             }
 
-            try {
-                com.example.feature.element.ElementRuntimeResolver.getInstance(appContext).releaseAll()
-            } catch (e: Exception) {
-                LogKeeper.logError(appContext, TAG, "Failed to release Sidebar element runtime state", e)
-            }
+            window.sidebarView?.setWindowActive(false)
+            releaseSidebarElementRuntime()
+            isCloseAnimationRunning = false
 
             try {
                 floatingWindowManager.unregisterWindow(window.windowId)
@@ -326,12 +388,16 @@ class SidebarWindowCoordinator private constructor(context: Context) {
             } else {
                 // Never leave a still-visible Sidebar with its outside-touch shield removed.
                 LogKeeper.logError(appContext, TAG, "SidebarWindow is still attached; keeping its touch shield active")
+                window.sidebarView?.setWindowActive(true)
                 activeTouchShield?.setVisible(true)
             }
         }
     }
 
-    fun isSidebarVisible(): Boolean = activeSidebarWindow?.isAttached == true && activeSidebarWindow?.sidebarView != null
+    fun isSidebarVisible(): Boolean =
+        activeSidebarWindow?.isAttached == true &&
+            activeSidebarWindow?.isVisible == true &&
+            activeSidebarWindow?.sidebarView != null
 
     private fun canDrawOverlays(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {

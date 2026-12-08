@@ -64,6 +64,8 @@ class SidebarView(
     private val dots = mutableListOf<View>()
     private lateinit var editButton: ImageView
     private var isAttached = false
+    private var isWindowActive = true
+    private var isDisposed = false
     private val viewScope = CoroutineScope(Dispatchers.Main + Job())
     private val pageFactory: SidebarPageFactory = DefaultSidebarPageFactory(prefs)
     private val dimOverlay: View
@@ -519,8 +521,12 @@ class SidebarView(
                         val holder = it.getChildViewHolder(child) as? SidebarPageViewHolder
                         if (holder?.bindingAdapterPosition == position) {
                             LogKeeper.log(context, "SidebarLifecycle", "Selected holder position=$position pageId=${pageConfigs.getOrNull(if (isLooping) position % pageConfigs.size else position)?.id} view=${holder.pageView?.javaClass?.simpleName} attached=${child.isAttachedToWindow}")
-                            holder.ensureLoaded()
-                            (holder.pageView as? SidebarPageControllable)?.onPageSelected()
+                            if (isWindowActive) {
+                                holder.ensureLoaded()
+                                (holder.pageView as? SidebarPageControllable)?.onPageSelected()
+                            } else {
+                                (holder.pageView as? SidebarPageControllable)?.onPageUnselected()
+                            }
                             
                             // Measure and adjust height immediately for non-grid wrapped pages
                             holder.pageView?.let { pv ->
@@ -886,6 +892,26 @@ class SidebarView(
             .start()
     }
 
+    /** Suspend/resume the selected page while keeping the lightweight Sidebar shell warm. */
+    fun setWindowActive(active: Boolean) {
+        if (isDisposed || isWindowActive == active) return
+        isWindowActive = active
+        val recyclerView = viewPager.getChildAt(0) as? RecyclerView ?: return
+        val currentPosition = viewPager.currentItem
+        for (index in 0 until recyclerView.childCount) {
+            val child = recyclerView.getChildAt(index)
+            val holder = recyclerView.getChildViewHolder(child) as? SidebarPageViewHolder ?: continue
+            if (holder.bindingAdapterPosition != currentPosition) continue
+            if (active) {
+                holder.ensureLoaded()
+                (holder.pageView as? SidebarPageControllable)?.onPageSelected()
+            } else {
+                (holder.pageView as? SidebarPageControllable)?.onPageUnselected()
+            }
+            break
+        }
+    }
+
     fun updateState(state: SidebarRuntimeState) {
         if (state.currentPageIndex in pageConfigs.indices) {
             val targetIdx = if (isLooping) {
@@ -1049,45 +1075,43 @@ class SidebarView(
     }
 
     fun detach() {
+        if (isDisposed) return
+        isDisposed = true
+        isWindowActive = false
         isTransientUiDimmed = false
         outsideDismissGrace.clear()
-        if (isAttached) {
-            com.example.core.LogKeeper.writeLog("Sidebar", "Detached sidebar for containerId: $containerId")
-            animate().cancel()
-            globalLayoutListener?.let { listener ->
-                viewTreeObserver.removeOnGlobalLayoutListener(listener)
-                globalLayoutListener = null
-            }
-            pageChangeCallback?.let {
-                viewPager.unregisterOnPageChangeCallback(it)
-                pageChangeCallback = null
-            }
-            // Release and unselect all children
-            val rcv = viewPager.getChildAt(0) as? androidx.recyclerview.widget.RecyclerView
-            rcv?.let {
-                for (i in 0 until it.childCount) {
-                    val child = it.getChildAt(i)
-                    val holder = it.getChildViewHolder(child) as? SidebarPageViewHolder
-                    holder?.release()
-                }
-                it.adapter = null
-                it.recycledViewPool.clear()
-            }
-            viewPager.adapter = null
-            container.removeAllViews()
-
-            pageFactory.destroy()
-
-            dots.clear()
-            dotsLayout.removeAllViews()
-            removeAllViews()
-
-            try {
-                windowManager.removeView(this)
-            } catch (e: Exception) {}
-            isAttached = false
-            viewScope.cancel()
+        com.example.core.LogKeeper.writeLog("Sidebar", "Disposed sidebar for containerId: $containerId")
+        animate().cancel()
+        globalLayoutListener?.let { listener ->
+            if (viewTreeObserver.isAlive) viewTreeObserver.removeOnGlobalLayoutListener(listener)
+            globalLayoutListener = null
         }
+        pageChangeCallback?.let {
+            viewPager.unregisterOnPageChangeCallback(it)
+            pageChangeCallback = null
+        }
+        // Release children and cancel the page scope even if WindowManager detached the root first.
+        val rcv = viewPager.getChildAt(0) as? androidx.recyclerview.widget.RecyclerView
+        rcv?.let {
+            for (i in 0 until it.childCount) {
+                val child = it.getChildAt(i)
+                val holder = it.getChildViewHolder(child) as? SidebarPageViewHolder
+                holder?.release()
+            }
+            it.adapter = null
+            it.recycledViewPool.clear()
+        }
+        viewPager.adapter = null
+        container.removeAllViews()
+        pageFactory.destroy()
+        dots.clear()
+        dotsLayout.removeAllViews()
+        removeAllViews()
+        if (isAttached) {
+            try { windowManager.removeView(this) } catch (_: Exception) {}
+        }
+        isAttached = false
+        viewScope.cancel()
     }
     
     inner class SidebarPageViewHolder(private val frame: FrameLayout) : RecyclerView.ViewHolder(frame) {

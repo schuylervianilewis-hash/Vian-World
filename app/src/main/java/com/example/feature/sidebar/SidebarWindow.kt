@@ -97,7 +97,7 @@ class SidebarWindow(
     override fun getView(): FrameLayout? = sidebarView
 
     override fun onDestroy() {
-        sidebarView?.removeAllViews()
+        sidebarView?.detach()
         sidebarView = null
         super.onDestroy()
     }
