@@ -1,6 +1,6 @@
 # Vian World
 
-**Branch number:** `009`  
+**Branch number:** `010`  
 **Branch role:** Sidebar Home Grid and Floating Reader responsiveness  
 **Based on:** `feature/net-speed-connectivity-indicator-20261208` (`008`) at `382b6cd47bc5734e2bc039d194e259da0ac886b0`  
 **Default branch:** `main` (`000`)  
@@ -39,6 +39,10 @@ Branch 009 retains branch 008's connectivity-aware Internet Speed Monitor and al
 ## Numbering
 
 This is branch number `009`. New branches created from this point onward receive the next sequential number (`010`, `011`, and so on). Branch `000` is reserved for `main`. Older branches created before this numbering scheme are intentionally left unnumbered and untouched.
+
+## Purpose
+
+Fix Shield Ad Filter screen toolbar initialization and include Force Stop Apps whitelist preferences in Sidebar element backup/restore. The Force Stop Apps launch/app-drawer issue is explicitly out of scope.
 
 ## Features
 
