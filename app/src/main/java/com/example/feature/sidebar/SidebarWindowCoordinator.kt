@@ -40,6 +40,13 @@ class SidebarWindowCoordinator private constructor(context: Context) {
     /**
      * Attaches and displays the Sidebar overlay for the active container state and docking edge.
      */
+    private fun isCachedWindowDisplayCompatible(window: SidebarWindow): Boolean {
+        val metrics = appContext.resources.displayMetrics
+        return window.displayWidthAtCreation == metrics.widthPixels &&
+            window.displayHeightAtCreation == metrics.heightPixels &&
+            window.displayDensityAtCreation == metrics.density
+    }
+
     fun showSidebar(state: SidebarRuntimeState, edge: HandleEdge) {
         runOnMain {
             val showStartedAt = android.os.SystemClock.elapsedRealtime()
@@ -54,7 +61,9 @@ class SidebarWindowCoordinator private constructor(context: Context) {
 
             // Reuse the hidden shell after a normal close. Only the selected page is resumed;
             // the touch shield is recreated for each visible session.
-            if (currentWindow != null && currentView != null && activeEdge == edge && currentWindow.isAttached) {
+            if (currentWindow != null && currentView != null && activeEdge == edge && currentWindow.isAttached &&
+                isCachedWindowDisplayCompatible(currentWindow)
+            ) {
                 val staleShield = activeTouchShield
                 if (staleShield?.isAttached != true) {
                     staleShield?.detach()

@@ -22,7 +22,7 @@
 1. **Sidebar warm shell**
    - Normal close: finish the existing close animation, suspend the selected page, release element runtime instances, hide the registered Sidebar root and detach the touch shield.
    - Reopen on the same edge: recreate the shield, apply current runtime state, show the same root, resume the selected page and animate it in.
-   - If the edge changes, overlay registration fails, or the cached root is not attached, fall back to full teardown/rebuild.
+   - If the edge or display geometry (width, height or density) changes, overlay registration fails, or the cached root is not attached, fall back to full teardown/rebuild.
    - On `TRIM_MEMORY_BACKGROUND` or higher, evict a hidden cached shell.
    - Make `SidebarView.detach()` idempotent and ensure it cancels the page scope/page factory even if WindowManager detached the root first.
 

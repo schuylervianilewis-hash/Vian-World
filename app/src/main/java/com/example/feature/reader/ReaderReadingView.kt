@@ -847,7 +847,7 @@ class ReaderReadingView(
             }
         })
         ttsStatusView = TextView(context).apply {
-            text = "TTS Ready"
+            text = "Ready on demand"
             textSize = 11f
             setTextColor(Color.parseColor("#9BA3B8"))
             maxLines = 1

@@ -824,7 +824,7 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 ## Sidebar first-open/reopen and Floating Reader fold/unfold responsiveness (9 December 2026; branch 009)
 
 - [x] Retain the lightweight Sidebar window shell after normal close instead of unregistering and rebuilding it on every open. Suspend the selected page, release element runtime instances and detach the outside-touch shield on close; recreate the shield and resume the selected page on reopen.
-- [x] Keep Sidebar page creation lazy. Evict a hidden cached Sidebar shell at Android background-level memory pressure; full teardown remains the fallback for edge changes and attach failures.
+- [x] Keep Sidebar page creation lazy. Evict a hidden cached Sidebar shell at Android background-level memory pressure; full teardown remains the fallback for edge/display-geometry changes and attach failures.
 - [x] Make Sidebar view disposal idempotent so page scopes and page-factory resources are released even after WindowManager detached the root first.
 - [x] Add a Reader-only attached-but-hidden normal fold path so unfolding reuses the same overlay root. Notes and other mini-apps retain their previous detach-on-fold behavior.
 - [x] Preserve actual detach behavior for bulk folding and memory-trim paths, including Reader windows already folded but retained.

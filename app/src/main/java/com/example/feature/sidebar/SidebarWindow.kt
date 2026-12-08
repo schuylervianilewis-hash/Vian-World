@@ -36,6 +36,10 @@ class SidebarWindow(
     var sidebarView: SidebarView? = null
         private set
 
+    val displayWidthAtCreation: Int = context.resources.displayMetrics.widthPixels
+    val displayHeightAtCreation: Int = context.resources.displayMetrics.heightPixels
+    val displayDensityAtCreation: Float = context.resources.displayMetrics.density
+
     init {
         val density = context.resources.displayMetrics.density
         val widthPx = (219 * density).toInt()
