@@ -72,15 +72,11 @@ public class ActivityBlocklists extends AppCompatActivity {
         MaterialToolbar toolbar = new MaterialToolbar(this);
         toolbar.setTitle(R.string.dashboard_ad_filter);
         toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material);
-        toolbar.setNavigationContentDescription(android.R.string.cancel);
+        toolbar.setNavigationContentDescription("Navigate up");
         toolbar.setNavigationOnClickListener(view -> finish());
         root.addView(toolbar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
-        setSupportActionBar(toolbar);
-        if (getSupportActionBar() != null)
-            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-
         ComposeView composeView = new ComposeView(this);
         // A stable ID gives Compose's saveable state registry a key to persist
         // under, so the LazyColumn scroll position survives recreation.
@@ -88,6 +84,9 @@ public class ActivityBlocklists extends AppCompatActivity {
         root.addView(composeView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
+        setSupportActionBar(toolbar);
+        if (getSupportActionBar() != null)
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
 
         if (customListsAllowed) {
             manager = BlocklistManager.getInstance(this);
