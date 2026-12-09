@@ -31,6 +31,8 @@ public final class ShieldNotificationFactory {
     public static final int NOTIFICATION_ID = 1001;
     /** VPN foreground service owns an independent notification record. */
     public static final int VPN_FOREGROUND_NOTIFICATION_ID = 1002;
+    private static final String GROUP_SIDEBAR = "shura.el.viabhronicat.notifications.sidebar";
+    private static final String GROUP_VPN = "shura.el.viabhronicat.notifications.vpn";
     public static final String CHANNEL_ID = "vian_core_service_channel";
     private static final String STATE_PREFS = "sidebar_shield_notification_state";
     private static final String KEY_HANDLE_ACTIVE = "handle_service_active";
@@ -132,6 +134,7 @@ public final class ShieldNotificationFactory {
                 .setContentTitle(title).setContentText(content).setContentIntent(open)
                 .setOngoing(true).setAutoCancel(false).setOnlyAlertOnce(true).setShowWhen(false)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setGroup(speedEnabled ? GROUP_SIDEBAR : GROUP_VPN)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
                 .setCustomBigContentView(expanded)
