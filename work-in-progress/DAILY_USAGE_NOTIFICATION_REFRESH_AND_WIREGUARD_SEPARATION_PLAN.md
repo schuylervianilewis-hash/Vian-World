@@ -18,7 +18,7 @@
 - Sidebar HandleService retains notification ID `1001`.
 - Firewall VPN foreground notification uses ID `1002` for waiting and enforcing states.
 - WireGuard failure detail is consolidated into the VPN foreground notification at ID `1002`; the old standalone error ID `12` is canceled for upgrade cleanup and is not reposted.
-- VPN foreground notification content is Shield-owned and does not reuse the dynamic Sidebar icon/content.
+- VPN foreground notification content is Shield-owned and does not reuse the dynamic Sidebar icon/content. Sidebar speed and VPN records use distinct explicit notification group keys, while Android/OEM UI remains free to regroup or collapse them.
 - Preserve existing VPN enforcement, fail-closed traffic blocking, recovery retries and WireGuard health-state semantics.
 - Android/OEM notification shade may still group/collapse app notifications. Unique notification IDs prevent record replacement; they do not guarantee permanently separate visual entries.
 
