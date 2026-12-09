@@ -25,6 +25,7 @@ jobs:
   build:
     name: Build and test Android modules
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -49,8 +50,14 @@ jobs:
         run: cargo fetch --locked --manifest-path external/tracker-control-android/wgbridge-rs/Cargo.toml
       - name: Grant wrapper permission
         run: chmod +x ./gradlew
-      - name: Run launcher, Firewall and host unit tests
-        run: ./gradlew :launcher:testDebugUnitTest :firewall:testGithubDebugUnitTest :app:testDebugUnitTest --no-daemon --stacktrace
+      - name: Run isolated Reader Robolectric tests
+        id: reader-tests
+        continue-on-error: true
+        timeout-minutes: 5
+        run: ./gradlew :app:testDebugUnitTest --tests 'com.example.feature.reader.ReaderMiniAppTest' -PreaderTestIsolation=true -PciTestEvents=true --no-daemon --stacktrace --console=plain
+      - name: Run launcher, Firewall and remaining app unit tests
+        timeout-minutes: 30
+        run: ./gradlew :launcher:testDebugUnitTest :firewall:testGithubDebugUnitTest :app:testDebugUnitTest -PexcludeReaderMiniAppTest=true --no-daemon --stacktrace --console=plain
       - name: Upload unit test reports (including failures)
         if: always()
         uses: actions/upload-artifact@v4
@@ -59,12 +66,19 @@ jobs:
           path: |
             app/build/test-results/testDebugUnitTest/
             app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/reader-isolated/
+            app/build/reports/tests/reader-isolated/
             launcher/build/test-results/testDebugUnitTest/
             launcher/build/reports/tests/testDebugUnitTest/
             firewall/build/test-results/testGithubDebugUnitTest/
             firewall/build/reports/tests/testGithubDebugUnitTest/
           if-no-files-found: warn
           retention-days: 14
+      - name: Enforce isolated Reader test result
+        if: steps.reader-tests.outcome != 'success'
+        run: |
+          echo "::error::The isolated Reader Robolectric suite failed or exceeded its 5-minute diagnostic limit."
+          exit 1
       - name: Assemble Vian World debug APK
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
       - name: Upload Vian World debug APK

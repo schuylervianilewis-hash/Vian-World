@@ -90,3 +90,23 @@ val generateSpeedIcons = tasks.register<Exec>("generateSpeedIcons") {
 tasks.named("preBuild").configure {
     dependsOn(generateSpeedIcons)
 }
+
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    if (providers.gradleProperty("ciTestEvents").orNull == "true") {
+        testLogging {
+            events("started", "passed", "skipped", "failed")
+            exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        }
+    }
+
+    if (providers.gradleProperty("readerTestIsolation").orNull == "true") {
+        reports.junitXml.outputLocation.set(layout.buildDirectory.dir("test-results/reader-isolated"))
+        reports.html.outputLocation.set(layout.buildDirectory.dir("reports/tests/reader-isolated"))
+    }
+
+    if (providers.gradleProperty("excludeReaderMiniAppTest").orNull == "true") {
+        filter {
+            excludeTestsMatching("com.example.feature.reader.ReaderMiniAppTest")
+        }
+    }
+}

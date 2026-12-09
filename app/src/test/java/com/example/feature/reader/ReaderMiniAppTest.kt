@@ -22,6 +22,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowSettings
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
@@ -100,6 +101,7 @@ class ReaderMiniAppTest {
         // to the base context and must not be backed by null.
         val robolectricContext = org.robolectric.RuntimeEnvironment.getApplication()
         testContext = MockReaderTestContext(robolectricContext, fakePrefs, tempDir)
+        ShadowSettings.setCanDrawOverlays(true)
         HeavyFloatingHost.resetForTesting()
     }
 
@@ -533,10 +535,10 @@ class ReaderMiniAppTest {
             val winVisibleAbove = makeTestWin("win_visible")
 
             fwm.registerWindow(winA)
-            fwm.showWindow("win_a")
+            assertTrue("Robolectric overlay permission must allow the first window", fwm.showWindow("win_a"))
 
             fwm.registerWindow(winHiddenAbove)
-            fwm.showWindow("win_hidden")
+            assertTrue("Robolectric overlay permission must allow the hidden test window", fwm.showWindow("win_hidden"))
             fwm.hideWindow("win_hidden")
 
             removeCount = 0
@@ -545,7 +547,7 @@ class ReaderMiniAppTest {
             assertEquals("Hidden window above must not trigger SurfaceView-destroying removeViewImmediate", 0, removeCount)
 
             fwm.registerWindow(winVisibleAbove)
-            fwm.showWindow("win_visible")
+            assertTrue("Robolectric overlay permission must allow the visible test window", fwm.showWindow("win_visible"))
 
             removeCount = 0
             // Now win_visible (attached + visible) sits above win_a -> must reorder overlay cleanly
@@ -777,9 +779,9 @@ class ReaderMiniAppTest {
             }
 
             fwm.registerWindow(noteWin)
-            fwm.showWindow("note_keep")
+            assertTrue("Notes window must attach before Reader is shown", fwm.showWindow("note_keep"))
             fwm.registerWindow(readerWin)
-            fwm.showWindow("reader_ext_test")
+            assertTrue("Reader window must attach before external-activity hiding", fwm.showWindow("reader_ext_test"))
 
             val hiddenId = bridge.hideReaderForExternalActivity("reader_ext_test")
             assertEquals("reader_ext_test", hiddenId)
