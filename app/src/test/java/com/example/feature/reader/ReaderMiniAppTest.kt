@@ -65,10 +65,16 @@ class ReaderMiniAppTest {
         override fun getResources(): android.content.res.Resources = fakeResources
 
         private val mockWindowManager: android.view.WindowManager by lazy {
+            // ViewConfiguration needs a real Display even though overlay add/remove calls
+            // are intercepted by each test's WindowManager proxy.
+            val displayProvider = org.robolectric.RuntimeEnvironment.getApplication()
+                .getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
             java.lang.reflect.Proxy.newProxyInstance(
                 android.view.WindowManager::class.java.classLoader,
                 arrayOf(android.view.WindowManager::class.java)
-            ) { _, _, _ -> null } as android.view.WindowManager
+            ) { _, method, _ ->
+                if (method.name == "getDefaultDisplay") displayProvider.defaultDisplay else null
+            } as android.view.WindowManager
         }
 
         override fun getSystemService(name: String): Any? {
