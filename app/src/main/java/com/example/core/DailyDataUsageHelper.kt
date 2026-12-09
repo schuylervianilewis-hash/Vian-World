@@ -135,6 +135,32 @@ object DailyDataUsageHelper {
     }
 
     /**
+     * Applies a correction snapshot received from another app process.
+     * Writing through this process's SharedPreferences instance refreshes its
+     * in-memory cache as well as the shared on-disk preference file.
+     */
+    fun applyCorrectionSnapshot(context: Context, correction: DailyCorrectionInfo?): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = prefs.edit()
+        if (correction == null || !correction.isActive || correction.dateKey != getTodayDateKey()) {
+            editor.remove(KEY_CORRECTION_ACTIVE)
+                .remove(KEY_OFFSET_BYTES)
+                .remove(KEY_CORRECTION_DATE)
+                .remove(KEY_DESIRED_VALUE)
+                .remove(KEY_DESIRED_UNIT)
+        } else {
+            if (!correction.desiredValue.isFinite() || correction.desiredValue < 0.0 ||
+                correction.desiredUnit.isBlank()) return false
+            editor.putBoolean(KEY_CORRECTION_ACTIVE, true)
+                .putLong(KEY_OFFSET_BYTES, correction.offsetBytes)
+                .putString(KEY_CORRECTION_DATE, correction.dateKey)
+                .putString(KEY_DESIRED_VALUE, correction.desiredValue.toString())
+                .putString(KEY_DESIRED_UNIT, correction.desiredUnit)
+        }
+        return editor.commit()
+    }
+
+    /**
      * Clears any active manual daily data usage correction.
      */
     fun clearDailyDataUsageCorrection(context: Context): Boolean {
