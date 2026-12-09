@@ -13,6 +13,7 @@
 package eu.faircode.netguard;
 
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 
 import androidx.core.graphics.Insets;
@@ -32,8 +33,15 @@ public class ActivitySettings extends SettingsHostActivity {
         setContentView(R.layout.activity_settings);
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
-        getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        if (toolbar != null) {
+            setSupportActionBar(toolbar);
+            // Keep navigation on the actual view. The support ActionBar can be null on
+            // some embedded/theme configurations even when the MaterialToolbar is present.
+            toolbar.setNavigationIcon(R.drawable.ic_arrow_back);
+            toolbar.setNavigationOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
+        } else {
+            Log.e("ActivitySettings", "Settings toolbar missing; using system Back navigation");
+        }
 
         AppBarLayout appBar = findViewById(R.id.appbar);
         final int appBarInitialTop = appBar.getPaddingTop();
