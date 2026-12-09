@@ -4662,8 +4662,56 @@ public class ServiceSinkhole extends VpnService {
         Util.notify(this, NOTIFY_WG_IDENTITY, notification.build());
     }
 
+    /**
+     * Keep WireGuard failure detail on the VPN-owned notification identity.
+     * WgEgress callbacks may arrive off-main; foreground-service notification
+     * updates are serialized onto the main looper. The legacy ID 12 is never
+     * reposted, so it cannot duplicate or compete with the VPN record (1002).
+     */
+    private void showWireGuardErrorNotification(String detail) {
+        Runnable update = () -> {
+            if (destroying || state == State.none)
+                return;
+
+            Notification notification = ShieldNotificationFactory
+                    .buildWireGuardUnavailableNotification(this, detail);
+            if (state == State.enforcing || state == State.waiting) {
+                startForeground(NOTIFY_ENFORCING, notification);
+            } else if (Util.canNotify(this)) {
+                NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                if (manager != null)
+                    manager.notify(NOTIFY_ENFORCING, notification);
+            }
+        };
+
+        if (Looper.myLooper() == Looper.getMainLooper())
+            update.run();
+        else
+            wgStartupRecoveryHandler.post(update);
+    }
+
     private void clearWireGuardErrorNotification() {
-        NotificationManagerCompat.from(this).cancel(NOTIFY_WG_ERROR);
+        Runnable update = () -> {
+            // Cancel only the legacy standalone warning during upgrade cleanup.
+            NotificationManagerCompat.from(this).cancel(NOTIFY_WG_ERROR);
+            if (destroying || state == State.none)
+                return;
+
+            if (state == State.enforcing) {
+                updateEnforcingNotification(-1, -1);
+            } else if (state == State.waiting) {
+                startForeground(NOTIFY_WAITING, getWaitingNotification());
+            } else {
+                // A transient WireGuard warning posted while the VPN is in its
+                // stats state must not outlive recovery.
+                NotificationManagerCompat.from(this).cancel(NOTIFY_ENFORCING);
+            }
+        };
+
+        if (Looper.myLooper() == Looper.getMainLooper())
+            update.run();
+        else
+            wgStartupRecoveryHandler.post(update);
     }
 
     /**
