@@ -844,3 +844,17 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 - [ ] Run Firewall and Internet Speed Monitor throughout the tests; verify enforcement, notifications and sampling remain active.
 - [ ] Apply memory pressure and confirm hidden Sidebar cache and folded Reader roots are detached; verify subsequent reopen/recovery.
 - [ ] Verify Notes behavior remains unchanged. Device QA is a separate gate; CI does not prove OEM WindowManager or memory-pressure behavior.
+
+
+## Daily data usage notification refresh & independent VPN notification identity (10 December 2026; branch 011)
+
+- [x] When Settings saves or resets the manual daily data correction, send a package-scoped broadcast from the `:heavy` process to the resident HandleService process.
+- [x] Include the exact correction snapshot (active state, date key, byte offset, desired value and unit). Apply it through the receiving process's own SharedPreferences instance before starting the fresh usage query; do not rely on deprecated multi-process preference cache behavior.
+- [x] Keep NetworkStats queries off the main thread and retain the existing day-rollover / 30-second refresh cadence. When a query completes, refresh the active speed notification on the main thread using the latest speed sample and connectivity state.
+- [x] Coalesce refresh requests that arrive during an active usage query into one follow-up query. A failed query retains the previous displayed total; an unavailable usage result remains represented by the existing `--` formatter.
+- [x] Keep Sidebar HandleService notification ID `1001` and assign the Firewall VPN foreground notification a distinct ID `1002`. Use the same VPN-owned ID for waiting/enforcing transitions.
+- [x] Keep WireGuard's separate error warning at ID `12`; the VPN foreground failure notification uses Shield-owned content and never borrows the Sidebar dynamic speed icon/title/body.
+- [x] Remove shared-notification detach/cancel behavior from the VPN service now that it owns a separate foreground notification identity. Preserve the existing WireGuard fail-closed state and recovery policy.
+- [ ] On device, save a daily total correction and confirm the notification updates after the asynchronous query completes without waiting for another speed sample. Repeat with reset, a query already in flight, and usage-access unavailable.
+- [ ] On device, disconnect the underlying network while WireGuard is required. Confirm the dynamic speed notification retains its dynamic small icon and the VPN/WireGuard warning appears as an independent notification record. Restore connectivity and verify both notifications recover/clear correctly.
+- [ ] Check collapsed and expanded notification shade states on the target Android/OEM build. Unique IDs prevent notification-record replacement, but Android/OEM UI may still group or collapse entries from the same app; permanent visual separation is not guaranteed.
