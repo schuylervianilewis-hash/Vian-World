@@ -59,7 +59,7 @@ class DailyUsageAndNotificationOwnershipTest {
 
     @Test
     fun wireGuardFailureNotificationDoesNotBorrowSidebarDynamicSpeedContent() {
-        ShieldNotificationFactory.buildSidebarNotification(
+        val sidebarNotification = ShieldNotificationFactory.buildSidebarNotification(
             context,
             R.drawable.ic_speed,
             "Data: 900 MiB • 5m",
@@ -75,6 +75,7 @@ class DailyUsageAndNotificationOwnershipTest {
         val body = notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
 
         assertEquals("Shield protection limited", title)
+        assertNotEquals(sidebarNotification.group, notification.group)
         assertTrue(body.contains("WireGuard unavailable"))
         assertTrue(body.contains("endpoint unavailable"))
         assertFalse(body.contains("Data: 900 MiB"))
