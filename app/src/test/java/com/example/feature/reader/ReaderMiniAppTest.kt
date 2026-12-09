@@ -1038,6 +1038,8 @@ class ReaderMiniAppTest {
             readerWin.createContentView(testContext)
             val instance = readerWin.getReaderInstanceForTesting()!!
             val readView = instance.createReadingViewForTesting()!!
+            assertEquals("Compact progress readout must place the current chapter above total chapters and percentage",
+                "Chapter 1\nof 1 • 0%", readView.getFullBookProgressLabelForTesting())
 
             val epubFile = File(testContext.cacheDir, "fallback_named_book.epub").apply { writeText("stub") }
             val bookWithTitle = EpubBook(
@@ -1060,7 +1062,7 @@ class ReaderMiniAppTest {
             )
 
             // The full title no longer consumes toolbar space; a compact book-details button opens Chapters.
-            assertEquals("Book details and chapters", readView.getBookDetailsButtonContentDescriptionForTesting())
+            assertEquals("Chapters", readView.getBookDetailsButtonContentDescriptionForTesting())
             assertNotNull(readView.getBookDetailsButtonForTesting())
             readView.openBookDetailsForTesting()
             assertTrue("Book-details control must open the chapter list", readView.isTocOverlayVisibleForTesting())
@@ -1079,7 +1081,7 @@ class ReaderMiniAppTest {
                 ReaderReadingView.resolveDisplayBookName(bookWithTitle.copy(title = "  "))
             )
 
-            // Strict single-row order: Prev -> SeekBar -> Next, plus the six remaining icon actions
+            // Strict single-row order: Prev -> SeekBar -> Next, plus the eight compact action icons
             val navSeekChildren = readView.getNavSeekRowChildrenForTesting()
             assertEquals(3, navSeekChildren.size)
             assertEquals(readView.getPrevChapterButtonForTesting(), navSeekChildren[0])
@@ -1087,7 +1089,9 @@ class ReaderMiniAppTest {
             assertEquals(readView.getNextChapterButtonForTesting(), navSeekChildren[2])
             assertTrue(readView.getPrevChapterContentDescriptionForTesting().isNotBlank())
             assertTrue(readView.getNextChapterContentDescriptionForTesting().isNotBlank())
-            assertEquals(6, readView.getBottomToolbarIconDescriptionsForTesting().size)
+            assertEquals(8, readView.getBottomToolbarIconDescriptionsForTesting().size)
+            assertTrue(readView.getBottomToolbarIconDescriptionsForTesting().contains("Chapters"))
+            assertTrue(readView.getBottomToolbarIconDescriptionsForTesting().contains("Book Info"))
             assertFalse(readView.getBottomToolbarIconDescriptionsForTesting().contains("Chapters / Table of Contents"))
         } finally {
             readerWin.onDestroy()
