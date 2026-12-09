@@ -17,7 +17,7 @@
 ### Sidebar and WireGuard notifications
 - Sidebar HandleService retains notification ID `1001`.
 - Firewall VPN foreground notification uses ID `1002` for waiting and enforcing states.
-- WireGuard error notification retains ID `12`.
+- WireGuard failure detail is consolidated into the VPN foreground notification at ID `1002`; the old standalone error ID `12` is canceled for upgrade cleanup and is not reposted.
 - VPN foreground notification content is Shield-owned and does not reuse the dynamic Sidebar icon/content.
 - Preserve existing VPN enforcement, fail-closed traffic blocking, recovery retries and WireGuard health-state semantics.
 - Android/OEM notification shade may still group/collapse app notifications. Unique notification IDs prevent record replacement; they do not guarantee permanently separate visual entries.
@@ -50,7 +50,7 @@ Pending GitHub Actions. Record the exact run, test tasks, debug APK artifact and
 4. Repeat save/reset while a usage query is already in flight; confirm a follow-up refresh wins and the final value is correct.
 5. Revoke/deny usage access and confirm no crash, no main-thread query, and the existing unavailable marker remains honest.
 6. Confirm normal speed samples, dynamic icon updates, upload/download figures, screen-off behavior and day rollover remain unchanged.
-7. With Firewall and WireGuard enabled, disconnect the phone's underlying internet path. Confirm the Sidebar dynamic speed notification retains its dynamic icon, VPN foreground notification uses its own Shield identity, and the separate WireGuard error notification remains available.
+7. With Firewall and WireGuard enabled, disconnect the phone's underlying internet path. Confirm the Sidebar dynamic speed notification retains its dynamic icon and the VPN foreground notification at ID `1002` carries the WireGuard failure detail. Confirm the legacy ID `12` warning is not duplicated.
 8. Restore connectivity and verify the existing WireGuard recovery completes, fail-closed state clears only under its existing health criteria, and the VPN foreground notification returns to its normal Shield state.
 9. Inspect collapsed and expanded notification shade behavior. Record whether the OEM visually groups entries; do not treat grouping as a code failure if the three notification records remain distinct.
 10. Verify turning the speed monitor off/on and stopping/restarting either service does not cancel or overwrite the other service's notification.
