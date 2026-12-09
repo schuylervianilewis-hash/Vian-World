@@ -23,8 +23,9 @@ Made on a low-end phone using GitHub and ChatGPT, with a little Claude along the
 | `008` | `feature/net-speed-connectivity-indicator-20261208` | Connectivity-aware Internet Speed Monitor status-bar indicator; preserves the branch 007 Reader and Sidebar integration work |
 | `009` | `feature/sidebar-reader-performance-20261209` | Faster Main-process Sidebar Home Grid reopen/close and Reader fold/unfold; on-demand Reader screens/TTS; original adaptive Lite Reader icon |
 | `010` | `feature/shield-adfilter-force-stop-backup-20261209` | Shield Ad Filter toolbar crash fix and Force Stop Apps whitelist backup/restore |
+| `011` | `feature/daily-usage-notification-refresh-wireguard-separation-20261210` | Cross-process daily data correction refresh and independent Sidebar/VPN foreground notification identities |
 
-New branches created from this point onward receive the next sequential number (`010`, `011`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
+New branches created from this point onward receive the next sequential number (`011`, `012`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
 
 ## Features
 
@@ -34,7 +35,7 @@ New branches created from this point onward receive the next sequential number (
 
 GitHub is the source of truth for Vian World. ChatGPT edits this repository directly; GitHub Actions builds and tests the APK.
 
-> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; branch `010` is the latest numbered development line, based on branch `009` and focused on the Shield Ad Filter toolbar crash and Force Stop Apps whitelist backup/restore. Branch `009` contains the Sidebar Home Grid and Reader responsiveness work on top of branch `008`'s connectivity-aware Internet Speed Monitor. Branches `008` through `004` retain the preceding Reader/Sidebar integration, Floating Reader/Pomodoro and Add Element/Folder transaction work. Do not assume `main` contains the latest app changes.
+> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; branch `011` is the latest numbered development line, based on branch `010` and focused on daily data usage notification refresh and independent Sidebar/VPN notification identities. Branch `010` contains the Shield Ad Filter toolbar crash fix and Force Stop Apps whitelist backup/restore; branch `009` contains the Sidebar Home Grid and Reader responsiveness work on top of branch `008`'s connectivity-aware Internet Speed Monitor. Branches `008` through `004` retain the preceding Reader/Sidebar integration, Floating Reader/Pomodoro and Add Element/Folder transaction work. Do not assume `main` contains the latest app changes.
 
 ## License
 
