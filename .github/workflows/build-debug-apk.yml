@@ -54,7 +54,7 @@ jobs:
         id: reader-tests
         continue-on-error: true
         timeout-minutes: 5
-        run: ./gradlew :app:testDebugUnitTest --tests 'com.example.feature.reader.ReaderMiniAppTest' -PreaderTestIsolation=true -PciTestEvents=true --no-daemon --stacktrace --console=plain
+        run: ./gradlew :app:testDebugUnitTest --tests 'com.example.feature.reader.ReaderMiniAppTest' -PciTestEvents=true --no-daemon --stacktrace --console=plain
       - name: Upload isolated Reader test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -91,8 +91,6 @@ jobs:
           path: |
             app/build/test-results/testDebugUnitTest/
             app/build/reports/tests/testDebugUnitTest/
-            app/build/test-results/reader-isolated/
-            app/build/reports/tests/reader-isolated/
             launcher/build/test-results/testDebugUnitTest/
             launcher/build/reports/tests/testDebugUnitTest/
             firewall/build/test-results/testGithubDebugUnitTest/
