@@ -296,6 +296,15 @@ class ReaderReadingView(
     private var currentLineSpacingMult: Float = ReaderPreferences.getLineSpacingMultiplier(context)
     private var currentThemePreset: String = ReaderPreferences.getThemePreset(context)
 
+    private data class AppliedReaderPreferences(
+        val fontSizeSp: Float?,
+        val lineSpacingMultiplier: Float,
+        val themePreset: String,
+        val autoScrollSpeed: Float,
+        val ttsSpeechRate: Float
+    )
+    private var appliedReaderPreferences: AppliedReaderPreferences? = null
+
     private var chaptersList: List<ChapterMeta> = emptyList()
     private var rawChapterText: String = ""
 
@@ -477,7 +486,9 @@ class ReaderReadingView(
     }
 
     fun refreshPreferences() {
-        applyReaderPreferences()
+        // Settings changes are already applied by the preference listener. On warm unfold,
+        // avoid repainting the full reading tree when the persisted values are unchanged.
+        applyReaderPreferences(force = false)
     }
 
     private val libraryChangedListener = {
@@ -1691,8 +1702,20 @@ class ReaderReadingView(
         }
     }
 
-    private fun applyReaderPreferences() {
+    private fun applyReaderPreferences(force: Boolean = true) {
         val prefs = appContext.getSharedPreferences(ReaderPreferences.PREFS_NAME, Context.MODE_PRIVATE)
+        val snapshot = AppliedReaderPreferences(
+            fontSizeSp = if (prefs.contains(ReaderPreferences.KEY_DEFAULT_FONT_SIZE)) {
+                ReaderPreferences.getDefaultFontSizeSp(appContext)
+            } else null,
+            lineSpacingMultiplier = ReaderPreferences.getLineSpacingMultiplier(appContext),
+            themePreset = ReaderPreferences.getThemePreset(appContext),
+            autoScrollSpeed = ReaderPreferences.getAutoScrollSpeed(appContext).coerceIn(0.5f, 3.0f),
+            ttsSpeechRate = ReaderPreferences.getTtsSpeechRate(appContext)
+        )
+        if (!force && snapshot == appliedReaderPreferences) return
+        appliedReaderPreferences = snapshot
+
         if (prefs.contains(ReaderPreferences.KEY_DEFAULT_FONT_SIZE)) {
             currentFontSizeSp = ReaderPreferences.getDefaultFontSizeSp(appContext)
             applyFontSize()
