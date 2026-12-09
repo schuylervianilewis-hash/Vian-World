@@ -696,11 +696,13 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 - [x] Add zero-PII LogKeeper lifecycle diagnostics and unit coverage for task-flag normalization. Device verification remains required for cross-task Back restoration.
 
 
-### Landscape Trigger Handle Navigation-Bar Clearance (2026-12-03)
+### Landscape Trigger Handle Navigation-Bar Placement (2026-12-09)
 - [x] Read stable navigation-bar insets from the overlay view's WindowInsets. API 30+ uses navigation-bar insets independent of visibility; API 26–29 uses stable system insets.
-- [x] Offset left/right edge handles inward by the inset on their occupied physical edge, leaving handle size, configured along-edge position, gestures and drag behaviour unchanged.
+- [x] In portrait, keep left/right handles inset from their matching navigation-bar edge.
+- [x] In landscape, place left/right handles at the physical screen edge so they align with the navigation-bar strip even while gesture navigation hides the bar.
+- [x] Reduce landscape side-handle height to 60% of its configured height; preserve configured dimensions for portrait and top/bottom handles.
 - [x] Recalculate layout when window insets or view configuration changes, including rotation and navigation-mode changes.
-- [ ] Device-check landscape in both three-button and gesture navigation, with the navigation bar on either side; confirm portrait placement and handle gestures remain unchanged.
+- [ ] Device-check landscape in three-button and gesture navigation, with the navigation bar on either side; verify the handle remains visible and touchable over the system bar, and confirm portrait placement and gestures remain unchanged.
 
 
 ## RF Radar — Privacy & Security Add Element sub-page
