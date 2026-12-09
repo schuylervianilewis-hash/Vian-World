@@ -84,6 +84,7 @@ class FloatingMiniAppFrameworkTest {
         DurableMiniAppStore.resetForTesting()
         HeavyFloatingHost.resetForTesting()
         FloatingMiniAppBridge.resetForTesting()
+        com.example.feature.element.ElementActionRegistry.resetForTesting()
         HeavyProcessConnectionManager.resetForTesting()
 
         fakePrefs = FakeSharedPreferences()
@@ -588,8 +589,8 @@ class FloatingMiniAppFrameworkTest {
     @Test
     fun firstLaunchSeedsFoldedBubbleNearItsOriginAndClampsToSafeDisplay() {
         val origin = Pair(400, 800)
-        MiniAppManager.toggleApp(testContext, "work_notes", launchOrigin = origin)
-        val snapshot = DurableMiniAppStore.getInstance(testContext).loadSnapshot("miniapp_work_notes")
+        MiniAppManager.toggleApp(testContext, "work_notes", instanceId = "origin_seed_test", launchOrigin = origin)
+        val snapshot = DurableMiniAppStore.getInstance(testContext).loadSnapshot("origin_seed_test")
         assertNotNull(snapshot)
         assertEquals(FloatingMiniAppLauncherBubble.computeInitialButtonPosition(testContext, origin), snapshot!!.buttonPosition)
 
@@ -601,6 +602,39 @@ class FloatingMiniAppFrameworkTest {
         )
         assertEquals(0, edgePosition.first)
         assertEquals(1432, edgePosition.second)
+    }
+
+    @Test
+    fun sidebarPageWindowLaunchOriginIsStoredForItsFirstFoldedBubble() {
+        val origin = Pair(320, 640)
+        val item = com.example.feature.sidebar.SidebarItem.PageWindow(
+            pageType = "work_notes:sidebar_origin_test",
+            label = "Work Notes",
+            iconResId = 0
+        )
+        assertTrue(ElementActionDispatcher.execute(testContext, item, launchOrigin = origin))
+        val snapshot = DurableMiniAppStore.getInstance(testContext).loadSnapshot("sidebar_origin_test")
+        assertNotNull(snapshot)
+        assertEquals(FloatingMiniAppLauncherBubble.computeInitialButtonPosition(testContext, origin), snapshot!!.buttonPosition)
+    }
+
+    @Test
+    fun directHandleActionOriginSurvivesElementRegistryDispatch() {
+        val origin = Pair(220, 700)
+        val handled = com.example.feature.element.ElementActionRegistry.getInstance(testContext).dispatchAction(
+            actionKey = "system:test_notes",
+            handleId = "origin_test_handle",
+            gesture = "tap",
+            extras = mapOf(
+                com.example.feature.element.ElementActionRegistry.EXTRA_ORIGIN_X to origin.first,
+                com.example.feature.element.ElementActionRegistry.EXTRA_ORIGIN_Y to origin.second
+            )
+        )
+        assertTrue(handled)
+        val snapshot = DurableMiniAppStore.getInstance(testContext).getAllSnapshots()
+            .firstOrNull { it.appType == "test_notes" }
+        assertNotNull(snapshot)
+        assertEquals(FloatingMiniAppLauncherBubble.computeInitialButtonPosition(testContext, origin), snapshot!!.buttonPosition)
     }
 
     @Test

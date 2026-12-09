@@ -365,5 +365,11 @@ class ElementActionRegistry private constructor(private val context: Context) {
                 instance ?: ElementActionRegistry(context.applicationContext).also { instance = it }
             }
         }
+
+        internal fun resetForTesting() {
+            synchronized(this) {
+                instance = null
+            }
+        }
     }
 }

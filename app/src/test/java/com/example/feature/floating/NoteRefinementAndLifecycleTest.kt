@@ -468,11 +468,11 @@ class NoteRefinementAndLifecycleTest {
             .substringBefore("} else {")
         assertTrue(
             "Sidebar Note elements must create a fresh instance on each tap",
-            pageWindowNoteBranch.contains("openNewNoteInstance(baseType)")
+            pageWindowNoteBranch.contains("openNewNoteInstance(baseType, launchOrigin)")
         )
         assertTrue(
             "Other PageWindow mini-apps must keep their existing toggle routing",
-            pageWindow.contains("MiniAppManager.toggleApp(context, baseType, instanceId)")
+            pageWindow.contains("MiniAppManager.toggleApp(context, baseType, instanceId, launchOrigin)")
         )
 
         val systemAction = dispatcher.substringAfter("internal fun handleSystemAction")
@@ -482,7 +482,7 @@ class NoteRefinementAndLifecycleTest {
             .substringBefore("return true")
         assertTrue(
             "SystemAction Note must create a fresh instance on each activation",
-            systemNoteBranch.contains("openNewNoteInstance(baseType)")
+            systemNoteBranch.contains("openNewNoteInstance(baseType, launchOrigin)")
         )
         assertFalse(
             "SystemAction Note must not toggle/reuse the stable default instance",
