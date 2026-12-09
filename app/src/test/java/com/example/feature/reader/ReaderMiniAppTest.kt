@@ -35,9 +35,10 @@ class ReaderMiniAppTest {
     private lateinit var fakePrefs: FakeSharedPreferences
 
     private class MockReaderTestContext(
+        baseContext: Context,
         private val prefs: SharedPreferences,
         private val baseFilesDir: File
-    ) : ContextWrapper(null) {
+    ) : ContextWrapper(baseContext) {
         override fun getApplicationContext(): Context = this
         override fun getPackageName(): String = "com.example"
         override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = prefs
@@ -94,7 +95,11 @@ class ReaderMiniAppTest {
     fun setUp() {
         tempDir = tempFolder.newFolder("reader_test")
         fakePrefs = FakeSharedPreferences()
-        testContext = MockReaderTestContext(fakePrefs, tempDir)
+        // Keep the mock preferences/filesystem, but retain a real Robolectric base Context.
+        // ContextWrapper APIs such as getDisplayId() and non-window system services delegate
+        // to the base context and must not be backed by null.
+        val robolectricContext = org.robolectric.RuntimeEnvironment.getApplication()
+        testContext = MockReaderTestContext(robolectricContext, fakePrefs, tempDir)
         HeavyFloatingHost.resetForTesting()
     }
 
