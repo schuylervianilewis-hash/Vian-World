@@ -12,10 +12,11 @@ Made on a low-end phone using GitHub, ChatGPT and Android tooling.
 
 ## Purpose
 
-This branch contains only two approved fixes:
+This branch contains three approved fixes:
 
 1. Repair the Shield Ad Filter screen's missing/unsafe ActionBar setup while retaining a visible title and working Up navigation.
 2. Include Force Stop Apps whitelist preferences in Sidebar backup/restore, retaining container-specific lists and compatibility with existing legacy App Tracker whitelist values.
+3. Refine landscape Sidebar trigger handles: align left/right handles with the navigation-bar edge and reduce their height without changing portrait or top/bottom handle sizing.
 
 The Force Stop Apps launch/app-drawer behavior is explicitly out of scope and is not changed here.
 
