@@ -897,7 +897,7 @@ class ReaderReadingView(
         }
 
         fullBookProgressLabelView = TextView(context).apply {
-            text = "1\nof 1 • 0%"
+            text = "Chapter 1\nof 1 • 0%"
             textSize = 10.5f
             setTextColor(Color.parseColor("#CDD6F4"))
             gravity = Gravity.CENTER
@@ -1804,7 +1804,7 @@ class ReaderReadingView(
         val totalCh = chaptersList.size.coerceAtLeast(1)
         val target = resolveSeekTarget(chaptersList, totalCh, permille)
         val pct = (permille.toFloat() / 10f).roundToInt().coerceIn(0, 100)
-        fullBookProgressLabelView.text = "${target.chapterIndex + 1}\nof $totalCh • $pct%"
+        fullBookProgressLabelView.text = "Chapter ${target.chapterIndex + 1}\nof $totalCh • $pct%"
     }
 
     private fun updateFullBookProgressIndicators(scrollableRangeOverridePx: Int? = null) {
@@ -1827,7 +1827,7 @@ class ReaderReadingView(
                 isProgrammaticSeekUpdate = false
             }
             val pct = (permille.toFloat() / 10f).roundToInt().coerceIn(0, 100)
-            fullBookProgressLabelView.text = "${currentChapterIndex + 1}\nof $totalCh • $pct%"
+            fullBookProgressLabelView.text = "Chapter ${currentChapterIndex + 1}\nof $totalCh • $pct%"
         }
     }
 
