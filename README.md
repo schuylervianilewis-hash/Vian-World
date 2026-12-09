@@ -1,8 +1,8 @@
 # Vian World
 
-**Branch number:** `011`  
+**Branch number:** `012`  
 **Branch role:** Numbered development branch  
-**Based on:** `feature/shield-adfilter-force-stop-backup-20261209` (`010`) at `ba45e10b35f4f0765a7a9e71c24fe55bed8d955b`  
+**Based on:** `feature/daily-usage-notification-refresh-wireguard-separation-20261210` (`011`)  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -12,10 +12,14 @@ Made on a low-end phone using GitHub, ChatGPT and Android tooling.
 
 ## Purpose
 
-This branch delivers two focused notification corrections on top of Branch 010:
+This branch applies a bounded stability and Reader usability pass on top of Branch 011:
 
-1. Refresh the Internet Speed Monitor's displayed daily data total after Settings saves or resets a manual correction, including the cross-process handoff from Settings (`:heavy`) to the resident HandleService process.
-2. Give the Firewall VPN foreground service its own notification identity so it cannot overwrite the Sidebar's dynamic speed notification. Keep the WireGuard fail-closed warning and recovery behavior intact.
+1. Restore the Reader chapter-list action to the toolbar icon row, add a separate Book Info popup, and compact the two-line chapter/total/percentage readout immediately above the full-book seek track.
+2. Avoid reapplying unchanged Reader preferences on warm unfold while preserving preference-listener updates.
+3. Repair cached Sidebar overlay ordering so a recreated outside-touch shield cannot sit above the retained Sidebar panel.
+4. Prevent the Shield Settings screen from crashing when the support ActionBar is unavailable by wiring navigation directly to the MaterialToolbar.
+
+Notification consolidation and the Lite Reader Compose backup-import lifecycle issue are intentionally not changed in this branch: the former needs a foreground-service ownership redesign, and the latter's failing Compose callback source is outside the Vian-World GitHub repository currently connected for this work.
 
 ## Implementation notes
 
@@ -32,9 +36,17 @@ This branch delivers two focused notification corrections on top of Branch 010:
 - Do not claim Android/OEM notification entries will always remain visually separate.
 - Do not merge this branch into `main` without approval.
 
+## Implementation boundaries
+
+- The Reader warm-unfold optimization skips only an unchanged preference refresh; it does not claim a measured frame-time improvement without device profiling.
+- Sidebar z-order repair is performed only when the cached path recreates its detached touch shield. It re-adds the retained Sidebar overlay to place it above that shield.
+- The Shield Settings toolbar keeps the existing MaterialToolbar and uses its own Back click handler; it no longer dereferences a nullable support ActionBar.
+- VPN foreground notification ownership and WireGuard fail-closed behavior remain unchanged. Do not hide or cancel the VPN foreground-service notification while its service is running.
+- Lite Reader backup import callbacks must be fixed in the actual GitHub source containing the Compose UI; do not infer a safe fix from the older uploaded ZIP alone.
+
 ## Numbering
 
-Branch `000` is reserved for `main`. Branch `011` follows branch `010`; future numbered branches receive the next sequential number. Older branches created before the numbering scheme remain untouched.
+Branch `000` is reserved for `main`. Branch `012` follows branch `011`; future numbered branches receive the next sequential number. Older branches created before the numbering scheme remain untouched.
 
 ## Features
 
