@@ -27,7 +27,10 @@ import net.kollnig.missioncontrol.R;
 
 /** Shared notification presentation for Sidebar HandleService and the VPN foreground service. */
 public final class ShieldNotificationFactory {
+    /** Sidebar HandleService owns the dynamic speed/handles notification. */
     public static final int NOTIFICATION_ID = 1001;
+    /** VPN foreground service owns an independent notification record. */
+    public static final int VPN_FOREGROUND_NOTIFICATION_ID = 1002;
     public static final String CHANNEL_ID = "vian_core_service_channel";
     private static final String STATE_PREFS = "sidebar_shield_notification_state";
     private static final String KEY_HANDLE_ACTIVE = "handle_service_active";
@@ -80,23 +83,24 @@ public final class ShieldNotificationFactory {
     }
 
     /**
+     * Build a VPN-owned notification without borrowing Sidebar's dynamic
+     * speed-icon presentation. The VPN and Sidebar foreground services must
+     * never post over the same notification identity.
+     */
+    public static Notification buildVpnNotification(Context context, int icon, String title, String content) {
+        return build(context, icon, title, content, false);
+    }
+
+    /**
      * Keep the VPN foreground notification truthful when WireGuard is required
-     * but its egress could not be started. If Sidebar owns the shared
-     * presentation, retain its title/icon and append the protection gap.
+     * but its egress could not be started. This is always a Shield-owned record;
+     * the Sidebar speed notification remains untouched.
      */
     public static Notification buildWireGuardUnavailableNotification(Context context, String detail) {
-        SharedPreferences prefs = state(context);
         String suffix = "WireGuard unavailable — internet traffic is blocked while recovery is pending";
         if (!android.text.TextUtils.isEmpty(detail))
             suffix += ": " + detail;
-        if (prefs.getBoolean(KEY_HANDLE_ACTIVE, false)) {
-            String content = prefs.getString(KEY_CONTENT, "");
-            return build(context, prefs.getInt(KEY_ICON, R.drawable.ic_shield_off),
-                    prefs.getString(KEY_TITLE, "Sidebar active"),
-                    (content == null || content.isEmpty() ? "" : content + " • ") + suffix,
-                    prefs.getBoolean(KEY_SPEED_ENABLED, false));
-        }
-        return build(context, R.drawable.ic_shield_off, "Shield protection limited", suffix, false);
+        return buildVpnNotification(context, R.drawable.ic_shield_off, "Shield protection limited", suffix);
     }
 
     private static synchronized SharedPreferences state(Context context) {
