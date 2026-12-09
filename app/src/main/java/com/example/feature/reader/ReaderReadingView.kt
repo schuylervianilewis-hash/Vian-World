@@ -128,8 +128,8 @@ internal class ChapterEdgeProgressView(context: Context) : View(context) {
  *   a full-book SeekBar appears inside the bottom toolbar.
  * - Bottom action toolbar (`bottomToolbarLayout`) is hidden by default (`View.GONE`).
  *   Clean tap on the reading area toggles toolbar visibility without breaking scrolling or text selection.
- * - Toolbar provides: Full-book SeekBar, compact Prev/Next chapter buttons, and 7 icon actions
- *   (Library, TOC/Chapters, Bookmark, TTS, Auto-scroll, Search, Reader Settings).
+ * - Toolbar provides: Full-book SeekBar, compact Prev/Next chapter buttons, and 8 icon actions
+ *   (Library, Chapters, Book Info, Bookmark, TTS, Auto-scroll, Search, Reader Settings).
  * - Preserves strict separation between Reader resume position and Tracker high-water progress,
  *   21-chapter rolling cache, and Undo banner.
  */
