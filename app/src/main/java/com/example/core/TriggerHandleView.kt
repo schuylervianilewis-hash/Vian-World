@@ -29,11 +29,31 @@ internal fun shouldConsumeHandleLongPress(actionKey: String): Boolean =
 internal fun navigationBarInsetForHandleEdge(
     edge: HandleEdge,
     leftInset: Int,
-    rightInset: Int
-): Int = when (edge) {
-    HandleEdge.LEFT -> leftInset.coerceAtLeast(0)
-    HandleEdge.RIGHT -> rightInset.coerceAtLeast(0)
-    HandleEdge.TOP, HandleEdge.BOTTOM -> 0
+    rightInset: Int,
+    isLandscape: Boolean = false
+): Int {
+    // In landscape, side handles intentionally occupy the navigation-bar strip.
+    // Stable insets are still read so portrait placement remains correct after rotation.
+    if (isLandscape) return 0
+    return when (edge) {
+        HandleEdge.LEFT -> leftInset.coerceAtLeast(0)
+        HandleEdge.RIGHT -> rightInset.coerceAtLeast(0)
+        HandleEdge.TOP, HandleEdge.BOTTOM -> 0
+    }
+}
+
+/**
+ * Keep side handles compact in landscape, where the available edge height is limited.
+ * Preserve configured dimensions in portrait and for top/bottom handles.
+ */
+internal fun handleHeightForOrientation(
+    edge: HandleEdge,
+    heightDp: Int,
+    isLandscape: Boolean
+): Int = if (isLandscape && (edge == HandleEdge.LEFT || edge == HandleEdge.RIGHT)) {
+    (heightDp * 0.6f).toInt().coerceAtLeast(1)
+} else {
+    heightDp
 }
 
 /**
@@ -132,9 +152,9 @@ class TriggerHandleView(
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
-        // Reserve the stable navigation-bar area even while gesture navigation temporarily
-        // hides its bar. API 30+ exposes navigation-bar insets independently; older versions
-        // expose stable system insets, which include the side navigation bar in landscape.
+        // Read stable navigation-bar bounds even while gesture navigation temporarily hides
+        // its bar. Portrait handles reserve the matching side inset; landscape handles
+        // intentionally sit on that strip instead.
         val leftInset: Int
         val rightInset: Int
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -176,8 +196,10 @@ class TriggerHandleView(
 
     private fun updateDimensions() {
         val density = resources.displayMetrics.density
+        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val handleHeightDp = handleHeightForOrientation(config.edge, config.heightDp, isLandscape)
         val w = (config.widthDp * density).toInt()
-        val h = (config.heightDp * density).toInt()
+        val h = (handleHeightDp * density).toInt()
 
         layoutParams.width = w
         layoutParams.height = h
@@ -190,14 +212,14 @@ class TriggerHandleView(
             HandleEdge.LEFT -> {
                 layoutParams.gravity = Gravity.START or Gravity.TOP
                 layoutParams.x = navigationBarInsetForHandleEdge(
-                    HandleEdge.LEFT, navigationBarInsetLeft, navigationBarInsetRight
+                    HandleEdge.LEFT, navigationBarInsetLeft, navigationBarInsetRight, isLandscape
                 )
                 layoutParams.y = ((screenH - h) * config.positionPercent).toInt()
             }
             HandleEdge.RIGHT -> {
                 layoutParams.gravity = Gravity.END or Gravity.TOP
                 layoutParams.x = navigationBarInsetForHandleEdge(
-                    HandleEdge.RIGHT, navigationBarInsetLeft, navigationBarInsetRight
+                    HandleEdge.RIGHT, navigationBarInsetLeft, navigationBarInsetRight, isLandscape
                 )
                 layoutParams.y = ((screenH - h) * config.positionPercent).toInt()
             }
