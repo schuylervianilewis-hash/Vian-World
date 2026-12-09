@@ -1,8 +1,8 @@
 # Vian World
 
-**Branch number:** `010`  
+**Branch number:** `011`  
 **Branch role:** Numbered development branch  
-**Based on:** `feature/sidebar-reader-performance-20261209` (`009`) at `9ba1d30bcb46430c06caa72a4dad4dafa95d7567`  
+**Based on:** `feature/shield-adfilter-force-stop-backup-20261209` (`010`) at `ba45e10b35f4f0765a7a9e71c24fe55bed8d955b`  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -12,30 +12,29 @@ Made on a low-end phone using GitHub, ChatGPT and Android tooling.
 
 ## Purpose
 
-This branch contains three approved fixes:
+This branch delivers two focused notification corrections on top of Branch 010:
 
-1. Repair the Shield Ad Filter screen's missing/unsafe ActionBar setup while retaining a visible title and working Up navigation.
-2. Include Force Stop Apps whitelist preferences in Sidebar backup/restore, retaining container-specific lists and compatibility with existing legacy App Tracker whitelist values.
-3. Refine landscape Sidebar trigger handles: align left/right handles with the navigation-bar edge and reduce their height without changing portrait or top/bottom handle sizing.
-
-The Force Stop Apps launch/app-drawer behavior is explicitly out of scope and is not changed here.
+1. Refresh the Internet Speed Monitor's displayed daily data total after Settings saves or resets a manual correction, including the cross-process handoff from Settings (`:heavy`) to the resident HandleService process.
+2. Give the Firewall VPN foreground service its own notification identity so it cannot overwrite the Sidebar's dynamic speed notification. Keep the WireGuard fail-closed warning and recovery behavior intact.
 
 ## Implementation notes
 
-- Ad Filter now owns an explicit Material toolbar and uses a NoActionBar activity theme so AppCompat does not depend on a missing decor ActionBar.
-- Sidebar backup keeps the existing global App Tracker whitelist field for compatibility and adds a validated per-container Force Stop whitelist map.
-- Restore writes the container-specific Force Stop and App Tracker preference keys through the existing bulk preference synchronization path. Normal restore merges entries; exact rollback restores the saved set.
-- Older backups without the new field remain valid.
+- Settings sends a package-scoped refresh broadcast containing the exact saved daily-correction snapshot. The resident process applies that snapshot through its own SharedPreferences instance before querying usage, avoiding reliance on stale per-process preference caches.
+- Daily NetworkStats queries remain asynchronous and retain the existing 30-second/day-rollover refresh cadence. Query completion posts an update using the latest speed sample and connectivity state; a refresh arriving during an active query is queued for one follow-up query.
+- Sidebar HandleService retains notification ID `1001`; Firewall VPN foreground states use ID `1002`. The WireGuard error warning retains its independent ID `12`.
+- VPN foreground notifications use Shield-owned content instead of borrowing the Sidebar's dynamic icon/title/body. The WireGuard-unavailable presentation remains fail-closed and truthful.
+- Android/OEM notification UI may still visually group or collapse notifications from the same app; unique IDs prevent record replacement but cannot force the shade to remain expanded.
 
 ## Boundaries
 
-- Do not change Firewall enforcement, DNS filtering, VPN behavior, or unrelated Shield screens.
-- Do not change Force Stop candidate selection, app sequence launch, confirmation behavior, or app-drawer routing.
+- No changes to packet filtering, DNS policy, VPN establishment, WireGuard recovery policy, or fail-closed enforcement.
+- Do not change the Sidebar speed icon generation, speed sampling cadence, or upload/download calculations.
+- Do not claim Android/OEM notification entries will always remain visually separate.
 - Do not merge this branch into `main` without approval.
 
 ## Numbering
 
-Branch `000` is reserved for `main`. Branch `010` follows branch `009`; future numbered branches receive the next sequential number. Older branches created before the numbering scheme remain untouched.
+Branch `000` is reserved for `main`. Branch `011` follows branch `010`; future numbered branches receive the next sequential number. Older branches created before the numbering scheme remain untouched.
 
 ## Features
 
