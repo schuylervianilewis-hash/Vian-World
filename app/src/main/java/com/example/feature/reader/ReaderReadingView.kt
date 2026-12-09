@@ -368,7 +368,8 @@ class ReaderReadingView(
     private var isBottomToolbarVisible: Boolean = false
     private val bottomToolbarLayout: LinearLayout
     private val bookDetailsButton: ImageButton
-    private val bookDetailsButtonContentDescriptionState = "Book details and chapters"
+    private val bookDetailsButtonContentDescriptionState = "Chapters"
+    private var bookInfoPopupWindow: PopupWindow? = null
     private var tocOverlayVisibleState: Boolean = false
     private val tocCardHorizontalInsetDp: Int = 6
     private val tocCardTopInsetDp: Int = 6
@@ -860,15 +861,14 @@ class ReaderReadingView(
         ttsBarLayout.addView(createCompactToolButton("✕") { toggleTtsBar() })
         bottomToolbarLayout.addView(ttsBarLayout)
 
-        // Book title (wrapped cleanly up to 3 lines) + full-book progress indicator row
+        // Compact two-line chapter/progress readout directly above the seek track.
+        // Keeping the chapter-list action in the icon row removes its former 40dp header footprint.
         val toolbarHeaderRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2), 0, dp(2), dp(2))
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 0)
         }
 
-        // A compact book-details control replaces the space-hungry full book title.
-        // It opens the scrollable chapter list previously reached from the icon row.
         bookDetailsButton = ImageButton(context).apply {
             setImageResource(R.drawable.ic_chapters_list)
             setColorFilter(Color.parseColor("#E2E5F0"))
@@ -879,29 +879,32 @@ class ReaderReadingView(
                 cornerRadius = dpF(7f)
             }
             setPadding(dp(7), dp(7), dp(7), dp(7))
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
-                marginEnd = dp(8)
+            layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f).apply {
+                setMargins(dp(1), 0, dp(1), 0)
             }
             setOnClickListener { toggleTocOverlay() }
         }
-        toolbarHeaderRow.addView(bookDetailsButton)
 
         fullBookProgressLabelView = TextView(context).apply {
-            text = "Ch. 1/1 • 0%"
+            text = "1\\nof 1 • 0%"
             textSize = 10.5f
             setTextColor(Color.parseColor("#CDD6F4"))
-            gravity = Gravity.END
-            maxLines = 1
-            setPadding(dp(4), 0, dp(2), 0)
+            gravity = Gravity.CENTER
+            maxLines = 2
+            includeFontPadding = false
+            setPadding(0, 0, 0, dp(1))
         }
-        toolbarHeaderRow.addView(fullBookProgressLabelView)
+        toolbarHeaderRow.addView(fullBookProgressLabelView, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
         bottomToolbarLayout.addView(toolbarHeaderRow)
 
         // Single compact row strictly ordered: Prev chapter -> full-book progress SeekBar -> Next chapter
         navSeekRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(1))
+            setPadding(0, 0, 0, 0)
         }
 
         prevChapterButton = createCompactToolButton("◀") {
@@ -965,8 +968,7 @@ class ReaderReadingView(
         navSeekRowChildrenForTesting.add(nextChapterButton)
         bottomToolbarLayout.addView(navSeekRow)
 
-        // 6-Icon Action Row: Library, Bookmark, TTS, Auto-Scroll, Search, Reader Settings.
-        // Chapters are opened by the compact book-details button above.
+        // Compact action row: Library, Chapters, Book Info, Bookmark, TTS, Auto-scroll, Search, Settings.
         iconRowLayout = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -994,6 +996,11 @@ class ReaderReadingView(
 
         iconRowLayout.addView(createToolbarIcon(R.drawable.ic_library_books, "Back to Library") {
             navigateBackToLibrary()
+        })
+        iconRowLayout.addView(bookDetailsButton)
+        iconRowActionsForTesting.add(bookDetailsButton to bookDetailsButtonContentDescriptionState)
+        iconRowLayout.addView(createToolbarIcon(android.R.drawable.ic_menu_info_details, "Book Info") {
+            showBookInfoPopup()
         })
         bookmarkToolbarIcon = createToolbarIcon(R.drawable.ic_bookmark_outline, "Bookmarks") {
             toggleBookmarkOverlay()
@@ -1716,11 +1723,65 @@ class ReaderReadingView(
         readingContentTextView.textSize = currentFontSizeSp
     }
 
+    private fun showBookInfoPopup() {
+        val book = currentBook ?: return
+        bookInfoPopupWindow?.dismiss()
+
+        val displayTitle = book.title.trim().ifBlank {
+            java.io.File(book.filePath).nameWithoutExtension.ifBlank { "Untitled book" }
+        }
+        val displayAuthor = book.author.trim().ifBlank { "Unknown" }
+        val chapterCount = chaptersList.size.takeIf { it > 0 } ?: book.totalChapters.coerceAtLeast(0)
+        val fileName = java.io.File(book.filePath).name.ifBlank { "Unavailable" }
+
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#171923"))
+                cornerRadius = dpF(14f)
+                setStroke(dp(1), Color.parseColor("#35394A"))
+            }
+        }
+        card.addView(TextView(context).apply {
+            text = displayTitle
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#F5F5F7"))
+        })
+        card.addView(TextView(context).apply {
+            text = "Author: $displayAuthor\\nChapters: $chapterCount\\nFile: $fileName"
+            textSize = 13f
+            setTextColor(Color.parseColor("#CDD6F4"))
+            setPadding(0, dp(10), 0, dp(8))
+        })
+        card.addView(Button(context).apply {
+            text = "Close"
+            setOnClickListener { bookInfoPopupWindow?.dismiss() }
+        })
+
+        val popup = PopupWindow(
+            card,
+            minOf(dp(320), resources.displayMetrics.widthPixels - dp(32)),
+            LayoutParams.WRAP_CONTENT,
+            true
+        ).apply {
+            setBackgroundDrawable(GradientDrawable().apply { setColor(Color.TRANSPARENT) })
+            isOutsideTouchable = true
+            elevation = dpF(12f)
+            setOnDismissListener {
+                if (bookInfoPopupWindow === this) bookInfoPopupWindow = null
+            }
+        }
+        bookInfoPopupWindow = popup
+        popup.showAtLocation(this, Gravity.CENTER, 0, 0)
+    }
+
     private fun updateSeekPreviewLabel(permille: Int) {
         val totalCh = chaptersList.size.coerceAtLeast(1)
         val target = resolveSeekTarget(chaptersList, totalCh, permille)
         val pct = (permille.toFloat() / 10f).roundToInt().coerceIn(0, 100)
-        fullBookProgressLabelView.text = "Ch. ${target.chapterIndex + 1}/$totalCh • $pct%"
+        fullBookProgressLabelView.text = "${target.chapterIndex + 1}\\nof $totalCh • $pct%"
     }
 
     private fun updateFullBookProgressIndicators(scrollableRangeOverridePx: Int? = null) {
@@ -1743,7 +1804,7 @@ class ReaderReadingView(
                 isProgrammaticSeekUpdate = false
             }
             val pct = (permille.toFloat() / 10f).roundToInt().coerceIn(0, 100)
-            fullBookProgressLabelView.text = "Ch. ${currentChapterIndex + 1}/$totalCh • $pct%"
+            fullBookProgressLabelView.text = "${currentChapterIndex + 1}\\nof $totalCh • $pct%"
         }
     }
 
@@ -2644,6 +2705,8 @@ class ReaderReadingView(
     }
 
     fun releaseResources() {
+        bookInfoPopupWindow?.dismiss()
+        bookInfoPopupWindow = null
         chapterLoadGeneration += 1L
         pendingChapterLayoutListener?.let(readingContentTextView::removeOnLayoutChangeListener)
         pendingChapterLayoutListener = null
