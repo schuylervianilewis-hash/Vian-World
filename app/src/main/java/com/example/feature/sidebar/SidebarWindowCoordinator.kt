@@ -65,7 +65,8 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                 isCachedWindowDisplayCompatible(currentWindow)
             ) {
                 val staleShield = activeTouchShield
-                if (staleShield?.isAttached != true) {
+                val shieldWasRecreated = staleShield?.isAttached != true
+                if (shieldWasRecreated) {
                     staleShield?.detach()
                     activeTouchShield = null
                 }
@@ -92,9 +93,19 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                 } else if (wasClosing) {
                     currentView.animateIn()
                 } else {
-                    touchShield.setVisible(true)
                     floatingWindowManager.bringToFront(SidebarWindow.WINDOW_ID)
                 }
+
+                // A cached Sidebar view remains attached while its old shield is detached on close.
+                // Recreating the full-screen shield after that cached view would place the shield
+                // above the panel and make inside taps look like outside taps. Re-add the Sidebar
+                // only on this recreated-shield path so it is physically above the shield again.
+                if (shieldWasRecreated &&
+                    !floatingWindowManager.refreshOverlayZOrder(SidebarWindow.WINDOW_ID)
+                ) {
+                    LogKeeper.logError(appContext, TAG, "Could not restore cached Sidebar above its outside-touch shield")
+                }
+                touchShield.setVisible(true)
                 isCloseAnimationRunning = false
                 currentView.postOnAnimation {
                     android.util.Log.d("SidebarPerf", "reopen_frame window=${currentWindow.windowId} elapsedMs=${android.os.SystemClock.elapsedRealtime() - showStartedAt}")
