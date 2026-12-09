@@ -43,6 +43,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import com.example.core.DailyDataUsageHelper
+import com.example.core.HandleService
 import com.example.core.FeaturePermissionChecks
 import com.example.core.FeaturePreferenceDefaults
 import java.util.Locale
@@ -201,7 +202,11 @@ fun NetSpeedSettingsScreen(onBack: () -> Unit) {
                             return@TextButton
                         }
                         val bytes = DailyDataUsageHelper.convertToBytes(num, selectedUnit)
-                        DailyDataUsageHelper.setDailyDataUsageCorrection(context, bytes, num, selectedUnit)
+                        if (!DailyDataUsageHelper.setDailyDataUsageCorrection(context, bytes, num, selectedUnit)) {
+                            inputError = "Couldn't save the adjustment. Please try again."
+                            return@TextButton
+                        }
+                        HandleService.requestDailyUsageRefresh(context)
                         refreshDailyKey++
                         showAdjustDialog = false
                     }
@@ -214,7 +219,11 @@ fun NetSpeedSettingsScreen(onBack: () -> Unit) {
                     if (activeCorrection != null) {
                         TextButton(
                             onClick = {
-                                DailyDataUsageHelper.clearDailyDataUsageCorrection(context)
+                                if (!DailyDataUsageHelper.clearDailyDataUsageCorrection(context)) {
+                                    inputError = "Couldn't reset the adjustment. Please try again."
+                                    return@TextButton
+                                }
+                                HandleService.requestDailyUsageRefresh(context)
                                 refreshDailyKey++
                                 showAdjustDialog = false
                             }
