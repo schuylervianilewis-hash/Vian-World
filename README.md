@@ -24,8 +24,9 @@ Made on a low-end phone using GitHub and ChatGPT, with a little Claude along the
 | `009` | `feature/sidebar-reader-performance-20261209` | Faster Main-process Sidebar Home Grid reopen/close and Reader fold/unfold; on-demand Reader screens/TTS; original adaptive Lite Reader icon |
 | `010` | `feature/shield-adfilter-force-stop-backup-20261209` | Shield Ad Filter toolbar crash fix and Force Stop Apps whitelist backup/restore |
 | `011` | `feature/daily-usage-notification-refresh-wireguard-separation-20261210` | Cross-process daily data correction refresh and independent Sidebar/VPN foreground notification identities |
+| `012` | `feature/reader-sidebar-notification-stability-20261210` | Reader toolbar and progress layout, warm-unfold preference refresh, cached Sidebar touch-shield z-order and Shield Settings toolbar crash repair |
 
-New branches created from this point onward receive the next sequential number (`011`, `012`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
+New branches created from this point onward receive the next sequential number (`013`, `014`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
 
 ## Features
 
