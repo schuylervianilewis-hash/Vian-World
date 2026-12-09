@@ -55,9 +55,34 @@ jobs:
         continue-on-error: true
         timeout-minutes: 5
         run: ./gradlew :app:testDebugUnitTest --tests 'com.example.feature.reader.ReaderMiniAppTest' -PreaderTestIsolation=true -PciTestEvents=true --no-daemon --stacktrace --console=plain
+      - name: Upload isolated Reader test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vian-world-reader-miniapp-test-reports
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Run isolated Reader progress regression test
+        id: reader-progress-tests
+        continue-on-error: true
+        timeout-minutes: 5
+        run: ./gradlew :app:testDebugUnitTest --tests 'com.example.feature.reader.ReaderArchitectureAndBackupTest.testPreventFalseNextProgressShortChapterCompletionAndResumeSeparation' -PciTestEvents=true --no-daemon --stacktrace --console=plain
+      - name: Upload isolated Reader progress test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vian-world-reader-progress-test-reports
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run launcher, Firewall and remaining app unit tests
         timeout-minutes: 30
-        run: ./gradlew :launcher:testDebugUnitTest :firewall:testGithubDebugUnitTest :app:testDebugUnitTest -PexcludeReaderMiniAppTest=true --no-daemon --stacktrace --console=plain
+        run: ./gradlew :launcher:testDebugUnitTest :firewall:testGithubDebugUnitTest :app:testDebugUnitTest -PexcludeReaderMiniAppTest=true -PexcludeReaderProgressRegressionTest=true --no-daemon --stacktrace --console=plain
       - name: Upload unit test reports (including failures)
         if: always()
         uses: actions/upload-artifact@v4
@@ -75,9 +100,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - name: Enforce isolated Reader test result
-        if: steps.reader-tests.outcome != 'success'
+        if: steps.reader-tests.outcome != 'success' || steps.reader-progress-tests.outcome != 'success'
         run: |
-          echo "::error::The isolated Reader Robolectric suite failed or exceeded its 5-minute diagnostic limit."
+          echo "::error::An isolated Reader test suite failed or exceeded its 5-minute diagnostic limit."
           exit 1
       - name: Assemble Vian World debug APK
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace

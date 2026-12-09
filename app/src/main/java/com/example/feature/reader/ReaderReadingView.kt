@@ -2181,6 +2181,9 @@ class ReaderReadingView(
     }
 
     suspend fun simulateUserScrollForTesting(scrollY: Int, scrollableRangePx: Int = dp(800)) {
+        // Drain any older debounced checkpoint before persisting this newer simulated position.
+        scrollSaveJob?.cancelAndJoin()
+        scrollSaveJob = null
         userTouchDownInReadingView = true
         isProgrammaticScrollOrLoad = false
         currentScrollY = scrollY
@@ -2688,6 +2691,7 @@ class ReaderReadingView(
         openChapterJob?.join()
         highWaterJob?.join()
         undoJob?.join()
+        scrollSaveJob?.join()
     }
 
     fun isAutoScrollRunningForTesting(): Boolean = isAutoScrollRunning
