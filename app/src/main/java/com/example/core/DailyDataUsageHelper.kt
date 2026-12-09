@@ -137,9 +137,9 @@ object DailyDataUsageHelper {
     /**
      * Clears any active manual daily data usage correction.
      */
-    fun clearDailyDataUsageCorrection(context: Context) {
+    fun clearDailyDataUsageCorrection(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit()
+        return prefs.edit()
             .remove(KEY_CORRECTION_ACTIVE)
             .remove(KEY_OFFSET_BYTES)
             .remove(KEY_CORRECTION_DATE)
