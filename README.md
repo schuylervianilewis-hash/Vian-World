@@ -23,7 +23,7 @@ This branch delivers two focused notification corrections on top of Branch 010:
 - Daily NetworkStats queries remain asynchronous and retain the existing 30-second/day-rollover refresh cadence. Query completion posts an update using the latest speed sample and connectivity state; a refresh arriving during an active query is queued for one follow-up query.
 - Sidebar HandleService retains notification ID `1001`; Firewall VPN foreground states use ID `1002`.
 - VPN foreground notifications use Shield-owned content instead of borrowing the Sidebar's dynamic icon/title/body. WireGuard failure detail is consolidated into the VPN-owned ID `1002`; the old standalone warning ID `12` is canceled for upgrade cleanup rather than reposted. The WireGuard-unavailable presentation remains fail-closed and truthful.
-- Android/OEM notification UI may still visually group or collapse notifications from the same app; unique IDs prevent record replacement but cannot force the shade to remain expanded.
+- Sidebar speed and VPN notifications use distinct explicit notification group keys as well as unique IDs, discouraging automatic grouping across those two records. Android/OEM notification UI may still visually group or collapse notifications; permanent separation cannot be guaranteed.
 
 ## Boundaries
 
