@@ -359,8 +359,8 @@ public class ServiceSinkhole extends VpnService {
     private volatile SharedPreferences cachedMinimalOnlyPrefs;
     private volatile boolean cachedManageSystem;
 
-    private static final int NOTIFY_ENFORCING = ShieldNotificationFactory.NOTIFICATION_ID;
-    private static final int NOTIFY_WAITING = ShieldNotificationFactory.NOTIFICATION_ID;
+    private static final int NOTIFY_ENFORCING = ShieldNotificationFactory.VPN_FOREGROUND_NOTIFICATION_ID;
+    private static final int NOTIFY_WAITING = ShieldNotificationFactory.VPN_FOREGROUND_NOTIFICATION_ID;
     private static final int NOTIFY_DISABLED = 3;
     private static final int NOTIFY_AUTOSTART = 5;
     private static final int NOTIFY_ERROR = 6;
@@ -4478,19 +4478,22 @@ public class ServiceSinkhole extends VpnService {
     }
 
     private void stopForegroundForCurrentState() {
-        boolean preserveShared = state != State.stats
-                && ShieldNotificationFactory.isHandleServiceActive(this);
+        // This service owns VPN_FOREGROUND_NOTIFICATION_ID exclusively.
+        // Removing it cannot detach or cancel Sidebar's independent notification.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
-            stopForeground(preserveShared ? STOP_FOREGROUND_DETACH : STOP_FOREGROUND_REMOVE);
+            stopForeground(STOP_FOREGROUND_REMOVE);
         else
-            stopForeground(!preserveShared);
+            stopForeground(true);
     }
 
     private Notification getEnforcingNotification(int allowed, int blocked, int hosts) {
         if (allowed >= 0) last_allowed = allowed;
         if (blocked >= 0) last_blocked = blocked;
         if (hosts >= 0) last_hosts = hosts;
-        return ShieldNotificationFactory.buildCurrentNotification(
+        if (net.kollnig.missioncontrol.wg.WgEgress.INSTANCE.isConnectivityBlocked())
+            return ShieldNotificationFactory.buildWireGuardUnavailableNotification(
+                    this, net.kollnig.missioncontrol.wg.WgEgress.INSTANCE.getLastError());
+        return ShieldNotificationFactory.buildVpnNotification(
                 this, R.drawable.ic_shield_check,
                 "Shield protection active", "Internet protection is running");
     }
@@ -4504,7 +4507,7 @@ public class ServiceSinkhole extends VpnService {
     }
 
     private Notification getWaitingNotification() {
-        return ShieldNotificationFactory.buildCurrentNotification(
+        return ShieldNotificationFactory.buildVpnNotification(
                 this, R.drawable.ic_shield_plain_white,
                 "Shield waiting", "Waiting for the VPN connection");
     }
