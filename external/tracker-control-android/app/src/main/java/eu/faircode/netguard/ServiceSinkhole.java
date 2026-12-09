@@ -4698,7 +4698,10 @@ public class ServiceSinkhole extends VpnService {
                 return;
 
             if (state == State.enforcing) {
-                updateEnforcingNotification(-1, -1);
+                // Rebuild without changing cached traffic counters.
+                NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                if (manager != null && Util.canNotify(this))
+                    manager.notify(NOTIFY_ENFORCING, getEnforcingNotification(-1, -1, -1));
             } else if (state == State.waiting) {
                 startForeground(NOTIFY_WAITING, getWaitingNotification());
             } else {
