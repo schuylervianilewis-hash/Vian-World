@@ -10,7 +10,6 @@ import com.example.data.EpubParser
 import com.example.feature.floating.HeavyFloatingHost
 import com.example.feature.floating.MiniAppLifecycleState
 import com.example.feature.floating.MiniAppRecoverySnapshot
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -1101,10 +1100,14 @@ class ReaderMiniAppTest {
             writeText("non-empty-epub-stub")
         }
         val openedBooks = mutableListOf<EpubBook>()
+        val openCompleted = java.util.concurrent.CountDownLatch(1)
         val libView = ReaderLibraryView(
             context = testContext,
             instanceId = "library_fab_test",
-            onBookSelected = { openedBooks.add(it) }
+            onBookSelected = {
+                openedBooks.add(it)
+                openCompleted.countDown()
+            }
         )
         fun collectAllDescendants(root: android.view.View): List<android.view.View> {
             val result = mutableListOf(root)
@@ -1185,7 +1188,20 @@ class ReaderMiniAppTest {
 
             // Clicking Continue FAB from Explorer opens the actual last-read book
             libView.clickContinueFabForTesting()
-            runBlocking { libView.awaitPendingJobsForTesting() }
+            // ReaderDispatchers.main targets Robolectric's main Looper. Do not block that
+            // thread with runBlocking while waiting for the IO-backed selection coroutine;
+            // pump the main Looper until the callback is delivered or fail with a short bound.
+            val mainLooper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            val openDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
+            while (openCompleted.count > 0L && System.nanoTime() < openDeadline) {
+                mainLooper.idle()
+                if (openCompleted.count > 0L) Thread.sleep(10L)
+            }
+            mainLooper.idle()
+            assertTrue(
+                "Continue FAB selection must complete while the Robolectric main Looper is serviced",
+                openCompleted.await(0L, java.util.concurrent.TimeUnit.MILLISECONDS)
+            )
             assertEquals(1, openedBooks.size)
             assertEquals(91, openedBooks.first().id)
             assertEquals(4, openedBooks.first().lastReadChapter)
