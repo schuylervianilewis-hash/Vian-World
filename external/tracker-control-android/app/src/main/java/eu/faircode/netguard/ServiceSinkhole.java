@@ -2214,7 +2214,11 @@ public class ServiceSinkhole extends VpnService {
         if (!wgOk) {
             String wgError = net.kollnig.missioncontrol.wg.WgEgress.INSTANCE.getLastError();
             Log.w(TAG, "WireGuard egress failed to start; blocking traffic: " + wgError);
-            showWireGuardErrorNotification(wgError);
+            // Preserve the special local-network permission guidance, but keep
+            // the WireGuard failure itself in the VPN-owned foreground record.
+            if (net.kollnig.missioncontrol.LocalNetworkAccess.isMissing(this))
+                showLocalNetworkNotification();
+            clearWireGuardErrorNotification();
             // The TUN remains fail-closed, but the generic "protection active"
             // foreground message would be misleading while WG is unavailable.
             startForeground(NOTIFY_ENFORCING,
@@ -2224,6 +2228,7 @@ public class ServiceSinkhole extends VpnService {
             return false;
         }
         cancelWireGuardStartupRecovery(true);
+        clearWireGuardErrorNotification();
         net.kollnig.missioncontrol.wg.VpnKeyRotationManager.maybeRotateDue(ServiceSinkhole.this);
 
         if (tunnelThread == null) {
@@ -4624,41 +4629,6 @@ public class ServiceSinkhole extends VpnService {
         notification.bigText(getString(R.string.msg_doh_unreachable));
 
         Util.notify(this, NOTIFY_DOH_ERROR, notification.build());
-    }
-
-    private void showWireGuardErrorNotification(String message) {
-        // Same as the DoH case: a peer on the LAN that we may not talk to is a
-        // permission problem, not a tunnel problem, and sending the user to the
-        // WireGuard settings only wastes their time (#701).
-        if (net.kollnig.missioncontrol.LocalNetworkAccess.isMissing(this)) {
-            showLocalNetworkNotification();
-            return;
-        }
-
-        Intent main = new Intent(this, ActivitySettings.class);
-        PendingIntent pi = PendingIntentCompat.getActivity(this, NOTIFY_WG_ERROR, main,
-                PendingIntent.FLAG_UPDATE_CURRENT);
-
-        String detail = TextUtils.isEmpty(message)
-                ? getString(R.string.msg_wg_blocked)
-                : getString(R.string.msg_wg_blocked_detail, message);
-
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, "notify");
-        builder.setSmallIcon(R.drawable.ic_error_white_24dp)
-                .setContentTitle(getString(R.string.msg_wg_blocked_title))
-                .setContentText(detail)
-                .setContentIntent(pi)
-                .setColor(getResources().getColor(R.color.colorTrackerControl))
-                .setOngoing(true)
-                .setAutoCancel(false);
-
-        builder.setCategory(NotificationCompat.CATEGORY_STATUS)
-                .setVisibility(NotificationCompat.VISIBILITY_SECRET);
-
-        NotificationCompat.BigTextStyle notification = new NotificationCompat.BigTextStyle(builder);
-        notification.bigText(detail);
-
-        Util.notify(this, NOTIFY_WG_ERROR, notification.build());
     }
 
     /**
