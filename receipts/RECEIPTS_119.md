@@ -29,7 +29,8 @@ Refine the existing left/right Sidebar trigger handle in landscape:
 
 ## Verification
 
-- Automated tests and APK build: pending GitHub Actions for the final receipt commit.
+- Automated verification: GitHub Actions run #1207 succeeded on commit `213d2c0f1f4af37022e8fb5142beddca30ff9dcb`. All workflow steps passed, including isolated Reader tests, the Reader progress regression test, launcher/Firewall/remaining app unit tests, debug APK assembly and artifact upload.
+- Debug APK artifact: [vian-world-debug](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/48305807581/artifacts/16286910898) (artifact ID `16286910898`, ZIP size 53,269,383 bytes, SHA-256 `f12bd3a592a84dba567431ea8a3c2c5a4e983f73e4eaba60355dfd2dd1554401`).
 - Physical-device verification: pending. Specifically test landscape with three-button and gesture navigation, bar on either side, bar shown/hidden, touch activation over the bar, rotation, portrait restoration, and configured gesture dispatch.
 
 ## Boundaries
