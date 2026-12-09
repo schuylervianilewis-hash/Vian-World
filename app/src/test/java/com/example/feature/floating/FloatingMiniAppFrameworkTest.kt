@@ -648,6 +648,19 @@ class FloatingMiniAppFrameworkTest {
     }
 
     @Test
+    fun bubbleDragStateRejectsPreTimeoutMovementEvenIfMainLooperCallbackIsLate() {
+        val state = BubbleLongPressDragState(longPressTimeoutMs = 700L, touchSlopPx = 10f)
+        state.begin(1000L)
+        assertTrue(state.enterDragMode(1700L))
+        assertFalse(state.onMove(30f, 0f, 1600L))
+        assertEquals(BubbleLongPressDragState.Outcome.CANCELLED, state.finish(1650L))
+
+        state.begin(2000L)
+        assertTrue(state.enterDragMode(2700L))
+        assertEquals(BubbleLongPressDragState.Outcome.TAP, state.finish(2650L))
+    }
+
+    @Test
     fun testMaximizePreservesNormalFloatingBoundsWithoutOverwrite() {
         val store = DurableMiniAppStore.getInstance(testContext)
         val normalBounds = WindowBounds(80, 120, 450, 550)

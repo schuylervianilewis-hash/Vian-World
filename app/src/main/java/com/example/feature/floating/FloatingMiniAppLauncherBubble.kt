@@ -57,17 +57,25 @@ internal class BubbleLongPressDragState(
 
     fun onMove(dx: Float, dy: Float, nowMs: Long): Boolean {
         if (!isPressed || isCancelled) return false
+        val heldMs = nowMs - downTimeMs
+        // MotionEvent timestamps are authoritative: queued pre-timeout movement must not become
+        // a drag merely because the main looper ran the delayed callback late.
+        if (isDragging && heldMs < longPressTimeoutMs) {
+            isDragging = false
+            isCancelled = true
+            return false
+        }
         if (isDragging) return true
         if (abs(dx) > touchSlopPx || abs(dy) > touchSlopPx) {
-            if (nowMs - downTimeMs >= longPressTimeoutMs) isDragging = true else isCancelled = true
+            if (heldMs >= longPressTimeoutMs) isDragging = true else isCancelled = true
         }
         return isDragging
     }
 
-    fun finish(): Outcome {
+    fun finish(nowMs: Long): Outcome {
         val result = when {
             !isPressed || isCancelled -> Outcome.CANCELLED
-            isDragging -> Outcome.DRAG
+            isDragging && nowMs - downTimeMs >= longPressTimeoutMs -> Outcome.DRAG
             else -> Outcome.TAP
         }
         reset()
@@ -303,11 +311,10 @@ class FloatingMiniAppLauncherBubble(
                     touchSafeBounds = null
                     return false
                 }
-                when (touchGesture.finish()) {
+                when (touchGesture.finish(eventTimeMs)) {
                     BubbleLongPressDragState.Outcome.DRAG -> {
                         com.example.core.LogKeeper.log(context, "FloatingMiniAppLauncherBubble", "LAUNCHER_MOVE_END bounds=$bounds")
-                        val saved = DurableMiniAppStore.getInstance(context).updateButtonPosition(instanceId, bounds.x, bounds.y)
-                        com.example.core.LogKeeper.log(context, "FloatingMiniAppLauncherBubble", "LAUNCHER_POSITION_CHANGED instance=$instanceId buttonPosition=(${bounds.x},${bounds.y}) saved=$saved")
+                        persistCurrentButtonPosition()
                     }
                     BubbleLongPressDragState.Outcome.TAP -> {
                         com.example.core.LogKeeper.log(context, "FloatingMiniAppLauncherBubble", "LAUNCHER_TAPPED instance=$instanceId")
@@ -323,9 +330,11 @@ class FloatingMiniAppLauncherBubble(
             }
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
                 val wasInside = activeTouchInsideCircle
+                val wasDragging = touchGesture.isDragging && !touchGesture.isCancelled
                 activeTouchInsideCircle = false
                 cancelPendingLongPress()
                 touchGesture.cancel()
+                if (wasDragging) persistCurrentButtonPosition()
                 isDragging = false
                 touchSafeBounds = null
                 wasInside
@@ -350,6 +359,16 @@ class FloatingMiniAppLauncherBubble(
         layoutParams.height = bubbleSizePx
         (manager ?: FloatingWindowManager.getInstance(context)).updateBounds(windowId, bounds)
         if (persist) DurableMiniAppStore.getInstance(context).updateButtonPosition(instanceId, x, y)
+    }
+
+    private fun persistCurrentButtonPosition() {
+        val saved = DurableMiniAppStore.getInstance(context)
+            .updateButtonPosition(instanceId, bounds.x, bounds.y)
+        com.example.core.LogKeeper.log(
+            context,
+            "FloatingMiniAppLauncherBubble",
+            "LAUNCHER_POSITION_CHANGED instance=$instanceId buttonPosition=(${bounds.x},${bounds.y}) saved=$saved"
+        )
     }
 
     private fun clampCurrentPositionAndPersist() {
