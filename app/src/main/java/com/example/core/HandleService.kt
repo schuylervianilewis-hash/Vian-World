@@ -592,17 +592,23 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                     isQueryingTodayData = false
                     if (serviceDestroyed) return@post
 
-                    if (querySucceeded && isSpeedMonitorEnabled) {
-                        LogKeeper.log(this@HandleService, "NetSpeedManager", "Daily usage query completed; refreshing the active notification")
-                        updateSpeedNotification(
-                            lastSpeedData ?: NetSpeedManager.createSpeedData(0L, 0L),
-                            fromSpeedSample = false
-                        )
+                    val runFollowUpQuery = dailyUsageRefreshPending
+                    dailyUsageRefreshPending = false
+                    val completedAt = System.currentTimeMillis()
+                    if (querySucceeded) {
+                        lastDailyQueryTimestamp = completedAt
+                        cachedDayOfYear = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
+                        if (isSpeedMonitorEnabled) {
+                            LogKeeper.log(this@HandleService, "NetSpeedManager", "Daily usage query completed; refreshing the active notification")
+                            updateSpeedNotification(
+                                lastSpeedData ?: NetSpeedManager.createSpeedData(0L, 0L),
+                                fromSpeedSample = false
+                            )
+                        }
                     }
 
-                    if (dailyUsageRefreshPending) {
-                        dailyUsageRefreshPending = false
-                        lastDailyQueryTimestamp = System.currentTimeMillis()
+                    if (runFollowUpQuery) {
+                        lastDailyQueryTimestamp = completedAt
                         queryTodayDataUsageAsync()
                     }
                 }
