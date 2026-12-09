@@ -53,6 +53,31 @@ class HandleBehaviorFixesTest {
             0,
             navigationBarInsetForHandleEdge(HandleEdge.BOTTOM, leftInset = 36, rightInset = 42)
         )
+
+        // Landscape intentionally places side handles over the navigation-bar strip,
+        // regardless of which side currently hosts that bar.
+        assertEquals(
+            0,
+            navigationBarInsetForHandleEdge(
+                HandleEdge.LEFT, leftInset = 36, rightInset = 0, isLandscape = true
+            )
+        )
+        assertEquals(
+            0,
+            navigationBarInsetForHandleEdge(
+                HandleEdge.RIGHT, leftInset = 0, rightInset = 42, isLandscape = true
+            )
+        )
+    }
+
+    @Test
+    fun testSideHandleHeightIsReducedOnlyInLandscape() {
+        assertEquals(72, handleHeightForOrientation(HandleEdge.LEFT, 120, isLandscape = true))
+        assertEquals(108, handleHeightForOrientation(HandleEdge.RIGHT, 180, isLandscape = true))
+        assertEquals(120, handleHeightForOrientation(HandleEdge.LEFT, 120, isLandscape = false))
+        assertEquals(120, handleHeightForOrientation(HandleEdge.TOP, 120, isLandscape = true))
+        assertEquals(120, handleHeightForOrientation(HandleEdge.BOTTOM, 120, isLandscape = true))
+        assertEquals(1, handleHeightForOrientation(HandleEdge.RIGHT, 1, isLandscape = true))
     }
 
     @Test
