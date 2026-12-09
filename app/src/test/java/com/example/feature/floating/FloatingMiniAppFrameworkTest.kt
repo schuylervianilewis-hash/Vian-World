@@ -586,6 +586,68 @@ class FloatingMiniAppFrameworkTest {
     }
 
     @Test
+    fun firstLaunchSeedsFoldedBubbleNearItsOriginAndClampsToSafeDisplay() {
+        val origin = Pair(400, 800)
+        MiniAppManager.toggleApp(testContext, "work_notes", launchOrigin = origin)
+        val snapshot = DurableMiniAppStore.getInstance(testContext).loadSnapshot("miniapp_work_notes")
+        assertNotNull(snapshot)
+        assertEquals(FloatingMiniAppLauncherBubble.computeInitialButtonPosition(testContext, origin), snapshot!!.buttonPosition)
+
+        val edgePosition = FloatingMiniAppLauncherBubble.computeInitialButtonPositionForTesting(
+            originX = 8,
+            originY = 1590,
+            bubbleSizePx = 72,
+            safeBounds = WindowBounds(0, 48, 800, 1456)
+        )
+        assertEquals(0, edgePosition.first)
+        assertEquals(1432, edgePosition.second)
+    }
+
+    @Test
+    fun foldedBubbleRequiresContinuousLongPressBeforeMovingAndShortTapWakes() {
+        val store = DurableMiniAppStore.getInstance(testContext)
+        store.saveSnapshot(
+            MiniAppRecoverySnapshot(
+                instanceId = "bubble_long_press",
+                appType = "test_notes",
+                state = MiniAppState.SLEEPING,
+                windowBounds = WindowBounds(100, 100, 500, 600),
+                buttonPosition = Pair(50, 150)
+            )
+        )
+        var wakeCount = 0
+        val bubble = FloatingMiniAppLauncherBubble(
+            instanceId = "bubble_long_press",
+            appType = "test_notes",
+            context = testContext,
+            initialX = 50,
+            initialY = 150,
+            onBubbleTapped = { wakeCount++ }
+        )
+        val centerX = bubble.bubbleSizePxForTesting / 2f
+        val centerY = bubble.bubbleSizePxForTesting / 2f
+
+        bubble.dispatchTouchForTesting(MotionEvent.ACTION_DOWN, centerX, centerY, 68f, 168f, eventTimeMs = 1000L)
+        bubble.dispatchTouchForTesting(MotionEvent.ACTION_MOVE, centerX, centerY, 118f, 168f, eventTimeMs = 1200L)
+        bubble.dispatchTouchForTesting(MotionEvent.ACTION_UP, centerX, centerY, 118f, 168f, eventTimeMs = 1250L)
+        assertEquals(50, bubble.bounds.x)
+        assertEquals(150, bubble.bounds.y)
+        assertEquals(0, wakeCount)
+
+        bubble.dispatchTouchForTesting(MotionEvent.ACTION_DOWN, centerX, centerY, 68f, 168f, eventTimeMs = 2000L)
+        bubble.dispatchTouchForTesting(MotionEvent.ACTION_MOVE, centerX, centerY, 118f, 168f, eventTimeMs = 2701L)
+        bubble.dispatchTouchForTesting(MotionEvent.ACTION_UP, centerX, centerY, 118f, 168f, eventTimeMs = 2800L)
+        assertEquals(100, bubble.bounds.x)
+        assertEquals(150, bubble.bounds.y)
+        assertEquals(Pair(100, 150), store.loadSnapshot("bubble_long_press")!!.buttonPosition)
+        assertEquals(0, wakeCount)
+
+        bubble.dispatchTouchForTesting(MotionEvent.ACTION_DOWN, centerX, centerY, 118f, 168f, eventTimeMs = 3000L)
+        bubble.dispatchTouchForTesting(MotionEvent.ACTION_UP, centerX, centerY, 118f, 168f, eventTimeMs = 3300L)
+        assertEquals(1, wakeCount)
+    }
+
+    @Test
     fun testMaximizePreservesNormalFloatingBoundsWithoutOverwrite() {
         val store = DurableMiniAppStore.getInstance(testContext)
         val normalBounds = WindowBounds(80, 120, 450, 550)

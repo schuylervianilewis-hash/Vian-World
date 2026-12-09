@@ -1,13 +1,22 @@
 package com.example.feature.floating
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Outline
+import android.graphics.Point
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewOutlineProvider
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -15,6 +24,65 @@ import com.example.core.FloatingWindow
 import com.example.core.FloatingWindowManager
 import com.example.core.WindowBounds
 import kotlin.math.abs
+
+/**
+ * Separates an intentional long-press drag from ordinary taps and incidental finger movement.
+ * Movement beyond touch slop before the hold timeout cancels the gesture instead of moving or waking.
+ */
+internal class BubbleLongPressDragState(
+    val longPressTimeoutMs: Long = 700L,
+    private val touchSlopPx: Float
+) {
+    enum class Outcome { TAP, DRAG, CANCELLED }
+    private var downTimeMs: Long = 0L
+    var isPressed: Boolean = false
+        private set
+    var isDragging: Boolean = false
+        private set
+    var isCancelled: Boolean = false
+        private set
+
+    fun begin(nowMs: Long) {
+        downTimeMs = nowMs
+        isPressed = true
+        isDragging = false
+        isCancelled = false
+    }
+
+    fun enterDragMode(nowMs: Long): Boolean {
+        if (!isPressed || isCancelled || nowMs - downTimeMs < longPressTimeoutMs) return false
+        isDragging = true
+        return true
+    }
+
+    fun onMove(dx: Float, dy: Float, nowMs: Long): Boolean {
+        if (!isPressed || isCancelled) return false
+        if (isDragging) return true
+        if (abs(dx) > touchSlopPx || abs(dy) > touchSlopPx) {
+            if (nowMs - downTimeMs >= longPressTimeoutMs) isDragging = true else isCancelled = true
+        }
+        return isDragging
+    }
+
+    fun finish(): Outcome {
+        val result = when {
+            !isPressed || isCancelled -> Outcome.CANCELLED
+            isDragging -> Outcome.DRAG
+            else -> Outcome.TAP
+        }
+        reset()
+        return result
+    }
+
+    fun cancel() = reset()
+
+    private fun reset() {
+        downTimeMs = 0L
+        isPressed = false
+        isDragging = false
+        isCancelled = false
+    }
+}
 
 /**
  * FloatingMiniAppLauncherBubble: A lightweight, persistent floating button/bubble in Main
@@ -37,14 +105,21 @@ class FloatingMiniAppLauncherBubble(
 ) : FloatingWindow("bubble_$instanceId", context, TYPE_BUBBLE) {
 
     // Fixed 36dp dimensions matching the standalone Reader's folded icon specification
-    private val bubbleSizePx = (36 * context.resources.displayMetrics.density).toInt()
+    private val bubbleSizePx = (36 * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
     internal val bubbleSizePxForTesting: Int get() = bubbleSizePx
+    private val touchSlopPx = runCatching {
+        ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+    }.getOrDefault(8f * context.resources.displayMetrics.density)
+    private val touchGesture = BubbleLongPressDragState(LONG_PRESS_DRAG_TIMEOUT_MS, touchSlopPx)
+    private val longPressHandler = Handler(Looper.getMainLooper())
+    private var longPressRunnable: Runnable? = null
+    private var touchSafeBounds: WindowBounds? = null
 
     init {
         layoutParams.flags =
             layoutParams.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-        // Enforce exact compact dimensions in both bounds and WindowManager.LayoutParams
-        setWindowBounds(WindowBounds(initialX, initialY, bubbleSizePx, bubbleSizePx))
+        val clamped = clampBubblePosition(initialX, initialY, bubbleSizePx, resolveSafeDisplayBounds(context))
+        setWindowBounds(WindowBounds(clamped.first, clamped.second, bubbleSizePx, bubbleSizePx))
     }
 
     private var bubbleContainerView: FrameLayout? = null
@@ -115,6 +190,9 @@ class FloatingMiniAppLauncherBubble(
         bubbleContainerView = null
         activeTouchInsideCircle = false
         isDragging = false
+        cancelPendingLongPress()
+        touchGesture.cancel()
+        touchSafeBounds = null
         super.onDestroy()
     }
 
@@ -168,88 +246,116 @@ class FloatingMiniAppLauncherBubble(
     internal fun handleAcceptedTouchAction(
         actionMasked: Int,
         rawX: Float,
-        rawY: Float
+        rawY: Float,
+        eventTimeMs: Long = SystemClock.uptimeMillis(),
+        scheduleLongPress: Boolean = true
     ): Boolean {
-        val touchSlop = 8 * context.resources.displayMetrics.density
         return when (actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                cancelPendingLongPress()
+                touchGesture.begin(eventTimeMs)
                 startRawX = rawX
                 startRawY = rawY
                 initialBoundsX = bounds.x
                 initialBoundsY = bounds.y
+                touchSafeBounds = resolveSafeDisplayBounds(context)
                 isDragging = false
+                if (scheduleLongPress) {
+                    val runnable = Runnable {
+                        longPressRunnable = null
+                        if (touchGesture.enterDragMode(SystemClock.uptimeMillis())) {
+                            isDragging = true
+                            bubbleContainerView?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                            com.example.core.LogKeeper.log(context, "FloatingMiniAppLauncherBubble", "LAUNCHER_LONG_PRESS_DRAG_ARMED instance=$instanceId timeoutMs=$LONG_PRESS_DRAG_TIMEOUT_MS")
+                        }
+                    }
+                    longPressRunnable = runnable
+                    longPressHandler.postDelayed(runnable, LONG_PRESS_DRAG_TIMEOUT_MS)
+                }
                 true
             }
-
             MotionEvent.ACTION_MOVE -> {
                 if (!activeTouchInsideCircle) return false
                 val dx = rawX - startRawX
                 val dy = rawY - startRawY
-                if (!isDragging && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
-                    isDragging = true
-                    com.example.core.LogKeeper.log(
-                        context,
-                        "FloatingMiniAppLauncherBubble",
-                        "LAUNCHER_MOVE_START bounds=$bounds"
-                    )
-                }
-                if (isDragging) {
-                    val wm = manager ?: FloatingWindowManager.getInstance(context)
-                    val screenW = wm.screenWidth
-                    val screenH = wm.screenHeight
-
-                    val newX = (initialBoundsX + dx.toInt()).coerceIn(0, maxOf(0, screenW - bubbleSizePx))
-                    val newY = (initialBoundsY + dy.toInt()).coerceIn(0, maxOf(0, screenH - bubbleSizePx))
-
-                    // NEVER alter width or height during drag
-                    bounds.x = newX
-                    bounds.y = newY
-                    bounds.width = bubbleSizePx
-                    bounds.height = bubbleSizePx
-                    layoutParams.x = newX
-                    layoutParams.y = newY
-                    layoutParams.width = bubbleSizePx
-                    layoutParams.height = bubbleSizePx
-                    wm.updateBounds(windowId, bounds)
+                val dragActive = touchGesture.onMove(dx, dy, eventTimeMs)
+                if (touchGesture.isCancelled) cancelPendingLongPress()
+                if (dragActive) {
+                    if (!isDragging) {
+                        isDragging = true
+                        cancelPendingLongPress()
+                        bubbleContainerView?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                        com.example.core.LogKeeper.log(context, "FloatingMiniAppLauncherBubble", "LAUNCHER_MOVE_START trigger=long_press bounds=$bounds")
+                    }
+                    val safeBounds = touchSafeBounds ?: resolveSafeDisplayBounds(context)
+                    val newPosition = clampBubblePosition(initialBoundsX + dx.toInt(), initialBoundsY + dy.toInt(), bubbleSizePx, safeBounds)
+                    applyBubblePosition(newPosition.first, newPosition.second, persist = false)
                 }
                 true
             }
-
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP -> {
                 val wasInside = activeTouchInsideCircle
                 activeTouchInsideCircle = false
+                cancelPendingLongPress()
                 if (!wasInside) {
+                    touchGesture.cancel()
                     isDragging = false
+                    touchSafeBounds = null
                     return false
                 }
-                if (isDragging) {
-                    com.example.core.LogKeeper.log(
-                        context,
-                        "FloatingMiniAppLauncherBubble",
-                        "LAUNCHER_MOVE_END bounds=$bounds"
-                    )
-                    // Persist ONLY buttonPosition in Main's authoritative store
-                    DurableMiniAppStore.getInstance(context)
-                        .updateButtonPosition(instanceId, bounds.x, bounds.y)
-                    com.example.core.LogKeeper.log(
-                        context,
-                        "FloatingMiniAppLauncherBubble",
-                        "LAUNCHER_POSITION_CHANGED instance=$instanceId buttonPosition=(${bounds.x},${bounds.y})"
-                    )
-                } else if (actionMasked == MotionEvent.ACTION_UP) {
-                    // Tapped: wake mini-app
-                    com.example.core.LogKeeper.log(
-                        context,
-                        "FloatingMiniAppLauncherBubble",
-                        "LAUNCHER_TAPPED instance=$instanceId"
-                    )
-                    onBubbleTapped(instanceId)
+                when (touchGesture.finish()) {
+                    BubbleLongPressDragState.Outcome.DRAG -> {
+                        com.example.core.LogKeeper.log(context, "FloatingMiniAppLauncherBubble", "LAUNCHER_MOVE_END bounds=$bounds")
+                        val saved = DurableMiniAppStore.getInstance(context).updateButtonPosition(instanceId, bounds.x, bounds.y)
+                        com.example.core.LogKeeper.log(context, "FloatingMiniAppLauncherBubble", "LAUNCHER_POSITION_CHANGED instance=$instanceId buttonPosition=(${bounds.x},${bounds.y}) saved=$saved")
+                    }
+                    BubbleLongPressDragState.Outcome.TAP -> {
+                        com.example.core.LogKeeper.log(context, "FloatingMiniAppLauncherBubble", "LAUNCHER_TAPPED instance=$instanceId")
+                        onBubbleTapped(instanceId)
+                    }
+                    BubbleLongPressDragState.Outcome.CANCELLED -> {
+                        com.example.core.LogKeeper.log(context, "FloatingMiniAppLauncherBubble", "LAUNCHER_TOUCH_CANCELLED instance=$instanceId")
+                    }
                 }
                 isDragging = false
+                touchSafeBounds = null
                 true
             }
-
+            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
+                val wasInside = activeTouchInsideCircle
+                activeTouchInsideCircle = false
+                cancelPendingLongPress()
+                touchGesture.cancel()
+                isDragging = false
+                touchSafeBounds = null
+                wasInside
+            }
             else -> false
+        }
+    }
+
+    private fun cancelPendingLongPress() {
+        longPressRunnable?.let(longPressHandler::removeCallbacks)
+        longPressRunnable = null
+    }
+
+    private fun applyBubblePosition(x: Int, y: Int, persist: Boolean) {
+        bounds.x = x
+        bounds.y = y
+        bounds.width = bubbleSizePx
+        bounds.height = bubbleSizePx
+        layoutParams.x = x
+        layoutParams.y = y
+        layoutParams.width = bubbleSizePx
+        layoutParams.height = bubbleSizePx
+        (manager ?: FloatingWindowManager.getInstance(context)).updateBounds(windowId, bounds)
+        if (persist) DurableMiniAppStore.getInstance(context).updateButtonPosition(instanceId, x, y)
+    }
+
+    private fun clampCurrentPositionAndPersist() {
+        val clamped = clampBubblePosition(bounds.x, bounds.y, bubbleSizePx, resolveSafeDisplayBounds(context))
+        if (clamped.first != bounds.x || clamped.second != bounds.y) {
+            applyBubblePosition(clamped.first, clamped.second, persist = true)
         }
     }
 
@@ -260,12 +366,11 @@ class FloatingMiniAppLauncherBubble(
         rawX: Float = x,
         rawY: Float = y,
         viewWidth: Int = bubbleSizePx,
-        viewHeight: Int = bubbleSizePx
+        viewHeight: Int = bubbleSizePx,
+        eventTimeMs: Long = SystemClock.uptimeMillis()
     ): Boolean {
-        if (!shouldAcceptAndFocusOnTouch(actionMasked, x, y, viewWidth, viewHeight)) {
-            return false
-        }
-        return handleAcceptedTouchAction(actionMasked, rawX, rawY)
+        if (!shouldAcceptAndFocusOnTouch(actionMasked, x, y, viewWidth, viewHeight)) return false
+        return handleAcceptedTouchAction(actionMasked, rawX, rawY, eventTimeMs, scheduleLongPress = false)
     }
 
     private fun buildBubbleContainerView(viewContext: Context): FrameLayout {
@@ -280,16 +385,18 @@ class FloatingMiniAppLauncherBubble(
                     viewWidth = width,
                     viewHeight = height
                 )
-                if (!accepted) {
-                    return false
-                }
+                if (!accepted) return false
                 val handled = super.dispatchTouchEvent(ev)
                 if (ev.actionMasked == MotionEvent.ACTION_UP ||
-                    ev.actionMasked == MotionEvent.ACTION_CANCEL
-                ) {
-                    activeTouchInsideCircle = false
-                }
+                    ev.actionMasked == MotionEvent.ACTION_CANCEL ||
+                    ev.actionMasked == MotionEvent.ACTION_POINTER_DOWN
+                ) activeTouchInsideCircle = false
                 return handled
+            }
+
+            override fun onConfigurationChanged(newConfig: Configuration) {
+                super.onConfigurationChanged(newConfig)
+                clampCurrentPositionAndPersist()
             }
         }.apply {
             val bg = GradientDrawable().apply {
@@ -366,10 +473,82 @@ class FloatingMiniAppLauncherBubble(
             handleAcceptedTouchAction(
                 actionMasked = event.actionMasked,
                 rawX = event.rawX,
-                rawY = event.rawY
+                rawY = event.rawY,
+                eventTimeMs = event.eventTime
             )
         }
 
         return root
+    }
+
+    companion object {
+        const val LONG_PRESS_DRAG_TIMEOUT_MS = 700L
+
+        internal fun computeInitialButtonPosition(context: Context, launchOrigin: Pair<Int, Int>): Pair<Int, Int> {
+            val size = (36f * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+            return computeInitialButtonPositionForTesting(launchOrigin.first, launchOrigin.second, size, resolveSafeDisplayBounds(context))
+        }
+
+        internal fun computeInitialButtonPositionForTesting(
+            originX: Int,
+            originY: Int,
+            bubbleSizePx: Int,
+            safeBounds: WindowBounds
+        ): Pair<Int, Int> = clampBubblePosition(originX - bubbleSizePx / 2, originY - bubbleSizePx / 2, bubbleSizePx, safeBounds)
+
+        internal fun clampBubblePosition(x: Int, y: Int, bubbleSizePx: Int, safeBounds: WindowBounds): Pair<Int, Int> {
+            val maxX = (safeBounds.right - bubbleSizePx).coerceAtLeast(safeBounds.x)
+            val maxY = (safeBounds.bottom - bubbleSizePx).coerceAtLeast(safeBounds.y)
+            return x.coerceIn(safeBounds.x, maxX) to y.coerceIn(safeBounds.y, maxY)
+        }
+
+        private fun resolveSafeDisplayBounds(context: Context): WindowBounds {
+            val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && wm != null) {
+                runCatching {
+                    val metrics = wm.currentWindowMetrics
+                    val display = metrics.bounds
+                    val insets = metrics.windowInsets
+                    val visibleMask = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.tappableElement()
+                    val stableMask = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+                    val visible = insets.getInsets(visibleMask)
+                    val stable = insets.getInsetsIgnoringVisibility(stableMask)
+                    val gestures = insets.getInsets(WindowInsets.Type.mandatorySystemGestures())
+                    val left = maxOf(visible.left, stable.left, gestures.left)
+                    val top = maxOf(visible.top, stable.top, gestures.top)
+                    val right = maxOf(visible.right, stable.right, gestures.right)
+                    val bottom = maxOf(visible.bottom, stable.bottom, gestures.bottom)
+                    val safeLeft = display.left + left
+                    val safeTop = display.top + top
+                    val safeRight = (display.right - right).coerceAtLeast(safeLeft + 1)
+                    val safeBottom = (display.bottom - bottom).coerceAtLeast(safeTop + 1)
+                    return WindowBounds(safeLeft, safeTop, safeRight - safeLeft, safeBottom - safeTop)
+                }
+            }
+            if (wm != null) {
+                runCatching {
+                    @Suppress("DEPRECATION")
+                    val display = wm.defaultDisplay
+                    if (display != null) {
+                        val real = Point()
+                        val appRect = Rect()
+                        @Suppress("DEPRECATION")
+                        display.getRealSize(real)
+                        @Suppress("DEPRECATION")
+                        display.getRectSize(appRect)
+                        if (real.x > 0 && real.y > 0 && appRect.width() > 0 && appRect.height() > 0) {
+                            return WindowBounds(appRect.left.coerceAtLeast(0), appRect.top.coerceAtLeast(0), appRect.width(), appRect.height())
+                        }
+                    }
+                }
+            }
+            val dm = context.resources.displayMetrics
+            val statusId = context.resources.getIdentifier("status_bar_height", "dimen", "android")
+            val navId = context.resources.getIdentifier("navigation_bar_height", "dimen", "android")
+            val status = if (statusId > 0) context.resources.getDimensionPixelSize(statusId) else (24f * dm.density).toInt()
+            val nav = if (navId > 0) context.resources.getDimensionPixelSize(navId) else (48f * dm.density).toInt()
+            val top = status.coerceIn(0, maxOf(0, dm.heightPixels - 1))
+            return WindowBounds(0, top, dm.widthPixels.coerceAtLeast(1), (dm.heightPixels - top - nav).coerceAtLeast(1))
+        }
     }
 }
