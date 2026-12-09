@@ -389,7 +389,7 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
      * Creates and opens a brand-new blank Note mini-app instance with a unique persistent instanceId
      * and staggered initial window bounds so multiple notes remain independent and visually distinct.
      */
-    fun openNewNoteInstance(appType: String = "test_notes"): FloatingMiniAppWindow {
+    fun openNewNoteInstance(appType: String = "test_notes", launchOrigin: Pair<Int, Int>? = null): FloatingMiniAppWindow {
         val normalizedType = if (appType == "note") "test_notes" else appType
         val newInstanceId = "note_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(4)}"
         val openNoteCount = windowManager.getAllWindows()
@@ -408,7 +408,7 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
             TAG,
             "OPEN_NEW_NOTE_INSTANCE id=$newInstanceId type=$normalizedType slot=$slot bounds=$staggeredBounds"
         )
-        return openMiniApp(newInstanceId, normalizedType, staggeredBounds)
+        return openMiniApp(newInstanceId, normalizedType, staggeredBounds, launchOrigin)
     }
 
     /**
@@ -417,7 +417,8 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
     fun openMiniApp(
         instanceId: String,
         appType: String,
-        initialBounds: WindowBounds? = null
+        initialBounds: WindowBounds? = null,
+        initialButtonPosition: Pair<Int, Int>? = null
     ): FloatingMiniAppWindow {
         if (isLanguageMiniApp(appType) && !languageFeatureSettings.isMiniAppEnabled(appType)) {
             val existing = windowManager.getWindow(instanceId) as? FloatingMiniAppWindow
@@ -493,7 +494,10 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
                 instanceId = instanceId,
                 appType = appType,
                 state = MiniAppState.ACTIVE,
-                windowBounds = bounds.copyBounds()
+                windowBounds = bounds.copyBounds(),
+                buttonPosition = initialButtonPosition?.let {
+                    FloatingMiniAppLauncherBubble.computeInitialButtonPosition(context, it)
+                } ?: Pair(40, 200)
             )
             if (isReader) {
                 newSnapshot.payload[com.example.feature.reader.ReaderMiniAppInstance.KEY_COLD_START] =
@@ -1034,7 +1038,7 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
     /**
      * Toggles a mini-app based on appType from Sidebar or element clicks, with optional specific targetInstanceId.
      */
-    fun toggleMiniApp(appType: String, targetInstanceId: String? = null) {
+    fun toggleMiniApp(appType: String, targetInstanceId: String? = null, launchOrigin: Pair<Int, Int>? = null) {
         if (isLanguageMiniApp(appType) && !languageFeatureSettings.isMiniAppEnabled(appType)) {
             enforceFeatureAvailability()
             showLanguageFeatureDisabled(appType)
@@ -1069,7 +1073,7 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
         } else if (isBubbleActive || snapshot?.state == MiniAppState.SLEEPING) {
             wakeMiniApp(instanceId)
         } else {
-            openMiniApp(instanceId, appType)
+            openMiniApp(instanceId, appType, initialButtonPosition = launchOrigin)
         }
     }
 
@@ -1094,6 +1098,11 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
             accentColorHex = accentHex,
             onBubbleTapped = { id -> wakeMiniApp(id) }
         )
+        if (bubble.bounds.x != snapshot.buttonPosition.first || bubble.bounds.y != snapshot.buttonPosition.second) {
+            snapshot.buttonPosition = Pair(bubble.bounds.x, bubble.bounds.y)
+            durableStore.updateButtonPosition(snapshot.instanceId, bubble.bounds.x, bubble.bounds.y)
+            LogKeeper.log(context, TAG, "BUBBLE_POSITION_CLAMPED id=${snapshot.instanceId} buttonPosition=${snapshot.buttonPosition}")
+        }
         activeBubbles[snapshot.instanceId] = bubble
         windowManager.registerWindow(bubble)
         windowManager.showWindow(bubble.windowId)

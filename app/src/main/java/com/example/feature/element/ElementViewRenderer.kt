@@ -91,7 +91,8 @@ class ElementViewRenderer(
                 context = context,
                 item = parsed,
                 onShowFolder = { folder -> showFolderPopup(elementView, folder, appsManager) },
-                onShowWidget = { widget -> showWidgetPopup(elementView, widget) }
+                onShowWidget = { widget -> showWidgetPopup(elementView, widget) },
+                launchOrigin = elementView.screenCenterOnScreen()
             )
             if (handled && parsed !is SidebarItem.Folder && parsed !is SidebarItem.PopupWidget &&
                 parsed !is SidebarItem.VolumeAction && parsed !is SidebarItem.DisplayAction &&
@@ -265,7 +266,8 @@ class ElementViewRenderer(
                         context = context,
                         item = parsed,
                         onShowFolder = null,
-                        onShowWidget = null
+                        onShowWidget = null,
+                        launchOrigin = holder.itemView.screenCenterOnScreen()
                     )
                     if (handled) {
                         popupWindow?.dismiss()
@@ -386,5 +388,12 @@ class ElementViewRenderer(
             onDimSidebar?.invoke(true)
             popupWindow.showAtLocation(anchor, Gravity.CENTER, 0, 0)
         }
+    }
+
+    private fun View.screenCenterOnScreen(): Pair<Int, Int>? {
+        if (!isAttachedToWindow || width <= 0 || height <= 0) return null
+        val location = IntArray(2)
+        getLocationOnScreen(location)
+        return (location[0] + width / 2) to (location[1] + height / 2)
     }
 }

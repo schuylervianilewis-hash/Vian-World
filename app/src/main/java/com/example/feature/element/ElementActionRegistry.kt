@@ -44,6 +44,11 @@ class ElementActionRegistry private constructor(private val context: Context) {
             val gesture = intent.getStringExtra(EXTRA_GESTURE)
             val containerId = intent.getStringExtra(EXTRA_CONTAINER_ID)
             val pageId = intent.getStringExtra(EXTRA_PAGE_ID)
+            val extras = mutableMapOf<String, Any?>()
+            if (intent.hasExtra(EXTRA_ORIGIN_X) && intent.hasExtra(EXTRA_ORIGIN_Y)) {
+                extras[EXTRA_ORIGIN_X] = intent.getIntExtra(EXTRA_ORIGIN_X, 0)
+                extras[EXTRA_ORIGIN_Y] = intent.getIntExtra(EXTRA_ORIGIN_Y, 0)
+            }
 
             LogKeeper.log(
                 logContext,
@@ -55,7 +60,8 @@ class ElementActionRegistry private constructor(private val context: Context) {
                 handleId = handleId,
                 gesture = gesture,
                 containerId = containerId,
-                pageId = pageId
+                pageId = pageId,
+                extras = extras
             )
             LogKeeper.log(
                 logContext,
@@ -150,7 +156,10 @@ class ElementActionRegistry private constructor(private val context: Context) {
                 override val descriptor: ElementDescriptor = descriptor
                 override fun execute(executionContext: ElementExecutionContext): Boolean {
                     val item = ElementIdParser.parse(executionContext.context, actionKey) ?: return false
-                    return ElementActionDispatcher.execute(executionContext.context, item)
+                    val originX = executionContext.extras[EXTRA_ORIGIN_X] as? Int
+                    val originY = executionContext.extras[EXTRA_ORIGIN_Y] as? Int
+                    val launchOrigin = if (originX != null && originY != null) originX to originY else null
+                    return ElementActionDispatcher.execute(executionContext.context, item, launchOrigin = launchOrigin)
                 }
             }
         }
@@ -337,6 +346,8 @@ class ElementActionRegistry private constructor(private val context: Context) {
         const val EXTRA_GESTURE = "gesture"
         const val EXTRA_CONTAINER_ID = "container_id"
         const val EXTRA_PAGE_ID = "page_id"
+        const val EXTRA_ORIGIN_X = "launch_origin_x"
+        const val EXTRA_ORIGIN_Y = "launch_origin_y"
 
         /** Pure prefix check so tests do not initialise the process-wide registry singleton. */
         internal fun isSupportedModularPrefix(prefix: String): Boolean = when (prefix) {

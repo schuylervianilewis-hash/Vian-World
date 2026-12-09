@@ -833,6 +833,8 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                 LogKeeper.log(this, "HandleGesture", "ACTION_RESOLVE handle=${handleConfig.id} gesture=$gesture action=$actionKey target=None container=$containerId")
             }
             is GestureTarget.Action -> {
+                val launchOrigin = activeHandleViews.firstOrNull { it.handleIdForDispatch == handleConfig.id }
+                    ?.getScreenCenterForDispatch()
                 val intent = Intent(com.example.feature.element.ElementActionRegistry.ACTION_TRIGGER_ACTION).apply {
                     // Keep the internal dispatch explicit: the receiver is intentionally NOT_EXPORTED.
                     setPackage(packageName)
@@ -840,6 +842,10 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                     putExtra(com.example.feature.element.ElementActionRegistry.EXTRA_HANDLE_ID, handleConfig.id)
                     putExtra(com.example.feature.element.ElementActionRegistry.EXTRA_GESTURE, gesture)
                     putExtra(com.example.feature.element.ElementActionRegistry.EXTRA_CONTAINER_ID, containerId)
+                    launchOrigin?.let { origin ->
+                        putExtra(com.example.feature.element.ElementActionRegistry.EXTRA_ORIGIN_X, origin.first)
+                        putExtra(com.example.feature.element.ElementActionRegistry.EXTRA_ORIGIN_Y, origin.second)
+                    }
                 }
                 sendBroadcast(intent)
                 LogKeeper.log(this, "HandleGesture", "ACTION_RESOLVE handle=${handleConfig.id} gesture=$gesture action=$actionKey target=Action container=$containerId")

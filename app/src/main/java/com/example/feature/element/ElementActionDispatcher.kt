@@ -39,7 +39,8 @@ object ElementActionDispatcher {
         context: Context,
         item: SidebarItem,
         onShowFolder: ((SidebarItem.Folder) -> Unit)? = null,
-        onShowWidget: ((SidebarItem.PopupWidget) -> Unit)? = null
+        onShowWidget: ((SidebarItem.PopupWidget) -> Unit)? = null,
+        launchOrigin: Pair<Int, Int>? = null
     ): Boolean {
         return try {
             when (item) {
@@ -107,7 +108,7 @@ object ElementActionDispatcher {
                 }
 
                 is SidebarItem.SystemAction -> {
-                    handleSystemAction(context, item.action)
+                    handleSystemAction(context, item.action, launchOrigin = launchOrigin)
                 }
 
                 is SidebarItem.SettingsShortcut -> {
@@ -132,10 +133,10 @@ object ElementActionDispatcher {
                     val baseType = item.pageType.substringBefore(":")
                     if (baseType == "test_notes" || baseType == "note") {
                         com.example.feature.floating.FloatingMiniAppBridge.getInstance(context)
-                            .openNewNoteInstance(baseType)
+                            .openNewNoteInstance(baseType, launchOrigin)
                     } else {
                         val instanceId = if (item.pageType.contains(":")) item.pageType.substringAfter(":") else null
-                        MiniAppManager.toggleApp(context, baseType, instanceId)
+                        MiniAppManager.toggleApp(context, baseType, instanceId, launchOrigin)
                     }
                     true
                 }
@@ -177,7 +178,7 @@ object ElementActionDispatcher {
         }
     }
 
-    internal fun handleSystemAction(context: Context, action: String, containerId: String = "sidebar"): Boolean {
+    internal fun handleSystemAction(context: Context, action: String, containerId: String = "sidebar", launchOrigin: Pair<Int, Int>? = null): Boolean {
         LogKeeper.log(context, TAG, "Handling system action: $action (container=$containerId)")
         if (action == "test_notes" || action.startsWith("test_notes:") || action == "note" || action.startsWith("note:")) {
             val baseType = action.substringBefore(":")
@@ -187,7 +188,7 @@ object ElementActionDispatcher {
                 "ROUTING_DIAG: ELEMENT_ACTION_SYSTEM_ACTION action=$action containerId=$containerId (spawning new note instance)"
             )
             com.example.feature.floating.FloatingMiniAppBridge.getInstance(context)
-                .openNewNoteInstance(baseType)
+                .openNewNoteInstance(baseType, launchOrigin)
             return true
         }
         return when (action) {
@@ -222,27 +223,27 @@ object ElementActionDispatcher {
                 true
             }
             "dictionary_floating", "dictionary_full" -> {
-                MiniAppManager.toggleApp(context, "dictionary")
+                MiniAppManager.toggleApp(context, "dictionary", launchOrigin = launchOrigin)
                 true
             }
             "translation_floating" -> {
-                MiniAppManager.toggleApp(context, "translation")
+                MiniAppManager.toggleApp(context, "translation", launchOrigin = launchOrigin)
                 true
             }
             "hybrid_grid_floating" -> {
-                MiniAppManager.toggleApp(context, "hybrid_grid")
+                MiniAppManager.toggleApp(context, "hybrid_grid", launchOrigin = launchOrigin)
                 true
             }
             "work_notes" -> {
-                MiniAppManager.toggleApp(context, "work_notes")
+                MiniAppManager.toggleApp(context, "work_notes", launchOrigin = launchOrigin)
                 true
             }
             "ebook_reader" -> {
-                MiniAppManager.toggleApp(context, "reader")
+                MiniAppManager.toggleApp(context, "reader", launchOrigin = launchOrigin)
                 true
             }
             "pomodoro_floating", "pomodoro" -> {
-                MiniAppManager.toggleApp(context, "pomodoro")
+                MiniAppManager.toggleApp(context, "pomodoro", launchOrigin = launchOrigin)
                 true
             }
             "audio_record" -> {

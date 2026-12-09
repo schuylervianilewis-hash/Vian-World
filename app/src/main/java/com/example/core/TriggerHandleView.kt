@@ -85,6 +85,16 @@ class TriggerHandleView(
         PixelFormat.TRANSLUCENT
     )
 
+    internal val handleIdForDispatch: String
+        get() = config.id
+
+    internal fun getScreenCenterForDispatch(): Pair<Int, Int>? {
+        if (!isAttachedToWindow || width <= 0 || height <= 0) return null
+        val location = IntArray(2)
+        getLocationOnScreen(location)
+        return (location[0] + width / 2) to (location[1] + height / 2)
+    }
+
     private var initialTouchX = 0f
     private var initialTouchY = 0f
     private var gestureHandled = false
