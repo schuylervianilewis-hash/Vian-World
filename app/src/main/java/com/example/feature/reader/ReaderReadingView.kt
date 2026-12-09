@@ -897,7 +897,7 @@ class ReaderReadingView(
         }
 
         fullBookProgressLabelView = TextView(context).apply {
-            text = "1\\nof 1 • 0%"
+            text = "1\nof 1 • 0%"
             textSize = 10.5f
             setTextColor(Color.parseColor("#CDD6F4"))
             gravity = Gravity.CENTER
@@ -1773,7 +1773,7 @@ class ReaderReadingView(
             setTextColor(Color.parseColor("#F5F5F7"))
         })
         card.addView(TextView(context).apply {
-            text = "Author: $displayAuthor\\nChapters: $chapterCount\\nFile: $fileName"
+            text = "Author: $displayAuthor\nChapters: $chapterCount\nFile: $fileName"
             textSize = 13f
             setTextColor(Color.parseColor("#CDD6F4"))
             setPadding(0, dp(10), 0, dp(8))
@@ -1804,7 +1804,7 @@ class ReaderReadingView(
         val totalCh = chaptersList.size.coerceAtLeast(1)
         val target = resolveSeekTarget(chaptersList, totalCh, permille)
         val pct = (permille.toFloat() / 10f).roundToInt().coerceIn(0, 100)
-        fullBookProgressLabelView.text = "${target.chapterIndex + 1}\\nof $totalCh • $pct%"
+        fullBookProgressLabelView.text = "${target.chapterIndex + 1}\nof $totalCh • $pct%"
     }
 
     private fun updateFullBookProgressIndicators(scrollableRangeOverridePx: Int? = null) {
@@ -1827,7 +1827,7 @@ class ReaderReadingView(
                 isProgrammaticSeekUpdate = false
             }
             val pct = (permille.toFloat() / 10f).roundToInt().coerceIn(0, 100)
-            fullBookProgressLabelView.text = "${currentChapterIndex + 1}\\nof $totalCh • $pct%"
+            fullBookProgressLabelView.text = "${currentChapterIndex + 1}\nof $totalCh • $pct%"
         }
     }
 
@@ -2655,7 +2655,7 @@ class ReaderReadingView(
         }
         pendingTtsStart = false
         if (ttsParagraphs.isEmpty()) {
-            ttsParagraphs = rawChapterText.split(Regex("\\n+")).map { it.trim() }.filter { it.isNotBlank() }
+            ttsParagraphs = rawChapterText.split(Regex("\n+")).map { it.trim() }.filter { it.isNotBlank() }
             ttsCurrentParagraphIndex = 0
         }
         if (ttsCurrentParagraphIndex >= ttsParagraphs.size) {
