@@ -62,10 +62,12 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
     private var isScreenOn = true
     private var serviceStartTime: Long = System.currentTimeMillis()
     private var isFirstSpeedCallback = true
-    private var isQueryingTodayData = false
+    @Volatile private var isQueryingTodayData = false
+    @Volatile private var dailyUsageRefreshPending = false
+    @Volatile private var serviceDestroyed = false
     private var overlaySuppressed = false
 
-    private var cachedTodayDataFormatted: String = "--"
+    @Volatile private var cachedTodayDataFormatted: String = "--"
     private var lastDailyQueryTimestamp: Long = 0L
     private var cachedDayOfYear: Int = -1
 
@@ -102,6 +104,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                     networkConnectivityMonitor?.refresh()
                     refreshNetworkIndicatorState()
                 }
+                ACTION_REFRESH_DAILY_USAGE -> requestDailyUsageRefresh()
                 ACTION_RELOAD_HANDLES -> {
                     LogKeeper.logLifecycle(context, "HandleService", "RELOAD_HANDLES", "Reloading handles on configuration change")
                     applyOverlayAccessPolicy()
@@ -129,6 +132,12 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         const val NOTIFICATION_ID = ShieldNotificationFactory.NOTIFICATION_ID
         const val KEY_NET_SPEED_ENABLED = "net_speed_enabled"
         const val ACTION_RELOAD_HANDLES = "com.example.action.RELOAD_HANDLES"
+        const val ACTION_REFRESH_DAILY_USAGE = "com.example.action.REFRESH_DAILY_USAGE"
+
+        fun requestDailyUsageRefresh(context: Context) {
+            val intent = Intent(ACTION_REFRESH_DAILY_USAGE).setPackage(context.packageName)
+            context.applicationContext.sendBroadcast(intent)
+        }
 
         fun startIfConfigured(context: Context) {
             try {
@@ -262,6 +271,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(ACTION_RELOAD_HANDLES)
             addAction(InternetPauseManager.ACTION_STATE_CHANGED)
+            addAction(ACTION_REFRESH_DAILY_USAGE)
             addAction(OverlayAccessPolicy.ACTION_POLICY_CHANGED)
             addAction(OverlaySyncManager.ACTION_SYNC_PREF)
         }
@@ -486,7 +496,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
     private fun getTodayDataFormatted(): String {
         val currentDay = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
         val now = System.currentTimeMillis()
-        // Non-blocking asynchronous query if day rolled over or 30 seconds elapsed
+        // Non-blocking asynchronous query if day rolled over or 30 seconds elapsed.
         if (currentDay != cachedDayOfYear || (now - lastDailyQueryTimestamp) > 30000L) {
             lastDailyQueryTimestamp = now
             cachedDayOfYear = currentDay
@@ -495,21 +505,59 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         return cachedTodayDataFormatted
     }
 
+    /**
+     * Settings runs in :heavy while this service runs in the resident process.
+     * The explicit package-scoped broadcast requests a fresh query without
+     * starting another foreground service or moving NetworkStats work to Main.
+     */
+    private fun requestDailyUsageRefresh() {
+        if (!isSpeedMonitorEnabled || serviceDestroyed) return
+        lastDailyQueryTimestamp = System.currentTimeMillis()
+        if (isQueryingTodayData) {
+            dailyUsageRefreshPending = true
+            LogKeeper.log(this, "NetSpeedManager", "Daily usage refresh queued behind an active query")
+            return
+        }
+        LogKeeper.log(this, "NetSpeedManager", "Daily usage notification refresh requested")
+        queryTodayDataUsageAsync()
+    }
+
     private fun queryTodayDataUsageAsync() {
-        if (isQueryingTodayData) return
+        if (serviceDestroyed) return
+        if (isQueryingTodayData) {
+            dailyUsageRefreshPending = true
+            return
+        }
         isQueryingTodayData = true
-        Thread {
+        Thread({
+            var querySucceeded = false
             try {
                 val bytes = DailyDataUsageHelper.getTodayDataUsageBytes(this@HandleService)
-                val formatted = DailyDataUsageHelper.formatDataBytes(bytes)
-                synchronized(this@HandleService) {
-                    cachedTodayDataFormatted = formatted
-                }
+                cachedTodayDataFormatted = DailyDataUsageHelper.formatDataBytes(bytes)
+                querySucceeded = true
             } catch (_: Exception) {
+                LogKeeper.log(this@HandleService, "NetSpeedManager", "Daily usage query failed; retaining the previous notification value")
             } finally {
-                isQueryingTodayData = false
+                mainHandler.post {
+                    isQueryingTodayData = false
+                    if (serviceDestroyed) return@post
+
+                    if (querySucceeded && isSpeedMonitorEnabled) {
+                        LogKeeper.log(this@HandleService, "NetSpeedManager", "Daily usage query completed; refreshing the active notification")
+                        updateSpeedNotification(
+                            lastSpeedData ?: NetSpeedManager.createSpeedData(0L, 0L),
+                            fromSpeedSample = false
+                        )
+                    }
+
+                    if (dailyUsageRefreshPending) {
+                        dailyUsageRefreshPending = false
+                        lastDailyQueryTimestamp = System.currentTimeMillis()
+                        queryTodayDataUsageAsync()
+                    }
+                }
             }
-        }.start()
+        }, "DailyDataUsageQuery").start()
     }
 
     private fun formatElapsedTime(): String {
@@ -763,6 +811,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
     }
 
     override fun onDestroy() {
+        serviceDestroyed = true
         super.onDestroy()
         bulkSyncScope.cancel()
         LogKeeper.logLifecycle(this, "HandleService", "DESTROYED")
