@@ -104,7 +104,10 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                     networkConnectivityMonitor?.refresh()
                     refreshNetworkIndicatorState()
                 }
-                ACTION_REFRESH_DAILY_USAGE -> requestDailyUsageRefresh()
+                ACTION_REFRESH_DAILY_USAGE -> {
+                    synchronizeDailyCorrectionFromIntent(intent)
+                    requestDailyUsageRefresh()
+                }
                 ACTION_RELOAD_HANDLES -> {
                     LogKeeper.logLifecycle(context, "HandleService", "RELOAD_HANDLES", "Reloading handles on configuration change")
                     applyOverlayAccessPolicy()
@@ -133,9 +136,27 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         const val KEY_NET_SPEED_ENABLED = "net_speed_enabled"
         const val ACTION_RELOAD_HANDLES = "com.example.action.RELOAD_HANDLES"
         const val ACTION_REFRESH_DAILY_USAGE = "com.example.action.REFRESH_DAILY_USAGE"
+        private const val EXTRA_DAILY_CORRECTION_SYNC = "daily_correction_sync"
+        private const val EXTRA_DAILY_CORRECTION_ACTIVE = "daily_correction_active"
+        private const val EXTRA_DAILY_CORRECTION_OFFSET = "daily_correction_offset"
+        private const val EXTRA_DAILY_CORRECTION_DATE = "daily_correction_date"
+        private const val EXTRA_DAILY_CORRECTION_VALUE = "daily_correction_value"
+        private const val EXTRA_DAILY_CORRECTION_UNIT = "daily_correction_unit"
 
         fun requestDailyUsageRefresh(context: Context) {
-            val intent = Intent(ACTION_REFRESH_DAILY_USAGE).setPackage(context.packageName)
+            // Settings runs in :heavy; send the exact committed correction so
+            // the resident process does not rely on a stale SharedPreferences cache.
+            val correction = DailyDataUsageHelper.getCorrectionInfo(context)
+            val intent = Intent(ACTION_REFRESH_DAILY_USAGE)
+                .setPackage(context.packageName)
+                .putExtra(EXTRA_DAILY_CORRECTION_SYNC, true)
+                .putExtra(EXTRA_DAILY_CORRECTION_ACTIVE, correction != null)
+            if (correction != null) {
+                intent.putExtra(EXTRA_DAILY_CORRECTION_OFFSET, correction.offsetBytes)
+                    .putExtra(EXTRA_DAILY_CORRECTION_DATE, correction.dateKey)
+                    .putExtra(EXTRA_DAILY_CORRECTION_VALUE, correction.desiredValue)
+                    .putExtra(EXTRA_DAILY_CORRECTION_UNIT, correction.desiredUnit)
+            }
             context.applicationContext.sendBroadcast(intent)
         }
 
@@ -503,6 +524,35 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
             queryTodayDataUsageAsync()
         }
         return cachedTodayDataFormatted
+    }
+
+    /**
+     * Apply the Settings process's committed correction into this process's
+     * SharedPreferences cache before the asynchronous NetworkStats query runs.
+     */
+    private fun synchronizeDailyCorrectionFromIntent(intent: Intent) {
+        if (!intent.getBooleanExtra(EXTRA_DAILY_CORRECTION_SYNC, false)) return
+        val correction = if (intent.getBooleanExtra(EXTRA_DAILY_CORRECTION_ACTIVE, false)) {
+            val dateKey = intent.getStringExtra(EXTRA_DAILY_CORRECTION_DATE)
+            val unit = intent.getStringExtra(EXTRA_DAILY_CORRECTION_UNIT)
+            val value = intent.getDoubleExtra(EXTRA_DAILY_CORRECTION_VALUE, Double.NaN)
+            if (dateKey.isNullOrBlank() || unit.isNullOrBlank() || !value.isFinite() || value < 0.0) {
+                LogKeeper.log(this, "NetSpeedManager", "Rejected incomplete daily correction sync payload")
+                return
+            }
+            DailyDataUsageHelper.DailyCorrectionInfo(
+                isActive = true,
+                offsetBytes = intent.getLongExtra(EXTRA_DAILY_CORRECTION_OFFSET, 0L),
+                dateKey = dateKey,
+                desiredValue = value,
+                desiredUnit = unit
+            )
+        } else {
+            null
+        }
+        if (!DailyDataUsageHelper.applyCorrectionSnapshot(this, correction)) {
+            LogKeeper.log(this, "NetSpeedManager", "Daily correction snapshot could not be committed in the resident process")
+        }
     }
 
     /**
