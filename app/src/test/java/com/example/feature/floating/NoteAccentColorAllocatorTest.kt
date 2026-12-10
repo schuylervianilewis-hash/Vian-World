@@ -63,7 +63,7 @@ class NoteAccentColorAllocatorTest {
         )
 
         assertEquals(setOf("note"), colors.keys)
-        assertTrue(colors["note"] in NoteAccentColorAllocator.PALETTE)
+        assertTrue(colors["note"] != null && colors.getValue("note") in NoteAccentColorAllocator.PALETTE)
     }
 
     @Test
