@@ -858,3 +858,22 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 - [ ] On device, save a daily total correction and confirm the notification updates after the asynchronous query completes without waiting for another speed sample. Repeat with reset, a query already in flight, and usage-access unavailable.
 - [ ] On device, disconnect the underlying network while WireGuard is required. Confirm the dynamic speed notification retains its dynamic small icon and the VPN/WireGuard warning appears as an independent notification record. Restore connectivity and verify both notifications recover/clear correctly.
 - [ ] Check collapsed and expanded notification shade states on the target Android/OEM build. Unique IDs prevent notification-record replacement, but Android/OEM UI may still group or collapse entries from the same app; permanent visual separation is not guaranteed.
+
+
+## Phase 14.4: Floating Notes Compact Controls and Per-Instance Accent Identity; Sidebar Grid and Volume Refinements (10 December 2026; Branch 013)
+
+- [x] Reduce the visible Apps Grid icon artwork by approximately 1dp while retaining the 49dp measured icon slot, grid item dimensions, padding and parent touch target. Only the ImageView visual scale changes.
+- [x] Keep the Floating Notes Edit popup header and close control pinned while placing all editor controls inside a vertical ScrollView. Wrap compact horizontal rows in HorizontalScrollViews so controls remain reachable when the floating window is narrow as well as short.
+- [x] Assign each Note instance a stable default accent from the existing six-color preset palette. Persist the assignment marker and color in the existing durable mini-app payload; repeat the palette after exhaustion.
+- [x] Migrate legacy Note snapshots that still carry the shared default color. Preserve existing non-default/custom colors and already-marked assignments. Update an already-live Note window during migration without changing its text or formatting.
+- [x] Keep Media mute/unmute on the existing Media stream path. Add a separate Ringer Slider volume action using `AudioManager.ADJUST_SAME` and `FLAG_SHOW_UI`; this requests the native Ringer stream UI without changing its volume or mute state.
+- [x] Add unit tests for stable palette allocation, preservation of custom/assigned colors, legacy snapshot migration, compact Edit popup scroll-container creation and the display-only Ringer Slider request.
+
+### Validation still required
+
+- [ ] GitHub Actions: launcher, Firewall and app unit tests; debug APK assembly and artifact upload. Record totals, artifact URL, size and SHA-256 in `receipts/RECEIPTS_120.md`.
+- [ ] Physical-device QA: resize Floating Notes to very small widths and heights. Confirm the header/close control stays visible, vertical scrolling reaches every section, horizontal scrolling reaches all row controls, and RGB sliders remain operable.
+- [ ] Physical-device QA: open several Notes simultaneously, verify distinct default accents, fold/wake and process-restart persistence, custom-color preservation, and palette repetition after six instances.
+- [ ] Physical-device QA: compare the 1dp artwork reduction against unchanged grid cell spacing and touch response.
+- [ ] Physical-device QA: verify Media mute still changes only Media and shows its existing native UI; verify the separate Ringer Slider opens the native Ringer stream UI without changing Ringer volume or mute state. Do not claim simultaneous Media/Ringer sliders unless the target OEM panel visibly confirms it.
+- [ ] Run Firewall and Internet Speed Monitor throughout the on-device checks; verify enforcement and background monitoring remain active.
