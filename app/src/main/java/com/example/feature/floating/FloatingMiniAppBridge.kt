@@ -419,6 +419,7 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
         appType: String,
         initialBounds: WindowBounds? = null
     ): FloatingMiniAppWindow {
+        if (isNoteMiniApp(appType)) ensureNoteAccentColors()
         if (isLanguageMiniApp(appType) && !languageFeatureSettings.isMiniAppEnabled(appType)) {
             val existing = windowManager.getWindow(instanceId) as? FloatingMiniAppWindow
             closeLanguageMiniAppForDisable(instanceId)
@@ -509,6 +510,8 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
             }
             durableStore.saveSnapshot(savedSnapshot)
         }
+
+        if (isNoteMiniApp(appType)) ensureNoteAccentColors()
 
         if (isReader) {
             com.example.feature.reader.ReaderSessionTracker.markWarmSession(instanceId)
@@ -1108,10 +1111,46 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
     }
 
     /**
+     * Assigns one stable default accent per persisted Note instance. Existing custom or already
+     * assigned colors are preserved. This runs before Note windows/bubbles are reconstructed.
+     */
+    private fun ensureNoteAccentColors() {
+        val notes = durableStore.getAllSnapshots().filter { isNoteMiniApp(it.appType) }
+        if (notes.isEmpty()) return
+
+        val assignments = NoteAccentColorAllocator.resolveColors(notes)
+        var updatedCount = 0
+        for (snapshot in notes) {
+            val color = assignments[snapshot.instanceId] ?: continue
+            val current = snapshot.payload[NotePersistenceCoordinator.KEY_ACCENT_COLOR]
+            val assigned = snapshot.payload[NotePersistenceCoordinator.KEY_ACCENT_COLOR_ASSIGNED] == "true"
+            if (current != color || !assigned) {
+                snapshot.payload[NotePersistenceCoordinator.KEY_ACCENT_COLOR] = color
+                snapshot.payload[NotePersistenceCoordinator.KEY_ACCENT_COLOR_ASSIGNED] = "true"
+                if (durableStore.saveSnapshot(snapshot)) {
+                    updatedCount++
+                } else {
+                    LogKeeper.logError(context, TAG, "NOTE_ACCENT_ASSIGNMENT_SAVE_FAILED")
+                }
+            }
+
+            val liveWindow = windowManager.getWindow(snapshot.instanceId) as? FloatingMiniAppWindow
+            if (liveWindow != null && liveWindow.currentAccentColorHex != color) {
+                liveWindow.applyNoteAccentColor(color, persist = false)
+            }
+        }
+
+        if (updatedCount > 0) {
+            LogKeeper.log(context, TAG, "NOTE_ACCENT_ASSIGNMENT_UPDATED count=$updatedCount")
+        }
+    }
+
+    /**
      * Restores active and sleeping mini-apps upon app startup.
      * Sleeping mini-apps restore ONLY their launcher bubble in Main (0 MB in Heavy!).
      */
     fun restoreActiveMiniApps(): List<FloatingMiniAppWindow> {
+        ensureNoteAccentColors()
         val snapshots = durableStore.getAllSnapshots()
         val restored = mutableListOf<FloatingMiniAppWindow>()
 
