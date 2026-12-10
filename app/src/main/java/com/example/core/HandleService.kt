@@ -328,7 +328,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         val autoStart = prefs.getBoolean("auto_start_on_boot", true)
         if (!autoStart) {
             LogKeeper.log(this, "HandleService", "Stopping service in onStartCommand: auto_start_on_boot=false")
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopHandleForegroundForCurrentState()
             stopSelf()
             return START_NOT_STICKY
         }

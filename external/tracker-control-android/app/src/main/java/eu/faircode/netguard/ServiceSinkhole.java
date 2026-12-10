@@ -4719,8 +4719,18 @@ public class ServiceSinkhole extends VpnService {
                 startForeground(NOTIFY_WAITING, getWaitingNotification());
             } else {
                 // A transient WireGuard warning posted while the VPN is in its
-                // stats state must not outlive recovery.
-                NotificationManagerCompat.from(this).cancel(NOTIFY_ENFORCING);
+                // stats state must not outlive recovery. Preserve the shared
+                // Sidebar speed row when HandleService is still active.
+                ShieldNotificationFactory.setVpnServiceActive(this, false);
+                if (ShieldNotificationFactory.isHandleServiceActive(this)) {
+                    NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                    if (manager != null && Util.canNotify(this))
+                        manager.notify(NOTIFY_ENFORCING,
+                                ShieldNotificationFactory.buildCurrentNotification(
+                                        this, R.drawable.ic_speed, "Handles Active", "Listening for edge gestures"));
+                } else {
+                    NotificationManagerCompat.from(this).cancel(NOTIFY_ENFORCING);
+                }
             }
         };
 
