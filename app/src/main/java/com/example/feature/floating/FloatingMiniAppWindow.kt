@@ -478,8 +478,10 @@ class FloatingMiniAppWindow(
                 ?: context.resources.displayMetrics.widthPixels.coerceAtLeast(1)
             val screenH = wm?.screenHeight?.takeIf { it > 0 }
                 ?: context.resources.displayMetrics.heightPixels.coerceAtLeast(1)
-            val fixedWidth = (280 * density).toInt().coerceAtMost(screenW)
-            val fixedHeight = (360 * density).toInt().coerceAtMost(screenH)
+            // Pomodoro is intentionally a compact square rather than a tall generic mini-app.
+            val fixedSize = (240 * density).toInt()
+            val fixedWidth = fixedSize.coerceAtMost(screenW)
+            val fixedHeight = fixedSize.coerceAtMost(screenH)
             val fixedBounds = newBounds.copyBounds().apply {
                 width = fixedWidth
                 height = fixedHeight
