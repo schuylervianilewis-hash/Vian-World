@@ -101,10 +101,17 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                 // logically "already top" while the shield is physically above it (for example,
                 // after another hide/show path retained the shield). Reassert the real WindowManager
                 // order on every cached reopen, not only when this coordinator recreated the shield.
-                if ((wasHidden || shieldWasRecreated) &&
-                    !floatingWindowManager.refreshOverlayZOrder(SidebarWindow.WINDOW_ID)
-                ) {
-                    LogKeeper.logError(appContext, TAG, "Could not restore cached Sidebar above its outside-touch shield")
+                if (wasHidden || shieldWasRecreated) {
+                    val sidebarRaised = floatingWindowManager.refreshOverlayZOrder(SidebarWindow.WINDOW_ID)
+                    if (!sidebarRaised) {
+                        LogKeeper.logError(appContext, TAG, "Could not restore cached Sidebar above its outside-touch shield")
+                    } else {
+                        LogKeeper.log(
+                            appContext,
+                            TAG,
+                            "SIDEBAR_ZORDER_RESTORED cachedReopen=true shieldRecreated=$shieldWasRecreated"
+                        )
+                    }
                 }
                 touchShield.setVisible(true)
                 isCloseAnimationRunning = false
