@@ -5,6 +5,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.ViewGroup
@@ -17,13 +19,10 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.documentfile.provider.DocumentFile
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.Executors
 
 /**
  * Full activity surface for splitting large text files. System status and navigation bars remain
@@ -33,6 +32,8 @@ class TextFileSplitterActivity : ComponentActivity() {
     private var sourceUri: Uri? = null
     private var sourceName: String = ""
     private var destinationTreeUri: Uri? = null
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private lateinit var selectedFileView: TextView
     private lateinit var destinationView: TextView
@@ -246,22 +247,26 @@ class TextFileSplitterActivity : ComponentActivity() {
             return
         }
         statusView.text = "Reading preview…"
-        lifecycleScope.launch {
-            try {
-                val result = withContext(Dispatchers.IO) {
-                    contentResolver.openInputStream(uri)?.use { stream ->
-                        TextFileSplitter.previewLines(
-                            InputStreamReader(stream, StandardCharsets.UTF_8),
-                            firstBoundary
-                        )
-                    } ?: throw IllegalStateException("Could not open the selected file.")
+        ioExecutor.execute {
+            val result = try {
+                contentResolver.openInputStream(uri)?.use { stream ->
+                    TextFileSplitter.previewLines(
+                        InputStreamReader(stream, StandardCharsets.UTF_8),
+                        firstBoundary
+                    )
+                } ?: throw IllegalStateException("Could not open the selected file.")
+            } catch (error: Exception) {
+                mainHandler.post {
+                    if (!isFinishing && !isDestroyed) statusView.text = error.message ?: "Could not preview this file."
                 }
+                return@execute
+            }
+            mainHandler.post {
+                if (isFinishing || isDestroyed) return@post
                 previewView.text = result.joinToString("\n") { (number, line) ->
                     (if (number == firstBoundary) "→ " else "  ") + "$number: $line"
                 }.ifBlank { "No lines found around line $firstBoundary." }
                 statusView.text = "Preview ready. Split point is after line $firstBoundary."
-            } catch (error: Throwable) {
-                statusView.text = error.message ?: "Could not preview this file."
             }
         }
     }
@@ -269,60 +274,73 @@ class TextFileSplitterActivity : ComponentActivity() {
     private fun splitAndExport() {
         val source = sourceUri ?: return
         val destination = destinationTreeUri ?: return
+        val selectedName = sourceName
         val markdown = markdownCheck.isChecked
         val splitInput = splitLinesInput.text.toString()
         statusView.text = "Checking file and split points…"
         splitButton.isEnabled = false
 
-        lifecycleScope.launch {
-            try {
-                val outputNames = withContext(Dispatchers.IO) {
-                    val totalLines = contentResolver.openInputStream(source)?.use { stream ->
-                        TextFileSplitter.countLines(InputStreamReader(stream, StandardCharsets.UTF_8))
-                    } ?: throw IllegalStateException("Could not read the selected file.")
-                    val boundaries = TextFileSplitter.parseSplitAfterLines(splitInput, totalLines)
-                    val names = TextFileSplitter.buildPartNames(sourceName, boundaries.size + 1, markdown)
-                    val folder = DocumentFile.fromTreeUri(this@TextFileSplitterActivity, destination)
-                        ?: throw IllegalStateException("The output folder is no longer available.")
-                    if (!folder.isDirectory) throw IllegalStateException("Choose a writable output folder.")
-                    val collision = names.firstOrNull { folder.findFile(it) != null }
-                    if (collision != null) throw IllegalStateException("$collision already exists. Choose another folder or remove the old parts.")
+        ioExecutor.execute {
+            val result: Any = try {
+                val totalLines = contentResolver.openInputStream(source)?.use { stream ->
+                    TextFileSplitter.countLines(InputStreamReader(stream, StandardCharsets.UTF_8))
+                } ?: throw IllegalStateException("Could not read the selected file.")
+                val boundaries = TextFileSplitter.parseSplitAfterLines(splitInput, totalLines)
+                val names = TextFileSplitter.buildPartNames(selectedName, boundaries.size + 1, markdown)
+                val folder = DocumentFile.fromTreeUri(this@TextFileSplitterActivity, destination)
+                    ?: throw IllegalStateException("The output folder is no longer available.")
+                if (!folder.isDirectory) throw IllegalStateException("Choose a writable output folder.")
+                val collision = names.firstOrNull { folder.findFile(it) != null }
+                if (collision != null) throw IllegalStateException("$collision already exists. Choose another folder or remove the old parts.")
 
-                    val created = mutableListOf<DocumentFile>()
-                    try {
-                        TextFileSplitter.split(
-                            InputStreamReader(
-                                contentResolver.openInputStream(source)
-                                    ?: throw IllegalStateException("Could not reopen the selected file."),
-                                StandardCharsets.UTF_8
-                            ),
-                            boundaries
-                        ) { part ->
-                            val name = names[part - 1]
-                            val mime = if (markdown) "text/markdown" else "text/plain"
-                            val document = folder.createFile(mime, name)
-                                ?: throw IllegalStateException("Could not create $name.")
-                            created += document
-                            OutputStreamWriter(
-                                contentResolver.openOutputStream(document.uri, "w")
-                                    ?: throw IllegalStateException("Could not write $name."),
-                                StandardCharsets.UTF_8
-                            )
-                        }
-                    } catch (error: Throwable) {
-                        created.forEach { runCatching { it.delete() } }
-                        throw error
+                val created = mutableListOf<DocumentFile>()
+                try {
+                    TextFileSplitter.split(
+                        InputStreamReader(
+                            contentResolver.openInputStream(source)
+                                ?: throw IllegalStateException("Could not reopen the selected file."),
+                            StandardCharsets.UTF_8
+                        ),
+                        boundaries
+                    ) { part ->
+                        val name = names[part - 1]
+                        val mime = if (markdown) "text/markdown" else "text/plain"
+                        val document = folder.createFile(mime, name)
+                            ?: throw IllegalStateException("Could not create $name.")
+                        created += document
+                        OutputStreamWriter(
+                            contentResolver.openOutputStream(document.uri, "w")
+                                ?: throw IllegalStateException("Could not write $name."),
+                            StandardCharsets.UTF_8
+                        )
                     }
-                    names
+                } catch (error: Throwable) {
+                    created.forEach { runCatching { it.delete() } }
+                    throw error
                 }
-                statusView.text = "Split complete. Created ${outputNames.size} files:\n" + outputNames.joinToString("\n")
-                Toast.makeText(this@TextFileSplitterActivity, "Created ${outputNames.size} parts", Toast.LENGTH_LONG).show()
-            } catch (error: Throwable) {
-                statusView.text = error.message ?: "Split failed. The original file was not changed."
-            } finally {
+                names
+            } catch (error: Exception) {
+                error.message ?: "Split failed. The original file was not changed."
+            }
+
+            mainHandler.post {
+                if (isFinishing || isDestroyed) return@post
+                if (result is List<*>) {
+                    @Suppress("UNCHECKED_CAST")
+                    val names = result as List<String>
+                    statusView.text = "Split complete. Created ${names.size} files:\n" + names.joinToString("\n")
+                    Toast.makeText(this@TextFileSplitterActivity, "Created ${names.size} parts", Toast.LENGTH_LONG).show()
+                } else {
+                    statusView.text = result as String
+                }
                 splitButton.isEnabled = sourceUri != null && destinationTreeUri != null
             }
         }
+    }
+
+    override fun onDestroy() {
+        ioExecutor.shutdownNow()
+        super.onDestroy()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
