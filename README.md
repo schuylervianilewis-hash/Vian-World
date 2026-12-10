@@ -23,7 +23,7 @@ This branch applies a tightly scoped Sidebar and Floating Notes refinement pass 
 
 - `item_sidebar_app.xml`: retain 49dp max measured icon bounds and scale only the displayed artwork to `0.9596`. The grid item layout, 8dp padding and parent click target are unchanged.
 - `FloatingMiniAppWindow.kt`: keep the Edit popup header/close control fixed; put the controls in a vertical ScrollView and make compact horizontal control rows independently scrollable. The custom RGB panel remains inside the vertical content.
-- `NoteAccentColorAllocator.kt`: allocate the six existing Note accent swatches in stable creation order. A durable `accent_color_assigned` payload marker distinguishes a saved assignment from legacy shared defaults. Non-default legacy/custom colors are preserved; newly assigned colors survive fold/wake and process restoration.
+- `NoteAccentColorAllocator.kt`: allocate the six existing Note accent swatches in stable snapshot order on first migration. A durable `accent_color_assigned` payload marker distinguishes a saved assignment from legacy shared defaults. Non-default legacy/custom colors are preserved; newly assigned colors survive fold/wake and process restoration.
 - `FloatingMiniAppBridge.kt`: migrate legacy Note snapshots before restoring/opening Notes, persist assignments, and update an already-live Note window if its accent changes during migration. Log Keeper records only the number of changed snapshots; it does not log note text.
 - `MediaVolumeHandler.kt` and `SidebarItem.kt`: add `Ringer Slider` under Volume. It uses `AudioManager.ADJUST_SAME` with `FLAG_SHOW_UI`, so it requests the native Ringer stream UI without changing volume or mute state. Existing Media mute/unmute remains on `STREAM_MUSIC`.
 
