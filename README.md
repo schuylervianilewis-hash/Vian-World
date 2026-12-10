@@ -20,7 +20,7 @@ The immediate goal is to establish and verify the pre-009 baseline, then selecti
 
 - Keep Branch `015` and all later historical branches unchanged as references; do not delete, rewrite or merge them.
 - Preserve Branch `008`'s Sidebar window lifecycle as the initial baseline.
-- Do not import Branch `009)'s warm cached-Sidebar shell, related window reuse, page activation, or dependent lifecycle changes as part of unrelated feature restoration.
+- Do not import Branch `009`'s warm cached-Sidebar shell, related window reuse, page activation, or dependent lifecycle changes as part of unrelated feature restoration.
 - Review each proposed feature batch with the user before importing it.
 - For each batch, inspect the complete commit/file diff and shared dependencies; separate mixed-purpose files rather than copying them wholesale.
 - Import only the agreed scope, with focused tests and a build/CI check where possible.
@@ -29,7 +29,7 @@ The immediate goal is to establish and verify the pre-009 baseline, then selecti
 
 ## Baseline
 
-Branch `016` was created directly from Branch `008` at its existing head. Branch `008)'s inherited Reader, Sidebar, Launcher and Firewall work remains present. The recovery branch initially contains no feature imports from Branches `009) through `015`.
+Branch `016` was created directly from Branch `008` at its existing head. Branch `008`'s inherited Reader, Sidebar, Launcher and Firewall work remains present. The recovery branch initially contains no feature imports from Branches `009` through `015`.
 
 ## Numbering
 
