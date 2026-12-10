@@ -21,7 +21,7 @@ class NoteAccentColorAllocatorTest {
         )
 
     @Test
-    fun assignsDistinctPaletteColorsInCreationOrderAndRepeatsAfterPaletteExhaustion() {
+    fun assignsDistinctPaletteColorsInSnapshotOrderAndRepeatsAfterPaletteExhaustion() {
         val snapshots = (0L..6L).map { note("note_$it", it) }
 
         val colors = NoteAccentColorAllocator.resolveColors(snapshots)
