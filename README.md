@@ -20,7 +20,7 @@ Made on a low-end phone using GitHub and ChatGPT, with a little Claude along the
 | `005` | `feature/floating-reader-pomodoro-20261206` | Floating Reader refinements and lightweight on-demand Pomodoro mini-app |
 | `006` | `feature/rf-radar-knitting-camera-reader-20261206` | RF Scanner session history, Knitting Camera refinements and Reader icon/floating-window corrections |
 | `007` | `feature/sidebar-reader-interaction-and-integration-repairs-20261207` | Reader selection/chapter gesture/lifecycle and settings+Book Tracker backup; Sidebar activity return routing, Pomodoro catalogue, new Folder editor flow and notification/toolbar repairs |
-| `008` | `feature/net-speed-connectivity-indicator-20261208` | Connectivity-aware Internet Speed Monitor status-bar indicator; preserves the branch 007 Reader and Sidebar integration work |
+| `008` | `feature/net-speed-connectivity-indicator-20261208` | Pre-009 baseline: connectivity-aware Internet Speed Monitor status-bar indicator and inherited Reader/Sidebar integration work |
 | `009` | `feature/sidebar-reader-performance-20261209` | Faster Main-process Sidebar Home Grid reopen/close and Reader fold/unfold; on-demand Reader screens/TTS; original adaptive Lite Reader icon |
 | `010` | `feature/shield-adfilter-force-stop-backup-20261209` | Shield Ad Filter toolbar crash fix and Force Stop Apps whitelist backup/restore |
 | `011` | `feature/daily-usage-notification-refresh-wireguard-separation-20261210` | Cross-process daily data correction refresh and independent Sidebar/VPN foreground notification identities |
@@ -28,8 +28,9 @@ Made on a low-end phone using GitHub and ChatGPT, with a little Claude along the
 | `013` | `feature/sidebar-notes-grid-volume-refinements-20261210` | 1dp Sidebar grid artwork reduction, compact Floating Notes Edit scrolling, persistent per-note accent colors and a non-mutating native Ringer Slider action |
 | `014` | `feature/sidebar-touch-shield-pomodoro-compact-20261210` | Compact 240dp square Pomodoro floating window and stronger physical Sidebar-above-touch-shield ordering on cached reopen |
 | `015` | `feature/sidebar-splitter-pomodoro-notification-consolidation-20261210` | Cached Sidebar grid reactivation, streaming Text File Splitter, Privacy & Security Internet Pause placement, explicit Pomodoro rest flow, unified Firewall/speed notification, and display-only Media + Ringer sliders |
+| `016` | `feature/sidebar-recovery-from-008-20261211` | Recovery branch from Branch 008; later independent features will be reviewed and restored in user-approved batches |
 
-New branches created from this point onward receive the next sequential number (`015`, `016`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
+New branches created from this point onward receive the next sequential number (`017`, `018`, and so on). Existing older branches are intentionally left untouched and are not being classified retroactively.
 
 ## Features
 
@@ -39,7 +40,7 @@ New branches created from this point onward receive the next sequential number (
 
 GitHub is the source of truth for Vian World. ChatGPT edits this repository directly; GitHub Actions builds and tests the APK.
 
-> `main` is branch `000` and remains the repository's default branch. It is an earlier project snapshot; branch `015` is the latest numbered development line, based on branch `014`. It contains the cached Sidebar grid reactivation correction, streaming Text File Splitter, Privacy & Security Internet Pause placement, explicit Pomodoro focus/rest acknowledgement, consolidated Firewall/speed notification, and display-only Media + Ringer slider action. Branch `014` contains the compact square Pomodoro window and stronger Sidebar touch-shield ordering; branch `013` contains smaller Sidebar grid artwork, compact Floating Notes controls, stable per-note accent colors and the separate non-mutating Ringer Slider action. Branch `012` contains Reader toolbar usability, warm-unfold preference work, cached Sidebar touch-shield ordering and Shield Settings crash prevention. Branch `011` contains the daily data usage notification refresh and independent Sidebar/VPN notification identities; branch `010` contains the Shield Ad Filter toolbar crash fix and Force Stop Apps whitelist backup/restore; branch `009` contains the Sidebar Home Grid and Reader responsiveness work on top of branch `008`'s connectivity-aware Internet Speed Monitor. Branches `008` through `004` retain the preceding Reader/Sidebar integration, Floating Reader/Pomodoro and Add Element/Folder transaction work. Do not assume `main` contains the latest app changes.
+> Branch `016` is the new recovery working line, created from Branch `008` before the warm cached-Sidebar lifecycle changes introduced in Branch `009). Branch `015` and the intervening branches remain preserved as feature references; none of their later changes are assumed to have been imported into Branch `016`. Each proposed restoration batch must be discussed and reviewed before import. Branch `015` remains the latest historical feature-complete line, but Branch `016` is the active recovery line. Do not assume `main` contains the latest app changes.
 
 ## License
 
