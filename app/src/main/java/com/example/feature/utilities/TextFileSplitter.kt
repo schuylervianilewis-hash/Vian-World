@@ -68,7 +68,7 @@ object TextFileSplitter {
                 while (line != null) {
                     lineNumber++
                     currentWriter.write(line)
-                    currentWriter.write('\\n')
+                    currentWriter.write('\n')
                     if (lineNumber in boundaries) {
                         currentWriter.close()
                         partNumber++
