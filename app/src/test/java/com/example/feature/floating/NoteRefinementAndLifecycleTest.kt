@@ -14,6 +14,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -563,6 +564,33 @@ class NoteRefinementAndLifecycleTest {
         // hierarchy operations are no-ops in this test environment.
         assertNotNull("Note top bar should expose a direct Copy button", win.getTopBarNoteCopyButtonForTesting())
         assertNotNull("Note top bar should retain its Edit button", win.getTopBarNoteEditButtonForTesting())
+        assertNotNull("Note Edit popup should expose a vertical scroll container", win.getEditPopoverScrollViewForTesting())
+    }
+
+    @Test
+    fun testNewNoteInstancesReceiveDistinctPersistentDefaultAccentColors() {
+        val first = bridge.openNewNoteInstance()
+        val second = bridge.openNewNoteInstance()
+
+        assertNotEquals("Concurrent Notes should start with different accent colors", first.currentAccentColorHex, second.currentAccentColorHex)
+        assertEquals(
+            first.currentAccentColorHex,
+            store.loadSnapshot(first.instanceId)?.payload?.get(NotePersistenceCoordinator.KEY_ACCENT_COLOR)
+        )
+        assertEquals(
+            second.currentAccentColorHex,
+            store.loadSnapshot(second.instanceId)?.payload?.get(NotePersistenceCoordinator.KEY_ACCENT_COLOR)
+        )
+
+        first.applyNoteAccentColor("#F9E2AF", persist = true)
+        assertEquals(
+            "An explicit user-selected color must be preserved",
+            "#F9E2AF",
+            store.loadSnapshot(first.instanceId)?.payload?.get(NotePersistenceCoordinator.KEY_ACCENT_COLOR)
+        )
+        val third = bridge.openNewNoteInstance()
+        assertEquals("#F9E2AF", store.loadSnapshot(first.instanceId)?.payload?.get(NotePersistenceCoordinator.KEY_ACCENT_COLOR))
+        assertNotEquals(first.currentAccentColorHex, third.currentAccentColorHex)
     }
 
 }
