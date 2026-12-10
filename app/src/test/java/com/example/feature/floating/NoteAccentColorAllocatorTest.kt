@@ -50,7 +50,7 @@ class NoteAccentColorAllocatorTest {
         assertEquals("#F9E2AF", colors["custom"])
         assertEquals("#CBA6F7", colors["assigned"])
         assertEquals(NoteAccentColorAllocator.PALETTE[0], colors["legacy"])
-        assertEquals(NoteAccentColorAllocator.PALETTE[1], colors["legacy_2"])
+        assertEquals(NoteAccentColorAllocator.PALETTE[2], colors["legacy_2"])
     }
 
     @Test
