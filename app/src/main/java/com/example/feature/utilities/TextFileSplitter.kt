@@ -57,20 +57,23 @@ object TextFileSplitter {
         require(boundaries.first() > 0) { "Split points must be positive line numbers." }
 
         var partNumber = 1
-        var writer: Writer? = null
+        var activeWriter: Writer? = null
         try {
-            writer = createWriter(partNumber)
+            val firstWriter = createWriter(partNumber)
+            activeWriter = firstWriter
             BufferedReader(reader).use { input ->
+                var currentWriter: Writer = firstWriter
                 var lineNumber = 0
                 var line = input.readLine()
                 while (line != null) {
                     lineNumber++
-                    writer.write(line)
-                    writer.write('\n')
+                    currentWriter.write(line)
+                    currentWriter.write('\\n')
                     if (lineNumber in boundaries) {
-                        writer.close()
+                        currentWriter.close()
                         partNumber++
-                        writer = createWriter(partNumber)
+                        currentWriter = createWriter(partNumber)
+                        activeWriter = currentWriter
                     }
                     line = input.readLine()
                 }
@@ -78,11 +81,11 @@ object TextFileSplitter {
                     "A split point must be before the final line."
                 }
             }
-            writer.close()
-            writer = null
+            activeWriter?.close()
+            activeWriter = null
             return partNumber
         } finally {
-            try { writer?.close() } catch (_: Exception) {}
+            try { activeWriter?.close() } catch (_: Exception) {}
         }
     }
 

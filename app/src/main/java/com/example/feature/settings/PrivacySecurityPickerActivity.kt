@@ -14,7 +14,7 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 
 /**
- * Child page of Add Element for Privacy Mode and the RF Radar Sidebar element.
+ * Child page of Add Element for Internet Pause, Privacy Mode, and RF Radar Sidebar elements.
  * Selecting RF Radar returns its element ID; scanning starts only when the placed element is tapped.
  */
 class PrivacySecurityPickerActivity : ComponentActivity() {
