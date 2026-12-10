@@ -254,6 +254,7 @@ val ALL_SCREEN_CAPTURE_ACTIONS = listOf(
 )
 
 val ALL_VOLUME_ACTIONS = listOf(
+    SidebarItem.VolumeAction("media_ringer", "show_both", "Media + Ringer Sliders", android.R.drawable.ic_lock_silent_mode_off),
     SidebarItem.VolumeAction("ringer", "vol_up", "Ringer Vol+", android.R.drawable.ic_lock_silent_mode_off),
     SidebarItem.VolumeAction("ringer", "vol_down", "Ringer Vol-", android.R.drawable.ic_lock_silent_mode_off),
     SidebarItem.VolumeAction("ringer", "show", "Ringer Slider", android.R.drawable.ic_lock_silent_mode_off),

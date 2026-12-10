@@ -14,20 +14,41 @@ object MediaVolumeHandler {
             null
         }
 
+    /** Streams whose native volume UI should be requested without changing either stream. */
+    internal fun resolveDisplayOnlyStreams(stream: String, action: String): List<Int>? {
+        if (stream == "media_ringer" && action == "show_both") {
+            return listOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_RING)
+        }
+        if (action != "show") return null
+        return listOf(
+            when (stream) {
+                "ringer" -> AudioManager.STREAM_RING
+                "media" -> AudioManager.STREAM_MUSIC
+                "notification" -> AudioManager.STREAM_NOTIFICATION
+                "alarm" -> AudioManager.STREAM_ALARM
+                else -> AudioManager.STREAM_MUSIC
+            }
+        )
+    }
+
     fun handleVolumeAction(context: Context, stream: String, action: String) {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        resolveDisplayOnlyStreams(stream, action)?.let { streams ->
+            val request = resolveDisplayOnlyAdjustment("show") ?: return
+            // Request each native stream UI without changing either volume or mute state.
+            // Android SystemUI/OEM decides how the requested controls are presented.
+            streams.forEach { streamType ->
+                am.adjustStreamVolume(streamType, request.direction, request.flags)
+            }
+            return
+        }
+
         val streamType = when (stream) {
             "ringer" -> AudioManager.STREAM_RING
             "media" -> AudioManager.STREAM_MUSIC
             "notification" -> AudioManager.STREAM_NOTIFICATION
             "alarm" -> AudioManager.STREAM_ALARM
             else -> AudioManager.STREAM_MUSIC
-        }
-
-        resolveDisplayOnlyAdjustment(action)?.let { request ->
-            // ADJUST_SAME requests the native stream UI without changing its volume or mute state.
-            am.adjustStreamVolume(streamType, request.direction, request.flags)
-            return
         }
 
         when (action) {
