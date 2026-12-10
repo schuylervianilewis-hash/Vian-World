@@ -68,7 +68,7 @@ class PomodoroMiniAppInstance(
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(12), dp(6), dp(12), dp(42))
+            setPadding(dp(8), dp(4), dp(8), dp(4))
             setBackgroundColor(Color.parseColor("#DFF5FF"))
             isClickable = true
             isFocusable = true
@@ -76,12 +76,12 @@ class PomodoroMiniAppInstance(
         }
 
         root.addView(TomatoNinjaMascotView(context), LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(128)
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(76)
         ))
 
         val phaseLabel = TextView(context).apply {
             text = "Focus"
-            textSize = 13f
+            textSize = 12f
             setTextColor(Color.parseColor("#27536B"))
             gravity = Gravity.CENTER
             setPadding(0, dp(2), 0, 0)
@@ -92,12 +92,12 @@ class PomodoroMiniAppInstance(
 
         val timeLabel = TextView(context).apply {
             text = "25:00"
-            textSize = 42f
+            textSize = 34f
             includeFontPadding = false
             setTextColor(Color.parseColor("#12384F"))
             gravity = Gravity.CENTER
             typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-            setPadding(0, dp(2), 0, dp(5))
+            setPadding(0, dp(1), 0, dp(3))
         }
         root.addView(timeLabel, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
@@ -105,22 +105,22 @@ class PomodoroMiniAppInstance(
 
         val actionButton = Button(context).apply {
             text = "Pause"
-            textSize = 14f
+            textSize = 12f
             isAllCaps = false
-            minHeight = dp(42)
-            minimumHeight = dp(42)
+            minHeight = dp(36)
+            minimumHeight = dp(36)
             setTextColor(Color.WHITE)
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(Color.parseColor("#238BB5"))
                 cornerRadius = dp(14).toFloat()
             }
-            setPadding(dp(20), 0, dp(20), 0)
+            setPadding(dp(12), 0, dp(12), 0)
             setOnClickListener { activeSession.toggle() }
         }
         root.addView(actionButton, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(38)
         ).apply {
-            topMargin = dp(6)
+            topMargin = dp(4)
         })
 
         val update: (PomodoroTimerSnapshot) -> Unit = { snapshot ->
