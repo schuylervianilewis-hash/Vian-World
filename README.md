@@ -25,8 +25,9 @@ Made on a low-end phone using GitHub and ChatGPT, with a little Claude along the
 | `010` | `feature/shield-adfilter-force-stop-backup-20261209` | Shield Ad Filter toolbar crash fix and Force Stop Apps whitelist backup/restore |
 | `011` | `feature/daily-usage-notification-refresh-wireguard-separation-20261210` | Cross-process daily data correction refresh and independent Sidebar/VPN foreground notification identities |
 | `012` | `feature/reader-sidebar-notification-stability-20261210` | Reader toolbar and progress layout, warm-unfold preference refresh, cached Sidebar touch-shield z-order and Shield Settings toolbar crash repair |
+| `013` | `feature/sidebar-notes-grid-volume-refinements-20261210` | 1dp Sidebar grid artwork reduction, compact Floating Notes Edit scrolling, persistent per-note accent colors and a non-mutating native Ringer Slider action |
 
-New branches created from this point onward receive the next sequential number (`013`, `014`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
+New branches created from this point onward receive the next sequential number (`014`, `015`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
 
 ## Features
 
