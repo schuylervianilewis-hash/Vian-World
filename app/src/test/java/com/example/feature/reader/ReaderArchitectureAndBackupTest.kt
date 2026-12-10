@@ -102,6 +102,19 @@ class ReaderArchitectureAndBackupTest {
             refreshFlow()
         }
 
+        override suspend fun updateBookActivityTimestamps(
+            bookId: Int,
+            lastOpenedTimestamp: Long,
+            lastActivityTimestamp: Long
+        ) {
+            val current = rows[bookId] ?: return
+            rows[bookId] = current.copy(
+                lastOpenedTimestamp = lastOpenedTimestamp,
+                lastActivityTimestamp = lastActivityTimestamp
+            )
+            refreshFlow()
+        }
+
         override suspend fun getBookById(id: Int): EpubBook? = rows[id]
 
         override suspend fun deleteBook(book: EpubBook) {
