@@ -4730,12 +4730,16 @@ public class ServiceSinkhole extends VpnService {
                 // stats state must not outlive recovery. Preserve the shared
                 // Sidebar speed row when HandleService is still active.
                 ShieldNotificationFactory.setVpnServiceActive(this, false);
-                if (ShieldNotificationFactory.isHandleServiceActive(this)) {
+                boolean handleActive = ShieldNotificationFactory.isHandleServiceActive(this);
+                android.content.SharedPreferences shieldPrefs =
+                        getSharedPreferences(getPackageName() + "_preferences", Context.MODE_PRIVATE);
+                boolean shieldEnabled = shieldPrefs.getBoolean("enabled", false);
+                boolean showStats = shieldPrefs.getBoolean("show_stats", false);
+                if (handleActive || shieldEnabled || showStats) {
                     NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
                     if (manager != null && Util.canNotify(this))
                         manager.notify(NOTIFY_ENFORCING,
-                                ShieldNotificationFactory.buildCurrentNotification(
-                                        this, R.drawable.ic_speed, "Handles Active", "Listening for edge gestures"));
+                                ShieldNotificationFactory.buildShieldOnlyNotification(this, shieldEnabled));
                 } else {
                     NotificationManagerCompat.from(this).cancel(NOTIFY_ENFORCING);
                 }

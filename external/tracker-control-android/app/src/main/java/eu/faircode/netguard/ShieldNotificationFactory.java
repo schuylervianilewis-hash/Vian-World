@@ -159,7 +159,12 @@ public final class ShieldNotificationFactory {
         // The active-service flag is process-local state. Clear a stale value left
         // behind if Android killed the process without calling Service.onDestroy().
         if (!processInitialized) {
-            prefs.edit().putBoolean(KEY_HANDLE_ACTIVE, false).putBoolean(KEY_VPN_ACTIVE, false).apply();
+            prefs.edit()
+                    .putBoolean(KEY_HANDLE_ACTIVE, false)
+                    .putBoolean(KEY_VPN_ACTIVE, false)
+                    .putBoolean(KEY_WG_BLOCKED, false)
+                    .putString(KEY_WG_DETAIL, "")
+                    .apply();
             processInitialized = true;
         }
         return prefs;
