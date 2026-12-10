@@ -85,7 +85,7 @@ class DailyUsageAndNotificationOwnershipTest {
             context, R.drawable.ic_speed, "Data: 12 MiB • 2m", "Down: 1 MB/s   Up: 0 MB/s", true
         )
         ShieldNotificationFactory.buildVpnNotification(
-            context, R.drawable.ic_shield_check, "Shield protection active", "Internet protection is running"
+            context, R.drawable.ic_speed, "Shield protection active", "Internet protection is running"
         )
         ShieldNotificationFactory.setHandleServiceActive(context, false)
 
