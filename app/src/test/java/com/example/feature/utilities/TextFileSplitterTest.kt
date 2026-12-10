@@ -37,6 +37,36 @@ class TextFileSplitterTest {
     }
 
     @Test
+    fun countsLinesAndPreviewsAroundTheSelectedBoundary() {
+        assertEquals(3, TextFileSplitter.countLines(StringReader("one\\r\\ntwo\\r\\nthree")))
+        assertEquals(0, TextFileSplitter.countLines(StringReader("")))
+        assertEquals(
+            listOf(1 to "one", 2 to "two", 3 to "three"),
+            TextFileSplitter.previewLines(StringReader("one\\ntwo\\nthree\\nfour"), 2, 1)
+        )
+    }
+
+    @Test
+    fun normalizesCrLfInputToLfOutput() {
+        val outputs = linkedMapOf<Int, StringWriter>()
+        TextFileSplitter.split(StringReader("one\\r\\ntwo\\r\\n"), listOf(1)) { part ->
+            StringWriter().also { outputs[part] = it }
+        }
+        assertEquals("one\\n", outputs.getValue(1).toString())
+        assertEquals("two\\n", outputs.getValue(2).toString())
+    }
+
+    @Test
+    fun rejectsNonNumericAndOutOfRangeSplitPoints() {
+        assertThrows(IllegalArgumentException::class.java) {
+            TextFileSplitter.parseSplitAfterLines("x", 10)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            TextFileSplitter.parseSplitAfterLines("10", 10)
+        }
+    }
+
+    @Test
     fun namesPartsFromOriginalFilenameAndCanUseMarkdownExtension() {
         assertEquals(
             listOf("LiteReader_Log part 1.txt", "LiteReader_Log part 2.txt"),
