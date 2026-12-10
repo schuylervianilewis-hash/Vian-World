@@ -11,7 +11,7 @@
 2. Lite Reader adaptive icon resources and references in the Sidebar element model and Floating Mini-Apps picker.
 3. Move Internet Pause from Utilities to Privacy & Security; preserve parser support for existing `system:internet_pause` IDs.
 4. Add the standalone Ringer Slider and combined Media + Ringer Sliders. The requests use `ADJUST_SAME` and `FLAG_SHOW_UI`; Android/OEM SystemUI determines what remains visible.
-5. Add Text File Splitter with SAF input/output, streaming line-based split helper, preview, split-point validation, numbered output names, optional Markdown extension, bounded single-thread IO, state restoration, and cleanup of partial output files.
+5. Add Text File Splitter with SAF input/output, streaming line-based split helper, preview, split-point validation, numbered output names, optional Markdown extension, single-thread IO with a UI busy guard (one preview/export task at a time), state restoration, and cleanup of partial output files.
 
 ## Files changed
 

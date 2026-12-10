@@ -846,7 +846,7 @@ This batch selectively restores independent features from Branch 015 onto the Br
 
 ### Text File Splitter
 - Add `TextFileSplitter` line-count, split-point validation, preview, naming, and streaming export helpers.
-- Add the SAF-based activity with source document and destination tree selection, optional Markdown output, collision checks, partial-output cleanup, saved URI state, and a single-thread IO executor that is shut down with the Activity.
+- Add the SAF-based activity with source document and destination tree selection, optional Markdown output, collision checks, partial-output cleanup, saved URI state, and a single-thread IO executor with a UI busy guard that prevents overlapping preview/export tasks; it is shut down with the Activity.
 - Register the Activity as non-exported in the existing `:heavy` process and route `system:text_file_splitter` through ElementActionDispatcher.
 - The selected source is read twice (line count, then export) and is not modified. Reads/writes are UTF-8; line endings are normalized to LF. This is not a byte-preserving or arbitrary-encoding splitter.
 - Do not write file contents, file paths, or document URIs to Log Keeper.

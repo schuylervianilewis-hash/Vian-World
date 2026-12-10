@@ -42,6 +42,8 @@ class TextFileSplitterActivity : ComponentActivity() {
     private lateinit var previewView: TextView
     private lateinit var statusView: TextView
     private lateinit var splitButton: Button
+    private lateinit var previewButton: Button
+    private var ioTaskRunning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -143,7 +145,7 @@ class TextFileSplitterActivity : ComponentActivity() {
         }
         content.addView(splitLinesInput)
         addText("A split after line 5000 puts lines 1–5000 in part 1 and starts part 2 at line 5001.", 12f)
-        addButton("Preview selected split") { previewSelectedSplit() }
+        previewButton = addButton("Preview selected split") { previewSelectedSplit() }
         previewView = addText("Choose a file and enter a split line to preview it.", 12f, Color.LTGRAY)
         markdownCheck = CheckBox(this).apply {
             text = "Export parts as Markdown (.md)"
@@ -233,10 +235,12 @@ class TextFileSplitterActivity : ComponentActivity() {
     private fun refreshSelections() {
         selectedFileView.text = sourceName.takeIf { it.isNotBlank() }?.let { "Selected file: $it" } ?: "No file selected"
         destinationView.text = destinationTreeUri?.let { "Output folder selected" } ?: "No output folder selected"
-        splitButton.isEnabled = sourceUri != null && destinationTreeUri != null
+        splitButton.isEnabled = sourceUri != null && destinationTreeUri != null && !ioTaskRunning
+        previewButton.isEnabled = !ioTaskRunning
     }
 
     private fun previewSelectedSplit() {
+        if (ioTaskRunning) return
         val uri = sourceUri ?: run {
             statusView.text = "Open a text file first."
             return
@@ -246,9 +250,13 @@ class TextFileSplitterActivity : ComponentActivity() {
             statusView.text = "Enter a valid line number first."
             return
         }
+
+        ioTaskRunning = true
+        previewButton.isEnabled = false
+        splitButton.isEnabled = false
         statusView.text = "Reading preview…"
         ioExecutor.execute {
-            val result = try {
+            val result: Any = try {
                 contentResolver.openInputStream(uri)?.use { stream ->
                     TextFileSplitter.previewLines(
                         InputStreamReader(stream, StandardCharsets.UTF_8),
@@ -256,28 +264,38 @@ class TextFileSplitterActivity : ComponentActivity() {
                     )
                 } ?: throw IllegalStateException("Could not open the selected file.")
             } catch (error: Exception) {
-                mainHandler.post {
-                    if (!isFinishing && !isDestroyed) statusView.text = error.message ?: "Could not preview this file."
-                }
-                return@execute
+                error.message ?: "Could not preview this file."
             }
+
             mainHandler.post {
                 if (isFinishing || isDestroyed) return@post
-                previewView.text = result.joinToString("\n") { (number, line) ->
-                    (if (number == firstBoundary) "→ " else "  ") + "$number: $line"
-                }.ifBlank { "No lines found around line $firstBoundary." }
-                statusView.text = "Preview ready. Split point is after line $firstBoundary."
+                if (result is List<*>) {
+                    @Suppress("UNCHECKED_CAST")
+                    val lines = result as List<Pair<Int, String>>
+                    previewView.text = lines.joinToString("\n") { (number, line) ->
+                        (if (number == firstBoundary) "→ " else "  ") + "$number: $line"
+                    }.ifBlank { "No lines found around line $firstBoundary." }
+                    statusView.text = "Preview ready. Split point is after line $firstBoundary."
+                } else {
+                    statusView.text = result as String
+                }
+                ioTaskRunning = false
+                previewButton.isEnabled = true
+                splitButton.isEnabled = sourceUri != null && destinationTreeUri != null
             }
         }
     }
 
     private fun splitAndExport() {
+        if (ioTaskRunning) return
         val source = sourceUri ?: return
         val destination = destinationTreeUri ?: return
         val selectedName = sourceName
         val markdown = markdownCheck.isChecked
         val splitInput = splitLinesInput.text.toString()
+        ioTaskRunning = true
         statusView.text = "Checking file and split points…"
+        previewButton.isEnabled = false
         splitButton.isEnabled = false
 
         ioExecutor.execute {
@@ -333,6 +351,8 @@ class TextFileSplitterActivity : ComponentActivity() {
                 } else {
                     statusView.text = result as String
                 }
+                ioTaskRunning = false
+                previewButton.isEnabled = true
                 splitButton.isEnabled = sourceUri != null && destinationTreeUri != null
             }
         }
