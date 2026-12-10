@@ -5,6 +5,15 @@ import android.media.AudioManager
 import android.view.KeyEvent
 
 object MediaVolumeHandler {
+    internal data class DisplayOnlyAdjustment(val direction: Int, val flags: Int)
+
+    internal fun resolveDisplayOnlyAdjustment(action: String): DisplayOnlyAdjustment? =
+        if (action == "show") {
+            DisplayOnlyAdjustment(AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI)
+        } else {
+            null
+        }
+
     fun handleVolumeAction(context: Context, stream: String, action: String) {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val streamType = when (stream) {
@@ -13,6 +22,12 @@ object MediaVolumeHandler {
             "notification" -> AudioManager.STREAM_NOTIFICATION
             "alarm" -> AudioManager.STREAM_ALARM
             else -> AudioManager.STREAM_MUSIC
+        }
+
+        resolveDisplayOnlyAdjustment(action)?.let { request ->
+            // ADJUST_SAME requests the native stream UI without changing its volume or mute state.
+            am.adjustStreamVolume(streamType, request.direction, request.flags)
+            return
         }
 
         when (action) {
