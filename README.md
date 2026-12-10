@@ -1,8 +1,8 @@
 # Vian World
 
-**Branch number:** `013`  
+**Branch number:** `014`  
 **Branch role:** Numbered development branch  
-**Based on:** `feature/reader-sidebar-notification-stability-20261210` (`012`)  
+**Based on:** `feature/sidebar-notes-grid-volume-refinements-20261210` (`013`)  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -24,7 +24,7 @@ This branch applies a focused runtime refinement pass on top of Branch 013:
 ## Implementation notes
 
 - `item_sidebar_app.xml`: retain 49dp max measured icon bounds and scale only the displayed artwork to `0.9596`. The grid item layout, 8dp padding and parent click target are unchanged.
-- `FloatingMiniAppWindow.kt`: keep the Edit popup header/close control fixed; put the controls in a vertical ScrollView and make compact horizontal control rows independently scrollable. The custom RGB panel remains inside the vertical content.
+- `FloatingMiniAppWindow.kt`: keep the Edit popup header/close control fixed; put the controls in a vertical ScrollView and make compact horizontal control rows independently scrollable. The custom RGB panel remains inside the vertical content. Pomodoro windows are fixed at 240dp × 240dp and clamped to the available display bounds.
 - `NoteAccentColorAllocator.kt`: allocate the six existing Note accent swatches in stable snapshot order on first migration. A durable `accent_color_assigned` payload marker distinguishes a saved assignment from legacy shared defaults. Non-default legacy/custom colors are preserved; newly assigned colors survive fold/wake and process restoration.
 - `FloatingMiniAppBridge.kt`: migrate legacy Note snapshots before restoring/opening Notes, persist assignments, and update an already-live Note window if its accent changes during migration. Log Keeper records only the number of changed snapshots; it does not log note text.
 - `MediaVolumeHandler.kt` and `SidebarItem.kt`: add `Ringer Slider` under Volume. It uses `AudioManager.ADJUST_SAME` with `FLAG_SHOW_UI`, so it requests the native Ringer stream UI without changing volume or mute state. Existing Media mute/unmute remains on `STREAM_MUSIC`.
@@ -54,7 +54,7 @@ Android's public AudioManager API selects one stream per volume adjustment. It d
 
 ## Numbering
 
-Branch `000` is reserved for `main`. Branch `013` follows Branch `012`; the next new numbered branch is `014`. Older branches created before the numbering scheme remain untouched.
+Branch `000` is reserved for `main`. Branch `014` follows Branch `013`; the next new numbered branch is `015`. Older branches created before the numbering scheme remain untouched.
 
 ## Features
 
