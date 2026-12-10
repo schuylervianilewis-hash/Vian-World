@@ -2837,8 +2837,10 @@ class FloatingMiniAppFrameworkTest {
         assertTrue(window.isMainOnlyApp())
 
         window.setWindowBounds(WindowBounds(30, 40, 700, 900))
-        assertEquals(560, window.bounds.width)
-        assertEquals(720, window.bounds.height)
+        // MockTestContext density is 2f: the fixed 240dp square must be 480px on both axes.
+        assertEquals(480, window.bounds.width)
+        assertEquals(480, window.bounds.height)
+        assertEquals("Pomodoro must remain square", window.bounds.width, window.bounds.height)
     }
 
 }
