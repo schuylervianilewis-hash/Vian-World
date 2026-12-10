@@ -4432,7 +4432,9 @@ class FloatingMiniAppWindow(
                 setReaderBottomRightStickerHidden(toolbarVisibleInReading)
             } else if (isPomodoroApp()) {
                 pomodoroInstance?.onResume()
-                pomodoroInstance?.snapshot()?.let { handlePomodoroSnapshot(it) }
+                pomodoroInstance?.snapshot()?.let { snapshot ->
+                    getView()?.postOnAnimation { handlePomodoroSnapshot(snapshot) }
+                }
             } else if (isDictionaryApp()) {
                 dictionaryInstance?.onResume()
             } else if (isTranslationApp()) {
@@ -4483,7 +4485,10 @@ class FloatingMiniAppWindow(
 
     override fun onHide() {
         super.onHide()
-        if (isPomodoroApp()) dismissPomodoroCompletionDialog()
+        if (isPomodoroApp()) {
+            dismissPomodoroCompletionDialog()
+            lastPomodoroDialogPhase = null
+        }
         deactivateEmbeddedEditorIme()
         if (isMainOnlyApp()) {
             if (isNoteApp() && !isMarkedForPermanentDelete && notePersistence.hasPendingEdits()) {

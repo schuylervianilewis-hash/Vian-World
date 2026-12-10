@@ -46,6 +46,7 @@ public final class ShieldNotificationFactory {
     private static final String KEY_WG_BLOCKED = "wireguard_blocked";
     private static final String KEY_WG_DETAIL = "wireguard_detail";
     private static boolean processInitialized;
+    private static boolean legacyNotificationCleaned;
 
     private ShieldNotificationFactory() {}
 
@@ -59,8 +60,11 @@ public final class ShieldNotificationFactory {
             NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (manager != null) {
                 manager.createNotificationChannel(channel);
-                // Remove the old independent Firewall record left by pre-consolidation builds.
-                manager.cancel(LEGACY_VPN_FOREGROUND_NOTIFICATION_ID);
+                if (!legacyNotificationCleaned) {
+                    // Remove the old independent Firewall record left by pre-consolidation builds.
+                    manager.cancel(LEGACY_VPN_FOREGROUND_NOTIFICATION_ID);
+                    legacyNotificationCleaned = true;
+                }
             }
         }
     }
