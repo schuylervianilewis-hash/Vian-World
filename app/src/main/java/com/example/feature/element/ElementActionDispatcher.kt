@@ -196,6 +196,11 @@ object ElementActionDispatcher {
                 SidebarActivityLauncher.launch(context, intent)
                 true
             }
+            "text_file_splitter" -> {
+                val intent = Intent(context, com.example.feature.utilities.TextFileSplitterActivity::class.java)
+                SidebarActivityLauncher.launch(context, intent)
+                true
+            }
             "force_stop_running_apps" -> {
                 if (LogKeeper.getProcessName(context).endsWith(":heavy")) {
                     LogKeeper.log(context, TAG, "Routing force_stop_running_apps from :heavy to Main via IPC")

@@ -6,14 +6,15 @@
     android:gravity="center"
     android:padding="8dp">
 
+    <!-- Keep the measured 49dp slot and touch area; reduce only visible artwork by about 1dp. -->
     <ImageView
         android:id="@+id/app_icon"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:adjustViewBounds="true"
         android:scaleType="fitCenter"
-        android:scaleX="0.98"
-        android:scaleY="0.98"
+        android:scaleX="0.9596"
+        android:scaleY="0.9596"
         android:maxWidth="49dp"
         android:maxHeight="49dp" />
 

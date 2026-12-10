@@ -14,7 +14,7 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 
 /**
- * Child page of Add Element for Privacy Mode and the RF Radar Sidebar element.
+ * Child page of Add Element for Internet Pause, Privacy Mode, and RF Radar Sidebar elements.
  * Selecting RF Radar returns its element ID; scanning starts only when the placed element is tapped.
  */
 class PrivacySecurityPickerActivity : ComponentActivity() {
@@ -114,6 +114,20 @@ class PrivacySecurityPickerActivity : ComponentActivity() {
                 )
                 setBackgroundColor(Color.parseColor("#292929"))
             })
+        }
+
+        addOption(
+            android.R.drawable.ic_lock_lock,
+            "Internet Pause",
+            "Add the existing Firewall Internet Pause control to this Sidebar page."
+        ) {
+            setResult(
+                Activity.RESULT_OK,
+                Intent()
+                    .putExtra("ELEMENT_ID", "system:internet_pause")
+                    .putExtra("DISPLAY_NAME", "Internet Pause")
+            )
+            finish()
         }
 
         addOption(

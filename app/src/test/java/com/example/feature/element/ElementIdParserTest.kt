@@ -49,12 +49,11 @@ class ElementIdParserTest {
     }
 
     @Test
-    fun internetPauseIsRegisteredInsideUtilitiesAndParsesAsAStableSystemAction() {
+    fun internetPauseIsRemovedFromUtilitiesAndStillParsesAsAStableSystemAction() {
         val utility = ALL_UTILITIES_ACTIONS
             .filterIsInstance<SidebarItem.SystemAction>()
             .firstOrNull { it.action == "internet_pause" }
-        assertNotNull("Internet Pause must be listed inside the existing Utilities page", utility)
-        assertEquals("Internet Pause", utility!!.label)
+        assertNull("Internet Pause is now selected from the Privacy & Security page", utility)
 
         val parsed = ElementIdParser.parse(context, "system:internet_pause")
         assertNotNull(parsed)

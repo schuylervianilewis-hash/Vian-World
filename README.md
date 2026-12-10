@@ -14,7 +14,7 @@ Made on a low-end phone using GitHub, ChatGPT and Android tooling.
 
 Branch `016` is a controlled recovery line created from Branch `008`, before the Branch `009` warm cached-Sidebar lifecycle changes.
 
-The immediate goal is to establish and verify the pre-009 baseline, then selectively restore later independent features in separately reviewed batches. No later feature implementation is imported by the creation of this branch.
+The immediate goal is to establish and verify the pre-009 baseline, then selectively restore later independent features in separately reviewed batches. At creation, Branch 016 contained no later feature implementation. The first selectively restored batch is recorded below; subsequent imports remain separately reviewed.
 
 ## Recovery rules
 
@@ -27,9 +27,22 @@ The immediate goal is to establish and verify the pre-009 baseline, then selecti
 - Keep a record of imported commits, files, dependencies, tests and remaining device QA.
 - Do not merge to `main` without approval.
 
+## Imported feature batches
+
+### Batch 1 — independent Sidebar utilities and presentation (11 December 2026)
+
+- **Shared grid artwork:** scale the shared `item_sidebar_app.xml` artwork to `0.9596` for the Hybrid Grid, Apps Grid, Widgets Grid, and folder grids that use this shared item layout. Preserve the 49dp maximum icon bounds, 8dp inner padding, measured cells, and parent touch targets.
+- **Lite Reader adaptive icon:** add the adaptive mipmap resources and use them in the Floating Mini-Apps picker and Sidebar element model.
+- **Internet Pause:** move its picker entry from Utilities to Privacy & Security while keeping existing `system:internet_pause` element IDs parser-addressable.
+- **Volume controls:** add the standalone Ringer Slider and combined Media + Ringer Sliders. Both use `ADJUST_SAME` with `FLAG_SHOW_UI`; they request native stream UI without intentionally changing either stream's volume or mute state. Actual presentation remains Android/OEM-controlled.
+- **Text File Splitter:** add SAF source-file and destination-folder selection, line-number split points, numbered same-base-name outputs, optional Markdown extension, streaming reads/writes, a bounded single-thread IO worker, state restoration, and cleanup of partial outputs after failure. The source file is not modified.
+- **Text encoding limitation:** the importer reads UTF-8 and writes normalized LF line endings; it is not a byte-preserving splitter and does not preserve original CRLF endings or other encodings.
+- **Explicit exclusions:** no warm cached-Sidebar shell, page activation retry, z-order/lifecycle changes, Notes, Pomodoro, Reader lifecycle, backup/restore, daily usage/notification ownership, Firewall notification changes, or landscape handle changes are imported in this batch.
+- **Validation:** focused tests and GitHub Actions build/test validation are recorded in the corresponding receipt after execution. Physical-device QA remains separate.
+
 ## Baseline
 
-Branch `016` was created directly from Branch `008` at its existing head. Branch `008`'s inherited Reader, Sidebar, Launcher and Firewall work remains present. The recovery branch initially contains no feature imports from Branches `009` through `015`.
+Branch `016` was created directly from Branch `008` at its existing head. Its initial application baseline is Branch `008`; the first selective import from Branch `015` is documented below. No Branch `009` warm-cache lifecycle code is included in this batch.
 
 ## Numbering
 

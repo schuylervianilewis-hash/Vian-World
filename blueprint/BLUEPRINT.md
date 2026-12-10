@@ -819,3 +819,40 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 - [x] Register the child Activity in the existing :heavy process.
 - [ ] Physical-device QA: verify each item from normal Sidebar, Hybrid Grid, Apps Grid multi-add and Folder multi-add entry points; verify cancellation leaves Add Element open and each selected item is placed/queued exactly once.
 - [ ] Physical-device QA: verify Floating Trigger association and Folder creation remain unchanged; verify Utilities still opens the existing picker and Knitting Camera remains under Utilities.
+
+
+## Branch 016 selective restoration — independent batch 1 (11 December 2026)
+
+This batch selectively restores independent features from Branch 015 onto the Branch 008 recovery baseline. It does not import the Branch 009+ warm cached-Sidebar lifecycle, activation retry, or z-order work.
+
+### Shared Sidebar grid artwork
+- Apply `scaleX` and `scaleY` of `0.9596` in the shared `item_sidebar_app.xml` layout.
+- This layout is inflated by AppsPageView, HybridGridPageView, WidgetsGridPageView, and the corresponding folder-grid rendering. The scale therefore applies consistently across those Sidebar grid types.
+- Preserve the 49dp maximum icon bounds, 8dp padding, grid cell dimensions, labels, and parent click/touch target. This is an artwork-only transform.
+
+### Lite Reader adaptive icon
+- Add the adaptive icon resource in `mipmap-anydpi-v26` and the foreground/background density assets for mdpi through xxxhdpi.
+- Use the new mipmap resource in the Sidebar floating-window element model and the Floating Mini-Apps picker. Keep the existing original drawable asset intact.
+
+### Internet Pause picker location
+- Remove Internet Pause from the Utilities action list and add it to the existing Privacy & Security picker.
+- Keep `system:internet_pause` parser-addressable so already-placed elements and persisted IDs continue to work.
+- The existing dispatcher action and Firewall control are unchanged.
+
+### Native volume UI requests
+- Add the standalone Ringer Slider and combined Media + Ringer Sliders actions.
+- The display-only request uses `AudioManager.ADJUST_SAME` and `AudioManager.FLAG_SHOW_UI`. The combined action requests `STREAM_MUSIC` and `STREAM_RING` separately.
+- Do not claim both sliders will remain visible together: Android SystemUI and OEM implementations determine the actual panel presentation. No hidden SystemUI API or custom overlay is used.
+
+### Text File Splitter
+- Add `TextFileSplitter` line-count, split-point validation, preview, naming, and streaming export helpers.
+- Add the SAF-based activity with source document and destination tree selection, optional Markdown output, collision checks, partial-output cleanup, saved URI state, and a single-thread IO executor that is shut down with the Activity.
+- Register the Activity as non-exported in the existing `:heavy` process and route `system:text_file_splitter` through ElementActionDispatcher.
+- The selected source is read twice (line count, then export) and is not modified. Reads/writes are UTF-8; line endings are normalized to LF. This is not a byte-preserving or arbitrary-encoding splitter.
+- Do not write file contents, file paths, or document URIs to Log Keeper.
+
+### Validation boundaries
+- Focused unit tests cover Internet Pause's stable parser ID and removal from Utilities, display-only volume request selection, split-point validation, streaming output, filenames, line counting, preview, and LF normalization.
+- CI can verify compilation, unit tests, and APK assembly. SAF provider behaviour, large-file performance, and OEM volume-panel presentation still require on-device QA.
+- `MASTER_PLAN.md` remains unchanged because it is explicitly marked SKIPPED/archived; this batch is documented in the active Blueprint and receipt instead.
+

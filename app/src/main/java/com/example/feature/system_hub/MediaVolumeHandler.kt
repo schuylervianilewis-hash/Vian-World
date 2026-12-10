@@ -5,8 +5,44 @@ import android.media.AudioManager
 import android.view.KeyEvent
 
 object MediaVolumeHandler {
+    internal data class DisplayOnlyAdjustment(val direction: Int, val flags: Int)
+
+    internal fun resolveDisplayOnlyAdjustment(action: String): DisplayOnlyAdjustment? =
+        if (action == "show") {
+            DisplayOnlyAdjustment(AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI)
+        } else {
+            null
+        }
+
+    /** Streams whose native volume UI should be requested without changing either stream. */
+    internal fun resolveDisplayOnlyStreams(stream: String, action: String): List<Int>? {
+        if (stream == "media_ringer" && action == "show_both") {
+            return listOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_RING)
+        }
+        if (action != "show") return null
+        return listOf(
+            when (stream) {
+                "ringer" -> AudioManager.STREAM_RING
+                "media" -> AudioManager.STREAM_MUSIC
+                "notification" -> AudioManager.STREAM_NOTIFICATION
+                "alarm" -> AudioManager.STREAM_ALARM
+                else -> AudioManager.STREAM_MUSIC
+            }
+        )
+    }
+
     fun handleVolumeAction(context: Context, stream: String, action: String) {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        resolveDisplayOnlyStreams(stream, action)?.let { streams ->
+            val request = resolveDisplayOnlyAdjustment("show") ?: return
+            // Request each native stream UI without changing either volume or mute state.
+            // Android SystemUI/OEM decides how the requested controls are presented.
+            streams.forEach { streamType ->
+                am.adjustStreamVolume(streamType, request.direction, request.flags)
+            }
+            return
+        }
+
         val streamType = when (stream) {
             "ringer" -> AudioManager.STREAM_RING
             "media" -> AudioManager.STREAM_MUSIC

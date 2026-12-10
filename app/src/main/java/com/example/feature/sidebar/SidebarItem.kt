@@ -254,8 +254,10 @@ val ALL_SCREEN_CAPTURE_ACTIONS = listOf(
 )
 
 val ALL_VOLUME_ACTIONS = listOf(
+    SidebarItem.VolumeAction("media_ringer", "show_both", "Media + Ringer Sliders", android.R.drawable.ic_lock_silent_mode_off),
     SidebarItem.VolumeAction("ringer", "vol_up", "Ringer Vol+", android.R.drawable.ic_lock_silent_mode_off),
     SidebarItem.VolumeAction("ringer", "vol_down", "Ringer Vol-", android.R.drawable.ic_lock_silent_mode_off),
+    SidebarItem.VolumeAction("ringer", "show", "Ringer Slider", android.R.drawable.ic_lock_silent_mode_off),
     SidebarItem.VolumeAction("ringer", "mute", "Ringer Mute", android.R.drawable.ic_lock_silent_mode),
     SidebarItem.VolumeAction("ringer", "unmute", "Ringer Unmute", android.R.drawable.ic_lock_silent_mode_off),
     SidebarItem.VolumeAction("ringer", "toggle_mute", "Ringer Toggle Mute", android.R.drawable.ic_lock_silent_mode),
@@ -361,13 +363,13 @@ val ALL_UTILITIES_ACTIONS = listOf(
     SidebarItem.SystemAction("auto_scroll", "Auto Scroll", android.R.drawable.ic_menu_sort_by_size),
     SidebarItem.SystemAction("log_keeper", "Log Keeper", android.R.drawable.ic_menu_agenda),
     SidebarItem.SystemAction("cursor", "Cursor", android.R.drawable.ic_menu_directions),
-    SidebarItem.SystemAction("internet_pause", "Internet Pause", android.R.drawable.ic_lock_lock),
+    SidebarItem.SystemAction("text_file_splitter", "Text File Splitter", android.R.drawable.ic_menu_save),
     SidebarItem.SystemAction("knitting_camera", "Knitting Camera", android.R.drawable.ic_menu_camera)
 )
 
 val ALL_FLOATING_WINDOWS = listOf(
     SidebarItem.SystemAction("test_notes", "Note", android.R.drawable.ic_menu_edit),
-    SidebarItem.SystemAction("ebook_reader", "eBook Reader", com.example.R.drawable.ic_literader_launcher),
+    SidebarItem.SystemAction("ebook_reader", "eBook Reader", com.example.R.mipmap.ic_literader),
     SidebarItem.SystemAction("pomodoro_floating", "Pomodoro", android.R.drawable.ic_lock_idle_alarm),
     SidebarItem.SystemAction("dictionary_floating", "Dictionary (Floating)", android.R.drawable.ic_menu_sort_alphabetically),
     SidebarItem.SystemAction("translation_floating", "Translation (Floating)", android.R.drawable.ic_menu_compass),
