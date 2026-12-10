@@ -4488,27 +4488,30 @@ public class ServiceSinkhole extends VpnService {
     private void stopForegroundForCurrentState() {
         ShieldNotificationFactory.setVpnServiceActive(this, false);
         boolean handleActive = ShieldNotificationFactory.isHandleServiceActive(this);
+        android.content.SharedPreferences shieldPrefs =
+                getSharedPreferences(getPackageName() + "_preferences", Context.MODE_PRIVATE);
+        boolean shieldEnabled = shieldPrefs.getBoolean("enabled", false);
+        boolean showStats = shieldPrefs.getBoolean("show_stats", false);
+        boolean keepSharedNotification = handleActive || shieldEnabled || showStats;
+
         if (state == State.stats) {
             // The stats state uses its own legacy ID (NOTIFY_TRAFFIC), not the shared speed row.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE);
             else stopForeground(true);
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            stopForeground(handleActive ? STOP_FOREGROUND_DETACH : STOP_FOREGROUND_REMOVE);
+            stopForeground(keepSharedNotification ? STOP_FOREGROUND_DETACH : STOP_FOREGROUND_REMOVE);
         } else {
-            stopForeground(!handleActive);
+            stopForeground(!keepSharedNotification);
         }
 
-        // When HandleService is still active, detach this service's FGS association and
-        // refresh the same notification identity instead of removing the shared speed row.
-        if (handleActive && Util.canNotify(this)) {
+        // Keep one shared record when either service or Shield's configured status still needs it.
+        if (keepSharedNotification && Util.canNotify(this)) {
             NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (manager != null) manager.notify(
                     ShieldNotificationFactory.NOTIFICATION_ID,
-                    ShieldNotificationFactory.buildCurrentNotification(
-                            this, R.drawable.ic_speed, "Handles Active", "Listening for edge gestures"));
+                    ShieldNotificationFactory.buildShieldOnlyNotification(this, shieldEnabled));
         }
     }
-
     private Notification getEnforcingNotification(int allowed, int blocked, int hosts) {
         if (allowed >= 0) last_allowed = allowed;
         if (blocked >= 0) last_blocked = blocked;
