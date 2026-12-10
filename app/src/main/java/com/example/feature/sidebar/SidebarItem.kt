@@ -256,6 +256,7 @@ val ALL_SCREEN_CAPTURE_ACTIONS = listOf(
 val ALL_VOLUME_ACTIONS = listOf(
     SidebarItem.VolumeAction("ringer", "vol_up", "Ringer Vol+", android.R.drawable.ic_lock_silent_mode_off),
     SidebarItem.VolumeAction("ringer", "vol_down", "Ringer Vol-", android.R.drawable.ic_lock_silent_mode_off),
+    SidebarItem.VolumeAction("ringer", "show", "Ringer Slider", android.R.drawable.ic_lock_silent_mode_off),
     SidebarItem.VolumeAction("ringer", "mute", "Ringer Mute", android.R.drawable.ic_lock_silent_mode),
     SidebarItem.VolumeAction("ringer", "unmute", "Ringer Unmute", android.R.drawable.ic_lock_silent_mode_off),
     SidebarItem.VolumeAction("ringer", "toggle_mute", "Ringer Toggle Mute", android.R.drawable.ic_lock_silent_mode),
