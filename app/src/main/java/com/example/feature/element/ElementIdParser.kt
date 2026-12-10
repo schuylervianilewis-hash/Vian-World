@@ -122,6 +122,10 @@ object ElementIdParser {
         if (baseAction == "rf_radar") {
             return SidebarItem.SystemAction(fullAction, "RF Radar", android.R.drawable.ic_menu_search)
         }
+        if (baseAction == "internet_pause") {
+            // Kept parser-addressable after moving its picker entry out of Utilities.
+            return SidebarItem.SystemAction(fullAction, "Internet Pause", android.R.drawable.ic_lock_lock)
+        }
         val sysAction = ALL_SYSTEM_ACTIONS.find { it.action == baseAction || it.action == fullAction }
             ?: ALL_SCREEN_CAPTURE_ACTIONS.find { it.action == baseAction || it.action == fullAction }
             ?: ALL_UTILITIES_ACTIONS.filterIsInstance<SidebarItem.SystemAction>().find { it.action == baseAction || it.action == fullAction }
