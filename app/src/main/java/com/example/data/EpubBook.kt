@@ -44,6 +44,10 @@ interface EpubDao {
     @Update
     suspend fun updateBook(book: EpubBook)
 
+    /** Updates activity metadata without overwriting the independently changing Reader resume position. */
+    @Query("UPDATE epubs SET lastOpenedTimestamp = :lastOpenedTimestamp, lastActivityTimestamp = :lastActivityTimestamp WHERE id = :bookId")
+    suspend fun updateBookActivityTimestamps(bookId: Int, lastOpenedTimestamp: Long, lastActivityTimestamp: Long)
+
     @Query("SELECT * FROM epubs WHERE id = :id LIMIT 1")
     suspend fun getBookById(id: Int): EpubBook?
 
