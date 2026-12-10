@@ -2738,8 +2738,8 @@ class FloatingMiniAppWindow(
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
             val horizontalScroll = android.widget.HorizontalScrollView(context).apply {
-                isHorizontalScrollBarEnabled = false
-                overScrollMode = View.OVER_SCROLL_NEVER
+                isHorizontalScrollBarEnabled = true
+                overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
                 addView(
                     row,
                     ViewGroup.LayoutParams(
@@ -3020,7 +3020,7 @@ class FloatingMiniAppWindow(
         hexRow.addView(previewSwatch)
         hexRow.addView(hexInput)
         hexRow.addView(applyHexBtn)
-        customColorPanel.addView(hexRow)
+        customColorPanel.addView(hexRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         fun addRgbSlider(channel: String, initial: Int, onChange: (Int) -> Unit) {
             val row = LinearLayout(context).apply {
@@ -3050,7 +3050,7 @@ class FloatingMiniAppWindow(
             }
             row.addView(lbl)
             row.addView(sb)
-            customColorPanel.addView(row)
+            customColorPanel.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
         addRgbSlider("R", rgbR) { rgbR = it }
         addRgbSlider("G", rgbG) { rgbG = it }
