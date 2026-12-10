@@ -359,8 +359,8 @@ public class ServiceSinkhole extends VpnService {
     private volatile SharedPreferences cachedMinimalOnlyPrefs;
     private volatile boolean cachedManageSystem;
 
-    private static final int NOTIFY_ENFORCING = ShieldNotificationFactory.VPN_FOREGROUND_NOTIFICATION_ID;
-    private static final int NOTIFY_WAITING = ShieldNotificationFactory.VPN_FOREGROUND_NOTIFICATION_ID;
+    private static final int NOTIFY_ENFORCING = ShieldNotificationFactory.NOTIFICATION_ID;
+    private static final int NOTIFY_WAITING = ShieldNotificationFactory.NOTIFICATION_ID;
     private static final int NOTIFY_DISABLED = 3;
     private static final int NOTIFY_AUTOSTART = 5;
     private static final int NOTIFY_ERROR = 6;
@@ -4436,6 +4436,9 @@ public class ServiceSinkhole extends VpnService {
             cleanupResource("DNS proxy shutdown", () ->
                     net.kollnig.missioncontrol.dns.DnsProxyServer.getInstance(ServiceSinkhole.this).stop());
 
+            // Do not remove the shared notification if HandleService still owns the speed row.
+            stopForegroundForCurrentState();
+
             if (nativeInitialized) {
                 long contextToDestroy = jni_context;
                 Log.i(TAG, "Destroy context=" + contextToDestroy);
@@ -4483,12 +4486,22 @@ public class ServiceSinkhole extends VpnService {
     }
 
     private void stopForegroundForCurrentState() {
-        // This service owns VPN_FOREGROUND_NOTIFICATION_ID exclusively.
-        // Removing it cannot detach or cancel Sidebar's independent notification.
+        ShieldNotificationFactory.setVpnServiceActive(this, false);
+        boolean handleActive = ShieldNotificationFactory.isHandleServiceActive(this);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
-            stopForeground(STOP_FOREGROUND_REMOVE);
+            stopForeground(handleActive ? STOP_FOREGROUND_DETACH : STOP_FOREGROUND_REMOVE);
         else
-            stopForeground(true);
+            stopForeground(!handleActive);
+
+        // When HandleService is still active, detach this service's FGS association and
+        // refresh the same notification identity instead of removing the shared speed row.
+        if (handleActive && Util.canNotify(this)) {
+            NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (manager != null) manager.notify(
+                    ShieldNotificationFactory.NOTIFICATION_ID,
+                    ShieldNotificationFactory.buildCurrentNotification(
+                            this, R.drawable.ic_speed, "Handles Active", "Listening for edge gestures"));
+        }
     }
 
     private Notification getEnforcingNotification(int allowed, int blocked, int hosts) {

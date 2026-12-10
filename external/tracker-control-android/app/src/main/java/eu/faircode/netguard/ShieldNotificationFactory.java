@@ -29,10 +29,8 @@ import net.kollnig.missioncontrol.R;
 public final class ShieldNotificationFactory {
     /** Sidebar HandleService owns the dynamic speed/handles notification. */
     public static final int NOTIFICATION_ID = 1001;
-    /** VPN foreground service owns an independent notification record. */
-    public static final int VPN_FOREGROUND_NOTIFICATION_ID = 1002;
-    private static final String GROUP_SIDEBAR = "shura.el.viabhronicat.notifications.sidebar";
-    private static final String GROUP_VPN = "shura.el.viabhronicat.notifications.vpn";
+    /** Both foreground services update one shared notification record. */
+    public static final int VPN_FOREGROUND_NOTIFICATION_ID = NOTIFICATION_ID;
     public static final String CHANNEL_ID = "vian_core_service_channel";
     private static final String STATE_PREFS = "sidebar_shield_notification_state";
     private static final String KEY_HANDLE_ACTIVE = "handle_service_active";
@@ -40,6 +38,12 @@ public final class ShieldNotificationFactory {
     private static final String KEY_ICON = "small_icon";
     private static final String KEY_TITLE = "title";
     private static final String KEY_CONTENT = "content";
+    private static final String KEY_VPN_ACTIVE = "vpn_service_active";
+    private static final String KEY_VPN_ICON = "vpn_icon";
+    private static final String KEY_VPN_TITLE = "vpn_title";
+    private static final String KEY_VPN_CONTENT = "vpn_content";
+    private static final String KEY_WG_BLOCKED = "wireguard_blocked";
+    private static final String KEY_WG_DETAIL = "wireguard_detail";
     private static boolean processInitialized;
 
     private ShieldNotificationFactory() {}
@@ -64,45 +68,81 @@ public final class ShieldNotificationFactory {
         return state(context).getBoolean(KEY_HANDLE_ACTIVE, false);
     }
 
+    public static void setVpnServiceActive(Context context, boolean active) {
+        SharedPreferences.Editor editor = state(context).edit().putBoolean(KEY_VPN_ACTIVE, active);
+        if (!active) editor.putBoolean(KEY_WG_BLOCKED, false).putString(KEY_WG_DETAIL, "");
+        editor.apply();
+    }
+
+    public static boolean isVpnServiceActive(Context context) {
+        return state(context).getBoolean(KEY_VPN_ACTIVE, false);
+    }
+
     public static Notification buildSidebarNotification(Context context, int icon, String title, String content, boolean speedEnabled) {
         state(context).edit().putBoolean(KEY_HANDLE_ACTIVE, true).putBoolean(KEY_SPEED_ENABLED, speedEnabled)
                 .putInt(KEY_ICON, icon).putString(KEY_TITLE, title).putString(KEY_CONTENT, content).apply();
-        return build(context, icon, title, content, speedEnabled);
+        return buildCurrentNotification(context, icon, title, content);
     }
 
+    /** Returns the one combined record, preferring live speed data while its owner is active. */
     public static Notification buildCurrentNotification(Context context, int fallbackIcon, String fallbackTitle, String fallbackContent) {
         SharedPreferences prefs = state(context);
-        if (prefs.getBoolean(KEY_HANDLE_ACTIVE, false)) {
-            return build(context, prefs.getInt(KEY_ICON, fallbackIcon), prefs.getString(KEY_TITLE, fallbackTitle),
-                    prefs.getString(KEY_CONTENT, fallbackContent), prefs.getBoolean(KEY_SPEED_ENABLED, false));
+        boolean handleActive = prefs.getBoolean(KEY_HANDLE_ACTIVE, false);
+        boolean speedEnabled = handleActive && prefs.getBoolean(KEY_SPEED_ENABLED, false);
+        boolean vpnActive = prefs.getBoolean(KEY_VPN_ACTIVE, false);
+        String status = prefs.getBoolean(KEY_WG_BLOCKED, false)
+                ? prefs.getString(KEY_WG_DETAIL, "WireGuard unavailable — traffic is blocked during recovery")
+                : "";
+        if (speedEnabled) {
+            return build(context, prefs.getInt(KEY_ICON, fallbackIcon),
+                    prefs.getString(KEY_TITLE, fallbackTitle), prefs.getString(KEY_CONTENT, fallbackContent), true, status);
         }
-        return build(context, fallbackIcon, fallbackTitle, fallbackContent, false);
+        if (vpnActive) {
+            return build(context, prefs.getInt(KEY_VPN_ICON, fallbackIcon),
+                    prefs.getString(KEY_VPN_TITLE, fallbackTitle), prefs.getString(KEY_VPN_CONTENT, fallbackContent), false, status);
+        }
+        if (handleActive) {
+            return build(context, prefs.getInt(KEY_ICON, fallbackIcon),
+                    prefs.getString(KEY_TITLE, fallbackTitle), prefs.getString(KEY_CONTENT, fallbackContent), false, "");
+        }
+        return build(context, fallbackIcon, fallbackTitle, fallbackContent, false, status);
     }
 
     public static Notification buildShieldOnlyNotification(Context context, boolean enabled) {
-        return build(context, enabled ? R.drawable.ic_shield_check : R.drawable.ic_shield_plain_white, enabled ? "Shield enabled" : "Shield off",
-                enabled ? "Tap to open Shield and check protection status" : "Protection is off • Tap to open Shield", false);
+        return buildCurrentNotification(
+                context,
+                enabled ? R.drawable.ic_shield_check : R.drawable.ic_shield_plain_white,
+                enabled ? "Shield enabled" : "Shield off",
+                enabled ? "Tap to open Shield and check protection status" : "Protection is off • Tap to open Shield"
+        );
     }
 
-    /**
-     * Build a VPN-owned notification without borrowing Sidebar's dynamic
-     * speed-icon presentation. The VPN and Sidebar foreground services must
-     * never post over the same notification identity.
-     */
+    /** Updates Firewall state while keeping the existing speed notification presentation when available. */
     public static Notification buildVpnNotification(Context context, int icon, String title, String content) {
-        return build(context, icon, title, content, false);
+        state(context).edit()
+                .putBoolean(KEY_VPN_ACTIVE, true)
+                .putBoolean(KEY_WG_BLOCKED, false)
+                .putString(KEY_WG_DETAIL, "")
+                .putInt(KEY_VPN_ICON, icon)
+                .putString(KEY_VPN_TITLE, title)
+                .putString(KEY_VPN_CONTENT, content)
+                .apply();
+        return buildCurrentNotification(context, icon, title, content);
     }
 
-    /**
-     * Keep the VPN foreground notification truthful when WireGuard is required
-     * but its egress could not be started. This is always a Shield-owned record;
-     * the Sidebar speed notification remains untouched.
-     */
+    /** Adds WireGuard failure detail to the expanded view without replacing the speed row. */
     public static Notification buildWireGuardUnavailableNotification(Context context, String detail) {
         String suffix = "WireGuard unavailable — internet traffic is blocked while recovery is pending";
-        if (!android.text.TextUtils.isEmpty(detail))
-            suffix += ": " + detail;
-        return buildVpnNotification(context, R.drawable.ic_shield_off, "Shield protection limited", suffix);
+        if (!android.text.TextUtils.isEmpty(detail)) suffix += ": " + detail;
+        state(context).edit()
+                .putBoolean(KEY_VPN_ACTIVE, true)
+                .putBoolean(KEY_WG_BLOCKED, true)
+                .putInt(KEY_VPN_ICON, R.drawable.ic_shield_off)
+                .putString(KEY_VPN_TITLE, "Shield protection limited")
+                .putString(KEY_VPN_CONTENT, suffix)
+                .putString(KEY_WG_DETAIL, suffix)
+                .apply();
+        return buildCurrentNotification(context, R.drawable.ic_shield_off, "Shield protection limited", suffix);
     }
 
     private static synchronized SharedPreferences state(Context context) {
@@ -110,13 +150,13 @@ public final class ShieldNotificationFactory {
         // The active-service flag is process-local state. Clear a stale value left
         // behind if Android killed the process without calling Service.onDestroy().
         if (!processInitialized) {
-            prefs.edit().putBoolean(KEY_HANDLE_ACTIVE, false).apply();
+            prefs.edit().putBoolean(KEY_HANDLE_ACTIVE, false).putBoolean(KEY_VPN_ACTIVE, false).apply();
             processInitialized = true;
         }
         return prefs;
     }
 
-    private static Notification build(Context context, int icon, String title, String content, boolean speedEnabled) {
+    private static Notification build(Context context, int icon, String title, String content, boolean speedEnabled, String statusText) {
         createNotificationChannel(context);
         PendingIntent open = PendingIntent.getActivity(context, 1201, ShieldControl.createOpenShieldIntent(context),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -128,13 +168,16 @@ public final class ShieldNotificationFactory {
         String pauseLabel = getPauseLabel(context);
         RemoteViews expanded = new RemoteViews(context.getPackageName(), R.layout.notification_shield_expanded);
         bindContent(expanded, title, content, speedEnabled);
+        expanded.setTextViewText(R.id.notificationStatus, statusText == null ? "" : statusText);
+        expanded.setViewVisibility(R.id.notificationStatus,
+                android.text.TextUtils.isEmpty(statusText) ? View.GONE : View.VISIBLE);
+        if (speedEnabled) expanded.setTextColor(R.id.notificationStatus, Color.rgb(224, 224, 224));
         bindActions(expanded, pauseLabel, pause, open, speedEnabled);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(icon > 0 ? icon : R.drawable.ic_rocket_white)
                 .setContentTitle(title).setContentText(content).setContentIntent(open)
                 .setOngoing(true).setAutoCancel(false).setOnlyAlertOnce(true).setShowWhen(false)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                .setGroup(speedEnabled ? GROUP_SIDEBAR : GROUP_VPN)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
                 .setCustomBigContentView(expanded)

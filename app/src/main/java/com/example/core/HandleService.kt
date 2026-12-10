@@ -277,7 +277,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         val autoStart = prefs.getBoolean("auto_start_on_boot", true)
         if (!autoStart) {
             LogKeeper.log(this, "HandleService", "Stopping service in onCreate: auto_start_on_boot=false")
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopHandleForegroundForCurrentState()
             stopSelf()
             return
         }
@@ -654,6 +654,25 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         }
     }
 
+    private fun stopHandleForegroundForCurrentState() {
+        ShieldNotificationFactory.setHandleServiceActive(this, false)
+        val shieldPrefs = getSharedPreferences(packageName + "_preferences", Context.MODE_PRIVATE)
+        val shieldEnabled = shieldPrefs.getBoolean("enabled", false)
+        val showStats = shieldPrefs.getBoolean("show_stats", false)
+        val vpnActive = ShieldNotificationFactory.isVpnServiceActive(this)
+        if (vpnActive || shieldEnabled || showStats) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_DETACH)
+            else stopForeground(false)
+            notificationManager.notify(
+                NOTIFICATION_ID,
+                ShieldNotificationFactory.buildShieldOnlyNotification(this, shieldEnabled)
+            )
+        } else {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
+            else stopForeground(true)
+        }
+    }
+
     private fun buildNotification(
         iconResId: Int,
         titleText: String,
@@ -871,19 +890,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         super.onDestroy()
         bulkSyncScope.cancel()
         LogKeeper.logLifecycle(this, "HandleService", "DESTROYED")
-        val shieldPrefs = getSharedPreferences(packageName + "_preferences", Context.MODE_PRIVATE)
-        val shieldEnabled = shieldPrefs.getBoolean("enabled", false)
-        val showStats = shieldPrefs.getBoolean("show_stats", false)
-        ShieldNotificationFactory.setHandleServiceActive(this, false)
-        if (shieldEnabled || showStats) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_DETACH)
-            else stopForeground(false)
-            notificationManager.notify(NOTIFICATION_ID,
-                ShieldNotificationFactory.buildShieldOnlyNotification(this, shieldEnabled))
-        } else {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
-            else stopForeground(true)
-        }
+        stopHandleForegroundForCurrentState()
         prefs.unregisterOnSharedPreferenceChangeListener(this)
         try {
             unregisterReceiver(screenStateReceiver)

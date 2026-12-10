@@ -7,7 +7,6 @@ import com.example.R
 import eu.faircode.netguard.ShieldNotificationFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -49,11 +48,53 @@ class DailyUsageAndNotificationOwnershipTest {
     }
 
     @Test
-    fun sidebarAndVpnForegroundServicesUseDifferentNotificationIds() {
-        assertNotEquals(
-            "VPN foreground service must not post over the Sidebar speed notification",
+    fun sidebarAndVpnForegroundServicesShareOneNotificationId() {
+        assertEquals(
+            "The two foreground services must update one notification record",
             ShieldNotificationFactory.NOTIFICATION_ID,
             ShieldNotificationFactory.VPN_FOREGROUND_NOTIFICATION_ID
+        )
+    }
+
+    @Test
+    fun wireGuardFailureKeepsTheLiveSpeedRowInTheSingleNotification() {
+        val sidebarNotification = ShieldNotificationFactory.buildSidebarNotification(
+            context,
+            R.drawable.ic_speed,
+            "Data: 900 MiB • 5m",
+            "Down: 2 MB/s   Up: 1 MB/s",
+            true
+        )
+
+        val notification = ShieldNotificationFactory.buildWireGuardUnavailableNotification(
+            context,
+            "endpoint unavailable"
+        )
+        val title = notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+        val body = notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+
+        assertEquals("Data: 900 MiB • 5m", title)
+        assertEquals("Down: 2 MB/s   Up: 1 MB/s", body)
+        assertNull(notification.group)
+        assertEquals(sidebarNotification.extras.getCharSequence(Notification.EXTRA_TITLE), notification.extras.getCharSequence(Notification.EXTRA_TITLE))
+    }
+
+    @Test
+    fun vpnOnlyNotificationRemainsWhenHandleServiceStops() {
+        ShieldNotificationFactory.buildSidebarNotification(
+            context, R.drawable.ic_speed, "Data: 12 MiB • 2m", "Down: 1 MB/s   Up: 0 MB/s", true
+        )
+        ShieldNotificationFactory.buildVpnNotification(
+            context, R.drawable.ic_shield_check, "Shield protection active", "Internet protection is running"
+        )
+        ShieldNotificationFactory.setHandleServiceActive(context, false)
+
+        val notification = ShieldNotificationFactory.buildCurrentNotification(
+            context, R.drawable.ic_speed, "Handles Active", "Listening for edge gestures"
+        )
+        assertEquals(
+            "Shield protection active",
+            notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
         )
     }
 
