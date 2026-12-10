@@ -1,8 +1,8 @@
 # Vian World
 
-**Branch number:** `012`  
+**Branch number:** `013`  
 **Branch role:** Numbered development branch  
-**Based on:** `feature/daily-usage-notification-refresh-wireguard-separation-20261210` (`011`)  
+**Based on:** `feature/reader-sidebar-notification-stability-20261210` (`012`)  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -12,41 +12,44 @@ Made on a low-end phone using GitHub, ChatGPT and Android tooling.
 
 ## Purpose
 
-This branch applies a bounded stability and Reader usability pass on top of Branch 011:
+This branch applies a tightly scoped Sidebar and Floating Notes refinement pass on top of Branch 012:
 
-1. Restore the Reader chapter-list action to the toolbar icon row, add a separate Book Info popup, and compact the two-line chapter/total/percentage readout immediately above the full-book seek track.
-2. Avoid reapplying unchanged Reader preferences on warm unfold while preserving preference-listener updates.
-3. Repair cached Sidebar overlay ordering so a recreated outside-touch shield cannot sit above the retained Sidebar panel.
-4. Prevent the Shield Settings screen from crashing when the support ActionBar is unavailable by wiring navigation directly to the MaterialToolbar.
-
-Notification consolidation and the Lite Reader Compose backup-import lifecycle issue are intentionally not changed in this branch: the former needs a foreground-service ownership redesign, and the latter's failing Compose callback source is outside the Vian-World GitHub repository currently connected for this work.
+1. Reduce visible Apps Grid icon artwork by approximately 1dp while retaining the measured 49dp icon slot, grid cell, padding and touch target.
+2. Keep every Floating Notes Edit popup control reachable in very small windows through vertical and per-row horizontal scrolling.
+3. Give each Note instance a stable default accent from a fixed six-color palette, persist the assignment, preserve existing custom/assigned colors, and repeat the palette after it is exhausted.
+4. Keep Media mute/unmute behavior unchanged and add a separate native Ringer Slider action that requests the current Ringer stream UI without changing its volume or mute state.
 
 ## Implementation notes
 
-- Settings sends a package-scoped refresh broadcast containing the exact saved daily-correction snapshot. The resident process applies that snapshot through its own SharedPreferences instance before querying usage, avoiding reliance on stale per-process preference caches.
-- Daily NetworkStats queries remain asynchronous and retain the existing 30-second/day-rollover refresh cadence. Query completion posts an update using the latest speed sample and connectivity state; a refresh arriving during an active query is queued for one follow-up query.
-- Sidebar HandleService retains notification ID `1001`; Firewall VPN foreground states use ID `1002`.
-- VPN foreground notifications use Shield-owned content instead of borrowing the Sidebar's dynamic icon/title/body. WireGuard failure detail is consolidated into the VPN-owned ID `1002`; the old standalone warning ID `12` is canceled for upgrade cleanup rather than reposted. The WireGuard-unavailable presentation remains fail-closed and truthful.
-- Sidebar speed and VPN notifications use distinct explicit notification group keys as well as unique IDs, discouraging automatic grouping across those two records. Android/OEM notification UI may still visually group or collapse notifications; permanent separation cannot be guaranteed.
+- `item_sidebar_app.xml`: retain 49dp max measured icon bounds and scale only the displayed artwork to `0.9596`. The grid item layout, 8dp padding and parent click target are unchanged.
+- `FloatingMiniAppWindow.kt`: keep the Edit popup header/close control fixed; put the controls in a vertical ScrollView and make compact horizontal control rows independently scrollable. The custom RGB panel remains inside the vertical content.
+- `NoteAccentColorAllocator.kt`: allocate the six existing Note accent swatches in stable creation order. A durable `accent_color_assigned` payload marker distinguishes a saved assignment from legacy shared defaults. Non-default legacy/custom colors are preserved; newly assigned colors survive fold/wake and process restoration.
+- `FloatingMiniAppBridge.kt`: migrate legacy Note snapshots before restoring/opening Notes, persist assignments, and update an already-live Note window if its accent changes during migration. Log Keeper records only the number of changed snapshots; it does not log note text.
+- `MediaVolumeHandler.kt` and `SidebarItem.kt`: add `Ringer Slider` under Volume. It uses `AudioManager.ADJUST_SAME` with `FLAG_SHOW_UI`, so it requests the native Ringer stream UI without changing volume or mute state. Existing Media mute/unmute remains on `STREAM_MUSIC`.
+
+## Platform limitation
+
+Android's public AudioManager API selects one stream per volume adjustment. It does not provide an app-facing documented control to force Media and Ringer sliders to remain visible simultaneously. This branch therefore keeps Media mute's existing native UI and exposes a separate Ringer Slider action as the reliable native fallback. Do not claim that both sliders appear simultaneously; verify the actual system panel on the target OEM/device.
 
 ## Boundaries
 
-- No changes to packet filtering, DNS policy, VPN establishment, WireGuard recovery policy, or fail-closed enforcement.
-- Do not change the Sidebar speed icon generation, speed sampling cadence, or upload/download calculations.
-- Do not claim Android/OEM notification entries will always remain visually separate.
+- Do not shrink the Apps Grid measured cell, icon slot, padding, labels or touch target; only visible icon artwork is scaled.
+- Do not change Media mute/unmute semantics or alter Ringer volume/mute state when Media is toggled.
+- Do not use hidden/SystemUI APIs to force multiple volume sliders.
+- Do not change Note text, formatting, bounds, undo/redo, window lifecycle or backup format. The accent assignment is an additional payload field, not a database/schema migration.
+- Preserve explicit custom Note colors and all non-Note mini-app behavior.
+- No Firewall packet filtering, DNS, VPN, WireGuard, Reader or launcher behavior changes.
 - Do not merge this branch into `main` without approval.
 
-## Implementation boundaries
+## Validation
 
-- The Reader warm-unfold optimization skips only an unchanged preference refresh; it does not claim a measured frame-time improvement without device profiling.
-- Sidebar z-order repair is performed only when the cached path recreates its detached touch shield. It re-adds the retained Sidebar overlay to place it above that shield.
-- The Shield Settings toolbar keeps the existing MaterialToolbar and uses its own Back click handler; it no longer dereferences a nullable support ActionBar.
-- VPN foreground notification ownership and WireGuard fail-closed behavior remain unchanged. Do not hide or cancel the VPN foreground-service notification while its service is running.
-- Lite Reader backup import callbacks must be fixed in the actual GitHub source containing the Compose UI; do not infer a safe fix from the older uploaded ZIP alone.
+- Unit coverage added for palette allocation, legacy Note color migration, compact Edit popup scroll-container creation, and the display-only Ringer Slider request.
+- GitHub Actions must pass launcher, Firewall and app unit tests, debug APK assembly and artifact upload.
+- Physical-device QA remains required for narrow/tiny Note windows, grid artwork/cell touch behavior, and the OEM volume panel. CI cannot verify WindowManager measurements or SystemUI presentation.
 
 ## Numbering
 
-Branch `000` is reserved for `main`. Branch `012` follows branch `011`; future numbered branches receive the next sequential number. Older branches created before the numbering scheme remain untouched.
+Branch `000` is reserved for `main`. Branch `013` follows Branch `012`; the next new numbered branch is `014`. Older branches created before the numbering scheme remain untouched.
 
 ## Features
 
