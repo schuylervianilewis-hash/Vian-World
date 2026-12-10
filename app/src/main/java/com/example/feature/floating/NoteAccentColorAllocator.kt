@@ -56,8 +56,9 @@ internal object NoteAccentColorAllocator {
                 paletteCursor = (paletteCursor + 1) % PALETTE.size
             }
 
-            resolved[snapshot.instanceId] = selected
-            used.add(selected)
+            val chosen = selected ?: PALETTE[paletteCursor % PALETTE.size]
+            resolved[snapshot.instanceId] = chosen
+            used.add(chosen)
         }
 
         return resolved
