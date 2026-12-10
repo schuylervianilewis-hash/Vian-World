@@ -26,6 +26,7 @@ Made on a low-end phone using GitHub and ChatGPT, with a little Claude along the
 | `011` | `feature/daily-usage-notification-refresh-wireguard-separation-20261210` | Cross-process daily data correction refresh and independent Sidebar/VPN foreground notification identities |
 | `012` | `feature/reader-sidebar-notification-stability-20261210` | Reader toolbar and progress layout, warm-unfold preference refresh, cached Sidebar touch-shield z-order and Shield Settings toolbar crash repair |
 | `013` | `feature/sidebar-notes-grid-volume-refinements-20261210` | 1dp Sidebar grid artwork reduction, compact Floating Notes Edit scrolling, persistent per-note accent colors and a non-mutating native Ringer Slider action |
+| `014` | `feature/sidebar-touch-shield-pomodoro-compact-20261210` | Compact 240dp square Pomodoro floating window and stronger physical Sidebar-above-touch-shield ordering on cached reopen |
 
 New branches created from this point onward receive the next sequential number (`014`, `015`, and so on). Existing older branches are intentionally left unnumbered and untouched; they are not being classified by this scheme.
 
