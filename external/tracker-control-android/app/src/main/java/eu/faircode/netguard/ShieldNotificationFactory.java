@@ -31,6 +31,7 @@ public final class ShieldNotificationFactory {
     public static final int NOTIFICATION_ID = 1001;
     /** Both foreground services update one shared notification record. */
     public static final int VPN_FOREGROUND_NOTIFICATION_ID = NOTIFICATION_ID;
+    public static final int LEGACY_VPN_FOREGROUND_NOTIFICATION_ID = 1002;
     public static final String CHANNEL_ID = "vian_core_service_channel";
     private static final String STATE_PREFS = "sidebar_shield_notification_state";
     private static final String KEY_HANDLE_ACTIVE = "handle_service_active";
@@ -56,7 +57,11 @@ public final class ShieldNotificationFactory {
             channel.enableVibration(false);
             channel.enableLights(false);
             NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (manager != null) manager.createNotificationChannel(channel);
+            if (manager != null) {
+                manager.createNotificationChannel(channel);
+                // Remove the old independent Firewall record left by pre-consolidation builds.
+                manager.cancel(LEGACY_VPN_FOREGROUND_NOTIFICATION_ID);
+            }
         }
     }
 

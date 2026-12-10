@@ -4488,10 +4488,15 @@ public class ServiceSinkhole extends VpnService {
     private void stopForegroundForCurrentState() {
         ShieldNotificationFactory.setVpnServiceActive(this, false);
         boolean handleActive = ShieldNotificationFactory.isHandleServiceActive(this);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
+        if (state == State.stats) {
+            // The stats state uses its own legacy ID (NOTIFY_TRAFFIC), not the shared speed row.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE);
+            else stopForeground(true);
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(handleActive ? STOP_FOREGROUND_DETACH : STOP_FOREGROUND_REMOVE);
-        else
+        } else {
             stopForeground(!handleActive);
+        }
 
         // When HandleService is still active, detach this service's FGS association and
         // refresh the same notification identity instead of removing the shared speed row.
