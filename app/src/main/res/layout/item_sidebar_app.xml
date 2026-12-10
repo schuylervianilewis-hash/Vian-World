@@ -12,10 +12,10 @@
         android:layout_height="wrap_content"
         android:adjustViewBounds="true"
         android:scaleType="fitCenter"
-        android:scaleX="0.98"
-        android:scaleY="0.98"
-        android:maxWidth="48dp"
-        android:maxHeight="48dp" />
+        android:scaleX="0.9596"
+        android:scaleY="0.9596"
+        android:maxWidth="49dp"
+        android:maxHeight="49dp" />
 
     <TextView
         android:id="@+id/app_label"
