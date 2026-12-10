@@ -568,6 +568,43 @@ class NoteRefinementAndLifecycleTest {
     }
 
     @Test
+    fun testLegacyNoteInstancesAreAssignedDistinctColorsOnceOnOpen() {
+        val legacyFirst = MiniAppRecoverySnapshot(
+            instanceId = "legacy_note_first",
+            appType = "test_notes",
+            payload = mutableMapOf(
+                NotePersistenceCoordinator.KEY_ACCENT_COLOR to NotePersistenceCoordinator.DEFAULT_ACCENT_COLOR
+            ),
+            timestamp = 1L
+        )
+        val legacySecond = MiniAppRecoverySnapshot(
+            instanceId = "legacy_note_second",
+            appType = "test_notes",
+            payload = mutableMapOf(
+                NotePersistenceCoordinator.KEY_ACCENT_COLOR to NotePersistenceCoordinator.DEFAULT_ACCENT_COLOR
+            ),
+            timestamp = 2L
+        )
+        assertTrue(store.saveSnapshot(legacyFirst))
+        assertTrue(store.saveSnapshot(legacySecond))
+
+        val opened = bridge.openMiniApp(legacyFirst.instanceId, "test_notes")
+        val firstSaved = store.loadSnapshot(legacyFirst.instanceId)!!
+        val secondSaved = store.loadSnapshot(legacySecond.instanceId)!!
+
+        assertNotEquals(
+            firstSaved.payload[NotePersistenceCoordinator.KEY_ACCENT_COLOR],
+            secondSaved.payload[NotePersistenceCoordinator.KEY_ACCENT_COLOR]
+        )
+        assertEquals("true", firstSaved.payload[NotePersistenceCoordinator.KEY_ACCENT_COLOR_ASSIGNED])
+        assertEquals("true", secondSaved.payload[NotePersistenceCoordinator.KEY_ACCENT_COLOR_ASSIGNED])
+        assertEquals(
+            firstSaved.payload[NotePersistenceCoordinator.KEY_ACCENT_COLOR],
+            opened.currentAccentColorHex
+        )
+    }
+
+    @Test
     fun testNewNoteInstancesReceiveDistinctPersistentDefaultAccentColors() {
         val first = bridge.openNewNoteInstance()
         val second = bridge.openNewNoteInstance()
