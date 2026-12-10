@@ -467,6 +467,7 @@ class NotePersistenceCoordinator(
             "word_wrap" to latestWordWrap.toString(),
             "line_spacing" to latestLineSpacing.toString(),
             KEY_ACCENT_COLOR to latestAccentColor,
+            KEY_ACCENT_COLOR_ASSIGNED to "true",
             KEY_UNDO_HISTORY to undoJson,
             KEY_REDO_HISTORY to redoJson
         )
@@ -517,6 +518,7 @@ class NotePersistenceCoordinator(
         const val KEY_UNDO_HISTORY = "undo_history"
         const val KEY_REDO_HISTORY = "redo_history"
         const val KEY_ACCENT_COLOR = "accent_color"
+        const val KEY_ACCENT_COLOR_ASSIGNED = "accent_color_assigned"
         const val DEFAULT_ACCENT_COLOR = "#89B4FA"
         const val MAX_HISTORY = 50
         const val DEFAULT_DEBOUNCE_MS = 400L
