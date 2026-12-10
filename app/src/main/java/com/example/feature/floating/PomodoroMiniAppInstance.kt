@@ -68,7 +68,7 @@ class PomodoroMiniAppInstance(
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setPadding(dp(8), dp(4), dp(8), dp(42))
             setBackgroundColor(Color.parseColor("#DFF5FF"))
             isClickable = true
             isFocusable = true
@@ -76,12 +76,12 @@ class PomodoroMiniAppInstance(
         }
 
         root.addView(TomatoNinjaMascotView(context), LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(76)
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(64)
         ))
 
         val phaseLabel = TextView(context).apply {
             text = "Focus"
-            textSize = 12f
+            textSize = 11f
             setTextColor(Color.parseColor("#27536B"))
             gravity = Gravity.CENTER
             setPadding(0, dp(2), 0, 0)
@@ -92,7 +92,7 @@ class PomodoroMiniAppInstance(
 
         val timeLabel = TextView(context).apply {
             text = "25:00"
-            textSize = 34f
+            textSize = 30f
             includeFontPadding = false
             setTextColor(Color.parseColor("#12384F"))
             gravity = Gravity.CENTER
@@ -107,8 +107,8 @@ class PomodoroMiniAppInstance(
             text = "Pause"
             textSize = 12f
             isAllCaps = false
-            minHeight = dp(36)
-            minimumHeight = dp(36)
+            minHeight = dp(32)
+            minimumHeight = dp(32)
             setTextColor(Color.WHITE)
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(Color.parseColor("#238BB5"))
@@ -118,9 +118,9 @@ class PomodoroMiniAppInstance(
             setOnClickListener { activeSession.toggle() }
         }
         root.addView(actionButton, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(38)
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(34)
         ).apply {
-            topMargin = dp(4)
+            topMargin = dp(2)
         })
 
         val update: (PomodoroTimerSnapshot) -> Unit = { snapshot ->
