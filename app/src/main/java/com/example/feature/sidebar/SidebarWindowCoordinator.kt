@@ -96,11 +96,12 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                     floatingWindowManager.bringToFront(SidebarWindow.WINDOW_ID)
                 }
 
-                // A cached Sidebar view remains attached while its old shield is detached on close.
-                // Recreating the full-screen shield after that cached view would place the shield
-                // above the panel and make inside taps look like outside taps. Re-add the Sidebar
-                // only on this recreated-shield path so it is physically above the shield again.
-                if (shieldWasRecreated &&
+                // The shield is a raw WindowManager overlay and is intentionally absent from
+                // FloatingWindowManager's z-order registry. A cached Sidebar can therefore be
+                // logically "already top" while the shield is physically above it (for example,
+                // after another hide/show path retained the shield). Reassert the real WindowManager
+                // order on every cached reopen, not only when this coordinator recreated the shield.
+                if ((wasHidden || shieldWasRecreated) &&
                     !floatingWindowManager.refreshOverlayZOrder(SidebarWindow.WINDOW_ID)
                 ) {
                     LogKeeper.logError(appContext, TAG, "Could not restore cached Sidebar above its outside-touch shield")
