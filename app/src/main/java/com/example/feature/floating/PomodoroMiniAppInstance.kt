@@ -18,7 +18,8 @@ import android.widget.TextView
  */
 class PomodoroMiniAppInstance(
     override val instanceId: String,
-    override val appType: String = APP_TYPE
+    override val appType: String = APP_TYPE,
+    private val onSnapshotChanged: ((PomodoroTimerSnapshot) -> Unit)? = null
 ) : MiniAppInstance {
     override var lifecycleState: MiniAppLifecycleState = MiniAppLifecycleState.UNINITIALIZED
         private set
@@ -50,6 +51,12 @@ class PomodoroMiniAppInstance(
         lifecycleState = MiniAppLifecycleState.STOPPED
     }
 
+    fun snapshot(): PomodoroTimerSnapshot = session?.snapshot() ?: PomodoroTimerRegistry.getOrCreate(instanceId).snapshot()
+
+    fun togglePauseResume() { session?.togglePauseResume() }
+
+    fun startNextPhase() { session?.startNextPhase() }
+
     override fun onDestroy() {
         lifecycleState = MiniAppLifecycleState.DESTROYED
         observer?.let { session?.removeObserver(it) }
@@ -70,9 +77,8 @@ class PomodoroMiniAppInstance(
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(4), dp(8), dp(42))
             setBackgroundColor(Color.parseColor("#DFF5FF"))
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { activeSession.toggle() }
+            isClickable = false
+            isFocusable = false
         }
 
         root.addView(TomatoNinjaMascotView(context), LinearLayout.LayoutParams(
@@ -104,8 +110,8 @@ class PomodoroMiniAppInstance(
         ))
 
         val actionButton = Button(context).apply {
-            text = "Pause"
-            textSize = 12f
+            text = "Start 5-minute rest"
+            textSize = 11f
             isAllCaps = false
             minHeight = dp(32)
             minimumHeight = dp(32)
@@ -114,8 +120,9 @@ class PomodoroMiniAppInstance(
                 setColor(Color.parseColor("#238BB5"))
                 cornerRadius = dp(14).toFloat()
             }
-            setPadding(dp(12), 0, dp(12), 0)
-            setOnClickListener { activeSession.toggle() }
+            setPadding(dp(10), 0, dp(10), 0)
+            visibility = View.GONE
+            setOnClickListener { activeSession.startNextPhase() }
         }
         root.addView(actionButton, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(34)
@@ -128,14 +135,12 @@ class PomodoroMiniAppInstance(
             phaseLabel.text = when (snapshot.status) {
                 PomodoroTimerStatus.RUNNING -> snapshot.phase.label
                 PomodoroTimerStatus.PAUSED -> "${snapshot.phase.label} paused"
-                PomodoroTimerStatus.AWAITING_ACK -> "${snapshot.phase.label} complete"
-            }
-            actionButton.text = when (snapshot.status) {
-                PomodoroTimerStatus.RUNNING -> "Pause"
-                PomodoroTimerStatus.PAUSED -> "Resume"
                 PomodoroTimerStatus.AWAITING_ACK ->
-                    if (snapshot.phase == PomodoroPhase.FOCUS) "Start Break" else "Start Focus"
+                    if (snapshot.phase == PomodoroPhase.FOCUS) "Focus complete — rest when ready" else "Rest complete — focus when ready"
             }
+            actionButton.text = if (snapshot.phase == PomodoroPhase.FOCUS) "Start 5-minute rest" else "Start focus"
+            actionButton.visibility = if (snapshot.status == PomodoroTimerStatus.AWAITING_ACK) View.VISIBLE else View.GONE
+            onSnapshotChanged?.invoke(snapshot)
         }
         observer = update
         activeSession.addObserver(update)

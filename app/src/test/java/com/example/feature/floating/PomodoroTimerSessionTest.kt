@@ -66,4 +66,35 @@ class PomodoroTimerSessionTest {
         assertTrue(machine.refresh())
         assertEquals(PomodoroTimerStatus.AWAITING_ACK, machine.snapshot().status)
     }
+
+    @Test
+    fun pauseResumeDoesNotAutomaticallyAcknowledgeCompletedFocus() {
+        var now = 0L
+        val machine = PomodoroTimerStateMachine(nowElapsedMs = { now })
+        now += 25L * 60L * 1000L
+        assertTrue(machine.refresh())
+
+        machine.togglePauseResume()
+        assertEquals(PomodoroPhase.FOCUS, machine.snapshot().phase)
+        assertEquals(PomodoroTimerStatus.AWAITING_ACK, machine.snapshot().status)
+
+        assertTrue(machine.startNextPhase())
+        assertEquals(PomodoroPhase.BREAK, machine.snapshot().phase)
+        assertEquals(5L * 60L * 1000L, machine.remainingMs())
+    }
+
+    @Test
+    fun restOnlyStartsAfterExplicitAcknowledgementAndThenReturnsToFocus() {
+        var now = 0L
+        val machine = PomodoroTimerStateMachine(nowElapsedMs = { now })
+        now += 25L * 60L * 1000L
+        machine.refresh()
+        assertTrue(machine.startNextPhase())
+        now += 5L * 60L * 1000L
+        assertTrue(machine.refresh())
+        assertEquals(PomodoroTimerStatus.AWAITING_ACK, machine.snapshot().status)
+        assertTrue(machine.startNextPhase())
+        assertEquals(PomodoroPhase.FOCUS, machine.snapshot().phase)
+        assertEquals(25L * 60L * 1000L, machine.remainingMs())
+    }
 }

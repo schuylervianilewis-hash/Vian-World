@@ -70,8 +70,8 @@ class PomodoroTimerStateMachine(
         return true
     }
 
-    /** A running tap pauses, a paused tap resumes, and a completed tap starts the next phase. */
-    fun toggle() {
+    /** Pause/resume never acknowledges a completed phase or starts a rest automatically. */
+    fun togglePauseResume() {
         refresh()
         when (status) {
             PomodoroTimerStatus.RUNNING -> {
@@ -82,13 +82,25 @@ class PomodoroTimerStateMachine(
                 deadlineElapsedMs = nowElapsedMs() + pausedRemainingMs
                 status = PomodoroTimerStatus.RUNNING
             }
-            PomodoroTimerStatus.AWAITING_ACK -> {
-                phase = if (phase == PomodoroPhase.FOCUS) PomodoroPhase.BREAK else PomodoroPhase.FOCUS
-                pausedRemainingMs = durationFor(phase)
-                deadlineElapsedMs = nowElapsedMs() + pausedRemainingMs
-                status = PomodoroTimerStatus.RUNNING
-            }
+            PomodoroTimerStatus.AWAITING_ACK -> Unit
         }
+    }
+
+    /** Starts the next 25/5 minute phase only after an explicit user choice. */
+    fun startNextPhase(): Boolean {
+        refresh()
+        if (status != PomodoroTimerStatus.AWAITING_ACK) return false
+        phase = if (phase == PomodoroPhase.FOCUS) PomodoroPhase.BREAK else PomodoroPhase.FOCUS
+        pausedRemainingMs = durationFor(phase)
+        deadlineElapsedMs = nowElapsedMs() + pausedRemainingMs
+        status = PomodoroTimerStatus.RUNNING
+        return true
+    }
+
+    /** Compatibility entry point: pause/resume while active, acknowledge only on explicit tap. */
+    fun toggle() {
+        refresh()
+        if (status == PomodoroTimerStatus.AWAITING_ACK) startNextPhase() else togglePauseResume()
     }
 
     private fun durationFor(value: PomodoroPhase): Long =
@@ -128,26 +140,33 @@ class PomodoroTimerSession internal constructor(
         observers.remove(observer)
     }
 
-    fun toggle() {
+    fun togglePauseResume() {
         if (released) return
         val previousStatus = stateMachine.status
         val previousPhase = stateMachine.phase
-        val wasAwaitingAcknowledgement = previousStatus == PomodoroTimerStatus.AWAITING_ACK
-        stateMachine.toggle()
-        if (wasAwaitingAcknowledgement) {
-            stopAlert()
-            LogKeeper.writeLog("PomodoroTimerSession", "PHASE_ACKNOWLEDGED next=${stateMachine.phase.name}")
-        } else if (previousStatus == PomodoroTimerStatus.RUNNING && stateMachine.status == PomodoroTimerStatus.PAUSED) {
+        stateMachine.togglePauseResume()
+        if (previousStatus == PomodoroTimerStatus.RUNNING && stateMachine.status == PomodoroTimerStatus.PAUSED) {
             LogKeeper.writeLog("PomodoroTimerSession", "TIMER_PAUSED phase=${previousPhase.name}")
         } else if (previousStatus == PomodoroTimerStatus.PAUSED && stateMachine.status == PomodoroTimerStatus.RUNNING) {
-            LogKeeper.writeLog("PomodoroTimerSession", "TIMER_RESUMED phase=${stateMachine.phase.name}")
+            LogKeeper.writeLog("PomodoroTimerSession", "TIMER_RESUMED phase=${previousPhase.name}")
         }
-        if (stateMachine.status == PomodoroTimerStatus.RUNNING) {
-            scheduleTick()
-        } else {
-            cancelTick()
-        }
+        if (stateMachine.status == PomodoroTimerStatus.RUNNING) scheduleTick() else cancelTick()
         notifyObservers()
+    }
+
+    fun startNextPhase(): Boolean {
+        if (released || !stateMachine.startNextPhase()) return false
+        stopAlert()
+        LogKeeper.writeLog("PomodoroTimerSession", "PHASE_ACKNOWLEDGED next=${stateMachine.phase.name}")
+        scheduleTick()
+        notifyObservers()
+        return true
+    }
+
+    /** Compatibility entry point for existing callers. */
+    fun toggle() {
+        if (stateMachine.status == PomodoroTimerStatus.AWAITING_ACK) startNextPhase()
+        else togglePauseResume()
     }
 
     fun clear() {

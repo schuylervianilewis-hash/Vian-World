@@ -1,5 +1,6 @@
 package com.example.feature.floating
 
+import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -272,6 +273,9 @@ class FloatingMiniAppWindow(
     private var dictionaryInstance: com.example.feature.language.DictionaryMiniAppInstance? = null
     private var translationInstance: com.example.feature.language.TranslationMiniAppInstance? = null
     private var pomodoroInstance: PomodoroMiniAppInstance? = null
+    private var topBarPomodoroPauseButton: TextView? = null
+    private var pomodoroCompletionDialog: AlertDialog? = null
+    private var lastPomodoroDialogPhase: PomodoroPhase? = null
     private var isReaderFocusRequested: Boolean = false
     var currentFontSizeSp: Float = 15f
         private set
@@ -452,6 +456,7 @@ class FloatingMiniAppWindow(
     fun getTopBarReaderEditButtonForTesting(): ImageButton? = topBarReaderEditIconBtn
     fun getTopBarNoteEditButtonForTesting(): TextView? = topBarEditBtn
     fun getTopBarNoteCopyButtonForTesting(): TextView? = topBarCopyBtn
+    fun getTopBarPomodoroPauseButtonForTesting(): TextView? = topBarPomodoroPauseButton
 
     internal fun setReaderBottomRightStickerHidden(hidden: Boolean) {
         if (!isReaderApp()) return
@@ -1865,8 +1870,73 @@ class FloatingMiniAppWindow(
         }
     }
 
+    private fun handlePomodoroSnapshot(snapshot: PomodoroTimerSnapshot) {
+        topBarPomodoroPauseButton?.apply {
+            text = if (snapshot.status == PomodoroTimerStatus.PAUSED) "Resume" else "Pause"
+            isEnabled = snapshot.status != PomodoroTimerStatus.AWAITING_ACK
+            contentDescription = when (snapshot.status) {
+                PomodoroTimerStatus.RUNNING -> "Pause Pomodoro timer"
+                PomodoroTimerStatus.PAUSED -> "Resume Pomodoro timer"
+                PomodoroTimerStatus.AWAITING_ACK -> "Pomodoro phase complete"
+            }
+        }
+        if (snapshot.status != PomodoroTimerStatus.AWAITING_ACK) {
+            lastPomodoroDialogPhase = null
+            return
+        }
+        if (lastPomodoroDialogPhase == snapshot.phase) return
+        val root = getView()
+        if (root?.isAttachedToWindow != true || !root.isShown) return
+        lastPomodoroDialogPhase = snapshot.phase
+        root.post { showPomodoroCompletionDialog(snapshot) }
+    }
+
+    private fun showPomodoroCompletionDialog(snapshot: PomodoroTimerSnapshot) {
+        if (pomodoroCompletionDialog?.isShowing == true || getView()?.isShown != true) return
+        val session = PomodoroTimerRegistry.peek(instanceId) ?: return
+        val focusCompleted = snapshot.phase == PomodoroPhase.FOCUS
+        val dialog = AlertDialog.Builder(context)
+            .setTitle(if (focusCompleted) "Focus complete" else "Rest complete")
+            .setMessage(
+                if (focusCompleted) "You completed a focus session. Start your 5-minute rest now?"
+                else "Your 5-minute rest is complete. Start the next focus session?"
+            )
+            .setPositiveButton(if (focusCompleted) "Start 5-minute rest" else "Start focus") { _, _ ->
+                session.startNextPhase()
+            }
+            .setNegativeButton("Pause", null)
+            .create()
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+        dialog.setOnDismissListener {
+            if (pomodoroCompletionDialog === dialog) pomodoroCompletionDialog = null
+        }
+        try {
+            dialog.show()
+            pomodoroCompletionDialog = dialog
+            LogKeeper.log(context, "PomodoroMiniApp", "COMPLETION_DIALOG_SHOWN phase=${snapshot.phase.name}")
+        } catch (error: Throwable) {
+            Toast.makeText(
+                context.applicationContext,
+                if (focusCompleted) "Focus complete. Tap Start 5-minute rest when ready."
+                else "Rest complete. Tap Start focus when ready.",
+                Toast.LENGTH_LONG
+            ).show()
+            LogKeeper.log(context, "PomodoroMiniApp", "COMPLETION_DIALOG_FAILED error=${error.javaClass.simpleName}")
+        }
+    }
+
+    private fun dismissPomodoroCompletionDialog() {
+        try { pomodoroCompletionDialog?.dismiss() } catch (_: Throwable) {}
+        pomodoroCompletionDialog = null
+    }
+
     private fun setupPomodoroContentView(context: Context, container: FrameLayout) {
-        val instance = PomodoroMiniAppInstance(instanceId, appType)
+        val instance = PomodoroMiniAppInstance(
+            instanceId,
+            appType,
+            onSnapshotChanged = { snapshot -> handlePomodoroSnapshot(snapshot) }
+        )
         pomodoroInstance = instance
         instance.onCreate(null)
         instance.onStart()
@@ -2538,6 +2608,29 @@ class FloatingMiniAppWindow(
             }
             topBarReaderEditIconBtn = readerSettingsBtn
             bar.addView(readerSettingsBtn)
+        } else if (pomodoroMode) {
+            val pauseBg = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 6 * density
+                setColor(Color.parseColor("#EAF8FF"))
+                setStroke((1 * density).toInt().coerceAtLeast(1), Color.parseColor("#3B7897"))
+            }
+            val pauseButton = TextView(context).apply {
+                text = "Pause"
+                tag = "pomodoro_topbar_pause_button"
+                contentDescription = "Pause Pomodoro timer"
+                setTextColor(Color.parseColor("#17394F"))
+                textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = false
+                background = pauseBg
+                setPadding((9 * density).toInt(), (3 * density).toInt(), (9 * density).toInt(), (3 * density).toInt())
+                setOnClickListener { pomodoroInstance?.togglePauseResume() }
+            }
+            topBarPomodoroPauseButton = pauseButton
+            bar.addView(pauseButton)
         } else if (isNoteApp()) {
             val copyBg = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
@@ -4339,6 +4432,7 @@ class FloatingMiniAppWindow(
                 setReaderBottomRightStickerHidden(toolbarVisibleInReading)
             } else if (isPomodoroApp()) {
                 pomodoroInstance?.onResume()
+                pomodoroInstance?.snapshot()?.let { handlePomodoroSnapshot(it) }
             } else if (isDictionaryApp()) {
                 dictionaryInstance?.onResume()
             } else if (isTranslationApp()) {
@@ -4389,6 +4483,7 @@ class FloatingMiniAppWindow(
 
     override fun onHide() {
         super.onHide()
+        if (isPomodoroApp()) dismissPomodoroCompletionDialog()
         deactivateEmbeddedEditorIme()
         if (isMainOnlyApp()) {
             if (isNoteApp() && !isMarkedForPermanentDelete && notePersistence.hasPendingEdits()) {
@@ -4438,6 +4533,9 @@ class FloatingMiniAppWindow(
     }
 
     override fun onDestroy() {
+        dismissPomodoroCompletionDialog()
+        topBarPomodoroPauseButton = null
+        lastPomodoroDialogPhase = null
         super.onDestroy()
         deactivateEmbeddedEditorIme()
         if (isNoteApp()) {
