@@ -719,11 +719,12 @@ class LibraryRepository(private val context: Context) {
 
         val tracker = getOrCreateLinkedTrackerBook(bookId) ?: return@withContext null
         val now = System.currentTimeMillis()
-        dao.updateBook(
-            epub.copy(
-                lastOpenedTimestamp = now,
-                lastActivityTimestamp = now
-            )
+        // This update must not write a stale EpubBook snapshot: resume chapter/scroll can be
+        // saved concurrently by the Reader scroll listener. Update only the activity columns.
+        dao.updateBookActivityTimestamps(
+            bookId = bookId,
+            lastOpenedTimestamp = now,
+            lastActivityTimestamp = now
         )
 
         if (clampedReached > tracker.readChapters) {
