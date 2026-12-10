@@ -175,3 +175,12 @@ app/src/main/java/com/example/
 │       ├── LogViewerScreen.kt        # Log Keeper Viewer UI
 │       └── NetSpeedSettingsScreen.kt # Dynamic speed calibration & preview
 ```
+
+
+## 7. Sidebar Grid, Native Volume UI and Floating Notes Refinements
+
+- **Apps Grid artwork sizing:** the icon ImageView retains its measured 49dp maximum slot and existing grid-item padding/touch target. The visual scale alone is reduced to approximately 1dp smaller artwork.
+- **Volume actions:** Media mute/unmute remains scoped to `STREAM_MUSIC`. A separate Ringer Slider action uses `ADJUST_SAME` plus `FLAG_SHOW_UI` to display the current Ringer stream UI without changing volume or mute state. The public AudioManager API selects one stream per call; do not assume an app can force two native stream sliders to stay open together.
+- **Floating Notes Edit popup:** fixed header/close controls sit above a vertical ScrollView. HorizontalScrollViews preserve reachability of compact control rows at narrow window widths.
+- **Per-instance Note accent identity:** a six-color palette is allocated in stable Note creation order and persisted with the existing durable mini-app payload. The assignment marker distinguishes migrated/default assignments from legacy values; custom colors and assigned values are preserved. The palette repeats after exhaustion.
+- **Lifecycle and privacy:** accent migration runs in the Main-owned durable-store path before Note restoration/open. Log Keeper records only aggregate assignment counts and never note text or content.
