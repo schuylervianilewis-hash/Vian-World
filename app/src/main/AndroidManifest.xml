@@ -105,6 +105,11 @@
             android:launchMode="singleTop"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:label="Internet Pause" />
+        <activity
+            android:name=".feature.utilities.TextFileSplitterActivity"
+            android:exported="false"
+            android:process=":heavy"
+            android:label="Text File Splitter" />
 
         <activity
             android:name=".LogKeeperActivity"

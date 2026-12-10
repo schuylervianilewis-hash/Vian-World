@@ -912,11 +912,25 @@ class SidebarView(
                 break
             }
         }
-        if (active && !found && retry < 3) {
-            // A hidden ViewPager can defer its RecyclerView bind until the next visible layout.
+        if (active && found) {
+            LogKeeper.log(context, "SidebarLifecycle", "ACTIVE_PAGE_HOLDER_FOUND retry=$retry position=${viewPager.currentItem}")
+        } else if (active && SidebarPageActivationRetryPolicy.shouldRetry(
+                found = found,
+                retry = retry,
+                windowActive = isWindowActive,
+                disposed = isDisposed
+            )
+        ) {
+            // Cached windows can need several visible frames before ViewPager2 reattaches
+            // its selected holder. Keep retrying until the selected page is actually resumed.
+            if (retry == 0) {
+                LogKeeper.log(context, "SidebarLifecycle", "ACTIVE_PAGE_HOLDER_PENDING position=${viewPager.currentItem}")
+            }
             viewPager.postOnAnimation {
                 if (isWindowActive && !isDisposed) updateSelectedPageLifecycle(true, retry + 1)
             }
+        } else if (active && !found) {
+            LogKeeper.log(context, "SidebarLifecycle", "ACTIVE_PAGE_HOLDER_MISSING retries=$retry position=${viewPager.currentItem}")
         }
     }
 

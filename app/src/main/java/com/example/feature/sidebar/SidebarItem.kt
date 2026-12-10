@@ -362,7 +362,7 @@ val ALL_UTILITIES_ACTIONS = listOf(
     SidebarItem.SystemAction("auto_scroll", "Auto Scroll", android.R.drawable.ic_menu_sort_by_size),
     SidebarItem.SystemAction("log_keeper", "Log Keeper", android.R.drawable.ic_menu_agenda),
     SidebarItem.SystemAction("cursor", "Cursor", android.R.drawable.ic_menu_directions),
-    SidebarItem.SystemAction("internet_pause", "Internet Pause", android.R.drawable.ic_lock_lock),
+    SidebarItem.SystemAction("text_file_splitter", "Text File Splitter", android.R.drawable.ic_menu_save),
     SidebarItem.SystemAction("knitting_camera", "Knitting Camera", android.R.drawable.ic_menu_camera)
 )
 

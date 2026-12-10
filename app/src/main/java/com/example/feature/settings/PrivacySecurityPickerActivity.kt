@@ -118,6 +118,20 @@ class PrivacySecurityPickerActivity : ComponentActivity() {
 
         addOption(
             android.R.drawable.ic_lock_lock,
+            "Internet Pause",
+            "Add the existing Firewall Internet Pause control to this Sidebar page."
+        ) {
+            setResult(
+                Activity.RESULT_OK,
+                Intent()
+                    .putExtra("ELEMENT_ID", "system:internet_pause")
+                    .putExtra("DISPLAY_NAME", "Internet Pause")
+            )
+            finish()
+        }
+
+        addOption(
+            android.R.drawable.ic_lock_lock,
             "Privacy Mode",
             "Add the existing Privacy Mode settings shortcut to this Sidebar page."
         ) {
