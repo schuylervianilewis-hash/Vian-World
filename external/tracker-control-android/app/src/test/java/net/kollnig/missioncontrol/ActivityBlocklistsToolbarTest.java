@@ -8,6 +8,7 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 
 import androidx.appcompat.app.ActionBar;
+import androidx.compose.ui.platform.ComposeView;
 
 import com.google.android.material.appbar.MaterialToolbar;
 
@@ -32,12 +33,14 @@ public class ActivityBlocklistsToolbarTest {
 
             LinearLayout root = (LinearLayout) content.getChildAt(0);
             assertEquals(2, root.getChildCount());
+            assertTrue(root.getChildAt(1) instanceof ComposeView);
             MaterialToolbar toolbar = (MaterialToolbar) root.getChildAt(0);
             assertNotNull(toolbar);
             assertEquals(activity.getString(R.string.dashboard_ad_filter), toolbar.getTitle());
             assertNotNull(toolbar.getNavigationIcon());
             assertEquals("Navigate up", toolbar.getNavigationContentDescription());
             assertNotNull(activity.getSupportActionBar());
+            assertEquals(activity.getString(R.string.dashboard_ad_filter), activity.getSupportActionBar().getTitle());
             assertTrue(
                     (activity.getSupportActionBar().getDisplayOptions() & ActionBar.DISPLAY_HOME_AS_UP) != 0
             );
