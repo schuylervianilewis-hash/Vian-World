@@ -22,8 +22,8 @@ The branch contains the compact Notes Edit popup, Pomodoro compact timer control
 - Preserve Branch `008`'s Sidebar window lifecycle as the initial baseline.
 - Do not import Branch `009`'s warm cached-Sidebar shell, related window reuse, page activation, or dependent lifecycle changes as part of unrelated feature restoration.
 - Review each proposed feature batch with the user before implementing it.
-- Recreate approved behaviour against Branch `016` source; do not copy whole files from Branch `015`.
-- For each batch, inspect the complete commit/file diff and shared dependencies; separate mixed-purpose files rather than copying them wholesale.
+- Recreate approved behaviour against the Branch `016` target using Branch `015` and Branch `010` only as references; never merge or cherry-pick their commits.
+- Inspect complete source/target file diffs and dependencies before editing. A whole-file replacement is acceptable only when the complete diff is exclusively the approved feature; mixed-purpose files must be patched by targeted hunks.
 - Import only the agreed scope, with focused tests and a build/CI check where possible.
 - Keep a record of imported commits, files, dependencies, tests and remaining device QA.
 - Do not merge to `main` without approval.
