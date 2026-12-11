@@ -901,7 +901,7 @@ This batch selectively restores independent features from Branch 015 onto the Br
 - Add optional per-container `forceStopWhitelists` for Force Stop/App Tracker package sets.
 - Validate container keys and package names. Old archives without the optional field remain accepted.
 - Export empty arrays for represented containers so exact rollback can clear destination-only entries.
-- Normal restore unions incoming entries with existing per-container Force Stop, tracker, and primary legacy preference sets; exact rollback replaces them and clears destination-only container keys.
+- Normal restore selects the most specific existing store (per-container Force Stop, then tracker, then primary legacy fallback) and merges incoming entries; exact rollback replaces them and clears destination-only container keys.
 - Apply through the existing bulk preference sync. Focused tests cover archive validation and merge-versus-replace semantics.
 
 ### Firewall — Ad Filter screen only
