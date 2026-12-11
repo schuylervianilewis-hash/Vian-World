@@ -85,6 +85,10 @@ class FloatingMiniAppPopoverHierarchyTest {
             )
             assertTrue("Vertical scrolling indicator must be enabled", scroll.isVerticalScrollBarEnabled)
 
+            // The Edit popover is GONE until the user opens it. Make it visible here so
+            // the hierarchy/measurement test exercises the actual open-editor state.
+            popover!!.visibility = android.view.View.VISIBLE
+
             // Measure the actual card at its compact bounds. The content must exceed
             // the capped viewport and the ScrollView must be able to move independently
             // of the fixed header.
@@ -95,7 +99,8 @@ class FloatingMiniAppPopoverHierarchyTest {
             root.layout(0, 0, 280, 220)
 
             assertTrue(
-                "Controls must extend beyond the compact viewport",
+                "Controls must extend beyond the compact viewport " +
+                    "(content=${controls.measuredHeight}px, viewport=${scroll.height}px)",
                 controls.measuredHeight > scroll.height
             )
             val headerTopBeforeScroll = header.top
