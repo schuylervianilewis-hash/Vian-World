@@ -2709,30 +2709,35 @@ class FloatingMiniAppWindow(
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
         }
-        val controlsScroll = android.widget.ScrollView(context).apply {
+        // Cap the vertical viewport to the space available in this floating window.
+        // WRAP_CONTENT alone lets the ScrollView expand to the full controls height, which
+        // leaves nothing to scroll in a compact card.
+        val windowHeightPx = bounds.height.takeIf { it > 0 } ?: (320 * density).toInt()
+        val maxControlsViewportPx = (
+            windowHeightPx - (42 * density).toInt() - (100 * density).toInt()
+        ).coerceAtLeast((96 * density).toInt())
+        val controlsScroll = object : android.widget.ScrollView(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val cappedHeightSpec = if (
+                    View.MeasureSpec.getMode(heightMeasureSpec) == View.MeasureSpec.UNSPECIFIED ||
+                    View.MeasureSpec.getSize(heightMeasureSpec) > maxControlsViewportPx
+                ) {
+                    View.MeasureSpec.makeMeasureSpec(
+                        maxControlsViewportPx,
+                        View.MeasureSpec.AT_MOST
+                    )
+                } else {
+                    heightMeasureSpec
+                }
+                super.onMeasure(widthMeasureSpec, cappedHeightSpec)
+            }
+        }.apply {
             isFillViewport = false
             isVerticalScrollBarEnabled = true
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             clipToPadding = false
         }
-        // Add the controls column explicitly after configuring the ScrollView. FrameLayout.LayoutParams
-        // keeps the vertical child at the viewport width while allowing its content to grow taller.
-        controlsScroll.addView(
-            controls,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-        editPopoverScrollView = controlsScroll
-        popover.addView(
-            controlsScroll,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
 
         // Each compact row scrolls horizontally instead of shrinking or clipping its controls.
         fun addHorizontalRow(row: LinearLayout) {
@@ -3059,6 +3064,24 @@ class FloatingMiniAppWindow(
         addRgbSlider("G", rgbG) { rgbG = it }
         addRgbSlider("B", rgbB) { rgbB = it }
         controls.addView(customColorPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+        // Attach the completed controls tree only after every row has been populated.
+        // This keeps the ScrollView's single direct child stable during construction.
+        controlsScroll.addView(
+            controls,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+        editPopoverScrollView = controlsScroll
+        popover.addView(
+            controlsScroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
 
         return popover
     }
