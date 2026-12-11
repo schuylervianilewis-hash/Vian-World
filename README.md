@@ -1,8 +1,8 @@
 # Vian World
 
-**Branch number:** `017`  
-**Branch role:** Independent feature-recreation branch  
-**Based on:** `feature/sidebar-recovery-from-008-20261211` (`016`)  
+**Branch number:** `018`  
+**Branch role:** Targeted Firewall Settings crash repair  
+**Based on:** `feature/notes-edit-popover-scroll-20261211` (`017`)  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -12,9 +12,9 @@ Made on a low-end phone using GitHub, ChatGPT and Android tooling.
 
 ## Purpose
 
-Branch `017` is an isolated feature-recreation branch created from the verified Branch `016` recovery line. It carries only the feature batches explicitly approved for this branch and recreated against the Branch `016` baseline. Branch `015` and Branch `010` are reference sources only; no branch merge or cherry-pick is used.
+Branch `018` is a targeted repair branch created directly from the verified Branch `017` head. It preserves all Branch 017 work and addresses only the Firewall Settings AppBar lookup crash, with a focused regression test. No whole-branch merge or cherry-pick is used.
 
-The branch contains the compact Notes Edit popup, Pomodoro compact timer controls and phase acknowledgement, stable per-instance Note accent assignment, landscape side-handle sizing, per-container Force Stop whitelist backup/restore, and the Shield Ad Filter toolbar/navigation repair. Mixed-purpose shared files are changed only for the approved hunks; unrelated lifecycle, notification, Reader, and Firewall behaviour remains excluded.
+Branch `017` remains the source for the Notes Edit popup, Pomodoro, Note accents, landscape handles, per-container Force Stop backup/restore, and Shield Ad Filter toolbar/navigation repair. This branch does not import Daily Usage Refresh, notification ownership changes, Reader changes, Sidebar lifecycle work, or broader Firewall/VPN behaviour.
 
 ## Recovery rules
 
@@ -28,7 +28,17 @@ The branch contains the compact Notes Edit popup, Pomodoro compact timer control
 - Keep a record of imported commits, files, dependencies, tests and remaining device QA.
 - Do not merge to `main` without approval.
 
-## Recreated feature batches
+## Targeted repair
+
+### Batch 8 — Firewall Settings AppBar lookup crash (12 December 2026)
+
+- Prevent the reported `ActivitySettings` null dereference when the `appbar` ID lookup returns null.
+- Resolve the inset target from the explicit AppBar first, then the MaterialToolbar's AppBarLayout parent, then the toolbar itself.
+- Log when the expected AppBar ID is missing; preserve top system-bar inset handling where a toolbar target remains available.
+- Add Robolectric coverage for the Activity layout and all three resolution paths.
+- Keep the Settings fragment, preferences, Firewall policy, VPN/WireGuard logic and notification ownership unchanged.
+
+## Inherited feature batches from Branch 017
 
 ### Batch 2 — Floating Notes compact Edit popup (11 December 2026)
 
@@ -91,11 +101,11 @@ The branch contains the compact Notes Edit popup, Pomodoro compact timer control
 
 ## Baseline
 
-Branch `017` starts at the verified Branch `016` head (`15c1879178ae39f48b60d56df27866025652ba9e`). Branch 016 contains the Branch 008 recovery baseline plus the five approved, CI-passing features. No Branch 009 warm-cache lifecycle, page activation retry, z-order, or Sidebar lifecycle code is introduced by this batch.
+Branch `018` starts at the verified Branch `017` head (`8e9a38c7f06dedb210d6b1928aa35370631e208c`). Branch 016 contains the Branch 008 recovery baseline plus the five approved, CI-passing features. No Branch 009 warm-cache lifecycle, page activation retry, z-order, or Sidebar lifecycle code is introduced by this batch.
 
 ## Numbering
 
-Branch `000` is reserved for `main`. Branch `017` is the next numbered branch after Branch `016`. New branches receive the next sequential number. Older branches created before the numbering scheme remain untouched and are not retroactively renumbered.
+Branch `000` is reserved for `main`. Branch `018` is the next numbered branch after Branch `017`. New branches receive the next sequential number. Older branches created before the numbering scheme remain untouched and are not retroactively renumbered.
 
 ## Features
 
