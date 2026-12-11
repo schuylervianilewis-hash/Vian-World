@@ -868,3 +868,54 @@ This batch selectively restores independent features from Branch 015 onto the Br
 - This is a focused recreation against Branch 016. Branch 015 is a behavioural reference only; do not merge or wholesale-copy its shared FloatingMiniAppWindow implementation.
 - Focused unit coverage verifies the fixed header hierarchy, five horizontal rows, custom panel placement, and actual vertical scroll range under a compact viewport.
 - Physical-device QA remains required for very small Notes windows, touch/drag interaction inside nested scroll containers, custom Hex keyboard entry, and access to every control.
+
+
+## Branch 017 selective feature recreation — approved follow-on batches (12 December 2026)
+
+### Pomodoro
+
+- Keep Pomodoro in Main and enforce a 240dp square window, clamped to the available display.
+- Preserve the 25-minute focus / 5-minute rest state machine.
+- Pause/Resume never acknowledges a completed phase. A separate explicit action starts the next phase.
+- Surface Pause/Resume in the top bar, phase completion in a dialog with Toast fallback, and phase/time in the folded launcher bubble.
+- Folding retains the live in-memory session; no timer persistence or restart-policy change is introduced.
+
+### Notes — stable accent assignment
+
+- Add deterministic per-instance default accent assignment using the existing six-colour palette.
+- Preserve explicit custom and already assigned colours.
+- Persist `accent_color_assigned` alongside the accent value; write it in the Note payload snapshot.
+- Allocate legacy default colours before Note windows are reconstructed/opened and persist the result before showing the window.
+- Focused coverage includes allocator stability, palette allocation, custom-colour preservation, legacy Note migration, and new Note instances.
+
+### Landscape handles
+
+- Side LEFT/RIGHT handles use zero horizontal navigation-bar inset in landscape.
+- Side handle height is 60% of the configured height in landscape.
+- Portrait inset/dimensions and TOP/BOTTOM handle sizing remain unchanged.
+- Unit tests cover both edges, portrait preservation, and top/bottom exclusions. Device verification is still required for real navigation-bar placement.
+
+### App Tracker / Force Stop whitelist backup
+
+- Keep the legacy global `appTrackerWhitelist` archive field.
+- Add optional per-container `forceStopWhitelists` for Force Stop/App Tracker package sets.
+- Validate container keys and package names. Old archives without the optional field remain accepted.
+- Export empty arrays for represented containers so exact rollback can clear destination-only entries.
+- Normal restore unions incoming entries with existing per-container Force Stop, tracker, and primary legacy preference sets; exact rollback replaces them.
+- Apply through the existing bulk preference sync. Focused tests cover archive validation and merge-versus-replace semantics.
+
+### Firewall — Ad Filter screen only
+
+- Give ActivityBlocklists its own MaterialToolbar above the existing ComposeView.
+- Use the NoActionBar activity theme; retain the Ad Filter title and Up navigation.
+- Leave blocklist business logic, worker scheduling, import, merge, and VPN reload behaviour unchanged.
+- This is not a fix for the separate ActivitySettings AppBar null dereference. That crash remains a separate issue and requires its own reproduction and test.
+
+### Explicit exclusions and validation boundary
+
+- No notification consolidation or notification ownership changes.
+- No warm-cache Sidebar lifecycle, window reuse, page activation retry, or touch-shield changes.
+- No Reader lifecycle or backup coroutine changes.
+- No broad Firewall/VPN/DNS/WireGuard modifications.
+- No changes to Branch 015, Branch 016, Branch 010, or main.
+- GitHub Actions can verify compilation, unit tests, and APK assembly. Physical-device QA remains required for Pomodoro folding/completion, Notes colour persistence, landscape handle placement, backup/restore against real preference stores, and Ad Filter navigation.
