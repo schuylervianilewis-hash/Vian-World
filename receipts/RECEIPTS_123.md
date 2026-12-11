@@ -16,7 +16,7 @@ Recreate only the approved feature groups on Branch 017:
 4. App Tracker / Force Stop whitelist backup and restore.
 5. Shield Ad Filter toolbar and Up navigation only.
 
-The existing Notes Edit popup implementation remains intact. Branch 015, Branch 016, Branch 010 and main are references/baselines and are not modified. No merge or cherry-pick is used.
+The existing Notes Edit popup implementation remains intact. Branch 015, Branch 016 and Branch 010 are unchanged references/baselines. No merge or cherry-pick is used. No application code was merged into main; only main's README branch directory entry was updated.
 
 ## Implementation summary
 
@@ -39,9 +39,11 @@ The existing Notes Edit popup implementation remains intact. Branch 015, Branch 
 
 ### Landscape handle
 
-- Side handles use zero horizontal navigation-bar inset in landscape.
-- LEFT/RIGHT side handle height is reduced to 60% in landscape.
+- LEFT/RIGHT side handles use zero horizontal navigation-bar inset in landscape, aligning directly over the navigation-bar strip.
+- Side handle height is reduced to 60% in landscape.
 - Portrait and TOP/BOTTOM dimensions remain unchanged.
+- This follows the user's explicit 9 December decision recorded in CHAT-0122 and supersedes the earlier 3 December inward-offset behaviour.
+- Device QA must confirm Android/OEM SystemUI does not occlude the overlay or consume its touches in three-button and gesture navigation.
 
 ### App Tracker / Force Stop backup
 
@@ -49,8 +51,8 @@ The existing Notes Edit popup implementation remains intact. Branch 015, Branch 
 - Add optional per-container `forceStopWhitelists`.
 - Validate container keys and package names.
 - Export empty per-container arrays so exact rollback can clear entries absent from the archive.
-- Normal restore selects the most specific existing store (per-container Force Stop, then tracker, then primary legacy fallback) and merges incoming values; exact rollback replaces and clears destination-only keys.
-- Exact rollback replaces the destination set and clears destination-only per-container keys.
+- Normal restore selects the most specific existing store (per-container Force Stop, then tracker, then primary legacy fallback) and merges incoming values.
+- Exact rollback replaces the destination set, including empty lists, and clears destination-only per-container keys.
 - Keep the existing bulk preference synchronization path.
 
 ### Firewall
@@ -58,7 +60,7 @@ The existing Notes Edit popup implementation remains intact. Branch 015, Branch 
 - Replace the Ad Filter screen's implicit ActionBar dependency with an explicit MaterialToolbar above the existing ComposeView.
 - Set only ActivityBlocklists to `AppTheme.NoActionBar`.
 - Preserve existing blocklist manager, callbacks, downloads, imports and reload operations.
-- Add a Robolectric activity test for toolbar title and Up affordance.
+- Add a Robolectric activity test for toolbar title, retained Compose content, support ActionBar and Up-display state.
 - The separate ActivitySettings AppBar null crash is not fixed by this work and remains open.
 
 ## Files changed
@@ -68,6 +70,7 @@ The existing Notes Edit popup implementation remains intact. Branch 015, Branch 
 - `app/src/main/java/com/example/feature/floating/FloatingMiniAppLauncherBubble.kt`
 - `app/src/main/java/com/example/feature/floating/FloatingMiniAppWindow.kt`
 - `app/src/test/java/com/example/feature/floating/PomodoroTimerSessionTest.kt`
+- `app/src/test/java/com/example/feature/floating/FloatingMiniAppPopoverHierarchyTest.kt`
 - `app/src/test/java/com/example/feature/floating/FloatingMiniAppFrameworkTest.kt`
 - `app/src/main/java/com/example/feature/floating/NoteAccentColorAllocator.kt`
 - `app/src/test/java/com/example/feature/floating/NoteAccentColorAllocatorTest.kt`
@@ -83,6 +86,7 @@ The existing Notes Edit popup implementation remains intact. Branch 015, Branch 
 - `external/tracker-control-android/app/src/test/java/net/kollnig/missioncontrol/ActivityBlocklistsToolbarTest.java`
 - `README.md`
 - `blueprint/BLUEPRINT.md`
+- `receipts/RECEIPTS_123.md`
 
 ## Explicit exclusions
 
@@ -91,12 +95,17 @@ The existing Notes Edit popup implementation remains intact. Branch 015, Branch 
 - Reader lifecycle and Reader backup coroutine changes.
 - Broad Firewall, VPN, DNS, WireGuard or ServiceSinkhole changes.
 - The ActivitySettings AppBar null crash.
-- No merge to main.
+- No application code merged to main.
 
 ## Validation status
 
-- Focused tests added/updated for Pomodoro state transitions, Note accent assignment, landscape handle sizing, Force Stop whitelist validation/merge/replace, and Ad Filter toolbar structure.
-- GitHub Actions status: **pending verification**. Record exact run, commit SHA, failed tests, and artifact status after Actions completes.
+- GitHub Actions [run #1382](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/48880602754) passed on Branch 017 code commit `a6f8f844206d4c1746de6cf9377434be92b48d50`.
+- All three test tasks passed: `:launcher:testDebugUnitTest`, `:firewall:testGithubDebugUnitTest`, and `:app:testDebugUnitTest`. The Gradle test command completed successfully in 5m 41s.
+- APK assembly completed successfully in 4m 36s and the upload step passed.
+- Debug APK artifact: [`vian-world-debug`](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/48880602754/artifacts/16572008663) — artifact ID `16572008663`, 53,293,006 bytes, expires 25 December 2026.
+- Unit-test report artifact: [`vian-world-unit-test-reports`](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/48880602754/artifacts/16572623103) — artifact ID `16572623103`, expires 25 December 2026.
+- The first Ad Filter test attempt clicked the wrong toolbar child; the test was corrected to verify the support ActionBar, title, Compose content and Up-display flag. The Notes hierarchy test now makes the GONE Edit popover visible before measuring, so it tests the real open-editor state without weakening the scroll assertion.
+- A transient KSP plugin-resolution failure on the first attempt was resolved by rerunning the same commit; no dependency-version change was required.
 - No local Gradle build was run from this session.
 - No physical-device QA was performed.
 
@@ -105,7 +114,7 @@ The existing Notes Edit popup implementation remains intact. Branch 015, Branch 
 1. Open Pomodoro, verify the 240dp square, Pause/Resume, focus completion prompt, explicit rest start, rest completion prompt and next focus.
 2. Fold Pomodoro during focus/rest; verify folded icon shows phase and remaining time and completion notification appears; wake and confirm session continuity.
 3. Open several Notes; verify default accents differ, remain stable after close/reopen, and explicit custom colours remain unchanged.
-4. Rotate to landscape; verify left/right handles occupy the intended edge strip and are 60% height; rotate back and verify portrait placement/height is unchanged.
+4. Rotate to landscape; verify left/right handles align over the navigation-bar strip and are 60% height; test three-button and gesture navigation, check for SystemUI occlusion/touch interception, then rotate back and verify portrait inset/height is unchanged.
 5. Export a backup with several container-specific Force Stop lists; test normal restore merge, exact rollback replacement including empty lists, and restore of an older archive without the optional field.
 6. Open Shield > Ad Filter; verify title, Compose list, Up navigation, blocklist enable/disable, import, download and reload behaviour.
 7. Separately retest Settings only after its own AppBar null crash is diagnosed and fixed.
