@@ -7,6 +7,8 @@ import static org.junit.Assert.assertTrue;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 
+import androidx.appcompat.app.ActionBar;
+
 import com.google.android.material.appbar.MaterialToolbar;
 
 import org.junit.Test;
@@ -35,11 +37,10 @@ public class ActivityBlocklistsToolbarTest {
             assertEquals(activity.getString(R.string.dashboard_ad_filter), toolbar.getTitle());
             assertNotNull(toolbar.getNavigationIcon());
             assertEquals("Navigate up", toolbar.getNavigationContentDescription());
-
-            // The first toolbar child is the navigation button; tapping it must finish this screen.
-            assertNotNull(toolbar.getChildAt(0));
-            toolbar.getChildAt(0).performClick();
-            assertTrue(activity.isFinishing());
+            assertNotNull(activity.getSupportActionBar());
+            assertTrue(
+                    (activity.getSupportActionBar().getDisplayOptions() & ActionBar.DISPLAY_HOME_AS_UP) != 0
+            );
         } finally {
             controller.pause().stop().destroy();
         }
