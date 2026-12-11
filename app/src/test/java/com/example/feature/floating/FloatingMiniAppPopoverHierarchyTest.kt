@@ -35,7 +35,7 @@ class FloatingMiniAppPopoverHierarchyTest {
             context,
             "note"
         )
-        window.setWindowBounds(WindowBounds(80, 100, 280, 360))
+        window.setWindowBounds(WindowBounds(80, 100, 280, 220))
         manager.registerWindow(window)
 
         try {
@@ -90,9 +90,9 @@ class FloatingMiniAppPopoverHierarchyTest {
             // of the fixed header.
             root!!.measure(
                 android.view.View.MeasureSpec.makeMeasureSpec(280, android.view.View.MeasureSpec.EXACTLY),
-                android.view.View.MeasureSpec.makeMeasureSpec(360, android.view.View.MeasureSpec.EXACTLY)
+                android.view.View.MeasureSpec.makeMeasureSpec(220, android.view.View.MeasureSpec.EXACTLY)
             )
-            root.layout(0, 0, 280, 360)
+            root.layout(0, 0, 280, 220)
 
             assertTrue(
                 "Controls must extend beyond the compact viewport",
