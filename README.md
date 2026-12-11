@@ -65,7 +65,7 @@ The branch contains the compact Notes Edit popup, Pomodoro compact timer control
 - Preserve the legacy global `appTrackerWhitelist` field and add optional per-container `forceStopWhitelists`.
 - Validate container keys, package names, array sizes, and archive compatibility.
 - Export empty per-container arrays as well as populated arrays so exact rollback can clear a destination whitelist.
-- Normal restore merges destination and incoming per-container entries across the Force Stop and legacy tracker preference keys; exact rollback replaces the set and clears destination-only container keys.
+- Normal restore selects the most specific existing store (per-container Force Stop, then tracker, then primary legacy fallback) and merges incoming entries; exact rollback replaces the set and clears destination-only container keys.
 - Keep the existing bulk preference synchronization path.
 
 ### Batch 7 — Shield Ad Filter toolbar and Up navigation (12 December 2026)
