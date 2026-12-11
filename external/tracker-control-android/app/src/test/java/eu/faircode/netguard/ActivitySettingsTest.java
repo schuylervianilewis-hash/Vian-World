@@ -11,15 +11,21 @@ package eu.faircode.netguard;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.util.Xml;
+import android.view.View;
 
 import androidx.preference.EditTextPreference;
 import androidx.preference.PreferenceManager;
 import androidx.preference.PreferenceScreen;
+
+import com.google.android.material.appbar.AppBarLayout;
+import com.google.android.material.appbar.MaterialToolbar;
 
 import java.io.StringWriter;
 import java.util.Collections;
@@ -27,12 +33,14 @@ import java.util.Set;
 
 import org.xmlpull.v1.XmlSerializer;
 
+import net.kollnig.missioncontrol.R;
 import net.kollnig.missioncontrol.data.InternetBlocklist;
 import net.kollnig.missioncontrol.data.TrackerBlocklist;
 
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 
@@ -50,6 +58,39 @@ public class ActivitySettingsTest {
         PreferenceManager.getDefaultSharedPreferences(context).edit().remove(DOH_ENDPOINT_KEY).commit();
         TrackerBlocklist.getInstance(null).clear();
         InternetBlocklist.getInstance(null).clear();
+    }
+
+    @Test
+    public void settingsActivityInflatesToolbarAppBarAndContainer() {
+        ActivitySettings activity = Robolectric.buildActivity(ActivitySettings.class).create().get();
+
+        assertNotNull(activity.findViewById(R.id.toolbar));
+        assertNotNull(activity.findViewById(R.id.appbar));
+        assertNotNull(activity.findViewById(R.id.settings_container));
+    }
+
+    @Test
+    public void missingAppBarIdFallsBackToToolbarParent() {
+        AppBarLayout parent = new AppBarLayout(context);
+        MaterialToolbar toolbar = new MaterialToolbar(context);
+        parent.addView(toolbar);
+
+        assertSame(parent, ActivitySettings.resolveAppBarInsetTarget(null, toolbar));
+    }
+
+    @Test
+    public void missingAppBarParentFallsBackToToolbar() {
+        MaterialToolbar toolbar = new MaterialToolbar(context);
+
+        assertSame(toolbar, ActivitySettings.resolveAppBarInsetTarget(null, toolbar));
+    }
+
+    @Test
+    public void explicitAppBarTakesPrecedenceOverToolbarParent() {
+        View appBar = new AppBarLayout(context);
+        MaterialToolbar toolbar = new MaterialToolbar(context);
+
+        assertSame(appBar, ActivitySettings.resolveAppBarInsetTarget(appBar, toolbar));
     }
 
     @Test
