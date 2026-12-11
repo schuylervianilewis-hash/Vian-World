@@ -29,6 +29,7 @@ Made on a low-end phone using GitHub and ChatGPT, with a little Claude along the
 | `014` | `feature/sidebar-touch-shield-pomodoro-compact-20261210` | Compact 240dp square Pomodoro floating window and stronger physical Sidebar-above-touch-shield ordering on cached reopen |
 | `015` | `feature/sidebar-splitter-pomodoro-notification-consolidation-20261210` | Cached Sidebar grid reactivation, streaming Text File Splitter, Privacy & Security Internet Pause placement, explicit Pomodoro rest flow, unified Firewall/speed notification, and display-only Media + Ringer sliders |
 | `016` | `feature/sidebar-recovery-from-008-20261211` | Recovery branch from Branch 008; later independent features will be reviewed and restored in user-approved batches |
+| `017` | `feature/notes-edit-popover-scroll-20261211` | Independent recreation of the Floating Notes compact Edit popup scrolling behaviour, based on Branch 016 |
 
 New branches created from this point onward receive the next sequential number (`017`, `018`, and so on). Existing older branches are intentionally left untouched and are not being classified retroactively.
 
@@ -40,7 +41,7 @@ New branches created from this point onward receive the next sequential number (
 
 GitHub is the source of truth for Vian World. ChatGPT edits this repository directly; GitHub Actions builds and tests the APK.
 
-> Branch `016` is the new recovery working line, created from Branch `008` before the warm cached-Sidebar lifecycle changes introduced in Branch `009`. Branch `015` and the intervening branches remain preserved as feature references; none of their later changes are assumed to have been imported into Branch `016`. Each proposed restoration batch must be discussed and reviewed before import. Branch `015` remains the latest historical feature-complete line, but Branch `016` is the active recovery line. Do not assume `main` contains the latest app changes.
+> Branch `016` is the recovery baseline, created from Branch `008` before the warm cached-Sidebar lifecycle changes introduced in Branch `009`. Branch `015` remains a historical behavioural reference; later features are recreated independently on numbered branches based on Branch `016` only after individual review. Branch `017` is the current Notes Edit popup recreation branch. Do not assume `main` contains the latest app changes.
 
 ## License
 
