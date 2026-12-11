@@ -181,15 +181,16 @@ object SidebarBackupV2 {
             }
             val isPrimaryContainer = containerId == "sidebar" ||
                 containerId == "handle_1" || containerId == "handle_1_swipe_left"
-            val saved = buildSet {
-                prefs.getStringSet(forceStopKey, null)?.let(::addAll)
-                prefs.getStringSet(trackerKey, null)?.let(::addAll)
-                if (isPrimaryContainer) {
-                    prefs.getStringSet("force_stop_whitelist_current", null)?.let(::addAll)
-                    prefs.getStringSet("app_tracker_whitelist_current", null)?.let(::addAll)
-                    prefs.getStringSet("app_tracker_whitelist_cache", null)?.let(::addAll)
-                }
-            }
+            val legacy = if (isPrimaryContainer) {
+                prefs.getStringSet("force_stop_whitelist_current", null)
+                    ?: prefs.getStringSet("app_tracker_whitelist_current", null)
+                    ?: prefs.getStringSet("app_tracker_whitelist_cache", null)
+            } else null
+            val saved = selectForceStopWhitelistSource(
+                prefs.getStringSet(forceStopKey, null),
+                prefs.getStringSet(trackerKey, null),
+                legacy
+            )
             // Empty arrays are significant for exact rollback: they clear destination-only entries.
             result.put(containerId, JSONArray().apply { saved.sorted().forEach(::put) })
         }
@@ -1906,6 +1907,12 @@ object SidebarBackupV2 {
         return expected.values.sumOf { it.size }
     }
 
+    internal fun selectForceStopWhitelistSource(
+        forceStop: Set<String>?,
+        tracker: Set<String>?,
+        legacy: Set<String>?
+    ): Set<String> = (forceStop ?: tracker ?: legacy).orEmpty()
+
     internal fun mergeForceStopWhitelist(
         existing: Set<String>,
         incoming: Set<String>,
@@ -1938,15 +1945,16 @@ object SidebarBackupV2 {
             }
             val isPrimaryContainer = containerId == "sidebar" || containerId == "handle_1" ||
                 containerId == "handle_1_swipe_left"
-            val existing = buildSet {
-                prefs.getStringSet(forceStopKey, null)?.let(::addAll)
-                prefs.getStringSet(trackerKey, null)?.let(::addAll)
-                if (isPrimaryContainer) {
-                    prefs.getStringSet("force_stop_whitelist_current", null)?.let(::addAll)
-                    prefs.getStringSet("app_tracker_whitelist_current", null)?.let(::addAll)
-                    prefs.getStringSet("app_tracker_whitelist_cache", null)?.let(::addAll)
-                }
-            }
+            val legacy = if (isPrimaryContainer) {
+                prefs.getStringSet("force_stop_whitelist_current", null)
+                    ?: prefs.getStringSet("app_tracker_whitelist_current", null)
+                    ?: prefs.getStringSet("app_tracker_whitelist_cache", null)
+            } else null
+            val existing = selectForceStopWhitelistSource(
+                prefs.getStringSet(forceStopKey, null),
+                prefs.getStringSet(trackerKey, null),
+                legacy
+            )
             val merged = mergeForceStopWhitelist(existing, values, exactRollback)
             bulkValues[forceStopKey] = merged
             bulkRemovals.remove(forceStopKey)
