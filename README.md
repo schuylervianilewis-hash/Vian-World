@@ -56,9 +56,10 @@ The branch contains the compact Notes Edit popup, Pomodoro compact timer control
 
 ### Batch 5 — Landscape side-handle behaviour (12 December 2026)
 
-- In landscape, side handles use zero horizontal navigation-bar inset and occupy the side strip.
+- In landscape, LEFT/RIGHT side handles use zero horizontal navigation-bar inset, aligning directly over the navigation-bar strip.
 - Reduce LEFT/RIGHT handle height to 60% of the configured height in landscape.
-- Preserve portrait dimensions and all TOP/BOTTOM handle dimensions.
+- Preserve portrait inset/dimensions and all TOP/BOTTOM handle dimensions.
+- This is the explicitly approved 9 December placement refinement and supersedes the older inward-offset behaviour. Device QA must check both three-button and gesture navigation for SystemUI occlusion and touch interception.
 
 ### Batch 6 — App Tracker / Force Stop whitelist backup (12 December 2026)
 
