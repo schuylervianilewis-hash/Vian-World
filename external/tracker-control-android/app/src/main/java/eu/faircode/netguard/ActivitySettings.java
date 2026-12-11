@@ -13,6 +13,7 @@
 package eu.faircode.netguard;
 
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 
 import androidx.core.graphics.Insets;
@@ -25,6 +26,8 @@ import com.google.android.material.appbar.MaterialToolbar;
 import net.kollnig.missioncontrol.R;
 
 public class ActivitySettings extends SettingsHostActivity {
+    private static final String TAG = "ActivitySettings";
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         setTheme(R.style.AppThemeRed_NoActionBar);
@@ -35,13 +38,21 @@ public class ActivitySettings extends SettingsHostActivity {
         setSupportActionBar(toolbar);
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
 
-        AppBarLayout appBar = findViewById(R.id.appbar);
-        final int appBarInitialTop = appBar.getPaddingTop();
-        ViewCompat.setOnApplyWindowInsetsListener(appBar, (v, insets) -> {
-            Insets sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(v.getPaddingLeft(), appBarInitialTop + sysBars.top, v.getPaddingRight(), v.getPaddingBottom());
-            return insets;
-        });
+        View appBar = findViewById(R.id.appbar);
+        View appBarInsetTarget = resolveAppBarInsetTarget(appBar, toolbar);
+        if (appBar == null) {
+            Log.w(TAG, "Settings AppBar id missing; using the toolbar's parent as the inset target");
+        }
+        if (appBarInsetTarget != null) {
+            final int appBarInitialTop = appBarInsetTarget.getPaddingTop();
+            ViewCompat.setOnApplyWindowInsetsListener(appBarInsetTarget, (v, insets) -> {
+                Insets sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+                v.setPadding(v.getPaddingLeft(), appBarInitialTop + sysBars.top, v.getPaddingRight(), v.getPaddingBottom());
+                return insets;
+            });
+        } else {
+            Log.e(TAG, "Settings toolbar and AppBar are missing; top system-bar inset could not be applied");
+        }
 
         View settingsContainer = findViewById(R.id.settings_container);
         final int containerInitialBottom = settingsContainer.getPaddingBottom();
@@ -52,5 +63,15 @@ public class ActivitySettings extends SettingsHostActivity {
         });
 
         initializeSettingsHost(R.id.settings_container, savedInstanceState);
+    }
+
+    static View resolveAppBarInsetTarget(View appBar, MaterialToolbar toolbar) {
+        if (appBar != null) {
+            return appBar;
+        }
+        if (toolbar != null && toolbar.getParent() instanceof AppBarLayout) {
+            return (View) toolbar.getParent();
+        }
+        return toolbar;
     }
 }
