@@ -1,8 +1,8 @@
 # Vian World
 
-**Branch number:** `016`  
-**Branch role:** Recovery and selective feature-restoration branch  
-**Based on:** `feature/net-speed-connectivity-indicator-20261208` (`008`)  
+**Branch number:** `017`  
+**Branch role:** Independent feature-recreation branch  
+**Based on:** `feature/sidebar-recovery-from-008-20261211` (`016`)  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -12,22 +12,34 @@ Made on a low-end phone using GitHub, ChatGPT and Android tooling.
 
 ## Purpose
 
-Branch `016` is a controlled recovery line created from Branch `008`, before the Branch `009` warm cached-Sidebar lifecycle changes.
+Branch `017` is an isolated feature-recreation branch created from the verified Branch `016` recovery line. It restores only the compact Floating Notes Edit popup usability change, implemented directly against Branch `016` rather than copying Branch `015` files.
 
-The immediate goal is to establish and verify the pre-009 baseline, then selectively restore later independent features in separately reviewed batches. At creation, Branch 016 contained no later feature implementation. The first selectively restored batch is recorded below; subsequent imports remain separately reviewed.
+Branch `016` remains the recovery baseline. Branch `017` is limited to the Notes Edit popup: keep its title/close header fixed, vertically scroll the control stack, and horizontally scroll each compact control row. Branch `015` is a behavioural reference only; no whole-file import or unrelated feature restoration is permitted.
 
 ## Recovery rules
 
-- Keep Branch `015` and all later historical branches unchanged as references; do not delete, rewrite or merge them.
+- Keep Branch `015`, Branch `016`, and all historical branches unchanged as references/baselines; do not delete, rewrite or merge them.
 - Preserve Branch `008`'s Sidebar window lifecycle as the initial baseline.
 - Do not import Branch `009`'s warm cached-Sidebar shell, related window reuse, page activation, or dependent lifecycle changes as part of unrelated feature restoration.
-- Review each proposed feature batch with the user before importing it.
+- Review each proposed feature batch with the user before implementing it.
+- Recreate approved behaviour against Branch `016` source; do not copy whole files from Branch `015`.
 - For each batch, inspect the complete commit/file diff and shared dependencies; separate mixed-purpose files rather than copying them wholesale.
 - Import only the agreed scope, with focused tests and a build/CI check where possible.
 - Keep a record of imported commits, files, dependencies, tests and remaining device QA.
 - Do not merge to `main` without approval.
 
-## Imported feature batches
+## Recreated feature batches
+
+### Batch 2 — Floating Notes compact Edit popup (11 December 2026)
+
+- Keep the Editor Options title and close affordance outside the scrolling viewport.
+- Put all editing controls into a vertical `ScrollView` so narrow/short floating windows can reach lower controls.
+- Wrap Font Size, Style, Wrap/Spacing, Actions, and Accent rows in independent `HorizontalScrollView` containers.
+- Keep the custom Hex/RGB editor inside the vertical content; it expands below the accent row and remains vertically reachable.
+- Preserve existing Note formatting, undo/redo, copy/clear, accent selection, custom color input, persistence, IME handling, window geometry, and non-Note mini-app behaviour.
+- Implemented directly in the Branch 016 `FloatingMiniAppWindow.kt`; Branch 015 was inspected as a reference, not merged or copied wholesale.
+
+## Prior recovery baseline
 
 ### Batch 1 — independent Sidebar utilities and presentation (11 December 2026)
 
@@ -42,11 +54,11 @@ The immediate goal is to establish and verify the pre-009 baseline, then selecti
 
 ## Baseline
 
-Branch `016` was created directly from Branch `008` at its existing head. Its initial application baseline is Branch `008`; the first selective import from Branch `015` is documented below. No Branch `009` warm-cache lifecycle code is included in this batch.
+Branch `017` starts at the verified Branch `016` head (`15c1879178ae39f48b60d56df27866025652ba9e`). Branch 016 contains the Branch 008 recovery baseline plus the five approved, CI-passing features. No Branch 009 warm-cache lifecycle, page activation retry, z-order, or Sidebar lifecycle code is introduced by this batch.
 
 ## Numbering
 
-Branch `000` is reserved for `main`. Branch `016` is the next numbered branch after Branch `015`. New branches receive the next sequential number. Older branches created before the numbering scheme remain untouched and are not retroactively renumbered.
+Branch `000` is reserved for `main`. Branch `017` is the next numbered branch after Branch `016`. New branches receive the next sequential number. Older branches created before the numbering scheme remain untouched and are not retroactively renumbered.
 
 ## Features
 
