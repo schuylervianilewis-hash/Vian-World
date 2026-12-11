@@ -7,8 +7,6 @@ import static org.junit.Assert.assertTrue;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 
-import androidx.appcompat.widget.Toolbar;
-
 import com.google.android.material.appbar.MaterialToolbar;
 
 import org.junit.Test;
@@ -38,10 +36,10 @@ public class ActivityBlocklistsToolbarTest {
             assertNotNull(toolbar.getNavigationIcon());
             assertEquals("Navigate up", toolbar.getNavigationContentDescription());
 
-            // The explicit toolbar is the visible app bar even though the Activity theme has
-            // no framework ActionBar. The screen still owns a support toolbar for menu handling.
-            Toolbar supportToolbar = (Toolbar) toolbar;
-            assertNotNull(supportToolbar);
+            // The first toolbar child is the navigation button; tapping it must finish this screen.
+            assertNotNull(toolbar.getChildAt(0));
+            toolbar.getChildAt(0).performClick();
+            assertTrue(activity.isFinishing());
         } finally {
             controller.pause().stop().destroy();
         }
