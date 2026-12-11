@@ -267,6 +267,7 @@ class FloatingMiniAppWindow(
     private var lastRelayoutHeight: Int = -1
 
     private var editPopoverView: View? = null
+    private var editPopoverHeaderView: View? = null
     private var editPopoverScrollView: android.widget.ScrollView? = null
     private var readerInstance: com.example.feature.reader.ReaderMiniAppInstance? = null
     private var dictionaryInstance: com.example.feature.language.DictionaryMiniAppInstance? = null
@@ -433,6 +434,7 @@ class FloatingMiniAppWindow(
         updateNoteEditorText(text)
     }
     fun getEditPopoverForTesting(): View? = editPopoverView
+    fun getEditPopoverHeaderForTesting(): View? = editPopoverHeaderView
     fun getEditPopoverScrollViewForTesting(): android.widget.ScrollView? = editPopoverScrollView
     fun getRootCardViewForTesting(): FrameLayout? = rootCardView
     fun getBottomRightStickerViewForTesting(): View? = bottomRightStickerView
@@ -2687,6 +2689,7 @@ class FloatingMiniAppWindow(
             setOnClickListener { popover.visibility = View.GONE }
         }
         headerRow.addView(closeBtn)
+        editPopoverHeaderView = headerRow
         popover.addView(headerRow)
 
         // Divider
@@ -4487,6 +4490,7 @@ class FloatingMiniAppWindow(
         noteEditText = null
         imeBridgeEditText = null
         editPopoverView = null
+        editPopoverHeaderView = null
         editPopoverScrollView = null
         bottomRightStickerBg = null
         stickerCloseButtonView = null
