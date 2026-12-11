@@ -1400,7 +1400,7 @@ class FloatingMiniAppFrameworkTest {
         scroll.layout(0, 0, scroll.measuredWidth, scroll.measuredHeight)
         assertTrue(
             "Controls must extend beyond a compact viewport so users can scroll to lower rows",
-            scroll.computeVerticalScrollRange() > scroll.height
+            controls.measuredHeight > scroll.height
         )
 
         wm.unregisterWindow(window.windowId)
