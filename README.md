@@ -12,9 +12,9 @@ Made on a low-end phone using GitHub, ChatGPT and Android tooling.
 
 ## Purpose
 
-Branch `017` is an isolated feature-recreation branch created from the verified Branch `016` recovery line. It restores only the compact Floating Notes Edit popup usability change, implemented directly against Branch `016` rather than copying Branch `015` files.
+Branch `017` is an isolated feature-recreation branch created from the verified Branch `016` recovery line. It carries only the feature batches explicitly approved for this branch and recreated against the Branch `016` baseline. Branch `015` and Branch `010` are reference sources only; no branch merge or cherry-pick is used.
 
-Branch `016` remains the recovery baseline. Branch `017` is limited to the Notes Edit popup: keep its title/close header fixed, vertically scroll the control stack, and horizontally scroll each compact control row. Branch `015` is a behavioural reference only; no whole-file import or unrelated feature restoration is permitted.
+The branch contains the compact Notes Edit popup, Pomodoro compact timer controls and phase acknowledgement, stable per-instance Note accent assignment, landscape side-handle sizing, per-container Force Stop whitelist backup/restore, and the Shield Ad Filter toolbar/navigation repair. Mixed-purpose shared files are changed only for the approved hunks; unrelated lifecycle, notification, Reader, and Firewall behaviour remains excluded.
 
 ## Recovery rules
 
@@ -38,6 +38,42 @@ Branch `016` remains the recovery baseline. Branch `017` is limited to the Notes
 - Keep the custom Hex/RGB editor inside the vertical content; it expands below the accent row and remains vertically reachable.
 - Preserve existing Note formatting, undo/redo, copy/clear, accent selection, custom color input, persistence, IME handling, window geometry, and non-Note mini-app behaviour.
 - Implemented directly in the Branch 016 `FloatingMiniAppWindow.kt`; Branch 015 was inspected as a reference, not merged or copied wholesale.
+
+### Batch 3 — Pomodoro compact timer and explicit phase acknowledgement (12 December 2026)
+
+- Enforce a compact 240dp square Pomodoro window, constrained to available screen dimensions.
+- Keep the focus/rest timer at 25/5 minutes.
+- Separate Pause/Resume from phase acknowledgement. A completed phase waits for an explicit choice before starting the next phase.
+- Add the top-bar Pause/Resume control, completion prompt with Toast fallback, and folded-bubble phase/time status.
+- Preserve the in-memory timer session across folding; do not add persistence or change the existing process-restart policy.
+
+### Batch 4 — Stable per-instance Notes accent colours (12 December 2026)
+
+- Assign default accent colours deterministically across Note instances.
+- Preserve explicit custom colours and previously assigned colours.
+- Persist an assignment marker so the legacy shared default can be distinguished from a deliberate user choice.
+- Run allocation before Note windows are reconstructed or opened; update the durable snapshots before the window is shown.
+
+### Batch 5 — Landscape side-handle behaviour (12 December 2026)
+
+- In landscape, side handles use zero horizontal navigation-bar inset and occupy the side strip.
+- Reduce LEFT/RIGHT handle height to 60% of the configured height in landscape.
+- Preserve portrait dimensions and all TOP/BOTTOM handle dimensions.
+
+### Batch 6 — App Tracker / Force Stop whitelist backup (12 December 2026)
+
+- Preserve the legacy global `appTrackerWhitelist` field and add optional per-container `forceStopWhitelists`.
+- Validate container keys, package names, array sizes, and archive compatibility.
+- Export empty per-container arrays as well as populated arrays so exact rollback can clear a destination whitelist.
+- Normal restore merges destination and incoming per-container entries across the Force Stop and legacy tracker preference keys; exact rollback replaces the set.
+- Keep the existing bulk preference synchronization path.
+
+### Batch 7 — Shield Ad Filter toolbar and Up navigation (12 December 2026)
+
+- Use an explicit MaterialToolbar and ComposeView vertical layout for the Ad Filter screen.
+- Set the Activity to the NoActionBar theme and provide a visible title and Up affordance.
+- Keep the existing BlocklistManager, Compose callbacks, downloads, import/export, and reload behaviour unchanged.
+- This does not fix the separate ActivitySettings AppBar null crash.
 
 ## Prior recovery baseline
 
