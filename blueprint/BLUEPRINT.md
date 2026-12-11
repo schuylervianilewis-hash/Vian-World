@@ -698,9 +698,11 @@ No floating mini-app window flags or lifecycle code are changed. No RF Radar imp
 
 ### Landscape Trigger Handle Navigation-Bar Clearance (2026-12-03)
 - [x] Read stable navigation-bar insets from the overlay view's WindowInsets. API 30+ uses navigation-bar insets independent of visibility; API 26–29 uses stable system insets.
-- [x] Offset left/right edge handles inward by the inset on their occupied physical edge, leaving handle size, configured along-edge position, gestures and drag behaviour unchanged.
+- [x] Historical behaviour: offset left/right edge handles inward by the inset on their occupied physical edge, leaving handle size, configured along-edge position, gestures and drag behaviour unchanged.
 - [x] Recalculate layout when window insets or view configuration changes, including rotation and navigation-mode changes.
 - [ ] Device-check landscape in both three-button and gesture navigation, with the navigation bar on either side; confirm portrait placement and handle gestures remain unchanged.
+
+**Superseded by the 9 December placement refinement:** the inward-offset rule above is historical, not the current landscape requirement. The user explicitly approved zero horizontal inset for LEFT/RIGHT handles in landscape so they align directly over the navigation-bar strip, with side-handle height reduced to 60% of its configured value. Preserve the portrait inset behaviour and TOP/BOTTOM dimensions. Physical-device QA must verify that Android/OEM SystemUI does not occlude the overlay or consume its touches.
 
 
 ## RF Radar — Privacy & Security Add Element sub-page
@@ -890,10 +892,11 @@ This batch selectively restores independent features from Branch 015 onto the Br
 
 ### Landscape handles
 
-- Side LEFT/RIGHT handles use zero horizontal navigation-bar inset in landscape.
+- Side LEFT/RIGHT handles use zero horizontal navigation-bar inset in landscape, aligning directly over the navigation-bar strip. This is the explicitly approved 9 December refinement and supersedes the earlier inward-offset behaviour.
 - Side handle height is 60% of the configured height in landscape.
 - Portrait inset/dimensions and TOP/BOTTOM handle sizing remain unchanged.
-- Unit tests cover both edges, portrait preservation, and top/bottom exclusions. Device verification is still required for real navigation-bar placement.
+- Unit tests cover both edges, portrait preservation, and top/bottom exclusions.
+- Device verification is required in three-button and gesture navigation, with the navigation bar on either side; confirm SystemUI does not cover the handle or consume its touch input.
 
 ### App Tracker / Force Stop whitelist backup
 
