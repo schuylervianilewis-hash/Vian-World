@@ -922,3 +922,11 @@ This batch selectively restores independent features from Branch 015 onto the Br
 - No broad Firewall/VPN/DNS/WireGuard modifications.
 - No changes to Branch 015, Branch 016, Branch 010, or main.
 - GitHub Actions can verify compilation, unit tests, and APK assembly. Physical-device QA remains required for Pomodoro folding/completion, Notes colour persistence, landscape handle placement, backup/restore against real preference stores, and Ad Filter navigation.
+
+
+### Firewall Settings AppBar lookup crash repair — Branch 018 (12 December 2026)
+- [x] Add a defensive AppBar inset-target resolver: explicit `R.id.appbar` view first, then the toolbar's `AppBarLayout` parent, then the toolbar itself.
+- [x] Avoid dereferencing a missing AppBar view and emit a diagnostic warning when the expected ID is absent.
+- [x] Add Robolectric tests for the Settings Activity layout and each inset-target resolution path.
+- [ ] GitHub Actions verification and APK artifact verification.
+- [ ] Physical-device QA: open Shield Settings, navigate into/out of nested preference screens, rotate, and verify status/navigation bar insets and Back navigation.
