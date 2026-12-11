@@ -209,6 +209,16 @@ class SidebarBackupV2Test {
     }
 
     @Test
+    fun rejectsWellFormedForceStopWhitelistForUnknownContainer() {
+        val payload = validPayload().put(
+            "forceStopWhitelists",
+            JSONObject().put("handle_9_swipe_left", JSONArray().put("com.example.allowed"))
+        )
+        val failure = runCatching { SidebarBackupV2.validate(payload) }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+    }
+
+    @Test
     fun normalForceStopRestoreMergesWhileExactRollbackReplaces() {
         val existing = setOf("com.example.keep", "org.example.old")
         val incoming = setOf("org.example.new")
