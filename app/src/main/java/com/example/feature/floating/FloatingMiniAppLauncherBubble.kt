@@ -11,6 +11,7 @@ import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
+import android.widget.Toast
 import com.example.core.FloatingWindow
 import com.example.core.FloatingWindowManager
 import com.example.core.WindowBounds
@@ -268,6 +269,14 @@ class FloatingMiniAppLauncherBubble(
         return handleAcceptedTouchAction(actionMasked, rawX, rawY)
     }
 
+    private fun formatFoldedPomodoro(snapshot: PomodoroTimerSnapshot): String =
+        when (snapshot.status) {
+            PomodoroTimerStatus.AWAITING_ACK ->
+                if (snapshot.phase == PomodoroPhase.FOCUS) "REST?" else "FOCUS?"
+            PomodoroTimerStatus.RUNNING, PomodoroTimerStatus.PAUSED ->
+                "${if (snapshot.phase == PomodoroPhase.BREAK) "R" else "F"} ${snapshot.timeText}"
+        }
+
     private fun buildBubbleContainerView(viewContext: Context): FrameLayout {
         val density = viewContext.resources.displayMetrics.density
         val strokeColor = resolvedAccentColor()
@@ -311,10 +320,10 @@ class FloatingMiniAppLauncherBubble(
         if (appType == PomodoroMiniAppInstance.APP_TYPE) {
             // The folded Pomodoro surface intentionally contains only its remaining time.
             val timeView = TextView(viewContext).apply {
-                text = PomodoroTimerRegistry.peek(instanceId)?.snapshot()?.timeText ?: "--:--"
-                textSize = 8.5f
+                text = PomodoroTimerRegistry.peek(instanceId)?.snapshot()?.let(::formatFoldedPomodoro) ?: "--:--"
+                textSize = 7.8f
                 setTextColor(Color.WHITE)
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
                 gravity = Gravity.CENTER
                 includeFontPadding = false
                 maxLines = 1
@@ -327,8 +336,22 @@ class FloatingMiniAppLauncherBubble(
                 )
             }
             foldedTimeView = timeView
+            var previousStatus: PomodoroTimerStatus? = null
             val observer: (PomodoroTimerSnapshot) -> Unit = { snapshot ->
-                timeView.text = snapshot.timeText
+                timeView.text = formatFoldedPomodoro(snapshot)
+                timeView.contentDescription =
+                    "Folded Pomodoro ${snapshot.phase.label} ${snapshot.status.name.lowercase()} ${snapshot.timeText}"
+                if (snapshot.status == PomodoroTimerStatus.AWAITING_ACK &&
+                    previousStatus != PomodoroTimerStatus.AWAITING_ACK
+                ) {
+                    val message = if (snapshot.phase == PomodoroPhase.FOCUS) {
+                        "Focus complete. Tap Pomodoro to choose a 5-minute rest."
+                    } else {
+                        "Rest complete. Tap Pomodoro when ready to start focus."
+                    }
+                    Toast.makeText(viewContext.applicationContext, message, Toast.LENGTH_LONG).show()
+                }
+                previousStatus = snapshot.status
             }
             pomodoroTimeObserver = observer
             PomodoroTimerRegistry.peek(instanceId)?.addObserver(observer)
