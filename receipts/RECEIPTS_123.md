@@ -50,7 +50,7 @@ The existing Notes Edit popup implementation remains intact. Branch 015, Branch 
 - Validate container keys and package names.
 - Export empty per-container arrays so exact rollback can clear entries absent from the archive.
 - Normal restore merges incoming values with existing Force Stop, tracker and primary legacy preference values.
-- Exact rollback replaces the destination set.
+- Exact rollback replaces the destination set and clears destination-only per-container keys.
 - Keep the existing bulk preference synchronization path.
 
 ### Firewall
