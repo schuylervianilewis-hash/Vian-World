@@ -1349,6 +1349,64 @@ class FloatingMiniAppFrameworkTest {
     }
 
     @Test
+    fun testNoteEditPopoverKeepsHeaderFixedAndScrollsCompactControls() {
+        val wm = com.example.core.FloatingWindowManager.getInstance(testContext)
+        val window = FloatingMiniAppWindow(
+            "note_edit_popover_scroll_test",
+            testContext,
+            "note"
+        )
+        window.setWindowBounds(WindowBounds(80, 100, 280, 360))
+        wm.registerWindow(window)
+
+        val contentView = window.createContentView(testContext)
+        assertNotNull("Note content view must be created", contentView)
+
+        val popover = window.getEditPopoverForTesting() as? android.widget.LinearLayout
+        assertNotNull("Note Edit popover must exist", popover)
+        val scroll = window.getEditPopoverScrollViewForTesting()
+        assertNotNull("Editing controls must be inside a vertical ScrollView", scroll)
+        assertSame("ScrollView must be a direct child of the popover", popover, scroll!!.parent)
+
+        val header = popover!!.getChildAt(0)
+        assertTrue("Editor title/close header must remain outside the ScrollView", header is android.widget.LinearLayout)
+        assertSame("Header must remain directly attached to the popover", popover, header.parent)
+
+        val controls = scroll.getChildAt(0) as? android.widget.LinearLayout
+        assertNotNull("ScrollView must contain the vertical controls column", controls)
+        val horizontalRows = (0 until controls!!.childCount)
+            .map { controls.getChildAt(it) }
+            .filterIsInstance<android.widget.HorizontalScrollView>()
+        assertEquals(
+            "Font, style, wrap/spacing, actions and accent rows must each scroll horizontally",
+            5,
+            horizontalRows.size
+        )
+        assertTrue(
+            "Custom color editor must remain inside the vertical scrolling content",
+            controls.getChildAt(controls.childCount - 1) is android.widget.LinearLayout
+        )
+        assertTrue("Vertical scrolling indicator must be enabled", scroll.isVerticalScrollBarEnabled)
+
+        // Constrain the control viewport to a small window height and verify that the content
+        // extends beyond it, making the vertical ScrollView genuinely scrollable.
+        val density = testContext.resources.displayMetrics.density
+        val widthPx = (240 * density).toInt()
+        val heightPx = (110 * density).toInt()
+        scroll.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(widthPx, android.view.View.MeasureSpec.AT_MOST),
+            android.view.View.MeasureSpec.makeMeasureSpec(heightPx, android.view.View.MeasureSpec.EXACTLY)
+        )
+        scroll.layout(0, 0, scroll.measuredWidth, scroll.measuredHeight)
+        assertTrue(
+            "Controls must extend beyond a compact viewport so users can scroll to lower rows",
+            scroll.computeVerticalScrollRange() > scroll.height
+        )
+
+        wm.unregisterWindow(window.windowId)
+    }
+
+    @Test
     fun testProductionNoteFormattingOptionsAndUndoRedo() {
         val host = HeavyFloatingHost.getInstance(testContext)
         val instanceId = "note_format_undo_test"
