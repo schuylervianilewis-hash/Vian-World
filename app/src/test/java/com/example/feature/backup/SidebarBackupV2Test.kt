@@ -219,6 +219,34 @@ class SidebarBackupV2Test {
     }
 
     @Test
+    fun forceStopWhitelistSourcePrefersPerContainerStoresBeforeLegacyFallback() {
+        assertEquals(
+            setOf("com.example.force"),
+            SidebarBackupV2.selectForceStopWhitelistSource(
+                setOf("com.example.force"),
+                setOf("com.example.tracker"),
+                setOf("com.example.legacy")
+            )
+        )
+        assertEquals(
+            setOf("com.example.tracker"),
+            SidebarBackupV2.selectForceStopWhitelistSource(
+                null,
+                setOf("com.example.tracker"),
+                setOf("com.example.legacy")
+            )
+        )
+        assertEquals(
+            setOf("com.example.legacy"),
+            SidebarBackupV2.selectForceStopWhitelistSource(null, null, setOf("com.example.legacy"))
+        )
+        assertEquals(
+            emptySet<String>(),
+            SidebarBackupV2.selectForceStopWhitelistSource(emptySet(), setOf("com.example.tracker"), null)
+        )
+    }
+
+    @Test
     fun normalForceStopRestoreMergesWhileExactRollbackReplaces() {
         val existing = setOf("com.example.keep", "org.example.old")
         val incoming = setOf("org.example.new")
