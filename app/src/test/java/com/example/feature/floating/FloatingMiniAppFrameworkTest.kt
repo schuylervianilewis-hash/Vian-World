@@ -1372,9 +1372,36 @@ class FloatingMiniAppFrameworkTest {
         assertNotNull("Editor title/close header must remain outside the ScrollView", header)
         assertTrue("Header must remain a direct popover child", popover!!.indexOfChild(header!!) >= 0)
 
-        val controls = scroll.getChildAt(0) as? android.widget.LinearLayout
-        assertNotNull("ScrollView must contain the vertical controls column", controls)
-        val horizontalRows = (0 until controls!!.childCount)
+        // Resolve the controls column through the actual child hierarchy rather than
+        // assuming ScrollView's first child is always the application LinearLayout.
+        fun findControlsColumn(view: android.view.View): android.widget.LinearLayout? {
+            if (view is android.widget.LinearLayout &&
+                view.orientation == android.widget.LinearLayout.VERTICAL
+            ) return view
+            if (view is android.view.ViewGroup) {
+                for (index in 0 until view.childCount) {
+                    findControlsColumn(view.getChildAt(index))?.let { return it }
+                }
+            }
+            return null
+        }
+        val controls = findControlsColumn(scroll)
+        assertNotNull(
+            "ScrollView hierarchy must contain the vertical controls column; " +
+                "directChild=" + scroll.getChildAt(0)?.javaClass?.name,
+            controls
+        )
+        var ancestor: android.view.ViewParent? = controls!!.parent
+        var controlsInsideScroll = false
+        while (ancestor != null) {
+            if (ancestor === scroll) {
+                controlsInsideScroll = true
+                break
+            }
+            ancestor = (ancestor as? android.view.View)?.parent
+        }
+        assertTrue("Vertical controls column must be a descendant of the ScrollView", controlsInsideScroll)
+        val horizontalRows = (0 until controls.childCount)
             .map { controls.getChildAt(it) }
             .filterIsInstance<android.widget.HorizontalScrollView>()
         assertEquals(
