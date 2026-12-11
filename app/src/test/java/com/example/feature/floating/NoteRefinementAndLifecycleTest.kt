@@ -14,6 +14,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -563,6 +564,70 @@ class NoteRefinementAndLifecycleTest {
         // hierarchy operations are no-ops in this test environment.
         assertNotNull("Note top bar should expose a direct Copy button", win.getTopBarNoteCopyButtonForTesting())
         assertNotNull("Note top bar should retain its Edit button", win.getTopBarNoteEditButtonForTesting())
+    }
+
+
+    @Test
+    fun testLegacyNoteInstancesAreAssignedDistinctColorsOnceOnOpen() {
+        val legacyFirst = MiniAppRecoverySnapshot(
+            instanceId = "legacy_note_first",
+            appType = "test_notes",
+            payload = mutableMapOf(
+                NotePersistenceCoordinator.KEY_ACCENT_COLOR to NotePersistenceCoordinator.DEFAULT_ACCENT_COLOR
+            ),
+            timestamp = 1L
+        )
+        val legacySecond = MiniAppRecoverySnapshot(
+            instanceId = "legacy_note_second",
+            appType = "test_notes",
+            payload = mutableMapOf(
+                NotePersistenceCoordinator.KEY_ACCENT_COLOR to NotePersistenceCoordinator.DEFAULT_ACCENT_COLOR
+            ),
+            timestamp = 2L
+        )
+        assertTrue(store.saveSnapshot(legacyFirst))
+        assertTrue(store.saveSnapshot(legacySecond))
+
+        val opened = bridge.openMiniApp(legacyFirst.instanceId, "test_notes")
+        val firstSaved = store.loadSnapshot(legacyFirst.instanceId)!!
+        val secondSaved = store.loadSnapshot(legacySecond.instanceId)!!
+
+        assertNotEquals(
+            firstSaved.payload[NotePersistenceCoordinator.KEY_ACCENT_COLOR],
+            secondSaved.payload[NotePersistenceCoordinator.KEY_ACCENT_COLOR]
+        )
+        assertEquals("true", firstSaved.payload[NotePersistenceCoordinator.KEY_ACCENT_COLOR_ASSIGNED])
+        assertEquals("true", secondSaved.payload[NotePersistenceCoordinator.KEY_ACCENT_COLOR_ASSIGNED])
+        assertEquals(
+            firstSaved.payload[NotePersistenceCoordinator.KEY_ACCENT_COLOR],
+            opened.currentAccentColorHex
+        )
+    }
+
+    @Test
+    fun testNewNoteInstancesReceiveDistinctPersistentDefaultAccentColors() {
+        val first = bridge.openNewNoteInstance()
+        val second = bridge.openNewNoteInstance()
+
+        assertNotEquals("Concurrent Notes should start with different accent colors", first.currentAccentColorHex, second.currentAccentColorHex)
+        assertEquals(
+            first.currentAccentColorHex,
+            store.loadSnapshot(first.instanceId)?.payload?.get(NotePersistenceCoordinator.KEY_ACCENT_COLOR)
+        )
+        assertEquals(
+            second.currentAccentColorHex,
+            store.loadSnapshot(second.instanceId)?.payload?.get(NotePersistenceCoordinator.KEY_ACCENT_COLOR)
+        )
+
+        first.applyNoteAccentColor("#F9E2AF", persist = true)
+        assertEquals(
+            "An explicit user-selected color must be preserved",
+            "#F9E2AF",
+            store.loadSnapshot(first.instanceId)?.payload?.get(NotePersistenceCoordinator.KEY_ACCENT_COLOR)
+        )
+        val third = bridge.openNewNoteInstance()
+        assertEquals("#F9E2AF", store.loadSnapshot(first.instanceId)?.payload?.get(NotePersistenceCoordinator.KEY_ACCENT_COLOR))
+        assertNotEquals(first.currentAccentColorHex, third.currentAccentColorHex)
     }
 
 }
