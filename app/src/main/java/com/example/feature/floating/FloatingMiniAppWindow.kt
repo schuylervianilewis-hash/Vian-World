@@ -2715,14 +2715,16 @@ class FloatingMiniAppWindow(
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             clipToPadding = false
-            addView(
-                controls,
-                ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            )
         }
+        // Add the controls column explicitly after configuring the ScrollView. FrameLayout.LayoutParams
+        // keeps the vertical child at the viewport width while allowing its content to grow taller.
+        controlsScroll.addView(
+            controls,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
         editPopoverScrollView = controlsScroll
         popover.addView(
             controlsScroll,
