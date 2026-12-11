@@ -266,6 +266,7 @@ class FloatingMiniAppWindow(
     private var lastRelayoutHeight: Int = -1
 
     private var editPopoverView: View? = null
+    private var editPopoverScrollView: android.widget.ScrollView? = null
     private var readerInstance: com.example.feature.reader.ReaderMiniAppInstance? = null
     private var dictionaryInstance: com.example.feature.language.DictionaryMiniAppInstance? = null
     private var translationInstance: com.example.feature.language.TranslationMiniAppInstance? = null
@@ -431,6 +432,7 @@ class FloatingMiniAppWindow(
         updateNoteEditorText(text)
     }
     fun getEditPopoverForTesting(): View? = editPopoverView
+    fun getEditPopoverScrollViewForTesting(): android.widget.ScrollView? = editPopoverScrollView
     fun getRootCardViewForTesting(): FrameLayout? = rootCardView
     fun getBottomRightStickerViewForTesting(): View? = bottomRightStickerView
     fun getStickerResizeButtonForTesting(): TextView? = stickerResizeButtonView
@@ -2695,6 +2697,63 @@ class FloatingMiniAppWindow(
             }
         })
 
+        // Keep the title and close affordance fixed while the editing controls scroll.
+        val controls = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val controlsScroll = android.widget.ScrollView(context).apply {
+            isFillViewport = false
+            isVerticalScrollBarEnabled = true
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            clipToPadding = false
+            addView(
+                controls,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+        editPopoverScrollView = controlsScroll
+        popover.addView(
+            controlsScroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        // Each compact row scrolls horizontally instead of shrinking or clipping its controls.
+        fun addHorizontalRow(row: LinearLayout) {
+            row.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            val horizontalScroll = android.widget.HorizontalScrollView(context).apply {
+                isHorizontalScrollBarEnabled = true
+                overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+                addView(
+                    row,
+                    ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                )
+            }
+            controls.addView(
+                horizontalScroll,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+
         // 1. Font Size Row: [-] 15sp [+]
         val fontSizeRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -2705,7 +2764,7 @@ class FloatingMiniAppWindow(
             text = "Size: "
             setTextColor(palette.textSecondary)
             textSize = 12f
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         }
         fontSizeRow.addView(sizeLabel)
 
@@ -2733,7 +2792,7 @@ class FloatingMiniAppWindow(
         fontSizeRow.addView(minusBtn)
         fontSizeRow.addView(sizeDisplay)
         fontSizeRow.addView(plusBtn)
-        popover.addView(fontSizeRow)
+        addHorizontalRow(fontSizeRow)
 
         // 2. Font Style Row: [Regular] [Bold] [Italic] [Mono]
         val styleRow = LinearLayout(context).apply {
@@ -2745,7 +2804,7 @@ class FloatingMiniAppWindow(
             text = "Style: "
             setTextColor(palette.textSecondary)
             textSize = 12f
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         }
         styleRow.addView(styleLabel)
         val regBtn = createPopoverButton(context, "Norm") {
@@ -2768,7 +2827,7 @@ class FloatingMiniAppWindow(
         styleRow.addView(boldBtn)
         styleRow.addView(italicBtn)
         styleRow.addView(monoBtn)
-        popover.addView(styleRow)
+        addHorizontalRow(styleRow)
 
         // 3. Word Wrap & Line Spacing Row
         val wrapSpacingRow = LinearLayout(context).apply {
@@ -2797,7 +2856,7 @@ class FloatingMiniAppWindow(
         wrapSpacingRow.addView(spacing1x)
         wrapSpacingRow.addView(spacing12x)
         wrapSpacingRow.addView(spacing15x)
-        popover.addView(wrapSpacingRow)
+        addHorizontalRow(wrapSpacingRow)
 
         // 4. Action Row: Undo, Redo, Copy, Clear
         val actionRow = LinearLayout(context).apply {
@@ -2821,7 +2880,7 @@ class FloatingMiniAppWindow(
         actionRow.addView(redoBtn)
         actionRow.addView(copyBtn)
         actionRow.addView(clearBtn)
-        popover.addView(actionRow)
+        addHorizontalRow(actionRow)
 
         // 5. Individual Accent Color Presets + Custom Hex/RGB Picker
         val accentRow = LinearLayout(context).apply {
@@ -2870,7 +2929,7 @@ class FloatingMiniAppWindow(
             customColorPanel.visibility = if (customColorPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         }
         accentRow.addView(customBtn)
-        popover.addView(accentRow)
+        addHorizontalRow(accentRow)
 
         // Custom Hex + RGB sliders panel
         val hexRow = LinearLayout(context).apply {
@@ -2958,7 +3017,7 @@ class FloatingMiniAppWindow(
         hexRow.addView(previewSwatch)
         hexRow.addView(hexInput)
         hexRow.addView(applyHexBtn)
-        customColorPanel.addView(hexRow)
+        customColorPanel.addView(hexRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         fun addRgbSlider(channel: String, initial: Int, onChange: (Int) -> Unit) {
             val row = LinearLayout(context).apply {
@@ -2988,12 +3047,12 @@ class FloatingMiniAppWindow(
             }
             row.addView(lbl)
             row.addView(sb)
-            customColorPanel.addView(row)
+            customColorPanel.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
         addRgbSlider("R", rgbR) { rgbR = it }
         addRgbSlider("G", rgbG) { rgbG = it }
         addRgbSlider("B", rgbB) { rgbB = it }
-        popover.addView(customColorPanel)
+        controls.addView(customColorPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         return popover
     }
@@ -4427,6 +4486,7 @@ class FloatingMiniAppWindow(
         noteEditText = null
         imeBridgeEditText = null
         editPopoverView = null
+        editPopoverScrollView = null
         bottomRightStickerBg = null
         stickerCloseButtonView = null
         stickerSleepButtonView = null
