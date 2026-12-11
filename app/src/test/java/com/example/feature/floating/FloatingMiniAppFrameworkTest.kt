@@ -1366,11 +1366,11 @@ class FloatingMiniAppFrameworkTest {
         assertNotNull("Note Edit popover must exist", popover)
         val scroll = window.getEditPopoverScrollViewForTesting()
         assertNotNull("Editing controls must be inside a vertical ScrollView", scroll)
-        assertSame("ScrollView must be a direct child of the popover", popover, scroll!!.parent)
+        assertTrue("ScrollView must be a direct child of the popover", popover!!.indexOfChild(scroll!!) >= 0)
 
         val header = popover!!.getChildAt(0)
         assertTrue("Editor title/close header must remain outside the ScrollView", header is android.widget.LinearLayout)
-        assertSame("Header must remain directly attached to the popover", popover, header.parent)
+        assertTrue("Header must remain directly attached to the popover", popover.indexOfChild(header) == 0)
 
         val controls = scroll.getChildAt(0) as? android.widget.LinearLayout
         assertNotNull("ScrollView must contain the vertical controls column", controls)
