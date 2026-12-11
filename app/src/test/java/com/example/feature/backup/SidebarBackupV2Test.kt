@@ -182,6 +182,47 @@ class SidebarBackupV2Test {
         assertTrue(failure is IllegalArgumentException)
     }
 
+    @Test
+    fun validatesPerContainerForceStopWhitelists() {
+        val payload = validPayload()
+        payload.put("forceStopWhitelists", JSONObject().put(
+            "handle_1_swipe_left",
+            JSONArray().put("com.example.allowed").put("org.example.reader")
+        ))
+
+        SidebarBackupV2.validate(payload)
+    }
+
+    @Test
+    fun rejectsInvalidForceStopWhitelistContainerAndPackage() {
+        val invalidContainer = validPayload().put(
+            "forceStopWhitelists",
+            JSONObject().put("../wrong", JSONArray().put("com.example.allowed"))
+        )
+        assertTrue(runCatching { SidebarBackupV2.validate(invalidContainer) }.exceptionOrNull() is IllegalArgumentException)
+
+        val invalidPackage = validPayload().put(
+            "forceStopWhitelists",
+            JSONObject().put("handle_1_swipe_left", JSONArray().put("../not-a-package"))
+        )
+        assertTrue(runCatching { SidebarBackupV2.validate(invalidPackage) }.exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test
+    fun normalForceStopRestoreMergesWhileExactRollbackReplaces() {
+        val existing = setOf("com.example.keep", "org.example.old")
+        val incoming = setOf("org.example.new")
+
+        assertEquals(
+            setOf("com.example.keep", "org.example.old", "org.example.new"),
+            SidebarBackupV2.mergeForceStopWhitelist(existing, incoming, exactRollback = false)
+        )
+        assertEquals(
+            incoming,
+            SidebarBackupV2.mergeForceStopWhitelist(existing, incoming, exactRollback = true)
+        )
+    }
+
     private fun validPayload(): JSONObject {
         val handleId = "handle_1"
         val gesture = HandleGestures.SWIPE_LEFT
