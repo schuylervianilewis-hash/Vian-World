@@ -29,9 +29,9 @@ Made on a low-end phone using GitHub and ChatGPT, with a little Claude along the
 | `014` | `feature/sidebar-touch-shield-pomodoro-compact-20261210` | Compact 240dp square Pomodoro floating window and stronger physical Sidebar-above-touch-shield ordering on cached reopen |
 | `015` | `feature/sidebar-splitter-pomodoro-notification-consolidation-20261210` | Cached Sidebar grid reactivation, streaming Text File Splitter, Privacy & Security Internet Pause placement, explicit Pomodoro rest flow, unified Firewall/speed notification, and display-only Media + Ringer sliders |
 | `016` | `feature/sidebar-recovery-from-008-20261211` | Recovery branch from Branch 008; later independent features will be reviewed and restored in user-approved batches |
-| `017` | `feature/notes-edit-popover-scroll-20261211` | Independent recreation of the Floating Notes compact Edit popup scrolling behaviour, based on Branch 016 |
+| `017` | `feature/notes-edit-popover-scroll-20261211` | Selective recreation from Branch 016: Notes Edit popup, Pomodoro, Note accents, landscape handles, App Tracker backup, and Shield Ad Filter toolbar |
 
-New branches created from this point onward receive the next sequential number (`017`, `018`, and so on). Existing older branches are intentionally left untouched and are not being classified retroactively.
+Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch `017` is current, so the next new branch is `018`. Existing older branches are intentionally left untouched and are not being classified retroactively.
 
 ## Features
 
