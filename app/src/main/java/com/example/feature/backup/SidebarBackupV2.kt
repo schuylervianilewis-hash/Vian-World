@@ -181,15 +181,17 @@ object SidebarBackupV2 {
             }
             val isPrimaryContainer = containerId == "sidebar" ||
                 containerId == "handle_1" || containerId == "handle_1_swipe_left"
-            val saved = prefs.getStringSet(forceStopKey, null)
-                ?: prefs.getStringSet(trackerKey, null)
-                ?: if (isPrimaryContainer) {
-                    prefs.getStringSet("force_stop_whitelist_current", null)
-                        ?: prefs.getStringSet("app_tracker_whitelist_current", null)
-                        ?: prefs.getStringSet("app_tracker_whitelist_cache", null)
-                } else null
+            val saved = buildSet {
+                prefs.getStringSet(forceStopKey, null)?.let(::addAll)
+                prefs.getStringSet(trackerKey, null)?.let(::addAll)
+                if (isPrimaryContainer) {
+                    prefs.getStringSet("force_stop_whitelist_current", null)?.let(::addAll)
+                    prefs.getStringSet("app_tracker_whitelist_current", null)?.let(::addAll)
+                    prefs.getStringSet("app_tracker_whitelist_cache", null)?.let(::addAll)
+                }
+            }
             // Empty arrays are significant for exact rollback: they clear destination-only entries.
-            result.put(containerId, JSONArray().apply { saved.orEmpty().sorted().forEach(::put) })
+            result.put(containerId, JSONArray().apply { saved.sorted().forEach(::put) })
         }
         return result
     }
@@ -739,9 +741,9 @@ object SidebarBackupV2 {
             val keys = whitelists.keys()
             while (keys.hasNext()) {
                 val containerId = keys.next()
-                require(containerId == "sidebar" || Regex("^[a-zA-Z0-9_]{1,128}$").matches(containerId)) {
-                    "Invalid Force Stop whitelist container"
-                }
+                val validContainerId = containerId == "sidebar" ||
+                    (containerId in seenContainers && Regex("^[a-zA-Z0-9_]{1,128}$").matches(containerId))
+                require(validContainerId) { "Invalid or unknown Force Stop whitelist container" }
                 val packages = whitelists.getJSONArray(containerId)
                 validateStringArray(packages, 1000, 256, "Force Stop package")
                 val packagePattern = Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$")
@@ -1917,9 +1919,11 @@ object SidebarBackupV2 {
         bulkValues: MutableMap<String, Any>,
         bulkRemovals: MutableSet<String>
     ) {
+        val savedContainerIds = mutableSetOf<String>()
         val keys = whitelists.keys()
         while (keys.hasNext()) {
             val containerId = keys.next()
+            savedContainerIds.add(containerId)
             val incoming = whitelists.getJSONArray(containerId)
             val values = (0 until incoming.length()).map { incoming.getString(it) }.toSet()
             val forceStopKey = if (containerId == "sidebar") {
@@ -1953,6 +1957,33 @@ object SidebarBackupV2 {
                 bulkValues["app_tracker_whitelist_current"] = merged
                 bulkRemovals.remove("force_stop_whitelist_current")
                 bulkRemovals.remove("app_tracker_whitelist_current")
+            }
+        }
+
+        if (exactRollback) {
+            // Remove destination-only per-container lists as part of an exact rollback.
+            prefs.all.keys.filter { key ->
+                if (!key.startsWith("handle_")) return@filter false
+                val suffix = when {
+                    key.endsWith("_force_stop_whitelist") -> "_force_stop_whitelist"
+                    key.endsWith("_app_tracker_whitelist") -> "_app_tracker_whitelist"
+                    else -> return@filter false
+                }
+                val containerId = key.removePrefix("handle_").removeSuffix(suffix)
+                containerId !in savedContainerIds
+            }.forEach { key ->
+                bulkValues.remove(key)
+                bulkRemovals.add(key)
+            }
+
+            val hasPrimaryContainer = savedContainerIds.any {
+                it == "sidebar" || it == "handle_1" || it == "handle_1_swipe_left"
+            }
+            if (!hasPrimaryContainer) {
+                listOf("force_stop_whitelist_current", "app_tracker_whitelist_current").forEach { key ->
+                    bulkValues.remove(key)
+                    bulkRemovals.add(key)
+                }
             }
         }
     }
