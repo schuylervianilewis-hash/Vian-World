@@ -221,6 +221,14 @@ class SidebarBackupV2Test {
             incoming,
             SidebarBackupV2.mergeForceStopWhitelist(existing, incoming, exactRollback = true)
         )
+        assertEquals(
+            existing,
+            SidebarBackupV2.mergeForceStopWhitelist(existing, emptySet(), exactRollback = false)
+        )
+        assertEquals(
+            emptySet<String>(),
+            SidebarBackupV2.mergeForceStopWhitelist(existing, emptySet(), exactRollback = true)
+        )
     }
 
     private fun validPayload(): JSONObject {
