@@ -49,7 +49,7 @@ The existing Notes Edit popup implementation remains intact. Branch 015, Branch 
 - Add optional per-container `forceStopWhitelists`.
 - Validate container keys and package names.
 - Export empty per-container arrays so exact rollback can clear entries absent from the archive.
-- Normal restore merges incoming values with existing Force Stop, tracker and primary legacy preference values.
+- Normal restore selects the most specific existing store (per-container Force Stop, then tracker, then primary legacy fallback) and merges incoming values; exact rollback replaces and clears destination-only keys.
 - Exact rollback replaces the destination set and clears destination-only per-container keys.
 - Keep the existing bulk preference synchronization path.
 
