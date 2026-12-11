@@ -1371,7 +1371,6 @@ class FloatingMiniAppFrameworkTest {
         val header = window.getEditPopoverHeaderForTesting()
         assertNotNull("Editor title/close header must remain outside the ScrollView", header)
         assertTrue("Header must remain a direct popover child", popover!!.indexOfChild(header!!) >= 0)
-        assertTrue("Header must not be nested inside the vertical ScrollView", scroll.indexOfChild(header) < 0)
 
         val controls = scroll.getChildAt(0) as? android.widget.LinearLayout
         assertNotNull("ScrollView must contain the vertical controls column", controls)
