@@ -856,3 +856,15 @@ This batch selectively restores independent features from Branch 015 onto the Br
 - CI can verify compilation, unit tests, and APK assembly. SAF provider behaviour, large-file performance, and OEM volume-panel presentation still require on-device QA.
 - `MASTER_PLAN.md` remains unchanged because it is explicitly marked SKIPPED/archived; this batch is documented in the active Blueprint and receipt instead.
 
+
+
+## Branch 017 independent recreation — Floating Notes compact Edit popup (11 December 2026)
+
+- Keep the Editor Options header and close control fixed outside the scrolling viewport.
+- Place the Font Size, Style, Wrap/Spacing, Actions, and Accent rows in separate horizontal scroll containers.
+- Place all five horizontal rows and the custom Hex/RGB panel inside one vertical ScrollView.
+- Keep the custom colour panel in the vertical content so its Hex input and RGB sliders remain reachable in short floating windows.
+- Preserve the existing Note formatting commands, undo/redo, copy/clear, accent behaviour, IME focus handling, persistence, bounds, and shared FloatingMiniAppWindow behaviour for other mini-app types.
+- This is a focused recreation against Branch 016. Branch 015 is a behavioural reference only; do not merge or wholesale-copy its shared FloatingMiniAppWindow implementation.
+- Focused unit coverage verifies the fixed header hierarchy, five horizontal rows, custom panel placement, and actual vertical scroll range under a compact viewport.
+- Physical-device QA remains required for very small Notes windows, touch/drag interaction inside nested scroll containers, custom Hex keyboard entry, and access to every control.
