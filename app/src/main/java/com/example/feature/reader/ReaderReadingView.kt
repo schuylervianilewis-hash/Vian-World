@@ -1792,6 +1792,8 @@ class ReaderReadingView(
                             isTtsInitialized = false
                             pendingTtsStart = false
                             ttsStatusView.text = "TTS Unavailable"
+                            ttsPlayPauseButton.text = "▶"
+                            ttsPlayPauseButton.contentDescription = "Start speech"
                             val failedEngine = textToSpeech
                             textToSpeech = null
                             try { failedEngine?.shutdown() } catch (_: Throwable) {}
@@ -1838,6 +1840,8 @@ class ReaderReadingView(
             textToSpeech = null
             try { failedEngine?.shutdown() } catch (_: Throwable) {}
             ttsStatusView.text = "TTS Unavailable"
+            ttsPlayPauseButton.text = "▶"
+            ttsPlayPauseButton.contentDescription = "Start speech"
             LogKeeper.log(appContext, "ReaderReadingView", "TTS init exception: ${e.message}")
         }
     }
