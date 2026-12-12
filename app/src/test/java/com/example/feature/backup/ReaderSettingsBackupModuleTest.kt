@@ -105,6 +105,7 @@ class ReaderSettingsBackupModuleTest {
             genres = "Old genre",
             rating = 3.0f,
             comment = "Old comment",
+            isFinished = true,
             lastUpdatedTimestamp = 300L,
             linkedEpubBookId = null,
             lastReadingActivityTimestamp = 250L,
@@ -119,6 +120,7 @@ class ReaderSettingsBackupModuleTest {
         assertEquals("Local comment", merged.comment)
         assertEquals(40, merged.totalChapters)
         assertEquals(27, merged.readChapters)
+        assertTrue("Finished status must be monotonic across restores", merged.isFinished)
         assertEquals(77, merged.linkedEpubBookId)
         assertEquals(500L, merged.lastUpdatedTimestamp)
         assertEquals(450L, merged.lastReadingActivityTimestamp)
@@ -151,6 +153,7 @@ class ReaderSettingsBackupModuleTest {
             genres = "New genre",
             rating = 4.5f,
             comment = "New comment",
+            isWebNovel = true,
             lastUpdatedTimestamp = 500L,
             linkedEpubBookId = null,
             lastReadingActivityTimestamp = 450L,
@@ -163,6 +166,7 @@ class ReaderSettingsBackupModuleTest {
         assertEquals("New genre", merged.genres)
         assertEquals(4.5f, merged.rating, 0.001f)
         assertEquals("New comment", merged.comment)
+        assertTrue(merged.isWebNovel)
         assertEquals(20, merged.totalChapters)
         assertEquals(15, merged.readChapters)
         assertEquals(44, merged.linkedEpubBookId)
