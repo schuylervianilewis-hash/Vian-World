@@ -1,9 +1,11 @@
 package com.example.feature.backup
 
 import com.example.feature.reader.ReaderPreferences
+import com.example.data.TrackerBook
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ReaderSettingsBackupModuleTest {
@@ -76,4 +78,95 @@ class ReaderSettingsBackupModuleTest {
     @Test fun rejectsUnrecognizedThemePreset() {
         assertTrue(runCatching { ReaderSettingsBackupModule.validate(validPayload().put("themePreset", "custom")) }.isFailure)
     }
+
+    @Test fun olderArchiveCannotOverwriteNewerTrackerMetadataOrLowerProgress() {
+        val local = TrackerBook(
+            id = 12,
+            title = "Local title",
+            author = "Local author",
+            totalChapters = 40,
+            readChapters = 27,
+            genres = "Local genre",
+            rating = 4.8f,
+            comment = "Local comment",
+            addedTimestamp = 100L,
+            lastUpdatedTimestamp = 500L,
+            linkedEpubBookId = 77,
+            lastReadingActivityTimestamp = 450L,
+            lastMetadataEditTimestamp = 400L,
+            backupOriginKey = "same-origin"
+        )
+        val olderArchive = local.copy(
+            id = 0,
+            title = "Old title",
+            author = "Old author",
+            totalChapters = 35,
+            readChapters = 18,
+            genres = "Old genre",
+            rating = 3.0f,
+            comment = "Old comment",
+            lastUpdatedTimestamp = 300L,
+            linkedEpubBookId = null,
+            lastReadingActivityTimestamp = 250L,
+            lastMetadataEditTimestamp = 200L
+        )
+
+        val merged = ReaderSettingsBackupModule.mergeTrackerRecords(local, olderArchive)
+        assertEquals("Local title", merged.title)
+        assertEquals("Local author", merged.author)
+        assertEquals("Local genre", merged.genres)
+        assertEquals(4.8f, merged.rating)
+        assertEquals("Local comment", merged.comment)
+        assertEquals(40, merged.totalChapters)
+        assertEquals(27, merged.readChapters)
+        assertEquals(77, merged.linkedEpubBookId)
+        assertEquals(500L, merged.lastUpdatedTimestamp)
+        assertEquals(450L, merged.lastReadingActivityTimestamp)
+        assertEquals(400L, merged.lastMetadataEditTimestamp)
+    }
+
+    @Test fun newerArchiveUpdatesTrackerMetadataButPreservesLocalEpubLinkAndHighWaterProgress() {
+        val local = TrackerBook(
+            id = 9,
+            title = "Before",
+            author = "Old author",
+            totalChapters = 20,
+            readChapters = 15,
+            genres = "Old genre",
+            rating = 2.0f,
+            comment = "Old comment",
+            addedTimestamp = 200L,
+            lastUpdatedTimestamp = 250L,
+            linkedEpubBookId = 44,
+            lastReadingActivityTimestamp = 240L,
+            lastMetadataEditTimestamp = 250L,
+            backupOriginKey = "stable-origin"
+        )
+        val newerArchive = local.copy(
+            id = 0,
+            title = "After",
+            author = "New author",
+            totalChapters = 18,
+            readChapters = 10,
+            genres = "New genre",
+            rating = 4.5f,
+            comment = "New comment",
+            lastUpdatedTimestamp = 500L,
+            linkedEpubBookId = null,
+            lastReadingActivityTimestamp = 450L,
+            lastMetadataEditTimestamp = 400L
+        )
+
+        val merged = ReaderSettingsBackupModule.mergeTrackerRecords(local, newerArchive)
+        assertEquals("After", merged.title)
+        assertEquals("New author", merged.author)
+        assertEquals("New genre", merged.genres)
+        assertEquals(4.5f, merged.rating)
+        assertEquals("New comment", merged.comment)
+        assertEquals(20, merged.totalChapters)
+        assertEquals(15, merged.readChapters)
+        assertEquals(44, merged.linkedEpubBookId)
+        assertEquals("stable-origin", merged.backupOriginKey)
+    }
+
 }
