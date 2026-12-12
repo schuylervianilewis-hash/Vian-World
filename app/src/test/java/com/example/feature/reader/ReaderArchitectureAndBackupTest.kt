@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteQuery
 import com.example.core.FakeSharedPreferences
+import com.example.core.OverlayAccessPolicy
 import com.example.data.AppDatabase
 import com.example.data.EpubBook
 import com.example.data.EpubDao
@@ -27,6 +28,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -266,11 +268,14 @@ class ReaderArchitectureAndBackupTest {
         fakeDb = FakeAppDatabase()
         AppDatabase.setTestDatabase(fakeDb)
         repo = LibraryRepository(context)
+        OverlayAccessPolicy.resetForTesting()
+        OverlayAccessPolicy.overlayPermissionOverrideForTesting = true
     }
 
     @After
     fun tearDown() {
         AppDatabase.setTestDatabase(null)
+        OverlayAccessPolicy.resetForTesting()
     }
 
     /**
