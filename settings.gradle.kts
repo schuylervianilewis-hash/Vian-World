@@ -13,6 +13,8 @@ pluginManagement {
             content {
                 includeGroupByRegex("com\\.android.*")
                 includeGroupByRegex("com\\.google.*")
+            // KSP is published to Maven Central, not Google Maven.
+            excludeGroup("com.google.devtools.ksp")
                 includeGroupByRegex("androidx.*")
             }
         }
