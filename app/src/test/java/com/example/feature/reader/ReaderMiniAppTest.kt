@@ -360,6 +360,14 @@ class ReaderMiniAppTest {
         assertTrue("Selecting File Explorer must create its view", library.isEmbeddedExplorerCreatedForTesting())
         library.selectTab(ReaderLibraryTab.RECENT)
 
+        val modeField = instance.javaClass.getDeclaredField("currentScreenMode").apply { isAccessible = true }
+        modeField.set(instance, ReaderScreenMode.FOLDER_BROWSER)
+        val showScreen = instance.javaClass.getDeclaredMethod("showCurrentScreen", EpubBook::class.java).apply {
+            isAccessible = true
+        }
+        showScreen.invoke(instance, null)
+        assertNotNull("Full File Browser must be created only after entering that screen", instance.getFolderBrowserViewForTesting())
+
         val readingView = ReaderReadingView(context = testContext, instanceId = "lazy_panels_test", onBackToLibrary = {})
         try {
             assertFalse("TTS engine must not initialize with the Reading view", readingView.isTtsEngineCreatedForTesting())
