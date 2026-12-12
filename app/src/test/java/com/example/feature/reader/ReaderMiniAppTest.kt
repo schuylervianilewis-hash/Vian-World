@@ -320,7 +320,7 @@ class ReaderMiniAppTest {
         val coldInstance = ReaderMiniAppInstance(instanceId, "reader")
         coldInstance.onCreate(coldSnapshot)
         coldInstance.createContentView(testContext)
-        runBlocking { coldInstance.awaitAutoOpenForTesting() }
+        runBlocking { coldInstance.awaitPendingJobsForTesting() }
         assertEquals("Cold start with no books must stay in LIBRARY mode", ReaderScreenMode.LIBRARY, coldInstance.getCurrentScreenModeForTesting())
         assertEquals("Cold start with no books must not open deleted/non-existent book", -1, coldInstance.getCurrentBookIdForTesting())
         assertEquals(
@@ -958,7 +958,7 @@ class ReaderMiniAppTest {
             assertTrue("Sticker must be visible in Note", noteWin.isBottomRightStickerVisible)
 
             val readerInstance = readerWin.getReaderInstanceForTesting()!!
-            readerInstance.awaitAutoOpenForTesting()
+            readerInstance.awaitPendingJobsForTesting()
             readerInstance.getReadingViewForTesting()?.awaitPendingJobsForTesting()
             val readingView = readerInstance.getReadingViewForTesting() ?: createReadingViewForTest(readerInstance)
             // Switch instance into READING mode via reflection/open flow
@@ -1018,7 +1018,7 @@ class ReaderMiniAppTest {
         try {
             readerWin.createContentView(testContext)
             val instance = readerWin.getReaderInstanceForTesting()!!
-            instance.awaitAutoOpenForTesting()
+            instance.awaitPendingJobsForTesting()
             instance.getReadingViewForTesting()?.awaitPendingJobsForTesting()
             val readView = instance.getReadingViewForTesting() ?: createReadingViewForTest(instance)
 
