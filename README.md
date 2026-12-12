@@ -31,8 +31,9 @@ Made on a low-end phone using GitHub and ChatGPT, with a little Claude along the
 | `016` | `feature/sidebar-recovery-from-008-20261211` | Recovery branch from Branch 008; later independent features will be reviewed and restored in user-approved batches |
 | `017` | `feature/notes-edit-popover-scroll-20261211` | Selective recreation from Branch 016: Notes Edit popup, Pomodoro, Note accents, landscape handles, App Tracker backup, and Shield Ad Filter toolbar |
 | `018` | `feature/firewall-settings-appbar-repair-20261212` | Targeted Firewall Settings AppBar null-lookup crash repair and regression tests |
+| `019` | `feature/reader-performance-selection-navigation-20261213` | Reader performance/lazy initialization, selection popup, chapter-edge navigation, TTS highlighting and Book Tracker backup hardening |
 
-Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch `018` is current, so the next new branch is `019`. Existing older branches are intentionally left untouched and are not being classified retroactively.
+Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch `019` is current, so the next new branch is `020`. Existing older branches are intentionally left untouched and are not being classified retroactively.
 
 ## Features
 
@@ -42,7 +43,7 @@ Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch
 
 GitHub is the source of truth for Vian World. ChatGPT edits this repository directly; GitHub Actions builds and tests the APK.
 
-> Branch `016` is the recovery baseline, created from Branch `008` before the warm cached-Sidebar lifecycle changes introduced in Branch `009`. Branch `015` remains a historical behavioural reference; later features are recreated independently on numbered branches based on Branch `016` only after individual review. Branch `018` is the current targeted Firewall Settings AppBar crash repair branch. Do not assume `main` contains the latest app changes.
+> Branch `016` is the recovery baseline, created from Branch `008` before the warm cached-Sidebar lifecycle changes introduced in Branch `009`. Branch `015` remains a historical behavioural reference; later features are recreated independently on numbered branches based on Branch `016` only after individual review. Branch `018` remains the targeted Firewall Settings AppBar crash repair baseline; Branch `019` is the current Reader performance, selection, navigation and backup hardening branch. Do not assume `main` contains the latest app changes.
 
 ## License
 
