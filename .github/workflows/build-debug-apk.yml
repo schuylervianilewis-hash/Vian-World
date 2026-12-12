@@ -50,7 +50,11 @@ jobs:
       - name: Grant wrapper permission
         run: chmod +x ./gradlew
       - name: Run launcher, Firewall and host unit tests
+        id: module_tests
         run: ./gradlew :launcher:testDebugUnitTest :firewall:testGithubDebugUnitTest :app:testDebugUnitTest --no-daemon --stacktrace
+      - name: Run Reader app tests if an upstream module blocks the combined test task
+        if: failure() && steps.module_tests.outcome == 'failure'
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
       - name: Upload unit test reports (including failures)
         if: always()
         uses: actions/upload-artifact@v4
@@ -66,8 +70,11 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - name: Assemble Vian World debug APK
+        id: assemble_apk
+        if: always() && !cancelled() && steps.module_tests.outcome != 'skipped'
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
       - name: Upload Vian World debug APK
+        if: always() && !cancelled() && steps.assemble_apk.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: vian-world-debug
