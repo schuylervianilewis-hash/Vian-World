@@ -14,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -322,20 +323,64 @@ class ReaderMiniAppTest {
     }
 
     @Test
+    fun readerScreensAndSecondaryPanelsAreCreatedOnlyWhenRequested() {
+        val instance = ReaderMiniAppInstance("lazy_reader_views_test", "reader")
+        instance.onCreate(null)
+        instance.createContentView(testContext)
+
+        val library = instance.getLibraryViewForTesting()
+        assertNotNull(library)
+        assertNull("Reading view must wait until a book is opened", instance.getReadingViewForTesting())
+        assertNull("Full File Browser must wait until requested", instance.getFolderBrowserViewForTesting())
+        assertFalse("Embedded File Browser must wait until its tab is selected", library!!.isEmbeddedExplorerCreatedForTesting())
+
+        library.selectTab(ReaderLibraryTab.FILE_EXPLORER)
+        assertTrue("Selecting File Explorer must create its view", library.isEmbeddedExplorerCreatedForTesting())
+        library.selectTab(ReaderLibraryTab.RECENT)
+
+        val readingView = ReaderReadingView(context = testContext, instanceId = "lazy_panels_test", onBackToLibrary = {})
+        try {
+            assertFalse("TTS engine must not initialize with the Reading view", readingView.isTtsEngineCreatedForTesting())
+            assertEquals("TTS controls must be symbol-only", "▶", readingView.getTtsPlayPauseLabelForTesting())
+            assertFalse("TOC panel must be deferred", readingView.isTocOverlayCreatedForTesting())
+            assertFalse("Bookmarks panel must be deferred", readingView.isBookmarkOverlayCreatedForTesting())
+            assertFalse("Search-in-book panel must be deferred", readingView.isSearchInBookOverlayCreatedForTesting())
+            assertEquals("Book Info must be a separate action", "Book Info", readingView.getBookInfoButtonContentDescriptionForTesting())
+
+            readingView.openBookDetailsForTesting()
+            assertTrue("Opening Chapters must create the TOC panel", readingView.isTocOverlayCreatedForTesting())
+            readingView.toggleBookmarkOverlayForTesting()
+            assertTrue("Opening Bookmarks must create its panel", readingView.isBookmarkOverlayCreatedForTesting())
+            readingView.ensureSearchInBookOverlayForTesting()
+            assertTrue("Opening Search in Book must create its panel", readingView.isSearchInBookOverlayCreatedForTesting())
+        } finally {
+            readingView.releaseResources()
+            instance.releaseRuntime()
+        }
+    }
+
+    @Test
     fun testViewScopesSurviveDetachDuringScreenSwitchAndCancelOnRelease() {
         val instance = ReaderMiniAppInstance("scope_detach_test", "reader")
         instance.onCreate(null)
         instance.createContentView(testContext)
 
         val libView = instance.getLibraryViewForTesting()
-        val readView = instance.getReadingViewForTesting()
         assertNotNull(libView)
-        assertNotNull(readView)
+        assertNull("Reading view must not be constructed during the initial Library screen", instance.getReadingViewForTesting())
+
+        // Exercise the same lazy factory used by the READING transition without starting a DB load.
+        val factory = instance.javaClass.getDeclaredMethod("createReadingView", Context::class.java).apply { isAccessible = true }
+        val readView = factory.invoke(instance, testContext) as ReaderReadingView
+        instance.javaClass.getDeclaredField("readingView").apply {
+            isAccessible = true
+            set(instance, readView)
+        }
 
         assertTrue("Library viewScope must be active initially", libView!!.isViewScopeActiveForTesting())
-        assertTrue("Reading viewScope must be active initially", readView!!.isViewScopeActiveForTesting())
+        assertTrue("Reading viewScope must be active initially", readView.isViewScopeActiveForTesting())
 
-        // Simulate removeAllViews() detaching/reattaching views during screen transitions
+        // Simulate removeAllViews() detaching/reattaching views during screen transitions.
         val detachLib = libView.javaClass.getDeclaredMethod("onDetachedFromWindow").apply { isAccessible = true }
         val detachRead = readView.javaClass.getDeclaredMethod("onDetachedFromWindow").apply { isAccessible = true }
         detachLib.invoke(libView)
@@ -344,10 +389,9 @@ class ReaderMiniAppTest {
         assertTrue("Library viewScope must survive onDetachedFromWindow during screen switch", libView.isViewScopeActiveForTesting())
         assertTrue("Reading viewScope must survive onDetachedFromWindow during screen switch", readView.isViewScopeActiveForTesting())
 
-        // Explicit releaseRuntime must cancel both scopes cleanly
         instance.releaseRuntime()
-        assertTrue("Library viewScope must cancel on releaseRuntime", !libView.isViewScopeActiveForTesting())
-        assertTrue("Reading viewScope must cancel on releaseRuntime", !readView.isViewScopeActiveForTesting())
+        assertFalse("Library viewScope must cancel on releaseRuntime", libView.isViewScopeActiveForTesting())
+        assertFalse("Reading viewScope must cancel on releaseRuntime", readView.isViewScopeActiveForTesting())
     }
 
     @Test
