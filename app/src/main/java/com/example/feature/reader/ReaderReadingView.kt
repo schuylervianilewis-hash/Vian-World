@@ -3026,6 +3026,16 @@ class ReaderReadingView(
     fun getPendingJumpUndoChapterForTesting(): Int? = pendingJumpUndoSnapshot?.previousChapterIndex
     fun getLastHighWaterUpdateForTesting(): HighWaterProgressUpdate? = lastHighWaterUpdate
     fun getTocRecyclerViewForTesting(): RecyclerView? = tocRecyclerView
+    fun isTtsEngineCreatedForTesting(): Boolean = textToSpeech != null
+    fun isTocOverlayCreatedForTesting(): Boolean = ::tocOverlayLayout.isInitialized
+    fun isBookmarkOverlayCreatedForTesting(): Boolean = ::bookmarkOverlayLayout.isInitialized
+    fun isSearchInBookOverlayCreatedForTesting(): Boolean = ::searchBookOverlayLayout.isInitialized
+    fun toggleBookmarkOverlayForTesting() = toggleBookmarkOverlay()
+    fun ensureSearchInBookOverlayForTesting() = ensureSearchBookOverlay()
+    fun getBookInfoButtonForTesting(): ImageButton = bookInfoButton
+    fun getBookInfoButtonContentDescriptionForTesting(): String =
+        bookInfoButton.contentDescription?.toString().orEmpty()
+    fun getTtsPlayPauseLabelForTesting(): String = ttsPlayPauseButton.text?.toString().orEmpty()
     fun isBottomToolbarVisibleForTesting(): Boolean = isBottomToolbarVisible
     fun isTopProgressLineVisibleForTesting(): Boolean = isTopProgressLineVisible
     fun hasFontControlsInToolbarForTesting(): Boolean = hasFontControlsInToolbar
