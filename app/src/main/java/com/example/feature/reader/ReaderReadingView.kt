@@ -501,6 +501,7 @@ class ReaderReadingView(
     private var ttsParagraphHighlightSpan: BackgroundColorSpan? = null
     private var ttsWordHighlightSpan: BackgroundColorSpan? = null
     private var isTtsVisualUpdatesSuppressed = false
+    private var isHostVisualUpdatesSuppressed = false
 
     // Search match state
     private val searchMatches = mutableListOf<Int>()
@@ -1957,6 +1958,17 @@ class ReaderReadingView(
         ttsWordHighlightSpan = null
     }
 
+    private fun updateTtsVisualSuppression() {
+        isTtsVisualUpdatesSuppressed =
+            isHostVisualUpdatesSuppressed || !isAttachedToWindow || windowVisibility != View.VISIBLE
+        if (isTtsVisualUpdatesSuppressed) clearTtsHighlightSpans() else reapplyCurrentTtsHighlight()
+    }
+
+    fun setHostVisualUpdatesSuppressed(suppressed: Boolean) {
+        isHostVisualUpdatesSuppressed = suppressed
+        updateTtsVisualSuppression()
+    }
+
     private fun reapplyCurrentTtsHighlight() {
         if (!isTtsSpeaking || isTtsVisualUpdatesSuppressed) return
         if (ttsLastRangeStart >= 0 && ttsLastRangeEnd > ttsLastRangeStart) {
@@ -3008,14 +3020,12 @@ class ReaderReadingView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        isTtsVisualUpdatesSuppressed = windowVisibility != View.VISIBLE
-        reapplyCurrentTtsHighlight()
+        updateTtsVisualSuppression()
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
-        isTtsVisualUpdatesSuppressed = visibility != View.VISIBLE
-        if (isTtsVisualUpdatesSuppressed) clearTtsHighlightSpans() else reapplyCurrentTtsHighlight()
+        updateTtsVisualSuppression()
     }
 
     override fun onDetachedFromWindow() {
