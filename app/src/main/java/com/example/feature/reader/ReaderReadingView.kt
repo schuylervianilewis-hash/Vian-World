@@ -1962,9 +1962,11 @@ class ReaderReadingView(
         val viewportTop = readingScrollView.scrollY
         val viewportBottom = viewportTop + readingScrollView.height
         if (top < viewportTop + dp(16) || bottom > viewportBottom - dp(16)) {
+            val targetScrollY = (top - dp(64)).coerceIn(0, getScrollableRangePx())
+            currentScrollY = targetScrollY
             val previousProgrammaticState = isProgrammaticScrollOrLoad
             isProgrammaticScrollOrLoad = true
-            readingScrollView.scrollTo(0, (top - dp(64)).coerceAtLeast(0))
+            readingScrollView.scrollTo(0, targetScrollY)
             isProgrammaticScrollOrLoad = previousProgrammaticState
         }
     }
