@@ -471,6 +471,7 @@ class ReaderReadingView(
     private var isTtsSpeaking = false
     private var pendingTtsStart = false
     private var ttsEngineGeneration = 0
+    private var ttsUtteranceSequence = 0L
     private var ttsParagraphs = listOf<String>()
     private var ttsCurrentParagraphIndex = 0
     private var ttsActiveUtteranceId: String? = null
@@ -1799,6 +1800,9 @@ class ReaderReadingView(
         } catch (e: Exception) {
             pendingTtsStart = false
             isTtsInitialized = false
+            val failedEngine = textToSpeech
+            textToSpeech = null
+            try { failedEngine?.shutdown() } catch (_: Throwable) {}
             ttsStatusView.text = "TTS Unavailable"
             LogKeeper.log(appContext, "ReaderReadingView", "TTS init exception: ${e.message}")
         }
@@ -2884,7 +2888,8 @@ class ReaderReadingView(
         ttsLastRangeEnd = -1
         clearTtsHighlightSpans()
         ttsStatusView.text = "Speaking ${ttsCurrentParagraphIndex + 1}/${ttsParagraphs.size}"
-        val utteranceId = "reader_tts_${chapterLoadGeneration}_${ttsCurrentParagraphIndex}_${ttsEngineGeneration}"
+        ttsUtteranceSequence += 1L
+        val utteranceId = "reader_tts_${chapterLoadGeneration}_${ttsCurrentParagraphIndex}_${ttsEngineGeneration}_${ttsUtteranceSequence}"
         ttsActiveUtteranceId = utteranceId
         val result = textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         if (result == TextToSpeech.ERROR) handleTtsUtteranceError(utteranceId)
@@ -2939,6 +2944,7 @@ class ReaderReadingView(
         bookInfoPopupWindow = null
         ttsEngineGeneration += 1
         pendingTtsStart = false
+        isTtsInitialized = false
         chapterLoadGeneration += 1L
         pendingChapterLayoutListener?.let(readingContentTextView::removeOnLayoutChangeListener)
         pendingChapterLayoutListener = null
