@@ -111,6 +111,7 @@ class ReaderMiniAppInstance(
 
     override fun onResume() {
         lifecycleState = MiniAppLifecycleState.RESUMED
+        readingView?.setHostVisualUpdatesSuppressed(false)
         when (currentScreenMode) {
             ReaderScreenMode.LIBRARY -> {
                 onReadingToolbarVisibilityChanged?.invoke(false)
