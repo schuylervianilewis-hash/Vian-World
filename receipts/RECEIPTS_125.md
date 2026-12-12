@@ -56,6 +56,15 @@ All implementation was done directly in GitHub. No Google AI Studio changes were
 - The workflow was separated into launcher, Firewall and Reader test steps so an upstream test failure cannot prevent the Reader suite from being attempted. APK assembly and report upload are attempted independently; the final step returns failure if any suite fails.
 - No local Gradle build was run. No APK or build artifact was committed.
 
+## Follow-up — APK pipeline test fixes (13 December 2026)
+
+After CI run [49020504821](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/49020504821) exposed test compilation/setup failures, two targeted test-only fixes were committed:
+
+- `a0274a6098d84971ae35ba4d7842949edb16489b` — Reader test now checks the resolved chapter index/fraction without constructing the nested companion-object type, and wraps both pairs of suspend test-helper calls in `runBlocking`.
+- `82580d6bc9b6a6ea9103795ac3b6c9e1d75e5812` — Firewall `ActivitySettingsTest` applies `R.style.AppThemeRed_NoActionBar` to the Robolectric application context, matching the Activity theme. No Firewall production code changed.
+
+The current Branch 019 head is `82580d6bc9b6a6ea9103795ac3b6c9e1d75e5812`. Follow-up CI run [49027122665](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/49027122665) was still running its Launcher unit-test step when this receipt update was prepared. Firewall tests, Reader tests, APK assembly and artifact upload are not yet verified for this commit. Do not mark the pipeline fixed until the run completes and its logs confirm all suites and artifact steps.
+
 ## Verification limits and device QA
 
 Automated CI does not replace physical-device QA. Still required:
