@@ -293,9 +293,11 @@ class ReaderMiniAppInstance(
         }
         rootContainer = container
 
-        showCurrentScreen()
         if (pendingAutoOpenLastReadBook) {
+            showAutoOpenLoadingPlaceholder(container)
             tryAutoOpenLastReadBook()
+        } else {
+            showCurrentScreen()
         }
         return container
     }
@@ -381,6 +383,33 @@ class ReaderMiniAppInstance(
         )
     }
 
+    private fun showAutoOpenLoadingPlaceholder(container: FrameLayout) {
+        val loading = LinearLayout(hostContext ?: return).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        loading.addView(ProgressBar(hostContext).apply {
+            isIndeterminate = true
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
+        })
+        loading.addView(TextView(hostContext).apply {
+            text = "Opening last book…"
+            textSize = 12f
+            setTextColor(Color.parseColor("#A7ADBD"))
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        })
+        container.addView(loading)
+    }
+
     private fun tryAutoOpenLastReadBook() {
         if (!pendingAutoOpenLastReadBook) return
         val ctx = hostContext ?: return
@@ -457,6 +486,9 @@ class ReaderMiniAppInstance(
             pendingAutoOpenLastReadBook = false
             coldStartSnapshotResume = null
             if (resolvedBook == null) {
+                currentScreenMode = ReaderScreenMode.LIBRARY
+                currentBookId = -1
+                showCurrentScreen()
                 return@launch
             }
             val prefs = ctx.getSharedPreferences(ReaderPreferences.PREFS_NAME, Context.MODE_PRIVATE)
@@ -472,8 +504,8 @@ class ReaderMiniAppInstance(
                 onChapterTitleChanged?.invoke(null)
                 onActiveBookChanged?.invoke(null)
                 onReadingToolbarVisibilityChanged?.invoke(false)
+                showCurrentScreen()
                 libraryView?.setSelectedBookId(resolvedBook.id)
-                libraryView?.loadBooks()
                 libraryView?.promptReimportForBook(resolvedBook)
             }
         }
