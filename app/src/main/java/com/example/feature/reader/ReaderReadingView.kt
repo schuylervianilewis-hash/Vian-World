@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.text.Editable
 import android.text.SpannableString
 import android.text.Spanned
@@ -142,7 +143,7 @@ class ReaderReadingView(
     private val onOpenReaderSettings: (() -> Unit)? = null,
     private val onToolbarVisibilityChanged: ((Boolean) -> Unit)? = null,
     private val onBackToLibrary: () -> Unit
-) : FrameLayout(context), TextToSpeech.OnInitListener {
+) : FrameLayout(context) {
 
     data class SeekTarget(
         val chapterIndex: Int,
@@ -296,6 +297,16 @@ class ReaderReadingView(
     private var currentLineSpacingMult: Float = ReaderPreferences.getLineSpacingMultiplier(context)
     private var currentThemePreset: String = ReaderPreferences.getThemePreset(context)
 
+    private data class AppliedReaderPreferences(
+        val fontSizeSp: Float?,
+        val lineSpacingMultiplier: Float,
+        val themePreset: String,
+        val autoScrollSpeed: Float,
+        val ttsSpeechRate: Float
+    )
+    private var appliedReaderPreferences: AppliedReaderPreferences? = null
+
+
     private var chaptersList: List<ChapterMeta> = emptyList()
     private var rawChapterText: String = ""
 
@@ -368,6 +379,8 @@ class ReaderReadingView(
     private var isBottomToolbarVisible: Boolean = false
     private val bottomToolbarLayout: LinearLayout
     private val bookDetailsButton: ImageButton
+    private val bookInfoButton: ImageButton
+    private var bookInfoPopupWindow: PopupWindow? = null
     private val bookDetailsButtonContentDescriptionState = "Book details and chapters"
     private var tocOverlayVisibleState: Boolean = false
     private val tocCardHorizontalInsetDp: Int = 6
@@ -455,8 +468,18 @@ class ReaderReadingView(
     private var textToSpeech: TextToSpeech? = null
     private var isTtsInitialized = false
     private var isTtsSpeaking = false
+    private var pendingTtsStart = false
+    private var ttsEngineGeneration = 0
     private var ttsParagraphs = listOf<String>()
     private var ttsCurrentParagraphIndex = 0
+    private var ttsActiveUtteranceId: String? = null
+    private var ttsParagraphSearchOffset = 0
+    private var ttsCurrentParagraphStartOffset = 0
+    private var ttsLastRangeStart = -1
+    private var ttsLastRangeEnd = -1
+    private var ttsParagraphHighlightSpan: BackgroundColorSpan? = null
+    private var ttsWordHighlightSpan: BackgroundColorSpan? = null
+    private var isTtsVisualUpdatesSuppressed = false
 
     // Search match state
     private val searchMatches = mutableListOf<Int>()
@@ -474,7 +497,7 @@ class ReaderReadingView(
     }
 
     fun refreshPreferences() {
-        applyReaderPreferences()
+        applyReaderPreferences(force = false)
     }
 
     private val libraryChangedListener = {
@@ -883,6 +906,22 @@ class ReaderReadingView(
             setOnClickListener { toggleTocOverlay() }
         }
         toolbarHeaderRow.addView(bookDetailsButton)
+        bookInfoButton = ImageButton(context).apply {
+            setImageResource(android.R.drawable.ic_menu_info_details)
+            setColorFilter(Color.parseColor("#E2E5F0"))
+            contentDescription = "Book Info"
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#1B1C27"))
+                cornerRadius = dpF(7f)
+            }
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(40)).apply {
+                marginEnd = dp(4)
+            }
+            setOnClickListener { showBookInfoPopup() }
+        }
+        toolbarHeaderRow.addView(bookInfoButton)
 
         fullBookProgressLabelView = TextView(context).apply {
             text = "Ch. 1/1 • 0%"
@@ -1228,11 +1267,6 @@ class ReaderReadingView(
         ReaderEventManager.registerListener(libraryChangedListener)
         applyReaderPreferences()
 
-        try {
-            textToSpeech = TextToSpeech(context, this)
-        } catch (e: Exception) {
-            LogKeeper.log(context, "ReaderReadingView", "TTS init exception: ${e.message}")
-        }
     }
 
     private fun handleReadingTouchEvent(ev: MotionEvent) {
@@ -1646,30 +1680,231 @@ class ReaderReadingView(
         }
     }
 
-    override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            isTtsInitialized = true
-            textToSpeech?.language = Locale.getDefault()
-            textToSpeech?.setSpeechRate(ReaderPreferences.getTtsSpeechRate(appContext))
-            ttsStatusView.text = "TTS Ready"
-        } else {
+    private fun ensureTtsEngine() {
+        if (textToSpeech != null) return
+        val generation = ++ttsEngineGeneration
+        ttsStatusView.text = "Initializing…"
+        try {
+            val engine = TextToSpeech(
+                appContext,
+                TextToSpeech.OnInitListener { status ->
+                    // Defer callback handling until after the constructor has returned and
+                    // textToSpeech has been assigned, even if a TTS provider calls back inline.
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        if (generation != ttsEngineGeneration || textToSpeech == null) return@post
+                        if (status == TextToSpeech.SUCCESS) {
+                            isTtsInitialized = true
+                            textToSpeech?.language = Locale.getDefault()
+                            textToSpeech?.setSpeechRate(ReaderPreferences.getTtsSpeechRate(appContext))
+                            ttsStatusView.text = "TTS Ready"
+                            if (pendingTtsStart) {
+                                pendingTtsStart = false
+                                startTts()
+                            }
+                        } else {
+                            isTtsInitialized = false
+                            pendingTtsStart = false
+                            ttsStatusView.text = "TTS Unavailable"
+                            val failedEngine = textToSpeech
+                            textToSpeech = null
+                            try { failedEngine?.shutdown() } catch (_: Throwable) {}
+                        }
+                    }
+                }
+            )
+            textToSpeech = engine
+            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String) {
+                    mainHandler.post {
+                        if (utteranceId != ttsActiveUtteranceId || !isTtsSpeaking) return@post
+                        ttsStatusView.text = "Speaking ${ttsCurrentParagraphIndex + 1}/${ttsParagraphs.size}"
+                        applyTtsParagraphHighlight()
+                    }
+                }
+
+                override fun onDone(utteranceId: String) {
+                    mainHandler.post { handleTtsUtteranceDone(utteranceId) }
+                }
+
+                override fun onError(utteranceId: String) {
+                    mainHandler.post { handleTtsUtteranceError(utteranceId) }
+                }
+
+                override fun onRangeStart(utteranceId: String, start: Int, end: Int, frame: Int) {
+                    if (start < 0 || end <= start) return
+                    mainHandler.post {
+                        if (utteranceId != ttsActiveUtteranceId || !isTtsSpeaking) return@post
+                        val absoluteStart = ttsCurrentParagraphStartOffset + start
+                        val absoluteEnd = ttsCurrentParagraphStartOffset + end
+                        ttsLastRangeStart = absoluteStart
+                        ttsLastRangeEnd = absoluteEnd
+                        applyTtsWordHighlight(absoluteStart, absoluteEnd)
+                    }
+                }
+            })
+        } catch (e: Exception) {
+            pendingTtsStart = false
+            isTtsInitialized = false
             ttsStatusView.text = "TTS Unavailable"
+            LogKeeper.log(appContext, "ReaderReadingView", "TTS init exception: ${e.message}")
         }
     }
 
-    private fun applyReaderPreferences() {
+    private fun showBookInfoPopup() {
+        val book = currentBook ?: return
+        bookInfoPopupWindow?.dismiss()
+
+        val displayTitle = book.title.trim().ifBlank {
+            java.io.File(book.filePath).nameWithoutExtension.ifBlank { "Untitled book" }
+        }
+        val displayAuthor = book.author.trim().ifBlank { "Unknown" }
+        val chapterCount = chaptersList.size.takeIf { it > 0 } ?: book.totalChapters.coerceAtLeast(0)
+        val fileName = java.io.File(book.filePath).name.ifBlank { "Unavailable" }
+
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#171923"))
+                cornerRadius = dpF(14f)
+                setStroke(dp(1), Color.parseColor("#35394A"))
+            }
+        }
+        card.addView(TextView(context).apply {
+            text = displayTitle
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#F5F5F7"))
+        })
+        card.addView(TextView(context).apply {
+            text = "Author: $displayAuthor\nChapters: $chapterCount\nFile: $fileName"
+            textSize = 13f
+            setTextColor(Color.parseColor("#CDD6F4"))
+            setPadding(0, dp(10), 0, dp(8))
+        })
+        card.addView(Button(context).apply {
+            text = "Close"
+            setOnClickListener { bookInfoPopupWindow?.dismiss() }
+        })
+
+        val popup = PopupWindow(
+            card,
+            minOf(dp(320), resources.displayMetrics.widthPixels - dp(32)),
+            LayoutParams.WRAP_CONTENT,
+            true
+        ).apply {
+            setBackgroundDrawable(GradientDrawable().apply { setColor(Color.TRANSPARENT) })
+            isOutsideTouchable = true
+            elevation = dpF(12f)
+            setOnDismissListener {
+                if (bookInfoPopupWindow === this) bookInfoPopupWindow = null
+            }
+        }
+        bookInfoPopupWindow = popup
+        popup.showAtLocation(this, Gravity.CENTER, 0, 0)
+    }
+
+    private fun handleTtsUtteranceDone(utteranceId: String) {
+        if (utteranceId != ttsActiveUtteranceId || !isTtsSpeaking) return
+        ttsActiveUtteranceId = null
+        clearTtsHighlightSpans()
+        ttsCurrentParagraphIndex += 1
+        speakCurrentTtsParagraph()
+    }
+
+    private fun handleTtsUtteranceError(utteranceId: String) {
+        if (utteranceId != ttsActiveUtteranceId) return
+        ttsActiveUtteranceId = null
+        isTtsSpeaking = false
+        pendingTtsStart = false
+        clearTtsHighlightSpans()
+        ttsPlayPauseButton.text = "▶"
+        ttsPlayPauseButton.contentDescription = "Start speech"
+        ttsStatusView.text = "Speech unavailable"
+        LogKeeper.log(appContext, "ReaderReadingView", "TTS utterance failed: " + utteranceId)
+    }
+
+    private fun applyTtsParagraphHighlight() {
+        if (isTtsVisualUpdatesSuppressed) return
+        val text = readingContentTextView.text as? android.text.Spannable ?: return
+        val start = ttsCurrentParagraphStartOffset.coerceIn(0, text.length)
+        val end = (start + (ttsParagraphs.getOrNull(ttsCurrentParagraphIndex)?.length ?: 0)).coerceIn(start, text.length)
+        if (end <= start) return
+        ttsWordHighlightSpan?.let(text::removeSpan)
+        ttsWordHighlightSpan = null
+        ttsParagraphHighlightSpan?.let(text::removeSpan)
+        val span = BackgroundColorSpan(Color.parseColor("#3D89B4FA"))
+        text.setSpan(span, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        ttsParagraphHighlightSpan = span
+    }
+
+    private fun applyTtsWordHighlight(start: Int, end: Int) {
+        if (isTtsVisualUpdatesSuppressed) return
+        val text = readingContentTextView.text as? android.text.Spannable ?: return
+        val safeStart = start.coerceIn(0, text.length)
+        val safeEnd = end.coerceIn(safeStart, text.length)
+        if (safeEnd <= safeStart) return
+        ttsParagraphHighlightSpan?.let(text::removeSpan)
+        ttsParagraphHighlightSpan = null
+        ttsWordHighlightSpan?.let(text::removeSpan)
+        val span = BackgroundColorSpan(Color.parseColor("#8A89B4FA"))
+        text.setSpan(span, safeStart, safeEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        ttsWordHighlightSpan = span
+        val layout = readingContentTextView.layout ?: return
+        val line = layout.getLineForOffset(safeStart)
+        val top = readingContentTextView.top + layout.getLineTop(line)
+        val bottom = readingContentTextView.top + layout.getLineBottom(line)
+        val viewportTop = readingScrollView.scrollY
+        val viewportBottom = viewportTop + readingScrollView.height
+        if (top < viewportTop + dp(16) || bottom > viewportBottom - dp(16)) {
+            readingScrollView.smoothScrollTo(0, (top - dp(64)).coerceAtLeast(0))
+        }
+    }
+
+    private fun clearTtsHighlightSpans() {
+        val text = readingContentTextView.text as? android.text.Spannable
+        if (text != null) {
+            ttsParagraphHighlightSpan?.let(text::removeSpan)
+            ttsWordHighlightSpan?.let(text::removeSpan)
+        }
+        ttsParagraphHighlightSpan = null
+        ttsWordHighlightSpan = null
+    }
+
+    private fun reapplyCurrentTtsHighlight() {
+        if (!isTtsSpeaking || isTtsVisualUpdatesSuppressed) return
+        if (ttsLastRangeStart >= 0 && ttsLastRangeEnd > ttsLastRangeStart) {
+            applyTtsWordHighlight(ttsLastRangeStart, ttsLastRangeEnd)
+        } else {
+            applyTtsParagraphHighlight()
+        }
+    }
+
+    private fun applyReaderPreferences(force: Boolean = true) {
         val prefs = appContext.getSharedPreferences(ReaderPreferences.PREFS_NAME, Context.MODE_PRIVATE)
-        if (prefs.contains(ReaderPreferences.KEY_DEFAULT_FONT_SIZE)) {
-            currentFontSizeSp = ReaderPreferences.getDefaultFontSizeSp(appContext)
+        val snapshot = AppliedReaderPreferences(
+            fontSizeSp = if (prefs.contains(ReaderPreferences.KEY_DEFAULT_FONT_SIZE)) {
+                ReaderPreferences.getDefaultFontSizeSp(appContext)
+            } else null,
+            lineSpacingMultiplier = ReaderPreferences.getLineSpacingMultiplier(appContext),
+            themePreset = ReaderPreferences.getThemePreset(appContext),
+            autoScrollSpeed = ReaderPreferences.getAutoScrollSpeed(appContext).coerceIn(0.5f, 3.0f),
+            ttsSpeechRate = ReaderPreferences.getTtsSpeechRate(appContext)
+        )
+        if (!force && snapshot == appliedReaderPreferences) return
+        appliedReaderPreferences = snapshot
+
+        snapshot.fontSizeSp?.let {
+            currentFontSizeSp = it
             applyFontSize()
         }
-        currentLineSpacingMult = ReaderPreferences.getLineSpacingMultiplier(appContext)
-        currentThemePreset = ReaderPreferences.getThemePreset(appContext)
-        autoScrollSpeedMultiplier = ReaderPreferences.getAutoScrollSpeed(appContext).coerceIn(0.5f, 3.0f)
+        currentLineSpacingMult = snapshot.lineSpacingMultiplier
+        currentThemePreset = snapshot.themePreset
+        autoScrollSpeedMultiplier = snapshot.autoScrollSpeed
         autoScrollSpeedValueView.text = formatAutoScrollSpeed(autoScrollSpeedMultiplier)
         autoScrollSpeedDecreaseButton.isEnabled = autoScrollSpeedMultiplier > 0.5f
         autoScrollSpeedIncreaseButton.isEnabled = autoScrollSpeedMultiplier < 3.0f
-        textToSpeech?.setSpeechRate(ReaderPreferences.getTtsSpeechRate(appContext))
+        textToSpeech?.setSpeechRate(snapshot.ttsSpeechRate)
 
         val palette = ReaderPreferences.getPalette(currentThemePreset)
         setBackgroundColor(palette.backgroundColor)
@@ -2007,8 +2242,13 @@ class ReaderReadingView(
             stopTts()
         } else {
             textToSpeech?.stop()
+            ttsActiveUtteranceId = null
             ttsParagraphs = emptyList()
             ttsCurrentParagraphIndex = 0
+            ttsParagraphSearchOffset = 0
+            ttsLastRangeStart = -1
+            ttsLastRangeEnd = -1
+            clearTtsHighlightSpans()
         }
         if (!wasAutoScrolling) {
             stopAutoScroll()
@@ -2535,18 +2775,29 @@ class ReaderReadingView(
 
     private fun startTts() {
         if (!isTtsInitialized || textToSpeech == null) {
-            try { Toast.makeText(appContext, "TTS not initialized.", Toast.LENGTH_SHORT)?.show() } catch (_: Throwable) {}
+            pendingTtsStart = true
+            ttsPlayPauseButton.text = "…"
+            ttsPlayPauseButton.contentDescription = "Initializing speech"
+            ensureTtsEngine()
+            return
+        }
+        pendingTtsStart = false
+        if (rawChapterText.isBlank()) {
+            ttsStatusView.text = "No chapter text"
             return
         }
         if (ttsParagraphs.isEmpty()) {
             ttsParagraphs = rawChapterText.split(Regex("\\n+")).map { it.trim() }.filter { it.isNotBlank() }
             ttsCurrentParagraphIndex = 0
+            ttsParagraphSearchOffset = 0
         }
         if (ttsCurrentParagraphIndex >= ttsParagraphs.size) {
             ttsCurrentParagraphIndex = 0
+            ttsParagraphSearchOffset = 0
         }
         isTtsSpeaking = true
-        ttsPlayPauseButton.text = "⏸ Pause"
+        ttsPlayPauseButton.text = "⏸"
+        ttsPlayPauseButton.contentDescription = "Pause speech"
         speakCurrentTtsParagraph()
     }
 
@@ -2565,33 +2816,42 @@ class ReaderReadingView(
             recordGenuineReadingActivityOnCurrentChapter()
         }
         val text = ttsParagraphs[ttsCurrentParagraphIndex]
+        val foundAt = rawChapterText.indexOf(text, ttsParagraphSearchOffset)
+            .takeIf { it >= 0 } ?: rawChapterText.indexOf(text).coerceAtLeast(0)
+        ttsCurrentParagraphStartOffset = foundAt
+        ttsParagraphSearchOffset = (foundAt + text.length).coerceAtMost(rawChapterText.length)
+        ttsLastRangeStart = -1
+        ttsLastRangeEnd = -1
+        clearTtsHighlightSpans()
         ttsStatusView.text = "Speaking ${ttsCurrentParagraphIndex + 1}/${ttsParagraphs.size}"
-        textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "reader_tts_$ttsCurrentParagraphIndex")
-
-        val words = text.split(Regex("\\s+")).size
-        val rate = ReaderPreferences.getTtsSpeechRate(appContext).coerceAtLeast(0.5f)
-        val durationMs = ((words.toFloat() / (2.5f * rate)) * 1000L).toLong().coerceIn(1200L, 20000L)
-        mainHandler.postDelayed({
-            if (isTtsSpeaking) {
-                ttsCurrentParagraphIndex++
-                speakCurrentTtsParagraph()
-            }
-        }, durationMs)
+        val utteranceId = "reader_tts_${chapterLoadGeneration}_${ttsCurrentParagraphIndex}_${ttsEngineGeneration}"
+        ttsActiveUtteranceId = utteranceId
+        val result = textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        if (result == TextToSpeech.ERROR) handleTtsUtteranceError(utteranceId)
     }
 
     private fun pauseTts() {
+        pendingTtsStart = false
         isTtsSpeaking = false
-        ttsPlayPauseButton.text = "▶ Speak"
+        ttsActiveUtteranceId = null
         textToSpeech?.stop()
+        clearTtsHighlightSpans()
+        ttsPlayPauseButton.text = "▶"
+        ttsPlayPauseButton.contentDescription = "Start speech"
         ttsStatusView.text = "Paused at ${ttsCurrentParagraphIndex + 1}/${ttsParagraphs.size}"
     }
 
     fun stopTts() {
+        pendingTtsStart = false
         isTtsSpeaking = false
+        ttsActiveUtteranceId = null
         ttsCurrentParagraphIndex = 0
+        ttsParagraphSearchOffset = 0
         ttsParagraphs = emptyList()
-        ttsPlayPauseButton.text = "▶ Speak"
         textToSpeech?.stop()
+        clearTtsHighlightSpans()
+        ttsPlayPauseButton.text = "▶"
+        ttsPlayPauseButton.contentDescription = "Start speech"
         ttsStatusView.text = "TTS Stopped"
     }
 
@@ -2611,6 +2871,10 @@ class ReaderReadingView(
     }
 
     fun releaseResources() {
+        bookInfoPopupWindow?.dismiss()
+        bookInfoPopupWindow = null
+        ttsEngineGeneration += 1
+        pendingTtsStart = false
         chapterLoadGeneration += 1L
         pendingChapterLayoutListener?.let(readingContentTextView::removeOnLayoutChangeListener)
         pendingChapterLayoutListener = null
@@ -2637,7 +2901,23 @@ class ReaderReadingView(
         viewScope.cancel()
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        isTtsVisualUpdatesSuppressed = windowVisibility != View.VISIBLE
+        reapplyCurrentTtsHighlight()
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        isTtsVisualUpdatesSuppressed = visibility != View.VISIBLE
+        if (isTtsVisualUpdatesSuppressed) clearTtsHighlightSpans() else reapplyCurrentTtsHighlight()
+    }
+
     override fun onDetachedFromWindow() {
+        isTtsVisualUpdatesSuppressed = true
+        clearTtsHighlightSpans()
+        bookInfoPopupWindow?.dismiss()
+        bookInfoPopupWindow = null
         dismissSelectionActionPopup()
         cancelChapterEdgeHold()
         pendingChapterLayoutListener?.let(readingContentTextView::removeOnLayoutChangeListener)
