@@ -89,6 +89,18 @@ class ReaderMiniAppTest {
         HeavyFloatingHost.resetForTesting()
     }
 
+    private fun createReadingViewForTest(instance: ReaderMiniAppInstance): ReaderReadingView {
+        val factory = instance.javaClass.getDeclaredMethod("createReadingView", Context::class.java).apply {
+            isAccessible = true
+        }
+        val view = factory.invoke(instance, testContext) as ReaderReadingView
+        instance.javaClass.getDeclaredField("readingView").apply {
+            isAccessible = true
+            set(instance, view)
+        }
+        return view
+    }
+
     @Test
     fun testReaderRunsExclusivelyInMainProcessAndNotInHeavyHost() {
         val bridge = com.example.feature.floating.FloatingMiniAppBridge.getInstance(testContext)
@@ -370,12 +382,7 @@ class ReaderMiniAppTest {
         assertNull("Reading view must not be constructed during the initial Library screen", instance.getReadingViewForTesting())
 
         // Exercise the same lazy factory used by the READING transition without starting a DB load.
-        val factory = instance.javaClass.getDeclaredMethod("createReadingView", Context::class.java).apply { isAccessible = true }
-        val readView = factory.invoke(instance, testContext) as ReaderReadingView
-        instance.javaClass.getDeclaredField("readingView").apply {
-            isAccessible = true
-            set(instance, readView)
-        }
+        val readView = createReadingViewForTest(instance)
 
         assertTrue("Library viewScope must be active initially", libView!!.isViewScopeActiveForTesting())
         assertTrue("Reading viewScope must be active initially", readView.isViewScopeActiveForTesting())
@@ -932,7 +939,7 @@ class ReaderMiniAppTest {
             assertTrue("Sticker must be visible in Note", noteWin.isBottomRightStickerVisible)
 
             val readerInstance = readerWin.getReaderInstanceForTesting()!!
-            val readingView = readerInstance.getReadingViewForTesting()!!
+            val readingView = createReadingViewForTest(readerInstance)
             // Switch instance into READING mode via reflection/open flow
             val modeField = ReaderMiniAppInstance::class.java.getDeclaredField("currentScreenMode").apply { isAccessible = true }
             modeField.set(readerInstance, ReaderScreenMode.READING)
@@ -990,7 +997,7 @@ class ReaderMiniAppTest {
         try {
             readerWin.createContentView(testContext)
             val instance = readerWin.getReaderInstanceForTesting()!!
-            val readView = instance.getReadingViewForTesting()!!
+            val readView = createReadingViewForTest(instance)
 
             val epubFile = File(testContext.cacheDir, "fallback_named_book.epub").apply { writeText("stub") }
             val bookWithTitle = EpubBook(
