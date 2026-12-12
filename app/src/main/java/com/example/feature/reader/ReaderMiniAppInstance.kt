@@ -3,7 +3,11 @@ package com.example.feature.reader
 import android.content.Context
 import android.graphics.Color
 import android.view.View
+import android.view.Gravity
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 import com.example.core.LogKeeper
 import com.example.data.AppDatabase
 import com.example.data.EpubBook
@@ -384,7 +388,10 @@ class ReaderMiniAppInstance(
     }
 
     private fun showAutoOpenLoadingPlaceholder(container: FrameLayout) {
-        val loading = LinearLayout(hostContext ?: return).apply {
+        val context = container.context
+        val density = context.resources.displayMetrics.density
+        fun dp(value: Int): Int = (value * density).toInt()
+        val loading = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(12), dp(12), dp(12))
@@ -393,11 +400,11 @@ class ReaderMiniAppInstance(
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         }
-        loading.addView(ProgressBar(hostContext).apply {
+        loading.addView(ProgressBar(context).apply {
             isIndeterminate = true
             layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
         })
-        loading.addView(TextView(hostContext).apply {
+        loading.addView(TextView(context).apply {
             text = "Opening last book…"
             textSize = 12f
             setTextColor(Color.parseColor("#A7ADBD"))
