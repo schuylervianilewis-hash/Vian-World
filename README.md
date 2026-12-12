@@ -4,6 +4,7 @@
 **Branch role:** Reader performance, selection, navigation and backup hardening  
 **Based on:** `feature/firewall-settings-appbar-repair-20261212` (`018`)  
 **Base commit:** `47978b946c25c75a13824a0633ac67186bca9af6`  
+**Implementation plan:** `work-in-progress/READER_PERFORMANCE_SELECTION_NAVIGATION_PLAN.md`  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -30,7 +31,7 @@ Branch `019` was created directly from the verified Branch `018` head. It preser
 
 ### Verification and remaining device QA
 
-- Focused unit tests cover lazy screen/panel creation, chapter-edge landing targets, and Tracker backup merge semantics.
+- Focused unit tests cover lazy screen/panel creation, chapter-edge landing targets, Tracker backup merge semantics, and safe local EPUB link handling.
 - GitHub Actions is the build/test authority. Existing Branch 018 CI failures must be distinguished from Reader regressions; do not silently broaden this branch into unrelated Firewall repairs.
 - Physical-device QA is still required for selection handles/context popup, cold/repeat startup, folded TTS/highlighting, SAF permissions, chapter edge gestures, process recovery, and backup/restore against real local EPUB records.
 
