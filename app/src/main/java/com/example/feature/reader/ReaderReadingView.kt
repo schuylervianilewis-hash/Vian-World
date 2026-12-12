@@ -1801,7 +1801,9 @@ class ReaderReadingView(
                 override fun onStart(utteranceId: String) {
                     mainHandler.post {
                         if (utteranceId != ttsActiveUtteranceId || !isTtsSpeaking) return@post
-                        ttsStatusView.text = "Speaking ${ttsCurrentParagraphIndex + 1}/${ttsParagraphs.size}"
+                        if (!isTtsVisualUpdatesSuppressed) {
+                            ttsStatusView.text = "Speaking ${ttsCurrentParagraphIndex + 1}/${ttsParagraphs.size}"
+                        }
                         applyTtsParagraphHighlight()
                     }
                 }
@@ -1948,7 +1950,12 @@ class ReaderReadingView(
         }
     }
 
-    private fun clearTtsHighlightSpans() {
+    private fun clearTtsHighlightSpans(force: Boolean = false) {
+        if (isTtsVisualUpdatesSuppressed && !force) {
+            ttsParagraphHighlightSpan = null
+            ttsWordHighlightSpan = null
+            return
+        }
         val text = readingContentTextView.text as? android.text.Spannable
         if (text != null) {
             ttsParagraphHighlightSpan?.let(text::removeSpan)
@@ -1961,7 +1968,7 @@ class ReaderReadingView(
     private fun updateTtsVisualSuppression() {
         isTtsVisualUpdatesSuppressed =
             isHostVisualUpdatesSuppressed || !isAttachedToWindow || windowVisibility != View.VISIBLE
-        if (isTtsVisualUpdatesSuppressed) clearTtsHighlightSpans() else reapplyCurrentTtsHighlight()
+        if (isTtsVisualUpdatesSuppressed) clearTtsHighlightSpans(force = true) else reapplyCurrentTtsHighlight()
     }
 
     fun setHostVisualUpdatesSuppressed(suppressed: Boolean) {
@@ -2933,7 +2940,9 @@ class ReaderReadingView(
         ttsLastRangeStart = -1
         ttsLastRangeEnd = -1
         clearTtsHighlightSpans()
-        ttsStatusView.text = "Speaking ${ttsCurrentParagraphIndex + 1}/${ttsParagraphs.size}"
+        if (!isTtsVisualUpdatesSuppressed) {
+            ttsStatusView.text = "Speaking ${ttsCurrentParagraphIndex + 1}/${ttsParagraphs.size}"
+        }
         ttsUtteranceSequence += 1L
         val utteranceId = "reader_tts_${chapterLoadGeneration}_${ttsCurrentParagraphIndex}_${ttsEngineGeneration}_${ttsUtteranceSequence}"
         ttsActiveUtteranceId = utteranceId
@@ -3030,7 +3039,7 @@ class ReaderReadingView(
 
     override fun onDetachedFromWindow() {
         isTtsVisualUpdatesSuppressed = true
-        clearTtsHighlightSpans()
+        clearTtsHighlightSpans(force = true)
         cancelSelectionActionPopupRetry()
         bookInfoPopupWindow?.dismiss()
         bookInfoPopupWindow = null
