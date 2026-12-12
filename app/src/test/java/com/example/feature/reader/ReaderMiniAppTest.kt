@@ -16,6 +16,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -87,6 +88,13 @@ class ReaderMiniAppTest {
         fakePrefs = FakeSharedPreferences()
         testContext = MockReaderTestContext(fakePrefs, tempDir)
         HeavyFloatingHost.resetForTesting()
+        com.example.core.OverlayAccessPolicy.resetForTesting()
+        com.example.core.OverlayAccessPolicy.overlayPermissionOverrideForTesting = true
+    }
+
+    @After
+    fun tearDown() {
+        com.example.core.OverlayAccessPolicy.resetForTesting()
     }
 
     private fun disableAutoOpenForTest(instance: ReaderMiniAppInstance) {
