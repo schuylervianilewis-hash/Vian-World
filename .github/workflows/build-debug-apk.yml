@@ -49,11 +49,20 @@ jobs:
         run: cargo fetch --locked --manifest-path external/tracker-control-android/wgbridge-rs/Cargo.toml
       - name: Grant wrapper permission
         run: chmod +x ./gradlew
-      - name: Run launcher, Firewall and host unit tests
-        id: module_tests
-        run: ./gradlew :launcher:testDebugUnitTest :firewall:testGithubDebugUnitTest :app:testDebugUnitTest --no-daemon --stacktrace
-      - name: Run Reader app tests if an upstream module blocks the combined test task
-        if: failure() && steps.module_tests.outcome == 'failure'
+      - name: Run launcher unit tests
+        id: launcher_tests
+        timeout-minutes: 15
+        continue-on-error: true
+        run: ./gradlew :launcher:testDebugUnitTest --no-daemon --stacktrace
+      - name: Run Firewall unit tests
+        id: firewall_tests
+        timeout-minutes: 15
+        continue-on-error: true
+        run: ./gradlew :firewall:testGithubDebugUnitTest --no-daemon --stacktrace
+      - name: Run Reader app unit tests
+        id: reader_tests
+        timeout-minutes: 15
+        continue-on-error: true
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
       - name: Upload unit test reports (including failures)
         if: always()
@@ -71,7 +80,7 @@ jobs:
           retention-days: 14
       - name: Assemble Vian World debug APK
         id: assemble_apk
-        if: always() && !cancelled() && steps.module_tests.outcome != 'skipped'
+        if: always() && !cancelled()
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
       - name: Upload Vian World debug APK
         if: always() && !cancelled() && steps.assemble_apk.outcome == 'success'
@@ -81,3 +90,14 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Fail workflow if any unit test suite failed
+        if: always() && !cancelled()
+        env:
+          LAUNCHER_OUTCOME: ${{ steps.launcher_tests.outcome }}
+          FIREWALL_OUTCOME: ${{ steps.firewall_tests.outcome }}
+          READER_OUTCOME: ${{ steps.reader_tests.outcome }}
+        run: |
+          if [[ "$LAUNCHER_OUTCOME" != "success" || "$FIREWALL_OUTCOME" != "success" || "$READER_OUTCOME" != "success" ]]; then
+            echo "::error::One or more unit test suites failed."
+            exit 1
+          fi
