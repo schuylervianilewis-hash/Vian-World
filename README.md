@@ -1,8 +1,8 @@
-# Vian World
+# Vian World — Branch 019
 
-**Branch number:** `018`  
-**Branch role:** Targeted Firewall Settings crash repair  
-**Based on:** `feature/notes-edit-popover-scroll-20261211` (`017`)  
+**Branch number:** `019`  
+**Branch role:** Reader performance, selection, navigation and backup hardening  
+**Based on:** `feature/firewall-settings-appbar-repair-20261212` (`018`)  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -10,11 +10,32 @@
 
 Made on a low-end phone using GitHub, ChatGPT and Android tooling.
 
-## Purpose
+## Branch 019 purpose
 
-Branch `018` is a targeted repair branch created directly from the verified Branch `017` head. It preserves all Branch 017 work and addresses only the Firewall Settings AppBar lookup crash, with a focused regression test. No whole-branch merge or cherry-pick is used.
+Branch `019` was created directly from the verified Branch `018` head. It preserves the Firewall Settings/AppBar repair and inherited Branch 017/016 work, and applies only the consolidated Reader performance, selection, navigation, and backup scope. GitHub is the implementation source of truth; no Google AI Studio changes are part of this branch.
 
-Branch `017` remains the source for the Notes Edit popup, Pomodoro, Note accents, landscape handles, per-container Force Stop backup/restore, and Shield Ad Filter toolbar/navigation repair. This branch does not import Daily Usage Refresh, notification ownership changes, Reader changes, Sidebar lifecycle work, or broader Firewall/VPN behaviour.
+### Reader implementation scope
+
+- Create the Reader Library only when needed; when a last-book auto-open is pending, show a lightweight opening state and avoid constructing an unused Library tree.
+- Create the Reading view only when a book is opened, and create the full File Browser only when requested.
+- Defer the Library's embedded File Browser until its tab is selected; preserve SAF/DocumentFile access and IO-dispatched directory listing.
+- Defer TOC, Bookmarks, and Search-in-Book panels until first use.
+- Initialize Android TextToSpeech only when playback starts. Use utterance completion and range callbacks for progress and word highlighting, with paragraph highlighting when range callbacks are unavailable. Keep speech rate settings and suppress highlight/scroll work while the host is folded or hidden.
+- Stabilize selectable-text context actions by retrying popup presentation after Android finishes updating the selection.
+- Make edge-gesture chapter transitions explicit: next chapter starts at fraction 0; previous chapter from the start edge lands at fraction 1. Preserve the one-second hold gesture, progress accounting, and stale-load generation checks.
+- Keep Book Info separate from the Chapter List/TOC action. Preserve the one-line chapter/percentage progress label and the existing rolling chapter cache.
+- Harden the modular Book Tracker backup: persist a stable per-record origin key, merge progress monotonically, use metadata timestamps to avoid overwriting newer local details, and preserve only verified local EPUB links. Keep EPUB binaries, library rows, resume positions, and SAF grants outside this module. Continue accepting schema-v1 settings-only archives.
+- Preserve existing warm-instance recovery, CLOSED/SLEEPING distinction, Tracker high-water progress, bookmark/search/TOC functionality, and undo behaviour.
+
+### Verification and remaining device QA
+
+- Focused unit tests cover lazy screen/panel creation, chapter-edge landing targets, and Tracker backup merge semantics.
+- GitHub Actions is the build/test authority. Existing Branch 018 CI failures must be distinguished from Reader regressions; do not silently broaden this branch into unrelated Firewall repairs.
+- Physical-device QA is still required for selection handles/context popup, cold/repeat startup, folded TTS/highlighting, SAF permissions, chapter edge gestures, process recovery, and backup/restore against real local EPUB records.
+
+## Inherited Branch 018 baseline
+
+Branch `018` is retained unchanged as the source baseline for the Firewall Settings AppBar lookup repair. Its historical purpose, feature batches, recovery rules, and validation notes remain below for traceability.
 
 ## Recovery rules
 
@@ -28,7 +49,7 @@ Branch `017` remains the source for the Notes Edit popup, Pomodoro, Note accents
 - Keep a record of imported commits, files, dependencies, tests and remaining device QA.
 - Do not merge to `main` without approval.
 
-## Targeted repair
+## Inherited Branch 018 targeted repair
 
 ### Batch 8 — Firewall Settings AppBar lookup crash (12 December 2026)
 
@@ -99,13 +120,13 @@ Branch `017` remains the source for the Notes Edit popup, Pomodoro, Note accents
 - **Explicit exclusions:** no warm cached-Sidebar shell, page activation retry, z-order/lifecycle changes, Notes, Pomodoro, Reader lifecycle, backup/restore, daily usage/notification ownership, Firewall notification changes, or landscape handle changes are imported in this batch.
 - **Validation:** focused tests and GitHub Actions build/test validation are recorded in the corresponding receipt after execution. Physical-device QA remains separate.
 
-## Baseline
+## Inherited Branch 018 baseline
 
-Branch `018` starts at the verified Branch `017` head (`8e9a38c7f06dedb210d6b1928aa35370631e208c`). Branch 016 contains the Branch 008 recovery baseline plus the five approved, CI-passing features. No Branch 009 warm-cache lifecycle, page activation retry, z-order, or Sidebar lifecycle code is introduced by this batch.
+Branch `018` started at the verified Branch `017` head (`8e9a38c7f06dedb210d6b1928aa35370631e208c`). Branch 016 contains the Branch 008 recovery baseline plus the five approved, CI-passing features. No Branch 009 warm-cache lifecycle, page activation retry, z-order, or Sidebar lifecycle code was introduced by Branch 018.
 
 ## Numbering
 
-Branch `000` is reserved for `main`. Branch `018` is the next numbered branch after Branch `017`. New branches receive the next sequential number. Older branches created before the numbering scheme remain untouched and are not retroactively renumbered.
+Branch `000` is reserved for `main`. Branch `019` follows Branch `018`. New branches receive the next sequential number. Older branches created before the numbering scheme remain untouched and are not retroactively renumbered.
 
 ## Features
 
