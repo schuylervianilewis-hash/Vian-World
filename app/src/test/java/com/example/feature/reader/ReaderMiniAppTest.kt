@@ -320,6 +320,7 @@ class ReaderMiniAppTest {
         val coldInstance = ReaderMiniAppInstance(instanceId, "reader")
         coldInstance.onCreate(coldSnapshot)
         coldInstance.createContentView(testContext)
+        runBlocking { coldInstance.awaitPendingJobsForTesting() }
         assertEquals("Cold start with no books must stay in LIBRARY mode", ReaderScreenMode.LIBRARY, coldInstance.getCurrentScreenModeForTesting())
         assertEquals("Cold start with no books must not open deleted/non-existent book", -1, coldInstance.getCurrentBookIdForTesting())
         assertEquals(
