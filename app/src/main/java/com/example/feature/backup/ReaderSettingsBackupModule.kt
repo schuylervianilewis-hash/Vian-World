@@ -156,6 +156,9 @@ object ReaderSettingsBackupModule {
                                 local.addedTimestamp == item.optLong("addedTimestamp", -1L)
                         }
                     }
+                    // linkedEpubBookId is a database-local integer, not a portable EPUB identity.
+                    // Cross-device restore preserves an existing local link but never trusts the
+                    // archived ID or guesses a match by title; new tracker records stay unlinked.
                     val imported = item.toTrackerBook(
                         exactRollback = false,
                         localId = existing?.id ?: 0,
