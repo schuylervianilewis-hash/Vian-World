@@ -1032,10 +1032,10 @@ class ReaderMiniAppTest {
             )
 
             // The full title no longer consumes toolbar space; a compact book-details button opens Chapters.
-            assertEquals("Book details and chapters", readView.getBookDetailsButtonContentDescriptionForTesting())
+            assertEquals("Chapter List", readView.getBookDetailsButtonContentDescriptionForTesting())
             assertNotNull(readView.getBookDetailsButtonForTesting())
             readView.openBookDetailsForTesting()
-            assertTrue("Book-details control must open the chapter list", readView.isTocOverlayVisibleForTesting())
+            assertTrue("Chapter List action must open the TOC", readView.isTocOverlayVisibleForTesting())
             assertEquals("TOC card uses reduced outer margins while preserving floating-pill clearance",
                 listOf(6, 6, 44), readView.getTocCardInsetsDpForTesting())
             readView.openBookDetailsForTesting()
