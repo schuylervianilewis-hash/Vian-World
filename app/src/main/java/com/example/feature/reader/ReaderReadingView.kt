@@ -1547,7 +1547,10 @@ class ReaderReadingView(
     }
 
     private fun scheduleSelectionActionPopupRetry() {
-        if (selectionActionMode == null || selectionPopupRetryRunnable != null) return
+        if (selectionActionMode == null ||
+            selectionPopupRetryRunnable != null ||
+            selectionPopupWindow?.isShowing == true
+        ) return
         var attempts = 0
         val retry = object : Runnable {
             override fun run() {
