@@ -854,7 +854,11 @@ class ReaderReadingView(
             visibility = View.GONE
             setPadding(0, 0, 0, dp(6))
         }
-        ttsPlayPauseButton = createCompactToolButton("▶ Speak") { toggleTtsPlayPause() }.apply {
+        ttsPlayPauseButton = createCompactToolButton("▶") { toggleTtsPlayPause() }.apply {
+            contentDescription = "Start speech"
+            minWidth = dp(40)
+            minimumWidth = dp(40)
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(38))
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#A6E3A1"))
                 cornerRadius = dpF(8f)
@@ -862,13 +866,16 @@ class ReaderReadingView(
             setTextColor(Color.parseColor("#0B0B10"))
         }
         ttsBarLayout.addView(ttsPlayPauseButton)
-        ttsBarLayout.addView(createCompactToolButton("⏹ Stop") { stopTts() }.apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(38)).apply {
+        ttsBarLayout.addView(createCompactToolButton("■") { stopTts() }.apply {
+            contentDescription = "Stop speech"
+            minWidth = dp(36)
+            minimumWidth = dp(36)
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(38)).apply {
                 marginStart = dp(6)
             }
         })
         ttsStatusView = TextView(context).apply {
-            text = "TTS Ready"
+            text = "TTS Idle"
             textSize = 11f
             setTextColor(Color.parseColor("#9BA3B8"))
             maxLines = 1
