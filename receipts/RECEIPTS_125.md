@@ -65,6 +65,16 @@ After CI run [49020504821](https://github.com/schuylervianilewis-hash/Vian-World
 
 The current Branch 019 head is `82580d6bc9b6a6ea9103795ac3b6c9e1d75e5812`. Follow-up CI run [49027122665](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/49027122665) was still running its Launcher unit-test step when this receipt update was prepared. Firewall tests, Reader tests, APK assembly and artifact upload are not yet verified for this commit. Do not mark the pipeline fixed until the run completes and its logs confirm all suites and artifact steps.
 
+## Follow-up — KSP resolution repair and CI run 49033670078 (13 December 2026)
+
+- KSP plugin resolution now succeeds after the targeted Gradle repository-filter and duplicate-classpath corrections. The final commit tested was `acd04e063eff87df321bdbf21de380fb63b32530`.
+- Launcher unit tests: **passed**.
+- Firewall unit-test task: **failed before tests could execute** because Maven Central returned HTTP 429 Too Many Requests downloading `org.robolectric:nativeruntime-dist-compat:1.0.19`.
+- Reader unit-test task: **failed before tests could execute** because Maven Central returned HTTP 429 Too Many Requests downloading `org.robolectric:nativeruntime-dist-compat:1.0.20`.
+- Debug APK assembly: **passed** (`BUILD SUCCESSFUL`). APK artifact `vian-world-debug` uploaded successfully; artifact ID `16641364940`, ZIP size 53,305,705 bytes, retention through 26 December 2026.
+- Workflow run [49033670078](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/49033670078) ended **failure** because the workflow correctly gates success on all three test suites. The two affected suites have unknown test outcomes; this run is an external dependency rate-limit failure, not proof of test assertion failures.
+- No further source changes were made after this run. Retry the workflow when Maven Central rate limiting has cleared; do not skip tests or treat the APK artifact as a green pipeline. Physical-device QA remains pending; Branch 019 remains unmerged.
+
 ## Verification limits and device QA
 
 Automated CI does not replace physical-device QA. Still required:
