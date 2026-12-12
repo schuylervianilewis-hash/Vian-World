@@ -681,14 +681,15 @@ class ReaderMiniAppTest {
 
     @Test
     fun edgeChapterNavigationLandsAtTheOppositeChapterBoundary() {
-        assertEquals(
-            ReaderReadingView.ChapterEdgeNavigationTarget(4, 0f),
-            ReaderReadingView.resolveChapterEdgeNavigationTarget(3, 8, direction = 1)
-        )
-        assertEquals(
-            ReaderReadingView.ChapterEdgeNavigationTarget(2, 1f),
-            ReaderReadingView.resolveChapterEdgeNavigationTarget(3, 8, direction = -1)
-        )
+        val nextTarget = ReaderReadingView.resolveChapterEdgeNavigationTarget(3, 8, direction = 1)
+        assertNotNull(nextTarget)
+        assertEquals(4, nextTarget?.chapterIndex)
+        assertEquals(0f, nextTarget?.intraChapterFraction)
+
+        val previousTarget = ReaderReadingView.resolveChapterEdgeNavigationTarget(3, 8, direction = -1)
+        assertNotNull(previousTarget)
+        assertEquals(2, previousTarget?.chapterIndex)
+        assertEquals(1f, previousTarget?.intraChapterFraction)
         assertNull(ReaderReadingView.resolveChapterEdgeNavigationTarget(0, 8, direction = -1))
         assertNull(ReaderReadingView.resolveChapterEdgeNavigationTarget(7, 8, direction = 1))
         assertNull(ReaderReadingView.resolveChapterEdgeNavigationTarget(3, 8, direction = 0))
@@ -958,8 +959,10 @@ class ReaderMiniAppTest {
             assertTrue("Sticker must be visible in Note", noteWin.isBottomRightStickerVisible)
 
             val readerInstance = readerWin.getReaderInstanceForTesting()!!
-            readerInstance.awaitPendingJobsForTesting()
-            readerInstance.getReadingViewForTesting()?.awaitPendingJobsForTesting()
+            runBlocking {
+                readerInstance.awaitPendingJobsForTesting()
+                readerInstance.getReadingViewForTesting()?.awaitPendingJobsForTesting()
+            }
             val readingView = readerInstance.getReadingViewForTesting() ?: createReadingViewForTest(readerInstance)
             // Switch instance into READING mode via reflection/open flow
             val modeField = ReaderMiniAppInstance::class.java.getDeclaredField("currentScreenMode").apply { isAccessible = true }
@@ -1018,8 +1021,10 @@ class ReaderMiniAppTest {
         try {
             readerWin.createContentView(testContext)
             val instance = readerWin.getReaderInstanceForTesting()!!
-            instance.awaitPendingJobsForTesting()
-            instance.getReadingViewForTesting()?.awaitPendingJobsForTesting()
+            runBlocking {
+                instance.awaitPendingJobsForTesting()
+                instance.getReadingViewForTesting()?.awaitPendingJobsForTesting()
+            }
             val readView = instance.getReadingViewForTesting() ?: createReadingViewForTest(instance)
 
             val epubFile = File(testContext.cacheDir, "fallback_named_book.epub").apply { writeText("stub") }
