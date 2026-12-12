@@ -946,7 +946,7 @@ class ReaderReadingView(
                 cornerRadius = dpF(7f)
             }
             setPadding(dp(7), dp(7), dp(7), dp(7))
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(40)).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
                 marginEnd = dp(4)
             }
             setOnClickListener { showBookInfoPopup() }
