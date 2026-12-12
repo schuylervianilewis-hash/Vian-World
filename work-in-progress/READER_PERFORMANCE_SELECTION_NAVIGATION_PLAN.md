@@ -51,7 +51,7 @@ This plan consolidates the Reader tasks gathered from the project checklist and 
 ## F. Regression and verification gates
 
 - [x] **27. Feature/data preservation:** no wholesale older-branch import; preserve existing Reader bookmarks, search, TOC, progress/undo, recovery, warm-instance and SAF behavior.
-- [ ] **28. Performance and automated verification:** complete GitHub Actions build/test workflow; the workflow now runs `:app:testDebugUnitTest` separately if an upstream module blocks the combined task and still attempts APK assembly. Review all test reports and compare cold/repeat startup, Library, File Browser, TTS, fold/unfold, memory pressure and process restart. Record workflow URL and outcomes in receipt 125. Do not claim a speedup without measured timings.
+- [ ] **28. Performance and automated verification:** complete GitHub Actions build/test workflow; the workflow now runs launcher, Firewall and `:app:testDebugUnitTest` as separate timed steps, uploads reports, and still attempts APK assembly even if tests fail. Review all test reports and compare cold/repeat startup, Library, File Browser, TTS, fold/unfold, memory pressure and process restart. Record workflow URL and outcomes in receipt 125. Do not claim a speedup without measured timings.
 - [ ] **29. Physical-device QA:** verify selection handles/context popup and each menu action; both chapter edge directions and arrows; cold/repeat Reader startup; File Browser permission flow; TTS start/pause/stop, range fallback, folded playback and unfold highlight; auto-scroll pause/resume; recovery after process death; backup export/import repeat idempotence, existing local links and safe unlinked imports.
 
 ## Build and verification commands
