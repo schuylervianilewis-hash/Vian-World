@@ -223,11 +223,17 @@ object ReaderSettingsBackupModule {
         availableLocalEpubIds: Set<Int>? = null
     ): TrackerBook {
         val id = if (exactRollback) optInt("sourceId", 0) else localId
-        val linkedId = if (exactRollback) {
-            if (isNull("linkedEpubBookId")) null else {
-                optInt("linkedEpubBookId", -1).takeIf { it > 0 && (availableLocalEpubIds == null || it in availableLocalEpubIds) }
-            }
-        } else localLinkedEpubBookId
+        val archivedLinkedEpubBookId = if (isNull("linkedEpubBookId")) {
+            null
+        } else {
+            optInt("linkedEpubBookId", -1).takeIf { it > 0 }
+        }
+        val linkedId = resolveTrackerEpubLink(
+            exactRollback = exactRollback,
+            archivedLinkedEpubBookId = archivedLinkedEpubBookId,
+            localLinkedEpubBookId = localLinkedEpubBookId,
+            availableLocalEpubIds = availableLocalEpubIds
+        )
         return TrackerBook(
             id = id.coerceAtLeast(0),
             title = optString("title", ""),
