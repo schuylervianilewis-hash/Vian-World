@@ -899,6 +899,7 @@ class ReaderArchitectureAndBackupTest {
         val cleanInstance = ReaderMiniAppInstance("auto_open_clean", "reader")
         cleanInstance.onCreate(null)
         cleanInstance.createContentView(context)
+        assertNull("Cold auto-open must not build the unused Library tree", cleanInstance.getLibraryViewForTesting())
         cleanInstance.awaitPendingJobsForTesting()
         cleanInstance.getReadingViewForTesting()?.awaitPendingJobsForTesting()
 
@@ -1031,6 +1032,7 @@ class ReaderArchitectureAndBackupTest {
         val coldInstance = ReaderMiniAppInstance("indep_cold", "reader")
         coldInstance.onCreate(null)
         coldInstance.createContentView(context)
+        assertNull("Last-active auto-open must skip unused Library construction", coldInstance.getLibraryViewForTesting())
         coldInstance.awaitPendingJobsForTesting()
         coldInstance.getReadingViewForTesting()?.awaitPendingJobsForTesting()
 
