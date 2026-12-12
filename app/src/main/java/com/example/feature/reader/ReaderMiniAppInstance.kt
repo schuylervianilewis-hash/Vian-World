@@ -663,10 +663,6 @@ class ReaderMiniAppInstance(
     }
 
     // Testing helpers
-    suspend fun awaitAutoOpenForTesting() {
-        openBookJob?.join()
-    }
-
     suspend fun awaitPendingJobsForTesting() {
         openBookJob?.join()
     }
