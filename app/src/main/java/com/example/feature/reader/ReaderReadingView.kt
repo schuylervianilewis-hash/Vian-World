@@ -953,7 +953,7 @@ class ReaderReadingView(
 
         prevChapterButton = createCompactToolButton("◀") {
             if (currentChapterIndex > 0) {
-                openChapter(currentChapterIndex - 1, initialScrollY = 0, isDirectJump = false, pendingSeekFraction = 1f)
+                openChapter(currentChapterIndex - 1, initialScrollY = 0, isDirectJump = false)
             }
         }.apply {
             contentDescription = prevChapterContentDescState
