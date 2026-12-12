@@ -32,7 +32,7 @@ Branch `019` was created directly from the verified Branch `018` head. It preser
 ### Verification and remaining device QA
 
 - Focused unit tests cover lazy screen/panel creation, chapter-edge landing targets, Tracker backup merge semantics, and safe local EPUB link handling.
-- GitHub Actions is the build/test authority. The workflow now runs the Reader app tests separately if an upstream module test fails and still attempts debug APK assembly; the overall run remains failed when any test fails. Existing Branch 018 failures must be distinguished from Reader regressions; this branch does not alter Firewall product code.
+- GitHub Actions is the build/test authority. The workflow runs launcher, Firewall and Reader app tests as separate timed steps, still attempts debug APK assembly, uploads reports, and returns a failing status if any test suite fails. Existing Branch 018 failures must be distinguished from Reader regressions; this branch does not alter Firewall product code.
 - Physical-device QA is still required for selection handles/context popup, cold/repeat startup, folded TTS/highlighting, SAF permissions, chapter edge gestures, process recovery, and backup/restore against real local EPUB records.
 
 ## Inherited Branch 018 baseline
