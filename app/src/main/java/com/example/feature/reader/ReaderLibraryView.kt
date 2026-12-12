@@ -461,7 +461,7 @@ class ReaderLibraryView(
     private fun ensureEmbeddedExplorerView(): ReaderFolderBrowserView {
         embeddedExplorerView?.let { return it }
         return ReaderFolderBrowserView(
-            context = context,
+            context = appContext,
             instanceId = instanceId,
             onBackToLibrary = { selectTab(ReaderLibraryTab.RECENT) },
             onBookImported = { importedBook ->
