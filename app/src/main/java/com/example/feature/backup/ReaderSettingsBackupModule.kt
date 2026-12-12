@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 /**
  * Main backup adapter for Reader Settings and Book Tracker records only.
@@ -24,13 +25,22 @@ object ReaderSettingsBackupModule {
 
     fun export(context: Context): JSONObject {
         val trackers = runBlocking(Dispatchers.IO) {
-            AppDatabase.getDatabase(context).trackerDao().getAllBooks()
+            val dao = AppDatabase.getDatabase(context).trackerDao()
+            dao.getAllBooks().map { book ->
+                if (book.backupOriginKey.isNotBlank()) {
+                    book
+                } else {
+                    // Persist the source identity once so later exports and imports remain idempotent,
+                    // even if the title/author metadata changes.
+                    book.copy(backupOriginKey = "reader_tracker_" + UUID.randomUUID().toString()).also {
+                        dao.updateBook(it)
+                    }
+                }
+            }
         }
         val trackerArray = JSONArray()
         trackers.forEach { book ->
-            val originKey = book.backupOriginKey.ifBlank {
-                "litereader_tracker_" + book.id + "_" + book.addedTimestamp
-            }
+            val originKey = book.backupOriginKey
             trackerArray.put(JSONObject().apply {
                 // Used only by exact same-device rollback. Normal import ignores both IDs.
                 put("sourceId", book.id)
@@ -117,11 +127,22 @@ object ReaderSettingsBackupModule {
         }
         val rows = payload.getJSONArray("trackerBooks")
         val changed = runBlocking(Dispatchers.IO) {
-            val dao = AppDatabase.getDatabase(context).trackerDao()
+            val database = AppDatabase.getDatabase(context)
+            val dao = database.trackerDao()
             val items = (0 until rows.length()).map { rows.getJSONObject(it) }
             if (exactRollback) {
+                // A same-device rollback may restore a link only when that EPUB row still exists.
+                // Never recreate a dangling foreign-key reference from an old archive.
+                val availableLocalEpubIds = items.mapNotNull { item ->
+                    if (item.isNull("linkedEpubBookId")) null else item.optInt("linkedEpubBookId", -1).takeIf { it > 0 }
+                }.distinct().filter { database.epubDao().getBookById(it) != null }.toSet()
                 dao.deleteAllBooks()
-                items.forEach { dao.insertBook(it.toTrackerBook(exactRollback = true)) }
+                items.forEach {
+                    dao.insertBook(it.toTrackerBook(
+                        exactRollback = true,
+                        availableLocalEpubIds = availableLocalEpubIds
+                    ))
+                }
                 items.size
             } else {
                 items.forEach { item ->
@@ -140,22 +161,7 @@ object ReaderSettingsBackupModule {
                         localId = existing?.id ?: 0,
                         localLinkedEpubBookId = existing?.linkedEpubBookId
                     )
-                    val record = if (existing == null) imported else imported.copy(
-                        // Match LiteReader's established high-water merge semantics: restoring
-                        // an older archive must not move local tracker progress backwards.
-                        totalChapters = maxOf(existing.totalChapters, imported.totalChapters),
-                        readChapters = maxOf(existing.readChapters, imported.readChapters),
-                        isFinished = existing.isFinished || imported.isFinished,
-                        lastUpdatedTimestamp = maxOf(existing.lastUpdatedTimestamp, imported.lastUpdatedTimestamp),
-                        lastReadingActivityTimestamp = maxOf(
-                            existing.lastReadingActivityTimestamp,
-                            imported.lastReadingActivityTimestamp
-                        ),
-                        lastMetadataEditTimestamp = maxOf(
-                            existing.lastMetadataEditTimestamp,
-                            imported.lastMetadataEditTimestamp
-                        )
-                    )
+                    val record = if (existing == null) imported else mergeTrackerRecords(existing, imported)
                     if (existing == null) dao.insertBook(record) else dao.updateBook(record)
                 }
                 items.size
@@ -165,14 +171,46 @@ object ReaderSettingsBackupModule {
             " readerSettings=true trackerCount=" + changed)
     }
 
+    internal fun mergeTrackerRecords(existing: TrackerBook, imported: TrackerBook): TrackerBook {
+        val importedMetadataIsNewer =
+            imported.lastMetadataEditTimestamp > existing.lastMetadataEditTimestamp
+        return imported.copy(
+            id = existing.id,
+            linkedEpubBookId = existing.linkedEpubBookId,
+            title = if (importedMetadataIsNewer) imported.title else existing.title,
+            author = if (importedMetadataIsNewer) imported.author else existing.author,
+            isWebNovel = if (importedMetadataIsNewer) imported.isWebNovel else existing.isWebNovel,
+            genres = if (importedMetadataIsNewer) imported.genres else existing.genres,
+            rating = if (importedMetadataIsNewer) imported.rating else existing.rating,
+            comment = if (importedMetadataIsNewer) imported.comment else existing.comment,
+            addedTimestamp = minOf(existing.addedTimestamp, imported.addedTimestamp),
+            totalChapters = maxOf(existing.totalChapters, imported.totalChapters),
+            readChapters = maxOf(existing.readChapters, imported.readChapters),
+            isFinished = existing.isFinished || imported.isFinished,
+            lastUpdatedTimestamp = maxOf(existing.lastUpdatedTimestamp, imported.lastUpdatedTimestamp),
+            lastReadingActivityTimestamp = maxOf(
+                existing.lastReadingActivityTimestamp,
+                imported.lastReadingActivityTimestamp
+            ),
+            lastMetadataEditTimestamp = maxOf(
+                existing.lastMetadataEditTimestamp,
+                imported.lastMetadataEditTimestamp
+            ),
+            backupOriginKey = existing.backupOriginKey.ifBlank { imported.backupOriginKey }
+        )
+    }
+
     private fun JSONObject.toTrackerBook(
         exactRollback: Boolean,
         localId: Int = 0,
-        localLinkedEpubBookId: Int? = null
+        localLinkedEpubBookId: Int? = null,
+        availableLocalEpubIds: Set<Int>? = null
     ): TrackerBook {
         val id = if (exactRollback) optInt("sourceId", 0) else localId
         val linkedId = if (exactRollback) {
-            if (isNull("linkedEpubBookId")) null else optInt("linkedEpubBookId", -1).takeIf { it > 0 }
+            if (isNull("linkedEpubBookId")) null else {
+                optInt("linkedEpubBookId", -1).takeIf { it > 0 && (availableLocalEpubIds == null || it in availableLocalEpubIds) }
+            }
         } else localLinkedEpubBookId
         return TrackerBook(
             id = id.coerceAtLeast(0),
