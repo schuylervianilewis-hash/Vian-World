@@ -432,16 +432,16 @@ class ReaderReadingView(
     private val ttsStatusView: TextView
 
     // Overlays (TOC, Bookmarks, Search In Book)
-    private val tocOverlayLayout: FrameLayout
-    private val tocRecyclerView: RecyclerView?
-    private val tocAdapter: TocChapterAdapter
+    private lateinit var tocOverlayLayout: FrameLayout
+    private var tocRecyclerView: RecyclerView? = null
+    private lateinit var tocAdapter: TocChapterAdapter
 
-    private val bookmarkOverlayLayout: FrameLayout
-    private val bookmarkToggleBtn: Button
-    private val bookmarkItemsContainer: LinearLayout
+    private lateinit var bookmarkOverlayLayout: FrameLayout
+    private lateinit var bookmarkToggleBtn: Button
+    private lateinit var bookmarkItemsContainer: LinearLayout
 
-    private val searchBookOverlayLayout: FrameLayout
-    private val searchBookItemsContainer: LinearLayout
+    private lateinit var searchBookOverlayLayout: FrameLayout
+    private lateinit var searchBookItemsContainer: LinearLayout
 
     // Auto-scroll state
     private var isAutoScrollRunning = false
@@ -1062,7 +1062,14 @@ class ReaderReadingView(
         mainLayout.addView(bottomToolbarLayout)
         addView(mainLayout)
 
-        // --- Virtualized TOC Overlay ---
+        ReaderEventManager.registerSettingsListener(settingsListener)
+        ReaderEventManager.registerListener(libraryChangedListener)
+        applyReaderPreferences()
+
+    }
+
+    private fun ensureTocOverlay() {
+        if (::tocOverlayLayout.isInitialized) return
         tocOverlayLayout = FrameLayout(context).apply {
             visibility = View.GONE
             setBackgroundColor(Color.parseColor("#E608080B"))
@@ -1128,7 +1135,10 @@ class ReaderReadingView(
         tocOverlayLayout.addView(tocCard)
         addView(tocOverlayLayout)
 
-        // --- Bookmarks Overlay ---
+    }
+
+    private fun ensureBookmarkOverlay() {
+        if (::bookmarkOverlayLayout.isInitialized) return
         bookmarkOverlayLayout = FrameLayout(context).apply {
             visibility = View.GONE
             setBackgroundColor(Color.parseColor("#E608080B"))
@@ -1212,7 +1222,10 @@ class ReaderReadingView(
         bookmarkOverlayLayout.addView(bmCard)
         addView(bookmarkOverlayLayout)
 
-        // --- Search In Book Overlay ---
+    }
+
+    private fun ensureSearchBookOverlay() {
+        if (::searchBookOverlayLayout.isInitialized) return
         searchBookOverlayLayout = FrameLayout(context).apply {
             visibility = View.GONE
             setBackgroundColor(Color.parseColor("#E608080B"))
@@ -1271,10 +1284,6 @@ class ReaderReadingView(
         searchBookCard.addView(searchBookScrollView)
         searchBookOverlayLayout.addView(searchBookCard)
         addView(searchBookOverlayLayout)
-
-        ReaderEventManager.registerSettingsListener(settingsListener)
-        ReaderEventManager.registerListener(libraryChangedListener)
-        applyReaderPreferences()
 
     }
 
@@ -2051,10 +2060,12 @@ class ReaderReadingView(
         bookmarkToolbarIcon.setColorFilter(
             Color.parseColor(if (bookmarked) "#89B4FA" else "#E2E5F0")
         )
-        bookmarkToggleBtn.text = if (bookmarked) {
-            "Remove Bookmark (Ch. ${currentChapterIndex + 1})"
-        } else {
-            "+ Bookmark Ch. ${currentChapterIndex + 1}"
+        if (::bookmarkToggleBtn.isInitialized) {
+            bookmarkToggleBtn.text = if (bookmarked) {
+                "Remove Bookmark (Ch. ${currentChapterIndex + 1})"
+            } else {
+                "+ Bookmark Ch. ${currentChapterIndex + 1}"
+            }
         }
     }
 
@@ -2080,7 +2091,7 @@ class ReaderReadingView(
             scrollY = selectedPosition
         )
         updateBookmarkIconState()
-        if (bookmarkOverlayLayout.visibility == View.VISIBLE) renderBookmarksList()
+        if (::bookmarkOverlayLayout.isInitialized && bookmarkOverlayLayout.visibility == View.VISIBLE) renderBookmarksList()
         try {
             Toast.makeText(appContext, "Bookmark saved at selected passage.", Toast.LENGTH_SHORT).show()
         } catch (_: Throwable) {}
@@ -2110,6 +2121,7 @@ class ReaderReadingView(
     }
 
     private fun toggleBookmarkOverlay() {
+        ensureBookmarkOverlay()
         if (bookmarkOverlayLayout.visibility == View.VISIBLE) {
             bookmarkOverlayLayout.visibility = View.GONE
         } else {
@@ -2120,6 +2132,7 @@ class ReaderReadingView(
     }
 
     private fun renderBookmarksList() {
+        ensureBookmarkOverlay()
         bookmarkItemsContainer.removeAllViews()
         val bookId = currentBook?.id ?: return
         val bookmarks = ReaderBookmarkStore.getBookmarks(appContext, bookId)
@@ -2208,8 +2221,8 @@ class ReaderReadingView(
         onActiveBookChanged?.invoke(book)
         setBottomToolbarVisible(false) // Toolbar always hidden by default on reading start
         setTocOverlayVisible(false)
-        bookmarkOverlayLayout.visibility = View.GONE
-        searchBookOverlayLayout.visibility = View.GONE
+        if (::bookmarkOverlayLayout.isInitialized) bookmarkOverlayLayout.visibility = View.GONE
+        if (::searchBookOverlayLayout.isInitialized) searchBookOverlayLayout.visibility = View.GONE
 
         val prefs = appContext.getSharedPreferences(ReaderPreferences.PREFS_NAME, Context.MODE_PRIVATE)
         currentFontSizeSp = when {
@@ -2313,7 +2326,7 @@ class ReaderReadingView(
 
         prevChapterButton.isEnabled = chapterIndex > 0
         nextChapterButton.isEnabled = chapterIndex < chaptersList.size - 1
-        tocAdapter.submitChapters(chaptersList, currentChapterIndex)
+        if (::tocAdapter.isInitialized) tocAdapter.submitChapters(chaptersList, currentChapterIndex)
 
         openChapterJob?.cancel()
         openChapterJob = viewScope.launch {
@@ -2684,6 +2697,7 @@ class ReaderReadingView(
         }
         val book = currentBook ?: return
         clearSearchFocus()
+        ensureSearchBookOverlay()
 
         searchBookItemsContainer.removeAllViews()
         searchBookItemsContainer.addView(TextView(appContext).apply {
@@ -2903,13 +2917,17 @@ class ReaderReadingView(
 
     private fun setTocOverlayVisible(visible: Boolean) {
         tocOverlayVisibleState = visible
-        tocOverlayLayout.visibility = if (visible) View.VISIBLE else View.GONE
+        if (visible) ensureTocOverlay()
+        if (::tocOverlayLayout.isInitialized) {
+            tocOverlayLayout.visibility = if (visible) View.VISIBLE else View.GONE
+        }
     }
 
     private fun toggleTocOverlay() {
         if (tocOverlayVisibleState) {
             setTocOverlayVisible(false)
         } else {
+            ensureTocOverlay()
             tocAdapter.submitChapters(chaptersList, currentChapterIndex)
             setTocOverlayVisible(true)
             tocRecyclerView?.scrollToPosition(currentChapterIndex.coerceIn(0, (chaptersList.size - 1).coerceAtLeast(0)))
