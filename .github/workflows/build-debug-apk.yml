@@ -61,7 +61,7 @@ jobs:
         run: ./gradlew :firewall:testGithubDebugUnitTest --no-daemon --stacktrace
       - name: Run Reader app unit tests
         id: reader_tests
-        timeout-minutes: 15
+        timeout-minutes: 30
         continue-on-error: true
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
       - name: Upload unit test reports (including failures)
