@@ -155,6 +155,25 @@ class ReaderReadingView(
         internal const val UNDO_CHAPTER_JUMP_THRESHOLD = 4
         internal const val CHAPTER_EDGE_HOLD_MS = 1000L
 
+        data class ChapterEdgeNavigationTarget(
+            val chapterIndex: Int,
+            val intraChapterFraction: Float
+        )
+
+        internal fun resolveChapterEdgeNavigationTarget(
+            currentChapterIndex: Int,
+            chapterCount: Int,
+            direction: Int
+        ): ChapterEdgeNavigationTarget? {
+            if (chapterCount <= 0 || direction == 0) return null
+            val targetIndex = currentChapterIndex + if (direction > 0) 1 else -1
+            if (targetIndex !in 0 until chapterCount) return null
+            return ChapterEdgeNavigationTarget(
+                chapterIndex = targetIndex,
+                intraChapterFraction = if (direction > 0) 0f else 1f
+            )
+        }
+
         private fun chapterWeights(chapters: List<ChapterMeta>, totalChapters: Int): FloatArray {
             val count = maxOf(chapters.size, totalChapters).coerceAtLeast(1)
             val hasWordCounts = chapters.any { it.wordCount > 0 }
@@ -1484,8 +1503,17 @@ class ReaderReadingView(
                 showChapterEdgeProgress(direction, 1f)
                 if (direction > 0) {
                     advanceToNextChapterByUser()
-                } else if (currentChapterIndex > 0) {
-                    openChapter(currentChapterIndex - 1, initialScrollY = 0, isDirectJump = false, pendingSeekFraction = 1f)
+                } else {
+                    resolveChapterEdgeNavigationTarget(currentChapterIndex, chaptersList.size, direction)?.let { target ->
+                        if (direction < 0) {
+                            openChapter(
+                                target.chapterIndex,
+                                initialScrollY = 0,
+                                isDirectJump = false,
+                                pendingSeekFraction = target.intraChapterFraction
+                            )
+                        }
+                    }
                 }
                 edgeHoldDirection = 0
                 readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
@@ -2436,7 +2464,8 @@ class ReaderReadingView(
     }
 
     fun advanceToNextChapterByUser(scrollableRangeOverridePx: Int? = null) {
-        if (currentChapterIndex >= chaptersList.size - 1) return
+        val target = resolveChapterEdgeNavigationTarget(currentChapterIndex, chaptersList.size, direction = 1)
+            ?: return
         val metaWords = chaptersList.getOrNull(currentChapterIndex)?.wordCount ?: 0
         val wordCount = if (metaWords > 0) metaWords else ReaderProgressPolicy.countWords(rawChapterText)
         val scrollableRange = scrollableRangeOverridePx ?: getScrollableRangePx()
@@ -2453,7 +2482,12 @@ class ReaderReadingView(
         ) {
             recordGenuineReadingActivityOnCurrentChapter(currentChapterIndex)
         }
-        openChapter(currentChapterIndex + 1, initialScrollY = 0, isDirectJump = false)
+        openChapter(
+            target.chapterIndex,
+            initialScrollY = 0,
+            isDirectJump = false,
+            pendingSeekFraction = target.intraChapterFraction
+        )
     }
 
     suspend fun simulateUserScrollForTesting(scrollY: Int, scrollableRangePx: Int = dp(800)) {
