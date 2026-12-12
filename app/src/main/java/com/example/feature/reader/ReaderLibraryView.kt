@@ -142,7 +142,7 @@ class ReaderLibraryView(
     private val booksContainer: LinearLayout
     private val emptyStateContainer: LinearLayout
     private val explorerContainer: FrameLayout
-    private val embeddedExplorerView: ReaderFolderBrowserView
+    private var embeddedExplorerView: ReaderFolderBrowserView? = null
     private val continueFab: LinearLayout
 
     private val detailsOverlay: FrameLayout
@@ -389,20 +389,6 @@ class ReaderLibraryView(
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         }
-        embeddedExplorerView = ReaderFolderBrowserView(
-            context = context,
-            instanceId = instanceId,
-            onBackToLibrary = { selectTab(ReaderLibraryTab.RECENT) },
-            onBookImported = { importedBook ->
-                selectedBookId = importedBook.id
-                onBookSelected(importedBook)
-            },
-            onRequestWindowFocusable = { focusable ->
-                onRequestWindowFocusable?.invoke(focusable)
-            },
-            embeddedInLibrary = true
-        )
-        explorerContainer.addView(embeddedExplorerView)
         rootLayout.addView(explorerContainer)
         rootLayoutChildrenForTesting.add(explorerContainer)
 
@@ -463,7 +449,32 @@ class ReaderLibraryView(
         if (tab == ReaderLibraryTab.RECENT) {
             renderBooksList()
         } else {
-            embeddedExplorerView.refreshCurrentFolder()
+            val existingExplorer = embeddedExplorerView
+            if (existingExplorer == null) {
+                ensureEmbeddedExplorerView()
+            } else {
+                existingExplorer.refreshCurrentFolder()
+            }
+        }
+    }
+
+    private fun ensureEmbeddedExplorerView(): ReaderFolderBrowserView {
+        embeddedExplorerView?.let { return it }
+        return ReaderFolderBrowserView(
+            context = context,
+            instanceId = instanceId,
+            onBackToLibrary = { selectTab(ReaderLibraryTab.RECENT) },
+            onBookImported = { importedBook ->
+                selectedBookId = importedBook.id
+                onBookSelected(importedBook)
+            },
+            onRequestWindowFocusable = { focusable ->
+                onRequestWindowFocusable?.invoke(focusable)
+            },
+            embeddedInLibrary = true
+        ).also {
+            embeddedExplorerView = it
+            explorerContainer.addView(it)
         }
     }
 
@@ -510,7 +521,7 @@ class ReaderLibraryView(
     private fun triggerContinueFabClick() {
         val target = getLastReadBookForContinue() ?: return
         clearSearchFocus()
-        embeddedExplorerView.clearSearchFocus()
+        embeddedExplorerView?.clearSearchFocus()
         handleBookTap(target)
     }
 
@@ -932,7 +943,8 @@ class ReaderLibraryView(
         loadBooksJob?.cancel()
         bookTapJob?.cancel()
         detailsView?.releaseResources()
-        embeddedExplorerView.releaseResources()
+        embeddedExplorerView?.releaseResources()
+        embeddedExplorerView = null
         viewScope.cancel()
     }
 
@@ -954,7 +966,8 @@ class ReaderLibraryView(
     fun isSearchExpandedForTesting(): Boolean = isSearchExpanded
     fun isRecentControlsHiddenForTesting(): Boolean = areRecentControlsHidden
 
-    fun getEmbeddedExplorerForTesting(): ReaderFolderBrowserView = embeddedExplorerView
+    fun getEmbeddedExplorerForTesting(): ReaderFolderBrowserView = ensureEmbeddedExplorerView()
+    fun isEmbeddedExplorerCreatedForTesting(): Boolean = embeddedExplorerView != null
     fun getRootContentColumnForTesting(): LinearLayout = rootLayout
     fun getRootContentColumnChildrenForTesting(): List<View> = rootLayoutChildrenForTesting.toList()
     fun getRootLayoutBottomPaddingPxForTesting(): Int = rootLayout.paddingBottom
