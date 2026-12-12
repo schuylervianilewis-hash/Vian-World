@@ -47,9 +47,19 @@ object OverlayAccessPolicy {
         return foreground.isNotBlank() && foreground in getExcludedPackages(context)
     }
 
+    @Volatile
+    internal var overlayPermissionOverrideForTesting: Boolean? = null
+
+    internal fun resetForTesting() {
+        overlayPermissionOverrideForTesting = null
+        excludedPackagesCache = null
+        foregroundPackageCache = null
+        receiverRegistered = false
+    }
+
     fun canShowApplicationOverlays(context: Context): Boolean {
-        val permissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
-            Settings.canDrawOverlays(context)
+        val permissionGranted = overlayPermissionOverrideForTesting
+            ?: (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context))
         return permissionGranted && !isForegroundExcluded(context)
     }
 
