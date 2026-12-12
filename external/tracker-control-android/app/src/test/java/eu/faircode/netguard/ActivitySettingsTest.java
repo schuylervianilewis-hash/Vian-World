@@ -53,6 +53,9 @@ public class ActivitySettingsTest {
     @Before
     public void setUp() {
         context = RuntimeEnvironment.getApplication();
+        // Match ActivitySettings.onCreate(): these Material views require the app's
+        // AppCompat-compatible activity theme, not Robolectric's bare application theme.
+        context.setTheme(R.style.AppThemeRed_NoActionBar);
         context.getSharedPreferences(TrackerBlocklist.PREF_BLOCKLIST, Context.MODE_PRIVATE)
                 .edit().clear().commit();
         PreferenceManager.getDefaultSharedPreferences(context).edit().remove(DOH_ENDPOINT_KEY).commit();
