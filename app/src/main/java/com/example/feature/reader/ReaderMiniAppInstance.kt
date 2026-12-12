@@ -389,7 +389,9 @@ class ReaderMiniAppInstance(
     }
 
     private fun showAutoOpenLoadingPlaceholder(container: FrameLayout) {
-        val context = container.context
+        // Use the host context captured when the content view was created. Test wrappers and
+        // detached/recreated View trees are not a reliable source of the owning Context.
+        val context = hostContext ?: return
         val density = context.resources.displayMetrics.density
         fun dp(value: Int): Int = (value * density).toInt()
         val loading = LinearLayout(context).apply {
