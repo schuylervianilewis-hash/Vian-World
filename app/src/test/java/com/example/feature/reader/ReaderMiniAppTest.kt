@@ -654,6 +654,21 @@ class ReaderMiniAppTest {
     }
 
     @Test
+    fun edgeChapterNavigationLandsAtTheOppositeChapterBoundary() {
+        assertEquals(
+            ReaderReadingView.ChapterEdgeNavigationTarget(4, 0f),
+            ReaderReadingView.resolveChapterEdgeNavigationTarget(3, 8, direction = 1)
+        )
+        assertEquals(
+            ReaderReadingView.ChapterEdgeNavigationTarget(2, 1f),
+            ReaderReadingView.resolveChapterEdgeNavigationTarget(3, 8, direction = -1)
+        )
+        assertNull(ReaderReadingView.resolveChapterEdgeNavigationTarget(0, 8, direction = -1))
+        assertNull(ReaderReadingView.resolveChapterEdgeNavigationTarget(7, 8, direction = 1))
+        assertNull(ReaderReadingView.resolveChapterEdgeNavigationTarget(3, 8, direction = 0))
+    }
+
+    @Test
     fun staleChapterRestoreCannotApplyEvenWhenNavigationReturnsToSameChapterIndex() {
         assertTrue(ReaderReadingView.isCurrentChapterLoad(7L, 7L, 3, 3))
         assertFalse("Older A→B→A restore must not be mistaken for the latest A load",
