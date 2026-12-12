@@ -3,6 +3,7 @@
 **Branch number:** `019`  
 **Branch role:** Reader performance, selection, navigation and backup hardening  
 **Based on:** `feature/firewall-settings-appbar-repair-20261212` (`018`)  
+**Base commit:** `47978b946c25c75a13824a0633ac67186bca9af6`  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -126,7 +127,7 @@ Branch `018` started at the verified Branch `017` head (`8e9a38c7f06dedb210d6b19
 
 ## Numbering
 
-Branch `000` is reserved for `main`. Branch `019` follows Branch `018`. New branches receive the next sequential number. Older branches created before the numbering scheme remain untouched and are not retroactively renumbered.
+Branch `000` is reserved for `main`. Branch `019` follows Branch `018`; the next new branch is `020`. New branches receive the next sequential number. Older branches created before the numbering scheme remain untouched and are not retroactively renumbered.
 
 ## Features
 
