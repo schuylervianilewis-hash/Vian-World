@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ReaderSettingsBackupModuleTest {
@@ -73,6 +74,31 @@ class ReaderSettingsBackupModuleTest {
         assertTrue(runCatching { ReaderSettingsBackupModule.validate(validPayload().put("lineSpacingMultiplier", 0.9)) }.isFailure)
         assertTrue(runCatching { ReaderSettingsBackupModule.validate(validPayload().put("autoScrollSpeed", 3.1)) }.isFailure)
         assertTrue(runCatching { ReaderSettingsBackupModule.validate(validPayload().put("ttsSpeechRate", 0.49)) }.isFailure)
+    }
+
+    @Test fun crossDeviceRestoreNeverTrustsArchivedEpubIdsAndRollbackValidatesLocalIds() {
+        assertEquals(44, ReaderSettingsBackupModule.resolveTrackerEpubLink(
+            exactRollback = false,
+            archivedLinkedEpubBookId = 999,
+            localLinkedEpubBookId = 44
+        ))
+        assertNull(ReaderSettingsBackupModule.resolveTrackerEpubLink(
+            exactRollback = false,
+            archivedLinkedEpubBookId = 44,
+            localLinkedEpubBookId = null
+        ))
+        assertEquals(44, ReaderSettingsBackupModule.resolveTrackerEpubLink(
+            exactRollback = true,
+            archivedLinkedEpubBookId = 44,
+            localLinkedEpubBookId = 99,
+            availableLocalEpubIds = setOf(44)
+        ))
+        assertNull(ReaderSettingsBackupModule.resolveTrackerEpubLink(
+            exactRollback = true,
+            archivedLinkedEpubBookId = 44,
+            localLinkedEpubBookId = 99,
+            availableLocalEpubIds = setOf(99)
+        ))
     }
 
     @Test fun rejectsUnrecognizedThemePreset() {
