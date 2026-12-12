@@ -174,6 +174,19 @@ object ReaderSettingsBackupModule {
             " readerSettings=true trackerCount=" + changed)
     }
 
+    internal fun resolveTrackerEpubLink(
+        exactRollback: Boolean,
+        archivedLinkedEpubBookId: Int?,
+        localLinkedEpubBookId: Int?,
+        availableLocalEpubIds: Set<Int>? = null
+    ): Int? {
+        return if (exactRollback) {
+            archivedLinkedEpubBookId?.takeIf { it > 0 && (availableLocalEpubIds == null || it in availableLocalEpubIds) }
+        } else {
+            localLinkedEpubBookId
+        }
+    }
+
     internal fun mergeTrackerRecords(existing: TrackerBook, imported: TrackerBook): TrackerBook {
         val importedMetadataIsNewer =
             imported.lastMetadataEditTimestamp > existing.lastMetadataEditTimestamp
