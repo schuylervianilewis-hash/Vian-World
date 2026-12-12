@@ -948,6 +948,7 @@ class ReaderArchitectureAndBackupTest {
         missingInstance.createContentView(context)
         missingInstance.awaitPendingJobsForTesting()
         assertEquals(ReaderScreenMode.LIBRARY, missingInstance.getCurrentScreenModeForTesting())
+        assertNotNull("No valid last book must fall back to a constructed Library view", missingInstance.getLibraryViewForTesting())
         assertEquals(-1, missingInstance.getCurrentBookIdForTesting())
         missingInstance.onDestroy()
     }
