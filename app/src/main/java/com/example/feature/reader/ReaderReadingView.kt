@@ -347,6 +347,7 @@ class ReaderReadingView(
     private lateinit var chapterEdgeProgressView: ChapterEdgeProgressView
     private var selectionActionMode: ActionMode? = null
     private var selectionPopupWindow: PopupWindow? = null
+    private var selectionPopupRetryRunnable: Runnable? = null
     private val touchSlopPx: Int = try {
         ViewConfiguration.get(context)?.scaledTouchSlop?.takeIf { it > 0 } ?: dp(8)
     } catch (_: Throwable) {
@@ -656,12 +657,12 @@ class ReaderReadingView(
                 cancelChapterEdgeHold()
                 requestReadingTextWindowFocus()
                 readingContentTextView.parent?.requestDisallowInterceptTouchEvent(true)
-                readingContentTextView.post { showSelectionActionPopup() }
+                scheduleSelectionActionPopupRetry()
                 return true
             }
 
             override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
-                readingContentTextView.post { showSelectionActionPopup() }
+                scheduleSelectionActionPopupRetry()
                 return true
             }
 
@@ -669,6 +670,7 @@ class ReaderReadingView(
 
             override fun onDestroyActionMode(mode: ActionMode) {
                 if (selectionActionMode === mode) selectionActionMode = null
+                cancelSelectionActionPopupRetry()
                 dismissSelectionActionPopup()
                 readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
                 readingContentTextView.clearFocus()
@@ -950,7 +952,7 @@ class ReaderReadingView(
 
         prevChapterButton = createCompactToolButton("◀") {
             if (currentChapterIndex > 0) {
-                openChapter(currentChapterIndex - 1, initialScrollY = 0, isDirectJump = false)
+                openChapter(currentChapterIndex - 1, initialScrollY = 0, isDirectJump = false, pendingSeekFraction = 1f)
             }
         }.apply {
             contentDescription = prevChapterContentDescState
@@ -1360,7 +1362,11 @@ class ReaderReadingView(
                 val dy = abs(rawY - tapDownY)
                 val dt = (eventTimeMs - tapDownTimeMs).coerceAtLeast(0L)
                 val hasSelectionNow = hasSelectionOverride ?: readingContentTextView.hasSelection()
+                if (hasSelectionNow || selectionActionMode != null) {
+                    scheduleSelectionActionPopupRetry()
+                }
                 if (!edgeHoldTriggered &&
+                    selectionActionMode == null &&
                     !hadSelectionAtTapDown &&
                     !hasSelectionNow &&
                     dx < touchSlopPx &&
@@ -1469,7 +1475,7 @@ class ReaderReadingView(
                 if (direction > 0) {
                     advanceToNextChapterByUser()
                 } else if (currentChapterIndex > 0) {
-                    openChapter(currentChapterIndex - 1, initialScrollY = 0, isDirectJump = false)
+                    openChapter(currentChapterIndex - 1, initialScrollY = 0, isDirectJump = false, pendingSeekFraction = 1f)
                 }
                 edgeHoldDirection = 0
                 readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
@@ -1499,6 +1505,37 @@ class ReaderReadingView(
             edgeHoldHideRunnable = null
             hideChapterEdgeProgress()
         }
+    }
+
+    private fun scheduleSelectionActionPopupRetry() {
+        if (selectionActionMode == null || selectionPopupRetryRunnable != null) return
+        var attempts = 0
+        val retry = object : Runnable {
+            override fun run() {
+                if (selectionActionMode == null) {
+                    selectionPopupRetryRunnable = null
+                    return
+                }
+                if (readingContentTextView.hasSelection()) {
+                    selectionPopupRetryRunnable = null
+                    showSelectionActionPopup()
+                    return
+                }
+                attempts += 1
+                if (attempts >= 10) {
+                    selectionPopupRetryRunnable = null
+                } else {
+                    mainHandler.postDelayed(this, 36L)
+                }
+            }
+        }
+        selectionPopupRetryRunnable = retry
+        mainHandler.postDelayed(retry, 24L)
+    }
+
+    private fun cancelSelectionActionPopupRetry() {
+        selectionPopupRetryRunnable?.let(mainHandler::removeCallbacks)
+        selectionPopupRetryRunnable = null
     }
 
     private fun showSelectionActionPopup() {
@@ -1582,7 +1619,8 @@ class ReaderReadingView(
         readingContentTextView.getLocationOnScreen(location)
         val x = (location[0] + horizontal - popupWidth / 2)
             .coerceIn(dp(8), (screenWidth - popupWidth - dp(8)).coerceAtLeast(dp(8)))
-        val y = (location[1] + textLayout.getLineTop(line) - dp(48)).coerceAtLeast(dp(8))
+        val y = (location[1] + textLayout.getLineTop(line) - dp(48))
+            .coerceIn(dp(8), (resources.displayMetrics.heightPixels - dp(50)).coerceAtLeast(dp(8)))
         try {
             popup.showAtLocation(this, Gravity.TOP or Gravity.START, x, y)
         } catch (_: Throwable) {
@@ -2237,8 +2275,9 @@ class ReaderReadingView(
             }
         }
         currentChapterIndex = chapterIndex
-        currentScrollY = initialScrollY
+        currentScrollY = initialScrollY.coerceAtLeast(0)
         isProgrammaticScrollOrLoad = true
+        readingScrollView.scrollTo(0, currentScrollY)
         hasGenuineReadingInCurrentChapter = false
         userTouchDownInReadingView = false
         initialChapterLoadScrollY = initialScrollY
@@ -2886,6 +2925,7 @@ class ReaderReadingView(
         pendingChapterLayoutListener?.let(readingContentTextView::removeOnLayoutChangeListener)
         pendingChapterLayoutListener = null
         cancelChapterEdgeHold()
+        cancelSelectionActionPopupRetry()
         dismissSelectionActionPopup()
         selectionActionMode = null
         readingContentTextView.clearFocus()
@@ -2923,6 +2963,7 @@ class ReaderReadingView(
     override fun onDetachedFromWindow() {
         isTtsVisualUpdatesSuppressed = true
         clearTtsHighlightSpans()
+        cancelSelectionActionPopupRetry()
         bookInfoPopupWindow?.dismiss()
         bookInfoPopupWindow = null
         dismissSelectionActionPopup()
