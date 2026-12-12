@@ -1932,6 +1932,7 @@ class ReaderReadingView(
         val span = BackgroundColorSpan(Color.parseColor("#3D89B4FA"))
         text.setSpan(span, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         ttsParagraphHighlightSpan = span
+        revealTtsRangeIfNeeded(start)
     }
 
     private fun applyTtsWordHighlight(start: Int, end: Int) {
@@ -1946,14 +1947,25 @@ class ReaderReadingView(
         val span = BackgroundColorSpan(Color.parseColor("#8A89B4FA"))
         text.setSpan(span, safeStart, safeEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         ttsWordHighlightSpan = span
+        revealTtsRangeIfNeeded(safeStart)
+    }
+
+    private fun revealTtsRangeIfNeeded(offset: Int) {
+        if (isTtsVisualUpdatesSuppressed) return
+        val textLength = readingContentTextView.text?.length ?: return
+        if (textLength <= 0) return
+        val safeOffset = offset.coerceIn(0, textLength - 1)
         val layout = readingContentTextView.layout ?: return
-        val line = layout.getLineForOffset(safeStart)
+        val line = layout.getLineForOffset(safeOffset)
         val top = readingContentTextView.top + layout.getLineTop(line)
         val bottom = readingContentTextView.top + layout.getLineBottom(line)
         val viewportTop = readingScrollView.scrollY
         val viewportBottom = viewportTop + readingScrollView.height
         if (top < viewportTop + dp(16) || bottom > viewportBottom - dp(16)) {
-            readingScrollView.smoothScrollTo(0, (top - dp(64)).coerceAtLeast(0))
+            val previousProgrammaticState = isProgrammaticScrollOrLoad
+            isProgrammaticScrollOrLoad = true
+            readingScrollView.scrollTo(0, (top - dp(64)).coerceAtLeast(0))
+            isProgrammaticScrollOrLoad = previousProgrammaticState
         }
     }
 
