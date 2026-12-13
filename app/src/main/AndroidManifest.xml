@@ -5,6 +5,7 @@
 
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -293,6 +294,14 @@
             android:enabled="true"
             android:exported="false"
             android:process=":heavy" />
+
+
+        <service
+            android:name=".feature.reader.ReaderTtsPlaybackService"
+            android:enabled="true"
+            android:exported="false"
+            android:process=":heavy"
+            android:foregroundServiceType="mediaPlayback" />
 
         <service
             android:name=".core.HandleService"
