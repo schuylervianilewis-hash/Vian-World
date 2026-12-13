@@ -65,18 +65,18 @@ data class ParsedBookInfo(
  * Implements:
  * 1. Lazy metadata-first import: parses container.xml, OPF manifest/spine, and builds complete ordered
  *    chapter metadata (`toc.json` + `cache_manifest.json`) without writing all chapter `.txt` files upfront.
- * 2. Rolling 21-chapter window (`current - 10` through `current + 10`) in memory and disk cache for books
- *    with > 21 chapters (and full retention for books with <= 21 chapters).
- * 3. Forward/backward rolling shifts and distant chapter jumps with automatic eviction outside the window.
- * 4. Transient on-demand chapter reading for full-book search without polluting the rolling cache.
+ * 2. Three-chapter in-memory working set (previous, current, next) for active Reader navigation.
+ * 3. Current chapter loading is prioritized; adjacent chapters are preloaded separately and opportunistically.
+ * 4. Disk chapter retention is independent from the in-memory working set; no cross-process eviction is attempted.
+ * 5. Transient on-demand chapter reading for full-book search without polluting the active working set.
  * 5. Hardened XML/OPF namespace handling, relative path resolution, URL decoding, literal '+' preservation,
  *    duplicate spine deduplication, natural numeric fallback, and atomic file writes.
  */
 object EpubParser {
 
     private const val TAG = "EpubParser"
-    const val ROLLING_WINDOW_RADIUS = 10
-    const val MAX_ROLLING_WINDOW_CHAPTERS = 21
+    const val ROLLING_WINDOW_RADIUS = 1
+    const val MAX_ROLLING_WINDOW_CHAPTERS = 3
 
     // In-memory rolling chapter text cache per bookId: bookId -> (chapterIndex -> text)
     private val memoryWindowCache = ConcurrentHashMap<Int, ConcurrentHashMap<Int, String>>()
@@ -629,27 +629,23 @@ object EpubParser {
     }
 
     /**
-     * Computes the inclusive `first..last` chapter index bounds for the 21-chapter rolling window
-     * centered at [centerChapterIndex].
-     * - For books with <= 21 chapters, the window is `0 until totalChapters`.
-     * - For books with > 21 chapters, the window is `max(0, center - 10) .. min(total - 1, center + 10)`
-     *   (never exceeding 21 chapters).
+     * Computes the inclusive bounds for the Reader's three-chapter in-memory working set.
+     * The current chapter is always included; previous and next are included when available.
+     * Small books use the same bounded policy rather than retaining every chapter.
      */
     fun computeRollingWindowRange(centerChapterIndex: Int, totalChapters: Int): IntRange {
         if (totalChapters <= 0) return IntRange.EMPTY
-        if (totalChapters <= MAX_ROLLING_WINDOW_CHAPTERS) {
-            return 0 until totalChapters
-        }
-        val clampedCenter = centerChapterIndex.coerceIn(0, totalChapters - 1)
-        val start = max(0, clampedCenter - ROLLING_WINDOW_RADIUS)
-        val end = min(totalChapters - 1, clampedCenter + ROLLING_WINDOW_RADIUS)
-        return start..end
+        val center = centerChapterIndex.coerceIn(0, totalChapters - 1)
+        return max(0, center - ROLLING_WINDOW_RADIUS)..min(totalChapters - 1, center + ROLLING_WINDOW_RADIUS)
     }
 
     /**
-     * Updates the 21-chapter rolling cache window around [centerChapterIndex].
-     * - Materializes chapters inside the active window `[center - 10, center + 10]`.
-     * - Evicts any in-memory and disk `chapter_<idx>.txt` files outside the active window when `totalChapters > 21`.
+     * Moves the active in-memory working set around [centerChapterIndex].
+     *
+     * This method deliberately does not materialize neighbours and does not delete disk files.
+     * The caller loads the current chapter first, then may call [preloadAdjacentChapters] from IO.
+     * Disk retention is separate because the Reader and TTS service can access the same files from
+     * different processes; process-local locks are not sufficient to make deletion safe.
      */
     fun updateRollingWindow(
         context: Context,
@@ -657,121 +653,105 @@ object EpubParser {
         centerChapterIndex: Int,
         sourceFileOverride: File? = null
     ): IntRange {
-        synchronized(lockFor(bookId)) {
-            val bookDir = File(context.filesDir, "book_$bookId")
+        return synchronized(lockFor(bookId)) {
             val toc = getChapterList(context, bookId)
-            val totalChapters = toc.size
-            if (totalChapters <= 0) return IntRange.EMPTY
-
-            val clampedCenter = centerChapterIndex.coerceIn(0, totalChapters - 1)
-            val windowRange = computeRollingWindowRange(clampedCenter, totalChapters)
-            activeWindowCenter[bookId] = clampedCenter
-
+            if (toc.isEmpty() || centerChapterIndex !in toc.indices) {
+                return@synchronized IntRange.EMPTY
+            }
+            val center = centerChapterIndex
+            val range = computeRollingWindowRange(center, toc.size)
+            activeWindowCenter[bookId] = center
             val memMap = memoryWindowCache.getOrPut(bookId) { ConcurrentHashMap() }
-            val manifest = loadCacheManifest(bookDir)
-            val sourceFile = resolveSourceFile(context, bookId, manifest, sourceFileOverride)
-
-            // 1. Evict chapters outside windowRange when totalChapters > 21
-            if (totalChapters > MAX_ROLLING_WINDOW_CHAPTERS) {
-                val keysToRemove = memMap.keys.filter { it !in windowRange }
-                for (k in keysToRemove) {
-                    memMap.remove(k)
-                }
-                val diskFiles = bookDir.listFiles { _, name -> name.startsWith("chapter_") && name.endsWith(".txt") }
-                if (diskFiles != null) {
-                    for (f in diskFiles) {
-                        val idx = f.name.removePrefix("chapter_").removeSuffix(".txt").toIntOrNull()
-                        if (idx != null && idx !in windowRange) {
-                            f.delete()
-                        }
-                    }
-                }
-            }
-
-            // 2. Ensure chapters in windowRange are materialized
-            val missingIndices = windowRange.filter { idx ->
-                !memMap.containsKey(idx) && !File(bookDir, "chapter_$idx.txt").exists()
-            }
-
-            if (missingIndices.isNotEmpty() && sourceFile != null && sourceFile.exists()) {
-                materializeChaptersFromSource(
-                    bookDir = bookDir,
-                    format = manifest?.format ?: if (sourceFile.name.endsWith(".txt", ignoreCase = true)) "txt" else "epub",
-                    sourceFile = sourceFile,
-                    toc = toc,
-                    indicesToLoad = missingIndices.toSet(),
-                    memMap = memMap,
-                    persistToDisk = true
-                )
-            }
-
-            // Populate memory cache from disk for any window chapters already on disk
-            for (idx in windowRange) {
-                if (!memMap.containsKey(idx)) {
-                    val f = File(bookDir, "chapter_$idx.txt")
-                    if (f.exists()) {
-                        try {
-                            memMap[idx] = f.readText()
-                        } catch (_: Throwable) {}
-                    }
-                }
-            }
-
-            return windowRange
+            memMap.keys.filter { it !in range }.forEach(memMap::remove)
+            range
         }
     }
 
     /**
-     * Resolves a chapter's text, updating/maintaining the rolling 21-chapter window around [chapterIndex].
+     * Reads and caches only the requested current chapter. It never eagerly extracts neighbours.
+     * The Reader should call [preloadAdjacentChapters] after the current text has been displayed.
      */
     fun getChapterText(context: Context, bookId: Int, chapterIndex: Int): String {
-        synchronized(lockFor(bookId)) {
-            val bookDir = File(context.filesDir, "book_$bookId")
+        return synchronized(lockFor(bookId)) {
             val toc = getChapterList(context, bookId)
-            if (chapterIndex < 0 || (toc.isNotEmpty() && chapterIndex >= toc.size)) {
-                return ""
-            }
+            if (chapterIndex !in toc.indices) return@synchronized ""
 
-            // Update rolling window centered at requested chapterIndex
-            if (toc.isNotEmpty()) {
-                updateRollingWindow(context, bookId, chapterIndex)
-            }
+            updateRollingWindow(context, bookId, chapterIndex)
+            val memMap = memoryWindowCache.getOrPut(bookId) { ConcurrentHashMap() }
+            memMap[chapterIndex]?.let { return@synchronized it }
 
-            val memMap = memoryWindowCache[bookId]
-            val fromMem = memMap?.get(chapterIndex)
-            if (fromMem != null) {
-                return fromMem
-            }
-
+            val bookDir = File(context.filesDir, "book_$bookId")
             val chapterFile = File(bookDir, "chapter_$chapterIndex.txt")
             if (chapterFile.exists()) {
-                val text = chapterFile.readText()
-                memoryWindowCache.getOrPut(bookId) { ConcurrentHashMap() }[chapterIndex] = text
-                return text
+                val text = try { chapterFile.readText() } catch (_: Throwable) { "" }
+                if (text.isNotEmpty()) memMap[chapterIndex] = text
+                return@synchronized text
             }
 
-            // On-demand fallback extraction if source file exists
             val manifest = loadCacheManifest(bookDir)
             val sourceFile = resolveSourceFile(context, bookId, manifest, null)
-            if (sourceFile != null && sourceFile.exists() && chapterIndex < toc.size) {
-                val tempMap = ConcurrentHashMap<Int, String>()
+            if (sourceFile == null || !sourceFile.exists()) return@synchronized ""
+
+            val currentMap = ConcurrentHashMap<Int, String>()
+            materializeChaptersFromSource(
+                bookDir = bookDir,
+                format = manifest?.format ?: if (sourceFile.name.endsWith(".txt", ignoreCase = true)) "txt" else "epub",
+                sourceFile = sourceFile,
+                toc = toc,
+                indicesToLoad = setOf(chapterIndex),
+                memMap = currentMap,
+                persistToDisk = true
+            )
+            val text = currentMap[chapterIndex] ?: ""
+            if (text.isNotEmpty()) memMap[chapterIndex] = text
+            text
+        }
+    }
+
+    /**
+     * Opportunistically fills only the previous/next slots around [centerChapterIndex].
+     * Call from an IO dispatcher after the current chapter has loaded. If navigation has moved
+     * since this request was scheduled, the stale preload exits without changing the cache.
+     */
+    fun preloadAdjacentChapters(context: Context, bookId: Int, centerChapterIndex: Int): IntRange {
+        return synchronized(lockFor(bookId)) {
+            val toc = getChapterList(context, bookId)
+            if (centerChapterIndex !in toc.indices) return@synchronized IntRange.EMPTY
+            if (activeWindowCenter[bookId] != centerChapterIndex) return@synchronized IntRange.EMPTY
+
+            val range = computeRollingWindowRange(centerChapterIndex, toc.size)
+            val memMap = memoryWindowCache.getOrPut(bookId) { ConcurrentHashMap() }
+            memMap.keys.filter { it !in range }.forEach(memMap::remove)
+
+            val bookDir = File(context.filesDir, "book_$bookId")
+            val manifest = loadCacheManifest(bookDir)
+            val sourceFile = resolveSourceFile(context, bookId, manifest, null)
+            for (index in range) {
+                if (index == centerChapterIndex || memMap.containsKey(index)) continue
+                val chapterFile = File(bookDir, "chapter_$index.txt")
+                if (chapterFile.exists()) {
+                    try {
+                        memMap[index] = chapterFile.readText()
+                    } catch (_: Throwable) {
+                        // A failed neighbour preload must never block the current chapter.
+                    }
+                    continue
+                }
+                if (sourceFile == null || !sourceFile.exists()) continue
+
+                val neighbourMap = ConcurrentHashMap<Int, String>()
                 materializeChaptersFromSource(
                     bookDir = bookDir,
                     format = manifest?.format ?: if (sourceFile.name.endsWith(".txt", ignoreCase = true)) "txt" else "epub",
                     sourceFile = sourceFile,
                     toc = toc,
-                    indicesToLoad = setOf(chapterIndex),
-                    memMap = tempMap,
-                    persistToDisk = true
+                    indicesToLoad = setOf(index),
+                    memMap = neighbourMap,
+                    persistToDisk = false
                 )
-                val extracted = tempMap[chapterIndex] ?: ""
-                if (extracted.isNotEmpty()) {
-                    memoryWindowCache.getOrPut(bookId) { ConcurrentHashMap() }[chapterIndex] = extracted
-                }
-                return extracted
+                neighbourMap[index]?.takeIf { it.isNotEmpty() }?.let { memMap[index] = it }
             }
-
-            return ""
+            range
         }
     }
 
