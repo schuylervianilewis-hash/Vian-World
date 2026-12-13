@@ -2868,7 +2868,7 @@ class ReaderReadingView(
     private fun clearSearchHighlights() {
         searchMatches.clear()
         currentSearchMatchIndex = -1
-        searchCountView.text = ""
+        if (::searchCountView.isInitialized) searchCountView.text = ""
         readingContentTextView.text = rawChapterText
     }
 
@@ -3176,14 +3176,14 @@ class ReaderReadingView(
     fun getAutoScrollSpeedIncreaseButtonForTesting(): Button { ensureBottomToolbar(); return autoScrollSpeedIncreaseButton }
     fun getAutoScrollSpeedForTesting(): Float = autoScrollSpeedMultiplier
     fun isUndoBannerOverlayForTesting(): Boolean = undoBannerLayout.parent is FrameLayout
-    fun getAutoScrollControlLabelsForTesting(): List<String> = listOf(
+    fun getAutoScrollControlLabelsForTesting(): List<String> { ensureBottomToolbar(); return listOf(
         autoScrollPlayPauseLabelState,
         "−",
         formatAutoScrollSpeed(autoScrollSpeedMultiplier),
         "+",
         "✕"
-    )
-    fun getAutoScrollControlOrderForTesting(): List<String> = autoScrollControlOrderState.toList()
+    ) }
+    fun getAutoScrollControlOrderForTesting(): List<String> { ensureBottomToolbar(); return autoScrollControlOrderState.toList() }
     fun getChapterLoadGenerationForTesting(): Long = chapterLoadGeneration
     fun isTtsSpeakingForTesting(): Boolean = isTtsSpeaking
     fun isUndoBannerVisibleForTesting(): Boolean = undoBannerVisibleState
@@ -3215,19 +3215,19 @@ class ReaderReadingView(
     fun isTopProgressLineVisibleForTesting(): Boolean = isTopProgressLineVisible
     fun hasFontControlsInToolbarForTesting(): Boolean = hasFontControlsInToolbar
     private var bottomToolbarBottomPaddingPx: Int = 0
-    fun getBottomToolbarBottomPaddingPxForTesting(): Int = bottomToolbarBottomPaddingPx
+    fun getBottomToolbarBottomPaddingPxForTesting(): Int { ensureBottomToolbar(); return bottomToolbarBottomPaddingPx }
     fun getMinimalHeaderTitleForTesting(): String =
         chapterTitleTopView.text?.toString()?.takeIf { it.isNotEmpty() } ?: minimalHeaderTitleState
     fun getTopHeaderVerticalPaddingPxForTesting(): Int = topHeaderVerticalPaddingPx
     fun getBookDetailsButtonForTesting(): ImageButton { ensureBottomToolbar(); return bookDetailsButton }
-    fun getBookDetailsButtonContentDescriptionForTesting(): String = bookDetailsButtonContentDescriptionState
+    fun getBookDetailsButtonContentDescriptionForTesting(): String { ensureBottomToolbar(); return bookDetailsButtonContentDescriptionState }
     fun openBookDetailsForTesting() = toggleTocOverlay()
     fun isTocOverlayVisibleForTesting(): Boolean = tocOverlayVisibleState
     fun getTocCardInsetsDpForTesting(): List<Int> = listOf(
         tocCardHorizontalInsetDp, tocCardTopInsetDp, tocCardBottomInsetDp
     )
     fun getNavSeekRowForTesting(): LinearLayout { ensureBottomToolbar(); return navSeekRow }
-    fun getNavSeekRowChildrenForTesting(): List<View> = navSeekRowChildrenForTesting.toList()
+    fun getNavSeekRowChildrenForTesting(): List<View> { ensureBottomToolbar(); return navSeekRowChildrenForTesting.toList() }
     fun getTopHeaderLayoutForTesting(): LinearLayout = topHeaderLayout
     fun getBottomToolbarIconRowForTesting(): LinearLayout { ensureBottomToolbar(); return iconRowLayout }
     fun getBottomToolbarIconDescriptionsForTesting(): List<String> { ensureBottomToolbar(); return iconRowActionsForTesting.map { it.second } }
@@ -3237,10 +3237,8 @@ class ReaderReadingView(
     fun getTopBookProgressBarForTesting(): ProgressBar = topBookProgressBar
     fun getPrevChapterButtonForTesting(): Button { ensureBottomToolbar(); return prevChapterButton }
     fun getNextChapterButtonForTesting(): Button { ensureBottomToolbar(); return nextChapterButton }
-    fun getPrevChapterContentDescriptionForTesting(): String =
-        prevChapterButton.contentDescription?.toString()?.takeIf { it.isNotEmpty() } ?: prevChapterContentDescState
-    fun getNextChapterContentDescriptionForTesting(): String =
-        nextChapterButton.contentDescription?.toString()?.takeIf { it.isNotEmpty() } ?: nextChapterContentDescState
+    fun getPrevChapterContentDescriptionForTesting(): String { ensureBottomToolbar(); return prevChapterButton.contentDescription?.toString()?.takeIf { it.isNotEmpty() } ?: prevChapterContentDescState }
+    fun getNextChapterContentDescriptionForTesting(): String { ensureBottomToolbar(); return nextChapterButton.contentDescription?.toString()?.takeIf { it.isNotEmpty() } ?: nextChapterContentDescState }
     fun navigateBackToLibraryForTesting() = navigateBackToLibrary()
     fun refreshProgressIndicatorsForTesting(scrollableRangePx: Int = dp(800)) {
         updateFullBookProgressIndicators(scrollableRangeOverridePx = scrollableRangePx)
