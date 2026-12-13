@@ -631,6 +631,22 @@ class LibraryRepository(private val context: Context) {
     }
 
     /**
+     * Reads one chapter without expanding the active Reader memory working set.
+     * Intended for transient consumers such as background TTS and full-book search.
+     */
+    fun readChapterTextTransient(bookId: Int, chapterIndex: Int): String {
+        return EpubParser.readChapterTextTransient(context, bookId, chapterIndex)
+    }
+
+    /**
+     * Preloads only the previous/next chapters around the current chapter.
+     * Call from Dispatchers.IO after the current chapter has been displayed.
+     */
+    fun preloadAdjacentChapters(bookId: Int, centerChapterIndex: Int): IntRange {
+        return EpubParser.preloadAdjacentChapters(context, bookId, centerChapterIndex)
+    }
+
+    /**
      * Explicitly updates the 21-chapter rolling cache window around [centerChapterIndex].
      */
     fun updateRollingWindow(bookId: Int, centerChapterIndex: Int): IntRange {
