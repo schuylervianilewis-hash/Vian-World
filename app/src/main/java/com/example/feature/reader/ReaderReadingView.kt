@@ -398,9 +398,9 @@ class ReaderReadingView(
 
     // Hidden-by-default bottom action toolbar
     private var isBottomToolbarVisible: Boolean = false
-    private val bottomToolbarLayout: LinearLayout
-    private val bookDetailsButton: ImageButton
-    private val bookInfoButton: ImageButton
+    private lateinit var bottomToolbarLayout: LinearLayout
+    private lateinit var bookDetailsButton: ImageButton
+    private lateinit var bookInfoButton: ImageButton
     private var bookInfoPopupWindow: PopupWindow? = null
     private val bookDetailsButtonContentDescriptionState = "Book details and chapters"
     private var tocOverlayVisibleState: Boolean = false
@@ -411,17 +411,17 @@ class ReaderReadingView(
     private val tocCardHorizontalInsetPx: Int = dp(tocCardHorizontalInsetDp)
     private val tocCardTopInsetPx: Int = dp(tocCardTopInsetDp)
     private val tocCardBottomInsetPx: Int = dp(tocCardBottomInsetDp)
-    private val navSeekRow: LinearLayout
-    private val iconRowLayout: LinearLayout
-    private val fullBookSeekBar: SeekBar
-    private val fullBookProgressLabelView: TextView
+    private lateinit var navSeekRow: LinearLayout
+    private lateinit var iconRowLayout: LinearLayout
+    private lateinit var fullBookSeekBar: SeekBar
+    private lateinit var fullBookProgressLabelView: TextView
     private var isUserSeekingFullBook: Boolean = false
     private var isProgrammaticSeekUpdate: Boolean = false
     private var pendingSeekPermille: Int = 0
     private var hasFontControlsInToolbar: Boolean = false
-    private val prevChapterButton: Button
-    private val nextChapterButton: Button
-    private val bookmarkToolbarIcon: ImageButton
+    private lateinit var prevChapterButton: Button
+    private lateinit var nextChapterButton: Button
+    private lateinit var bookmarkToolbarIcon: ImageButton
 
     // Tracked Kotlin UI state for mockable android.jar unit test compatibility
     private var minimalHeaderTitleState: String = "Chapter"
@@ -437,19 +437,19 @@ class ReaderReadingView(
     private val undoBannerActionButton: Button
 
     // Expandable inline sub-toolbars (shown inside bottomToolbarLayout when active)
-    private val searchBarLayout: LinearLayout
-    private val searchEditText: com.example.feature.floating.EmbeddedInputEditText
-    private val searchCountView: TextView
-    private val autoScrollBarLayout: LinearLayout
-    private val autoScrollPlayPauseButton: Button
-    private val autoScrollSpeedDecreaseButton: Button
-    private val autoScrollSpeedValueView: TextView
-    private val autoScrollSpeedIncreaseButton: Button
-    private val autoScrollCloseButton: Button
+    private lateinit var searchBarLayout: LinearLayout
+    private lateinit var searchEditText: com.example.feature.floating.EmbeddedInputEditText
+    private lateinit var searchCountView: TextView
+    private lateinit var autoScrollBarLayout: LinearLayout
+    private lateinit var autoScrollPlayPauseButton: Button
+    private lateinit var autoScrollSpeedDecreaseButton: Button
+    private lateinit var autoScrollSpeedValueView: TextView
+    private lateinit var autoScrollSpeedIncreaseButton: Button
+    private lateinit var autoScrollCloseButton: Button
     private val autoScrollControlOrderState = mutableListOf<String>()
-    private val ttsBarLayout: LinearLayout
-    private val ttsPlayPauseButton: Button
-    private val ttsStatusView: TextView
+    private lateinit var ttsBarLayout: LinearLayout
+    private lateinit var ttsPlayPauseButton: Button
+    private lateinit var ttsStatusView: TextView
 
     // Overlays (TOC, Bookmarks, Search In Book)
     private lateinit var tocOverlayLayout: FrameLayout
@@ -727,6 +727,21 @@ class ReaderReadingView(
         }
         mainLayout.addView(readingContentFrame)
 
+        addView(mainLayout)
+
+        ReaderEventManager.registerSettingsListener(settingsListener)
+        ReaderEventManager.registerListener(libraryChangedListener)
+        ReaderTtsPlaybackEvents.register(ttsPlaybackListener)
+        applyReaderPreferences()
+
+    }
+
+    /**
+     * The Reader's optional toolbar is constructed only after the user first opens it.
+     * The reading surface and top progress hairline remain available without creating controls.
+     */
+    private fun ensureBottomToolbar() {
+        if (::bottomToolbarLayout.isInitialized) return
         // --- Hidden-By-Default Bottom Action Toolbar ---
         // Note: Floating window [ × — ↘ ] sticker hides while Reader bottom toolbar is visible,
         // so no extra 46dp bottom clearance is needed here.
@@ -1083,14 +1098,12 @@ class ReaderReadingView(
 
         bottomToolbarLayout.addView(iconRowLayout)
         mainLayout.addView(bottomToolbarLayout)
-        addView(mainLayout)
 
-        ReaderEventManager.registerSettingsListener(settingsListener)
-        ReaderEventManager.registerListener(libraryChangedListener)
-        ReaderTtsPlaybackEvents.register(ttsPlaybackListener)
-        applyReaderPreferences()
-
+        updateFullBookProgressIndicators()
+        handleTtsPlaybackState(latestTtsPlaybackState)
     }
+
+    fun isBottomToolbarCreatedForTesting(): Boolean = ::bottomToolbarLayout.isInitialized
 
     private fun ensureTocOverlay() {
         if (::tocOverlayLayout.isInitialized) return
