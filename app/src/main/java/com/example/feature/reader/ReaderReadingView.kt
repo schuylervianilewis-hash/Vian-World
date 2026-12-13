@@ -3142,6 +3142,13 @@ class ReaderReadingView(
     fun getTocRecyclerViewForTesting(): RecyclerView? = tocRecyclerView
     fun isTtsEngineCreatedForTesting(): Boolean = false
     internal fun getVisibleTextOffsetForTesting(): Int = resolveVisibleTextOffset()
+    internal fun setReadingTextForTtsTesting(text: String) {
+        rawChapterText = normalizeReaderParagraphSpacing(text)
+        readingContentTextView.text = rawChapterText
+    }
+    internal fun scrollToForTtsTesting(scrollY: Int) {
+        readingScrollView.scrollTo(0, scrollY.coerceAtLeast(0))
+    }
     fun isTocOverlayCreatedForTesting(): Boolean = ::tocOverlayLayout.isInitialized
     fun isBookmarkOverlayCreatedForTesting(): Boolean = ::bookmarkOverlayLayout.isInitialized
     fun isSearchInBookOverlayCreatedForTesting(): Boolean = ::searchBookOverlayLayout.isInitialized
