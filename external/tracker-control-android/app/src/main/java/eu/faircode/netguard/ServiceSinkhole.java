@@ -4479,7 +4479,8 @@ public class ServiceSinkhole extends VpnService {
 
     private void stopForegroundForCurrentState() {
         boolean preserveShared = state != State.stats
-                && ShieldNotificationFactory.isHandleServiceActive(this);
+                && (ShieldNotificationFactory.isHandleServiceActive(this)
+                || ShieldNotificationFactory.isReaderTtsActive(this));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
             stopForeground(preserveShared ? STOP_FOREGROUND_DETACH : STOP_FOREGROUND_REMOVE);
         else
