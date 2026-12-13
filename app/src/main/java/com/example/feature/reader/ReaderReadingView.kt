@@ -3059,9 +3059,11 @@ class ReaderReadingView(
         } else {
             isTtsSpeaking = false
             clearTtsHighlightSpans(force = true)
-            ttsPlayPauseButton.text = "▶"
-            ttsPlayPauseButton.contentDescription = "Start speech"
-            ttsStatusView.text = "TTS Stopped"
+            if (::ttsPlayPauseButton.isInitialized) {
+                ttsPlayPauseButton.text = "▶"
+                ttsPlayPauseButton.contentDescription = "Start speech"
+                ttsStatusView.text = "TTS Stopped"
+            }
         }
     }
 
@@ -3169,9 +3171,9 @@ class ReaderReadingView(
     fun startAutoScrollForTesting() = startAutoScroll()
     internal fun adjustAutoScrollSpeedForTesting(delta: Float) = adjustAutoScrollSpeed(delta)
     internal fun toggleAutoScrollPlayPauseForTesting() = toggleAutoScrollPlayPause()
-    fun getAutoScrollPlayPauseButtonForTesting(): Button = autoScrollPlayPauseButton
-    fun getAutoScrollSpeedDecreaseButtonForTesting(): Button = autoScrollSpeedDecreaseButton
-    fun getAutoScrollSpeedIncreaseButtonForTesting(): Button = autoScrollSpeedIncreaseButton
+    fun getAutoScrollPlayPauseButtonForTesting(): Button { ensureBottomToolbar(); return autoScrollPlayPauseButton }
+    fun getAutoScrollSpeedDecreaseButtonForTesting(): Button { ensureBottomToolbar(); return autoScrollSpeedDecreaseButton }
+    fun getAutoScrollSpeedIncreaseButtonForTesting(): Button { ensureBottomToolbar(); return autoScrollSpeedIncreaseButton }
     fun getAutoScrollSpeedForTesting(): Float = autoScrollSpeedMultiplier
     fun isUndoBannerOverlayForTesting(): Boolean = undoBannerLayout.parent is FrameLayout
     fun getAutoScrollControlLabelsForTesting(): List<String> = listOf(
@@ -3203,10 +3205,12 @@ class ReaderReadingView(
     fun isSearchInBookOverlayCreatedForTesting(): Boolean = ::searchBookOverlayLayout.isInitialized
     fun toggleBookmarkOverlayForTesting() = toggleBookmarkOverlay()
     fun ensureSearchInBookOverlayForTesting() = ensureSearchBookOverlay()
-    fun getBookInfoButtonForTesting(): ImageButton = bookInfoButton
-    fun getBookInfoButtonContentDescriptionForTesting(): String =
-        bookInfoButton.contentDescription?.toString().orEmpty()
-    fun getTtsPlayPauseLabelForTesting(): String = ttsPlayPauseButton.text?.toString().orEmpty()
+    fun getBookInfoButtonForTesting(): ImageButton { ensureBottomToolbar(); return bookInfoButton }
+    fun getBookInfoButtonContentDescriptionForTesting(): String {
+        ensureBottomToolbar()
+        return bookInfoButton.contentDescription?.toString().orEmpty()
+    }
+    fun getTtsPlayPauseLabelForTesting(): String { ensureBottomToolbar(); return ttsPlayPauseButton.text?.toString().orEmpty() }
     fun isBottomToolbarVisibleForTesting(): Boolean = isBottomToolbarVisible
     fun isTopProgressLineVisibleForTesting(): Boolean = isTopProgressLineVisible
     fun hasFontControlsInToolbarForTesting(): Boolean = hasFontControlsInToolbar
@@ -3215,24 +3219,24 @@ class ReaderReadingView(
     fun getMinimalHeaderTitleForTesting(): String =
         chapterTitleTopView.text?.toString()?.takeIf { it.isNotEmpty() } ?: minimalHeaderTitleState
     fun getTopHeaderVerticalPaddingPxForTesting(): Int = topHeaderVerticalPaddingPx
-    fun getBookDetailsButtonForTesting(): ImageButton = bookDetailsButton
+    fun getBookDetailsButtonForTesting(): ImageButton { ensureBottomToolbar(); return bookDetailsButton }
     fun getBookDetailsButtonContentDescriptionForTesting(): String = bookDetailsButtonContentDescriptionState
     fun openBookDetailsForTesting() = toggleTocOverlay()
     fun isTocOverlayVisibleForTesting(): Boolean = tocOverlayVisibleState
     fun getTocCardInsetsDpForTesting(): List<Int> = listOf(
         tocCardHorizontalInsetDp, tocCardTopInsetDp, tocCardBottomInsetDp
     )
-    fun getNavSeekRowForTesting(): LinearLayout = navSeekRow
+    fun getNavSeekRowForTesting(): LinearLayout { ensureBottomToolbar(); return navSeekRow }
     fun getNavSeekRowChildrenForTesting(): List<View> = navSeekRowChildrenForTesting.toList()
     fun getTopHeaderLayoutForTesting(): LinearLayout = topHeaderLayout
-    fun getBottomToolbarIconRowForTesting(): LinearLayout = iconRowLayout
-    fun getBottomToolbarIconDescriptionsForTesting(): List<String> = iconRowActionsForTesting.map { it.second }
+    fun getBottomToolbarIconRowForTesting(): LinearLayout { ensureBottomToolbar(); return iconRowLayout }
+    fun getBottomToolbarIconDescriptionsForTesting(): List<String> { ensureBottomToolbar(); return iconRowActionsForTesting.map { it.second } }
     fun getCurrentFullBookProgressPermilleForTesting(): Int = currentFullBookProgressPermille
-    fun getFullBookProgressLabelForTesting(): String = fullBookProgressLabelView.text?.toString() ?: ""
-    fun getFullBookSeekBarForTesting(): SeekBar = fullBookSeekBar
+    fun getFullBookProgressLabelForTesting(): String { ensureBottomToolbar(); return fullBookProgressLabelView.text?.toString() ?: "" }
+    fun getFullBookSeekBarForTesting(): SeekBar { ensureBottomToolbar(); return fullBookSeekBar }
     fun getTopBookProgressBarForTesting(): ProgressBar = topBookProgressBar
-    fun getPrevChapterButtonForTesting(): Button = prevChapterButton
-    fun getNextChapterButtonForTesting(): Button = nextChapterButton
+    fun getPrevChapterButtonForTesting(): Button { ensureBottomToolbar(); return prevChapterButton }
+    fun getNextChapterButtonForTesting(): Button { ensureBottomToolbar(); return nextChapterButton }
     fun getPrevChapterContentDescriptionForTesting(): String =
         prevChapterButton.contentDescription?.toString()?.takeIf { it.isNotEmpty() } ?: prevChapterContentDescState
     fun getNextChapterContentDescriptionForTesting(): String =
@@ -3242,6 +3246,7 @@ class ReaderReadingView(
         updateFullBookProgressIndicators(scrollableRangeOverridePx = scrollableRangePx)
     }
     fun simulateSeekBarDragTickForTesting(permille: Int) {
+        ensureBottomToolbar()
         isUserSeekingFullBook = true
         pendingSeekPermille = permille
         updateSeekPreviewLabel(permille)
