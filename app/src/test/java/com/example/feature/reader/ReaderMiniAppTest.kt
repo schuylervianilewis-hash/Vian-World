@@ -891,17 +891,21 @@ class ReaderMiniAppTest {
             assertEquals("Duplicate restore call must remain idempotent", 1, addViewCount)
             assertEquals(com.example.core.WindowState.VISIBLE, readerWin.state)
 
-            // Contrast with foldWindow -> detaches view and marks FOLDED
+            // Reader active fold changes only the attached root's presentation; it does not sleep or detach.
             fwm.foldWindow("reader_wm_fix")
             assertEquals(com.example.core.WindowState.FOLDED, readerWin.state)
-            assertTrue("Folded window must be detached (isAttached == false)", !readerWin.isAttached)
-            assertEquals(1, removeViewCount)
+            assertTrue("Folded active Reader must keep the same root attached", readerWin.isAttached)
+            assertEquals("Active Reader folding must not remove the root", 0, removeViewCount)
+            assertNotNull("Folded Reader must show its ordinary folded-book trigger", readerWin.getFoldedReaderButtonForTesting())
+            assertTrue(readerWin.isReaderFoldedPresentationForTesting())
 
-            // Unfold from FOLDED -> cleanly re-attaches via addView once
+            // Unfold restores the same root without a second addView.
             fwm.unfoldWindow("reader_wm_fix")
             assertEquals(com.example.core.WindowState.VISIBLE, readerWin.state)
             assertTrue(readerWin.isAttached)
-            assertEquals(2, addViewCount)
+            assertEquals(1, addViewCount)
+            assertEquals(0, removeViewCount)
+            assertFalse(readerWin.isReaderFoldedPresentationForTesting())
         } finally {
             instanceField.set(null, prevFwm)
             bridgeField.set(null, prevBridge)
