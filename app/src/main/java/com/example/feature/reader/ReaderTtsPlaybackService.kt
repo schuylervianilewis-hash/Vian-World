@@ -17,7 +17,6 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import com.example.R
 import com.example.core.LogKeeper
 import com.example.data.EpubBook
 import com.example.data.LibraryRepository
@@ -215,27 +214,28 @@ class ReaderTtsPlaybackService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
+        val command = intent ?: run {
+            if (!isActive) stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        when (command.action) {
             ACTION_START -> {
                 if (!ensureForeground()) return START_NOT_STICKY
-                handleStart(intent)
+                handleStart(command)
             }
             ACTION_PAUSE -> pauseInternal()
             ACTION_RESUME -> resumeInternal()
             ACTION_STOP -> stopInternal("Stopped")
             ACTION_SEEK_CHAPTER -> {
-                val bookId = intent.getIntExtra(EXTRA_BOOK_ID, -1)
-                val targetChapter = intent.getIntExtra(EXTRA_CHAPTER_INDEX, -1)
+                val bookId = command.getIntExtra(EXTRA_BOOK_ID, -1)
+                val targetChapter = command.getIntExtra(EXTRA_CHAPTER_INDEX, -1)
                 if (isActive && bookId == currentBookId && targetChapter >= 0) {
                     loadChapter(bookId, targetChapter, 0, shouldPlay = isPlaying)
                 }
             }
             ACTION_SET_RATE -> {
-                speechRate = intent.getFloatExtra(EXTRA_SPEECH_RATE, speechRate).coerceIn(0.5f, 2f)
+                speechRate = command.getFloatExtra(EXTRA_SPEECH_RATE, speechRate).coerceIn(0.5f, 2f)
                 textToSpeech?.setSpeechRate(speechRate)
-            }
-            null -> {
-                if (!isActive) stopSelf(startId)
             }
         }
         return START_NOT_STICKY
