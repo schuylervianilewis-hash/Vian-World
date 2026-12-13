@@ -247,7 +247,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         val autoStart = prefs.getBoolean("auto_start_on_boot", true)
         if (!autoStart) {
             LogKeeper.log(this, "HandleService", "Stopping service in onCreate: auto_start_on_boot=false")
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopForeground(if (ShieldNotificationFactory.isReaderTtsActive(this)) STOP_FOREGROUND_DETACH else STOP_FOREGROUND_REMOVE)
             stopSelf()
             return
         }
@@ -297,7 +297,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         val autoStart = prefs.getBoolean("auto_start_on_boot", true)
         if (!autoStart) {
             LogKeeper.log(this, "HandleService", "Stopping service in onStartCommand: auto_start_on_boot=false")
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopForeground(if (ShieldNotificationFactory.isReaderTtsActive(this)) STOP_FOREGROUND_DETACH else STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
