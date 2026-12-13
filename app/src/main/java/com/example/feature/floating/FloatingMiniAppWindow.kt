@@ -209,6 +209,11 @@ class FloatingMiniAppWindow(
 
     // View references
     private var rootCardView: FrameLayout? = null
+    private var mainLayoutView: LinearLayout? = null
+    private var foldedReaderButtonView: FrameLayout? = null
+    private var readerFoldRestoreBounds: WindowBounds? = null
+    private var readerFoldEditPopoverWasVisible: Boolean = false
+    private var isApplyingReaderFoldBounds: Boolean = false
     private var rootCardBackground: GradientDrawable? = null
     private var rootBorderOverlay: View? = null
     private var rootBorderDrawable: GradientDrawable? = null
@@ -371,6 +376,12 @@ class FloatingMiniAppWindow(
 
     fun isReaderApp(): Boolean = (appType == "reader" || appType == "ebook_reader")
 
+    override fun keepViewAttachedWhenFolded(): Boolean = isReaderApp()
+
+    fun getFoldedReaderButtonForTesting(): View? = foldedReaderButtonView
+
+    fun isReaderFoldedPresentationForTesting(): Boolean = foldedReaderButtonView?.visibility == View.VISIBLE
+
     fun isDictionaryApp(): Boolean = (appType == com.example.feature.language.DictionaryMiniAppInstance.APP_TYPE)
 
     fun isTranslationApp(): Boolean = appType == "translation"
@@ -497,7 +508,7 @@ class FloatingMiniAppWindow(
             return
         }
         super.setWindowBounds(newBounds)
-        if (!isMaximized && !isImeShifted) {
+        if (!isApplyingReaderFoldBounds && !isMaximized && !isImeShifted) {
             normalFloatingBounds = newBounds.copyBounds()
         }
     }
@@ -737,6 +748,7 @@ class FloatingMiniAppWindow(
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         }
+        mainLayoutView = mainLayout
 
         // 1. Top Bar
         val topBar = createTopBar(context)
@@ -4429,21 +4441,143 @@ class FloatingMiniAppWindow(
     fun clearContentForTesting() = clearNoteContent()
     fun flushPendingSaveForTesting(): Boolean = flushPendingSave()
 
+    private fun applyReaderFoldBounds(target: WindowBounds) {
+        isApplyingReaderFoldBounds = true
+        try {
+            val updated = manager?.updateBounds(windowId, target) == true
+            if (!updated) super.setWindowBounds(target)
+        } finally {
+            isApplyingReaderFoldBounds = false
+        }
+    }
+
+    private fun createFoldedReaderButton(context: Context): FrameLayout {
+        val density = context.resources.displayMetrics.density
+        val size = (36 * density).toInt().coerceAtLeast(1)
+        val button = FrameLayout(context).apply {
+            layoutParams = FrameLayout.LayoutParams(size, size)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#252639"))
+                setStroke((1 * density).toInt().coerceAtLeast(1), Color.parseColor("#45475A"))
+            }
+            elevation = 8 * density
+            clipToOutline = true
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Unfold Reader"
+            setOnClickListener {
+                manager?.unfoldWindow(windowId)
+            }
+        }
+        val icon = ImageView(context).apply {
+            setImageResource(com.example.R.drawable.ic_reader_folded_book)
+            setColorFilter(Color.LTGRAY)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            val iconPadding = (7 * density).toInt()
+            setPadding(iconPadding, iconPadding, iconPadding, iconPadding)
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER
+            )
+            contentDescription = "Reader"
+        }
+        button.addView(icon)
+        return button
+    }
+
+    private fun showReaderFoldedPresentation() {
+        if (!isReaderApp()) return
+        val root = rootCardView ?: return
+        if (foldedReaderButtonView != null) return
+
+        readerFoldRestoreBounds = if (isImeShifted && !isMaximized) {
+            normalFloatingBounds.copyBounds()
+        } else {
+            bounds.copyBounds()
+        }
+        readerFoldEditPopoverWasVisible = editPopoverView?.visibility == View.VISIBLE
+
+        readerInstance?.clearEmbeddedImeFocus()
+        readerInstance?.onPause()
+        isReaderFocusRequested = false
+        if ((layoutParams.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0) {
+            layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            applyLayoutUpdate()
+        }
+
+        mainLayoutView?.visibility = View.GONE
+        rootBorderOverlay?.visibility = View.GONE
+        editPopoverView?.visibility = View.GONE
+        bottomRightStickerView?.visibility = View.GONE
+        root.background = Color.TRANSPARENT
+        root.clipToOutline = false
+        root.elevation = 0f
+
+        val button = createFoldedReaderButton(context)
+        foldedReaderButtonView = button
+        root.addView(
+            button,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        val density = context.resources.displayMetrics.density
+        val size = (36 * density).toInt().coerceAtLeast(1)
+        val maxX = (manager?.screenWidth ?: context.resources.displayMetrics.widthPixels) - size
+        val maxY = (manager?.screenHeight ?: context.resources.displayMetrics.heightPixels) - size
+        applyReaderFoldBounds(
+            WindowBounds(
+                x = bounds.x.coerceIn(0, maxX.coerceAtLeast(0)),
+                y = bounds.y.coerceIn(0, maxY.coerceAtLeast(0)),
+                width = size,
+                height = size
+            )
+        )
+    }
+
+    private fun restoreReaderExpandedPresentation() {
+        if (!isReaderApp()) return
+        val root = rootCardView ?: return
+        foldedReaderButtonView?.let { button ->
+            root.removeView(button)
+        }
+        foldedReaderButtonView = null
+
+        root.background = rootCardBackground
+        root.clipToOutline = !isMaximized
+        mainLayoutView?.visibility = View.VISIBLE
+        rootBorderOverlay?.visibility = View.VISIBLE
+        editPopoverView?.visibility =
+            if (readerFoldEditPopoverWasVisible) View.VISIBLE else View.GONE
+        readerFoldEditPopoverWasVisible = false
+
+        val restoreBounds = readerFoldRestoreBounds
+        readerFoldRestoreBounds = null
+        if (restoreBounds != null) {
+            isImeShifted = false
+            imeShiftOffsetY = 0
+            applyReaderFoldBounds(restoreBounds)
+        }
+
+        readerInstance?.onResume()
+        val toolbarVisibleInReading =
+            readerInstance?.getCurrentScreenModeForTesting() == com.example.feature.reader.ReaderScreenMode.READING &&
+                readerInstance?.getReadingViewForTesting()?.isBottomToolbarVisibleForTesting() == true
+        setReaderBottomRightStickerHidden(toolbarVisibleInReading)
+    }
+
     override fun onFold(folded: Boolean) {
         super.onFold(folded)
-        if (isReaderApp()) {
-            val instance = readerInstance
-            // Folding detaches the floating surface without calling onHide(). Explicitly suppress
-            // Reader visuals here so the independent TTS service can continue as audio-only.
-            instance?.getReadingViewForTesting()?.setHostVisualUpdatesSuppressed(folded)
-            if (folded) {
-                setReaderBottomRightStickerHidden(false)
-            } else {
-                val toolbarVisibleInReading =
-                    instance?.getCurrentScreenModeForTesting() == com.example.feature.reader.ReaderScreenMode.READING &&
-                        instance.getReadingViewForTesting()?.isBottomToolbarVisibleForTesting() == true
-                setReaderBottomRightStickerHidden(toolbarVisibleInReading)
-            }
+        if (!isReaderApp()) return
+        if (folded) {
+            showReaderFoldedPresentation()
+        } else {
+            restoreReaderExpandedPresentation()
         }
     }
 
