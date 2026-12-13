@@ -134,7 +134,7 @@ internal class ChapterEdgeProgressView(context: Context) : View(context) {
  * - Toolbar provides: Full-book SeekBar, compact Prev/Next chapter buttons, and 7 icon actions
  *   (Library, TOC/Chapters, Bookmark, TTS, Auto-scroll, Search, Reader Settings).
  * - Preserves strict separation between Reader resume position and Tracker high-water progress,
- *   21-chapter rolling cache, and Undo banner.
+ *   three-chapter working set, and Undo banner.
  */
 class ReaderReadingView(
     context: Context,
@@ -2489,7 +2489,7 @@ class ReaderReadingView(
     /**
      * Loads and displays [chapterIndex].
      *
-     * - Updates the 21-chapter rolling cache window around [chapterIndex].
+     * - Updates the three-chapter in-memory working set around [chapterIndex].
      * - Saves ONLY the Reader resume position (`EpubBook.lastReadChapter`, `lastReadScrollY`).
      * - Does NOT advance `TrackerBook.readChapters` merely because the chapter was displayed!
      */
