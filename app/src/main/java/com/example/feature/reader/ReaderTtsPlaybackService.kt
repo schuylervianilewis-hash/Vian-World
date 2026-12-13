@@ -654,7 +654,7 @@ class ReaderTtsPlaybackService : Service() {
                 ShieldNotificationFactory.NOTIFICATION_ID,
                 ShieldNotificationFactory.buildCurrentSharedNotification(
                     this,
-                    eu.faircode.netguard.R.drawable.ic_rocket_white,
+                    net.kollnig.missioncontrol.R.drawable.ic_rocket_white,
                     "Vian World",
                     "Sidebar and Shield are available"
                 )
@@ -673,13 +673,14 @@ class ReaderTtsPlaybackService : Service() {
         textToSpeech = null
         isTtsInitialized = false
         serviceScope.cancel()
-        if (isActive || isForeground) {
+        val wasActive = isActive
+        if (wasActive || isForeground) {
             isActive = false
             isPlaying = false
             isPaused = false
             releaseSharedNotificationAfterTts()
         }
-        if (isActive) ReaderTtsPlaybackEvents.publish(null)
+        if (wasActive) ReaderTtsPlaybackEvents.publish(null)
         LogKeeper.log(this, "ReaderTtsPlaybackService", "Playback service destroyed")
         super.onDestroy()
     }
