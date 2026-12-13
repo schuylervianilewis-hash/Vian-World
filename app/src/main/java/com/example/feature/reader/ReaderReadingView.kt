@@ -489,6 +489,7 @@ class ReaderReadingView(
     private var renderedBookId = -1
     private var renderedChapterIndex = -1
     private var pendingTtsChapterSeekIndex: Int? = null
+    private val ttsProgressRecordedChapters = mutableSetOf<String>()
     private var ttsParagraphHighlightSpan: BackgroundColorSpan? = null
     private var ttsWordHighlightSpan: BackgroundColorSpan? = null
     private var isTtsVisualUpdatesSuppressed = false
@@ -1832,16 +1833,11 @@ class ReaderReadingView(
             return
         }
 
-        if (state.chapterCompleted && currentBook?.id == state.bookId) {
-            recordGenuineReadingActivityOnCurrentChapter(state.chapterIndex)
-        } else if (
-            state.isActive &&
-            state.chunkIndex >= 1 &&
+        if (
             currentBook?.id == state.bookId &&
-            state.chapterIndex == currentChapterIndex &&
-            !hasGenuineReadingInCurrentChapter
+            (state.chapterCompleted || (state.isActive && state.chunkIndex >= 1))
         ) {
-            recordGenuineReadingActivityOnCurrentChapter(state.chapterIndex)
+            recordTtsPlaybackProgress(state.bookId, state.chapterIndex)
         }
 
         if (currentBook?.id != state.bookId) {
@@ -1910,6 +1906,23 @@ class ReaderReadingView(
 
     private fun syncTtsPlaybackState() {
         handleTtsPlaybackState(ReaderTtsPlaybackEvents.currentState)
+    }
+
+    private fun recordTtsPlaybackProgress(bookId: Int, chapterIndex: Int) {
+        val book = currentBook?.takeIf { it.id == bookId } ?: return
+        val key = "$bookId:$chapterIndex"
+        if (!ttsProgressRecordedChapters.add(key)) return
+        if (chapterIndex == currentChapterIndex) hasGenuineReadingInCurrentChapter = true
+
+        viewScope.launch {
+            val update = repository.recordGenuineReadingProgress(book.id, chapterIndex)
+            if (update != null) {
+                lastHighWaterUpdate = update
+                if (currentChapterIndex == chapterIndex && !isTtsVisualUpdatesSuppressed) {
+                    showHighWaterUndoBanner(update)
+                }
+            }
+        }
     }
 
     private fun applyLatestTtsPlaybackStateAfterChapterLoad() {
@@ -2321,7 +2334,12 @@ class ReaderReadingView(
         initialScrollY: Int? = null,
         fontSizeSp: Float? = null
     ) {
+        val previousBookId = currentBook?.id
         currentBook = book
+        if (previousBookId != book.id) {
+            ttsProgressRecordedChapters.clear()
+            pendingTtsChapterSeekIndex = null
+        }
         val activePlayback = ReaderTtsPlaybackEvents.currentState
         if (activePlayback?.isActive == true && activePlayback.bookId != book.id) {
             stopTts()
