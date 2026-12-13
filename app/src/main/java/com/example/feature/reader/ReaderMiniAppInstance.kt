@@ -132,6 +132,9 @@ class ReaderMiniAppInstance(
 
     override fun onPause() {
         lifecycleState = MiniAppLifecycleState.PAUSED
+        // Hide Reader visuals while the floating window is folded/hidden, but leave the
+        // independent TTS playback service running.
+        readingView?.setHostVisualUpdatesSuppressed(true)
         readingView?.pauseAutoScrollForHostPause()
         readingView?.saveCurrentProgressImmediately()
     }
