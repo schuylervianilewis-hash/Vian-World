@@ -31,7 +31,7 @@ class ReaderTtsTextNavigatorTest {
 
     @Test
     fun visibleCharacterOffsetResolvesInsideTheCorrectChunk() {
-        val source = "Opening paragraph.\\nThe visible sentence begins here."
+        val source = "Opening paragraph.\nThe visible sentence begins here."
         val chunks = ReaderTtsTextNavigator.createChunks(source)
         val visibleOffset = source.indexOf("visible") + 3
 
@@ -44,7 +44,7 @@ class ReaderTtsTextNavigatorTest {
 
     @Test
     fun offsetInWhitespaceAdvancesToNextSpokenChunk() {
-        val source = "First paragraph\\n\\nSecond paragraph"
+        val source = "First paragraph\n\nSecond paragraph"
         val chunks = ReaderTtsTextNavigator.createChunks(source)
         val secondParagraphOffset = source.indexOf("Second")
 
@@ -57,8 +57,8 @@ class ReaderTtsTextNavigatorTest {
 
     @Test
     fun offsetAtChapterEndReturnsTerminalPosition() {
-        val chunks = ReaderTtsTextNavigator.createChunks("One paragraph.\\nAnother paragraph.")
-        val position = ReaderTtsTextNavigator.resolvePosition(chunks, "One paragraph.\\nAnother paragraph.".length)
+        val chunks = ReaderTtsTextNavigator.createChunks("One paragraph.\nAnother paragraph.")
+        val position = ReaderTtsTextNavigator.resolvePosition(chunks, "One paragraph.\nAnother paragraph.".length)
 
         assertEquals(chunks.size, position.chunkIndex)
         assertEquals(0, position.offsetWithinChunk)
@@ -68,7 +68,7 @@ class ReaderTtsTextNavigatorTest {
     fun readerStartsTtsAtTheFirstVisibleTextLineAfterScrolling() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         val view = ReaderReadingView(context, onBackToLibrary = {})
-        val source = (1..90).joinToString("\\n") { index ->
+        val source = (1..90).joinToString("\n") { index ->
             "Paragraph $index contains enough words to wrap across the Reader text column."
         }
 
