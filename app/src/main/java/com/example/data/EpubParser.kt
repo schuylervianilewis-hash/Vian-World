@@ -60,7 +60,7 @@ data class ParsedBookInfo(
 )
 
 /**
- * Authoritative EPUB and TXT parser with lazy metadata-first import and a 21-chapter rolling window cache.
+ * Authoritative EPUB and TXT parser with lazy metadata-first import and a bounded three-chapter Reader memory working set.
  *
  * Implements:
  * 1. Lazy metadata-first import: parses container.xml, OPF manifest/spine, and builds complete ordered
@@ -795,7 +795,7 @@ object EpubParser {
 
     /**
      * Reads a chapter's text transiently (e.g. for full-book search) WITHOUT expanding the rolling
-     * 21-chapter cache or leaving temporary chapter files outside the active window.
+     * active Reader memory working set or leaving temporary chapter files outside the active window.
      */
     fun readChapterTextTransient(context: Context, bookId: Int, chapterIndex: Int): String {
         synchronized(lockFor(bookId)) {
