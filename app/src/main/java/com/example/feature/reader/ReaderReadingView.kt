@@ -3242,6 +3242,19 @@ class ReaderReadingView(
     fun getTocRecyclerViewForTesting(): RecyclerView? = tocRecyclerView
     fun isTtsEngineCreatedForTesting(): Boolean = false
     internal fun getVisibleTextOffsetForTesting(): Int = resolveVisibleTextOffset()
+    internal fun showSelectionActionStripForTesting(start: Int, end: Int) {
+        readingContentTextView.setSelection(
+            start.coerceIn(0, readingContentTextView.text?.length ?: 0),
+            end.coerceIn(0, readingContentTextView.text?.length ?: 0)
+        )
+        showSelectionActionStrip()
+    }
+    fun isSelectionActionStripVisibleForTesting(): Boolean = selectionActionStrip?.visibility == View.VISIBLE
+    fun getSelectionActionStripLabelsForTesting(): List<String> =
+        (0 until (selectionActionStrip?.childCount ?: 0)).mapNotNull { index ->
+            (selectionActionStrip?.getChildAt(index) as? TextView)?.text?.toString()
+        }
+
     internal fun setReadingTextForTtsTesting(text: String) {
         rawChapterText = normalizeReaderParagraphSpacing(text)
         readingContentTextView.text = rawChapterText
