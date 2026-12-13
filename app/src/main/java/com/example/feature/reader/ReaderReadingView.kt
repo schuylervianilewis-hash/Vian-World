@@ -486,6 +486,9 @@ class ReaderReadingView(
     // TTS playback is owned by ReaderTtsPlaybackService, not by this view.
     private var isTtsSpeaking = false
     private var latestTtsPlaybackState: ReaderTtsPlaybackState? = ReaderTtsPlaybackEvents.currentState
+    private var renderedBookId = -1
+    private var renderedChapterIndex = -1
+    private var pendingTtsChapterSeekIndex: Int? = null
     private var ttsParagraphHighlightSpan: BackgroundColorSpan? = null
     private var ttsWordHighlightSpan: BackgroundColorSpan? = null
     private var isTtsVisualUpdatesSuppressed = false
@@ -1820,6 +1823,7 @@ class ReaderReadingView(
     private fun handleTtsPlaybackState(state: ReaderTtsPlaybackState?) {
         latestTtsPlaybackState = state
         if (state == null) {
+            pendingTtsChapterSeekIndex = null
             isTtsSpeaking = false
             clearTtsHighlightSpans()
             ttsPlayPauseButton.text = "▶"
@@ -1842,6 +1846,7 @@ class ReaderReadingView(
 
         if (currentBook?.id != state.bookId) {
             if (!state.isActive) {
+                pendingTtsChapterSeekIndex = null
                 isTtsSpeaking = false
                 clearTtsHighlightSpans()
             }
@@ -1865,8 +1870,20 @@ class ReaderReadingView(
         }
 
         if (!state.isActive) {
+            pendingTtsChapterSeekIndex = null
             clearTtsHighlightSpans()
             return
+        }
+
+        val pendingSeek = pendingTtsChapterSeekIndex
+        if (pendingSeek != null) {
+            if (state.chapterIndex == pendingSeek) {
+                pendingTtsChapterSeekIndex = null
+            } else if (state.chapterIndex != currentChapterIndex) {
+                // Ignore progress from the old chapter while a user-requested chapter seek is
+                // being applied by the playback service.
+                return
+            }
         }
 
         // While folded/hidden, retain only the latest offsets. Do not load chapters, scroll, or
@@ -1882,7 +1899,13 @@ class ReaderReadingView(
             )
             return
         }
-        if (rawChapterText.isNotBlank()) applyTtsPlaybackVisuals(state)
+        if (
+            renderedBookId == state.bookId &&
+            renderedChapterIndex == state.chapterIndex &&
+            rawChapterText.isNotBlank()
+        ) {
+            applyTtsPlaybackVisuals(state)
+        }
     }
 
     private fun syncTtsPlaybackState() {
@@ -1896,7 +1919,12 @@ class ReaderReadingView(
             handleTtsPlaybackState(state)
             return
         }
-        if (!isTtsVisualUpdatesSuppressed && rawChapterText.isNotBlank()) {
+        if (
+            !isTtsVisualUpdatesSuppressed &&
+            renderedBookId == state.bookId &&
+            renderedChapterIndex == state.chapterIndex &&
+            rawChapterText.isNotBlank()
+        ) {
             applyTtsPlaybackVisuals(state, forceReveal = true)
         }
     }
@@ -2352,6 +2380,11 @@ class ReaderReadingView(
             activePlayback?.isActive == true &&
             activePlayback.bookId == currentBook?.id &&
             chapterIndex != currentChapterIndex
+        val bookForLoad = currentBook ?: return
+        if (shouldRetargetPlayback) {
+            pendingTtsChapterSeekIndex = chapterIndex
+            ReaderTtsPlaybackService.seekToChapter(appContext, bookForLoad.id, chapterIndex)
+        }
         val wasAutoScrolling = isAutoScrollRunning
         chapterLoadGeneration += 1L
         val loadGeneration = chapterLoadGeneration
@@ -2416,6 +2449,8 @@ class ReaderReadingView(
             if (!isCurrentChapterLoad(loadGeneration, chapterLoadGeneration, chapterIndex, currentChapterIndex)) return@launch
             rawChapterText = normalizeReaderParagraphSpacing(loadedText)
             readingContentTextView.text = rawChapterText
+            renderedBookId = book.id
+            renderedChapterIndex = chapterIndex
             chapterOpenedAtMs = nowMs()
 
             fun applyRestoredScrollPosition(): Int {
@@ -2507,9 +2542,6 @@ class ReaderReadingView(
                 updateOpenRecency = true
             )
 
-            if (shouldRetargetPlayback) {
-                ReaderTtsPlaybackService.seekToChapter(appContext, book.id, chapterIndex)
-            }
             readingScrollView.post { applyLatestTtsPlaybackStateAfterChapterLoad() }
         }
     }
