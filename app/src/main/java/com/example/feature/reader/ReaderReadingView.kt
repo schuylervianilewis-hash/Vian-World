@@ -2046,7 +2046,13 @@ class ReaderReadingView(
 
     private fun reapplyCurrentTtsHighlight() {
         val state = latestTtsPlaybackState ?: return
-        if (state.isActive && !isTtsVisualUpdatesSuppressed) {
+        if (
+            state.isActive &&
+            !isTtsVisualUpdatesSuppressed &&
+            state.bookId == renderedBookId &&
+            state.chapterIndex == renderedChapterIndex &&
+            rawChapterText.isNotBlank()
+        ) {
             applyTtsPlaybackVisuals(state, forceReveal = true)
         }
     }
@@ -2375,6 +2381,7 @@ class ReaderReadingView(
                 isInitialRestore = true,
                 fromTtsPlayback = activePlayback != null
             )
+            syncTtsPlaybackState()
         }
     }
 
