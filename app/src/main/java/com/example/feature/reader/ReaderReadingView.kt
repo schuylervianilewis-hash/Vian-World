@@ -1099,11 +1099,13 @@ class ReaderReadingView(
         bottomToolbarLayout.addView(iconRowLayout)
         mainLayout.addView(bottomToolbarLayout)
 
+        applyReaderPreferences(force = true)
         updateFullBookProgressIndicators()
         handleTtsPlaybackState(latestTtsPlaybackState)
     }
 
     fun isBottomToolbarCreatedForTesting(): Boolean = ::bottomToolbarLayout.isInitialized
+    fun toggleBottomToolbarForTesting() = toggleBottomToolbar()
 
     private fun ensureTocOverlay() {
         if (::tocOverlayLayout.isInitialized) return
@@ -1436,7 +1438,7 @@ class ReaderReadingView(
                 cancelChapterEdgeHold(hideIndicator = !edgeHoldTriggered)
                 if (readingContentTextView.hasSelection() || selectionActionMode != null) {
                     readingContentTextView.parent?.requestDisallowInterceptTouchEvent(true)
-                } else if (!searchEditText.hasFocus()) {
+                } else if (!::searchEditText.isInitialized || !searchEditText.hasFocus()) {
                     readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
                     readingContentTextView.clearFocus()
                     onRequestWindowFocusable?.invoke(false)
