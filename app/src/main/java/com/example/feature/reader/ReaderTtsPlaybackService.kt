@@ -17,6 +17,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.example.R
 import com.example.core.LogKeeper
 import com.example.data.EpubBook
 import com.example.data.LibraryRepository
@@ -591,6 +592,7 @@ class ReaderTtsPlaybackService : Service() {
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Controls for Reader text-to-speech playback"
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
                 setSound(null, null)
                 enableVibration(false)
             }
@@ -619,11 +621,11 @@ class ReaderTtsPlaybackService : Service() {
         }
         val stateLabel = if (isPlaying) "Reading aloud" else "Paused"
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setSmallIcon(R.drawable.ic_reader_tts_notification)
             .setContentTitle(currentBookTitle.ifBlank { "Reader" })
             .setContentText("$stateLabel · $detail")
             .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .addAction(resumeIcon, resumeLabel, resumeIntent)
