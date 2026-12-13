@@ -714,44 +714,82 @@ object EpubParser {
      * since this request was scheduled, the stale preload exits without changing the cache.
      */
     fun preloadAdjacentChapters(context: Context, bookId: Int, centerChapterIndex: Int): IntRange {
-        return synchronized(lockFor(bookId)) {
-            val toc = getChapterList(context, bookId)
-            if (centerChapterIndex !in toc.indices) return@synchronized IntRange.EMPTY
-            if (activeWindowCenter[bookId] != centerChapterIndex) return@synchronized IntRange.EMPTY
+        val toc = getChapterList(context, bookId)
+        if (centerChapterIndex !in toc.indices) return IntRange.EMPTY
+        val range = computeRollingWindowRange(centerChapterIndex, toc.size)
+        val bookDir = File(context.filesDir, "book_$bookId")
+        val manifest = loadCacheManifest(bookDir)
+        val sourceFile = resolveSourceFile(context, bookId, manifest, null)
 
-            val range = computeRollingWindowRange(centerChapterIndex, toc.size)
-            val memMap = memoryWindowCache.getOrPut(bookId) { ConcurrentHashMap() }
-            memMap.keys.filter { it !in range }.forEach(memMap::remove)
-
-            val bookDir = File(context.filesDir, "book_$bookId")
-            val manifest = loadCacheManifest(bookDir)
-            val sourceFile = resolveSourceFile(context, bookId, manifest, null)
-            for (index in range) {
-                if (index == centerChapterIndex || memMap.containsKey(index)) continue
-                val chapterFile = File(bookDir, "chapter_$index.txt")
-                if (chapterFile.exists()) {
-                    try {
-                        memMap[index] = chapterFile.readText()
-                    } catch (_: Throwable) {
-                        // A failed neighbour preload must never block the current chapter.
-                    }
-                    continue
-                }
-                if (sourceFile == null || !sourceFile.exists()) continue
-
-                val neighbourMap = ConcurrentHashMap<Int, String>()
-                materializeChaptersFromSource(
-                    bookDir = bookDir,
-                    format = manifest?.format ?: if (sourceFile.name.endsWith(".txt", ignoreCase = true)) "txt" else "epub",
-                    sourceFile = sourceFile,
-                    toc = toc,
-                    indicesToLoad = setOf(index),
-                    memMap = neighbourMap,
-                    persistToDisk = false
-                )
-                neighbourMap[index]?.takeIf { it.isNotEmpty() }?.let { memMap[index] = it }
+        val initialStateIsCurrent = synchronized(lockFor(bookId)) {
+            if (activeWindowCenter[bookId] != centerChapterIndex) {
+                false
+            } else {
+                val memMap = memoryWindowCache.getOrPut(bookId) { ConcurrentHashMap() }
+                memMap.keys.filter { it !in range }.forEach(memMap::remove)
+                true
             }
-            range
+        }
+        if (!initialStateIsCurrent) return IntRange.EMPTY
+
+        for (index in range) {
+            if (index == centerChapterIndex) continue
+
+            val shouldLoad = synchronized(lockFor(bookId)) {
+                if (activeWindowCenter[bookId] != centerChapterIndex) {
+                    false
+                } else {
+                    val memMap = memoryWindowCache.getOrPut(bookId) { ConcurrentHashMap() }
+                    if (memMap.containsKey(index)) {
+                        false
+                    } else {
+                        val chapterFile = File(bookDir, "chapter_$index.txt")
+                        if (chapterFile.exists()) {
+                            try {
+                                memMap[index] = chapterFile.readText()
+                            } catch (_: Throwable) {
+                                // A failed neighbour read must never block the current chapter.
+                            }
+                            false
+                        } else {
+                            sourceFile != null && sourceFile.exists()
+                        }
+                    }
+                }
+            }
+            if (!shouldLoad) {
+                if (synchronized(lockFor(bookId)) { activeWindowCenter[bookId] != centerChapterIndex }) {
+                    return IntRange.EMPTY
+                }
+                continue
+            }
+
+            // Extraction intentionally happens outside the book cache lock. A newly requested
+            // current chapter must not wait behind speculative previous/next extraction.
+            val neighbourMap = ConcurrentHashMap<Int, String>()
+            materializeChaptersFromSource(
+                bookDir = bookDir,
+                format = manifest?.format ?: if (sourceFile!!.name.endsWith(".txt", ignoreCase = true)) "txt" else "epub",
+                sourceFile = sourceFile,
+                toc = toc,
+                indicesToLoad = setOf(index),
+                memMap = neighbourMap,
+                persistToDisk = false
+            )
+            val neighbourText = neighbourMap[index]
+            if (!neighbourText.isNullOrEmpty()) {
+                synchronized(lockFor(bookId)) {
+                    if (activeWindowCenter[bookId] == centerChapterIndex) {
+                        val memMap = memoryWindowCache.getOrPut(bookId) { ConcurrentHashMap() }
+                        if (index in computeRollingWindowRange(centerChapterIndex, toc.size)) {
+                            memMap.putIfAbsent(index, neighbourText)
+                        }
+                    }
+                }
+            }
+        }
+        return synchronized(lockFor(bookId)) {
+            if (activeWindowCenter[bookId] == centerChapterIndex) range else IntRange.EMPTY
         }
     }
 
