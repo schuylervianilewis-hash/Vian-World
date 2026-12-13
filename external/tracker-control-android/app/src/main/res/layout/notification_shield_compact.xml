@@ -11,6 +11,9 @@
             android:textSize="14sp" android:textStyle="bold" />
         <TextView android:id="@+id/notificationContent" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:ellipsize="end" android:maxLines="1" android:textColor="?android:attr/textColorSecondary" android:textSize="12sp" />
+        <TextView android:id="@+id/notificationReaderStatus" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:ellipsize="end" android:maxLines="1" android:textColor="#89B4FA" android:textSize="11sp"
+            android:visibility="gone" />
     </LinearLayout>
     <TextView android:id="@+id/actionPause" android:layout_width="wrap_content" android:layout_height="48dp"
         android:gravity="center" android:minWidth="76dp" android:paddingStart="5dp" android:paddingEnd="5dp"
