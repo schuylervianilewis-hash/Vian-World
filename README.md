@@ -1,10 +1,10 @@
-# Vian World — Branch 020
+# Vian World — Branch 021
 
-**Branch number:** `020`  
-**Branch role:** Reader background TTS playback and visible-position synchronization  
-**Based on:** `feature/reader-performance-selection-navigation-20261213` (`019`)  
-**Base commit:** `22d4ef4358ebb2480d120d2c6e151e8806f91a72`  
-**Implementation scope:** `ReaderTtsPlaybackService`, visible-offset start, fold/unfold audio continuity, Reader TTS UI reconnection  
+**Branch number:** `021`  
+**Branch role:** Lightweight Reader rebuild, active folding, bounded chapter memory and TTS integration  
+**Based on:** `feature/reader-background-tts-20261213` (`020`)  
+**Base commit:** `67f4ca8faca6f8862430eaa50ff0609573bb69bc`  
+**Implementation scope:** Reader-only chapter memory/loading, lazy UI, active fold/unfold, search lifecycle, text selection menu, TTS chapter loading and single Vian World notification integration  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -12,30 +12,44 @@
 
 Made on a low-end phone using GitHub, ChatGPT and Android tooling.
 
-## Branch 020 purpose
+## Branch 021 purpose
 
-Branch `020` was created from the verified Branch `019` head (`22d4ef4358ebb2480d120d2c6e151e8806f91a72`). It isolates the Reader background-TTS change; Branch `019` remains unchanged. GitHub is the implementation source of truth; no Google AI Studio changes are part of this branch.
+Branch `021` is a targeted Reader rebuild based on the exact verified Branch `020` head. Branches `019` and `020` remain unchanged. GitHub is the implementation source of truth; no Google AI Studio changes are part of this branch.
 
-### Branch 020 implementation scope
+### Approved implementation scope
 
-- Move TextToSpeech ownership out of ReaderReadingView into ReaderTtsPlaybackService, declared as a media-playback foreground service in the existing :heavy process.
-- Start from the first visible text line at the current Reader scroll position, preserving the source character offset through chunking.
-- Keep audio running when the floating Reader folds or its view is detached; suppress visual/highlight work while hidden and reconnect the view to the active playback state when it returns.
-- Preserve chapter continuation, manual chapter seeking, pause/resume, stop, speech rate, current spoken offset, and Tracker high-water semantics.
-- Show a private ongoing playback notification with Pause/Resume and Stop actions. This is only the Reader playback notification; do not change Sidebar speed-monitor or Firewall/VPN notification ownership.
-- Keep explicit stop on Reader close/release. Folding is not a stop action.
-- Focused tests cover chunk/source offsets, visible scroll-position resolution, and playback-state reattachment. Device QA is still required for fold/unfold audio continuity, Android foreground-service restrictions, notification controls, TTS engine variation, chapter changes, and process recovery.
+1. Replace the Reader's 21-chapter in-memory working window with a current/previous/next working set. Prioritize the current chapter and load neighbours opportunistically. Keep disk retention separate and do not introduce unsafe cross-process disk eviction.
+2. Move Reader chapter extraction off Main, cancel obsolete loads, and reject stale results before applying text or scroll state.
+3. Keep TTS in its foreground service, but load only the currently spoken chapter transiently and load the next chapter at the chapter transition.
+4. Preserve the same active Reader instance during Reader-only folding. Keep the Reader root attached and switch its contents to the existing folded-book button presentation. Do not use the sleeping mini-app wake/sleep lifecycle and do not change other mini-app folding.
+5. Create the toolbar shell and optional controls only when requested. Preserve existing Reader features.
+6. Keep full-book search transient and chapter-by-chapter; use a bounded/paged RecyclerView result list and release the search screen/results when closed.
+7. Throttle resume checkpoint persistence while guaranteeing a final flush on chapter change, fold, close and stop.
+8. Replace the repeated selection PopupWindow retry approach with a compact Lite Reader-style in-layout selection strip, preserving Copy, Share, Bookmark, Dictionary and Close plus native selection handles.
+9. Integrate TTS status into the existing single Vian World notification presentation. Do not create a separate Reader notification or add TTS notification actions. Preserve Shield and Internet Speed Monitor behaviour and coordinate state across the main and `:heavy` processes without invoking the shared notification factory's main-process initialization from the TTS process.
 
-### Verification status
+### Explicit boundaries
 
-- GitHub Actions run [1488](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/49089986359) tested commit `66ebf1830aa75913f532f9531235c59de0b67997`.
-- Launcher tests: passed. Firewall tests: passed.
-- Reader app tests: 707 executed, 704 passed and 3 failed in `ReaderMiniAppTest`. The new `ReaderTtsTextNavigatorTest` passed all 6 tests.
-- The three Reader failures match the known Branch 019 failures: an `OverlayAccessPolicy.getPrefs()` null test-fixture failure; a TTS control label assertion expecting `▶` but receiving empty text (the construction code is unchanged from Branch 019); and the Chapter List content-description mismatch (`Chapter List` expected, `Book details and chapters` actual).
-- Debug APK assembly and upload: passed. Artifact: [vian-world-debug](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/49089986359/artifacts/16666103964), ID `16666103964`, archive SHA-256 `bf97b8a6796b0dac49228e8c9be6ca1b4b455ee6913c8607cd952130b3406c5b`. The APK inside is 60,477,544 bytes, SHA-256 `16a12a6c083c710b01880ec62cfedca02442b70fe2f2655680d99eea4f19d965`.
-- Test reports: [vian-world-unit-test-reports](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/49089986359/artifacts/16666415746), ID `16666415746`.
-- Workflow conclusion: **failure**, because the final gate correctly rejects the 3 Reader test failures. Do not call this CI-green. Physical-device QA remains outstanding.
-- No changes to Sidebar/VPN notification ownership, Pomodoro, Notes, Launcher refresh, Daily Usage correction, or backup whitelist behavior are included.
+- Do not rewrite EPUB import, unrelated Sidebar, Launcher, Firewall, backup, or other mini-app behaviour.
+- Do not enforce a three-file disk limit; memory and disk policies remain separate.
+- Do not move TTS back into ReaderReadingView.
+- Do not destroy/recreate the active Reader on fold.
+- Do not claim memory or speed improvements without measurements.
+- Do not weaken or conceal inherited test failures.
+- Do not merge to `main` without approval.
+
+### Verification gates
+
+- Preserve the three inherited Reader test failures as visible baseline until individually verified and fixed.
+- Test chapter cache boundaries, shifts, distant jumps, cancellation and stale-result guards.
+- Test same-instance fold/unfold, geometry and scroll restoration, and unchanged folding for other mini-apps.
+- Test TTS continuity, chapter transitions and process coordination.
+- Verify exactly one Vian World notification while preserving Shield and speed monitor content.
+- Test selection handles and all five menu actions.
+- Test search cancellation, result bounds and cleanup.
+- Run the full GitHub Actions test/build pipeline; inspect test reports and APK artifact.
+- Measure main-process and TTS-process memory separately and combined.
+- Physical-device QA remains a separate required gate for overlay attachment, TTS, notification behaviour, selection handles and low-end responsiveness.
 
 ## Inherited Branch 019 baseline
 
