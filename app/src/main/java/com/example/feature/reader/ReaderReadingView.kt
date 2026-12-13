@@ -1844,9 +1844,11 @@ class ReaderReadingView(
             pendingTtsChapterSeekIndex = null
             isTtsSpeaking = false
             clearTtsHighlightSpans()
-            ttsPlayPauseButton.text = "▶"
-            ttsPlayPauseButton.contentDescription = "Start speech"
-            ttsStatusView.text = "TTS Idle"
+            if (::ttsPlayPauseButton.isInitialized) {
+                ttsPlayPauseButton.text = "▶"
+                ttsPlayPauseButton.contentDescription = "Start speech"
+                ttsStatusView.text = "TTS Idle"
+            }
             return
         }
 
@@ -1867,19 +1869,21 @@ class ReaderReadingView(
         }
 
         isTtsSpeaking = state.isActive && state.isPlaying
-        if (state.isActive) {
-            ttsBarLayout.visibility = View.VISIBLE
-            ttsPlayPauseButton.text = if (state.isPlaying) "⏸" else "▶"
-            ttsPlayPauseButton.contentDescription = if (state.isPlaying) "Pause speech" else "Resume speech"
-            ttsStatusView.text = if (state.isPlaying && state.chunkCount > 0) {
-                "Speaking ${(state.chunkIndex + 1).coerceAtMost(state.chunkCount)}/${state.chunkCount}"
+        if (::ttsBarLayout.isInitialized) {
+            if (state.isActive && isBottomToolbarVisible) ttsBarLayout.visibility = View.VISIBLE
+            if (state.isActive) {
+                ttsPlayPauseButton.text = if (state.isPlaying) "⏸" else "▶"
+                ttsPlayPauseButton.contentDescription = if (state.isPlaying) "Pause speech" else "Resume speech"
+                ttsStatusView.text = if (state.isPlaying && state.chunkCount > 0) {
+                    "Speaking ${(state.chunkIndex + 1).coerceAtMost(state.chunkCount)}/${state.chunkCount}"
+                } else {
+                    state.status
+                }
             } else {
-                state.status
+                ttsPlayPauseButton.text = "▶"
+                ttsPlayPauseButton.contentDescription = "Start speech"
+                ttsStatusView.text = state.status
             }
-        } else {
-            ttsPlayPauseButton.text = "▶"
-            ttsPlayPauseButton.contentDescription = "Start speech"
-            ttsStatusView.text = state.status
         }
 
         if (!state.isActive) {
