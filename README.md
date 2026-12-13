@@ -28,8 +28,13 @@ Branch `020` was created from the verified Branch `019` head (`22d4ef4358ebb2480
 
 ### Verification status
 
-- GitHub Actions is the build/test authority. Launcher, Firewall and Reader suites run separately; APK assembly/upload is attempted and the workflow fails if a suite fails.
-- Branch 020 CI is pending/in progress at the time of this README update. Do not treat this branch as device-verified.
+- GitHub Actions run [1488](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/49089986359) tested commit `66ebf1830aa75913f532f9531235c59de0b67997`.
+- Launcher tests: passed. Firewall tests: passed.
+- Reader app tests: 707 executed, 704 passed and 3 failed in `ReaderMiniAppTest`. The new `ReaderTtsTextNavigatorTest` passed all 6 tests.
+- The three Reader failures match the known Branch 019 failures: an `OverlayAccessPolicy.getPrefs()` null test-fixture failure; a TTS control label assertion expecting `▶` but receiving empty text (the construction code is unchanged from Branch 019); and the Chapter List content-description mismatch (`Chapter List` expected, `Book details and chapters` actual).
+- Debug APK assembly and upload: passed. Artifact: [vian-world-debug](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/49089986359/artifacts/16666103964), ID `16666103964`, archive SHA-256 `bf97b8a6796b0dac49228e8c9be6ca1b4b455ee6913c8607cd952130b3406c5b`. The APK inside is 60,477,544 bytes, SHA-256 `16a12a6c083c710b01880ec62cfedca02442b70fe2f2655680d99eea4f19d965`.
+- Test reports: [vian-world-unit-test-reports](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/49089986359/artifacts/16666415746), ID `16666415746`.
+- Workflow conclusion: **failure**, because the final gate correctly rejects the 3 Reader test failures. Do not call this CI-green. Physical-device QA remains outstanding.
 - No changes to Sidebar/VPN notification ownership, Pomodoro, Notes, Launcher refresh, Daily Usage correction, or backup whitelist behavior are included.
 
 ## Inherited Branch 019 baseline
