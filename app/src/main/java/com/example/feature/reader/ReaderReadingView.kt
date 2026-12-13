@@ -42,6 +42,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.R
 import com.example.core.LogKeeper
+import com.example.data.BookSearchResult
 import com.example.data.ChapterMeta
 import com.example.data.EpubBook
 import com.example.data.EpubParser
@@ -461,7 +462,11 @@ class ReaderReadingView(
     private lateinit var bookmarkItemsContainer: LinearLayout
 
     private lateinit var searchBookOverlayLayout: FrameLayout
-    private lateinit var searchBookItemsContainer: LinearLayout
+    private lateinit var searchBookItemsContainer: RecyclerView
+    private lateinit var searchBookStatusView: TextView
+    private lateinit var searchBookResultsAdapter: SearchBookResultsAdapter
+    private var searchInBookJob: Job? = null
+    private var searchInBookGeneration: Long = 0L
 
     // Auto-scroll state
     private var isAutoScrollRunning = false
@@ -1263,6 +1268,71 @@ class ReaderReadingView(
 
     }
 
+    private inner class SearchBookResultsAdapter(
+        private val onItemClick: (BookSearchResult) -> Unit
+    ) : RecyclerView.Adapter<SearchBookResultsAdapter.ResultViewHolder>() {
+        private val items = ArrayList<BookSearchResult>()
+
+        inner class ResultViewHolder(
+            val card: LinearLayout,
+            val title: TextView,
+            val snippet: TextView
+        ) : RecyclerView.ViewHolder(card)
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ResultViewHolder {
+            val card = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#1B1C27"))
+                    cornerRadius = dpF(8f)
+                }
+                layoutParams = RecyclerView.LayoutParams(
+                    RecyclerView.LayoutParams.MATCH_PARENT,
+                    RecyclerView.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    setMargins(dp(2), dp(3), dp(2), dp(3))
+                }
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                isClickable = true
+                isFocusable = true
+            }
+            val title = TextView(context).apply {
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#89B4FA"))
+            }
+            val snippet = TextView(context).apply {
+                textSize = 12f
+                setTextColor(Color.parseColor("#CDD6F4"))
+                setPadding(0, dp(4), 0, 0)
+            }
+            card.addView(title)
+            card.addView(snippet)
+            return ResultViewHolder(card, title, snippet)
+        }
+
+        override fun onBindViewHolder(holder: ResultViewHolder, position: Int) {
+            val result = items[position]
+            holder.title.text = "${result.chapterIndex + 1}. ${result.chapterTitle}"
+            holder.snippet.text = result.snippet
+            holder.card.setOnClickListener { onItemClick(result) }
+        }
+
+        override fun getItemCount(): Int = items.size
+
+        fun submitList(results: List<BookSearchResult>) {
+            items.clear()
+            items.addAll(results)
+            notifyDataSetChanged()
+        }
+
+        fun clear() {
+            if (items.isEmpty()) return
+            items.clear()
+            notifyDataSetChanged()
+        }
+    }
+
     private fun ensureSearchBookOverlay() {
         if (::searchBookOverlayLayout.isInitialized) return
         searchBookOverlayLayout = FrameLayout(context).apply {
@@ -1271,7 +1341,7 @@ class ReaderReadingView(
             isClickable = true
             isFocusable = true
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
-            setOnClickListener { visibility = View.GONE }
+            setOnClickListener { closeSearchInBookOverlay() }
         }
 
         val searchBookCard = LinearLayout(context).apply {
@@ -1309,22 +1379,46 @@ class ReaderReadingView(
             minHeight = dp(40)
             minimumHeight = dp(40)
             background = GradientDrawable().apply { setColor(Color.TRANSPARENT) }
-            setOnClickListener { searchBookOverlayLayout.visibility = View.GONE }
+            setOnClickListener { closeSearchInBookOverlay() }
         })
         searchBookCard.addView(searchBookHeader)
 
-        val searchBookScrollView = ScrollView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        searchBookStatusView = TextView(context).apply {
+            text = ""
+            textSize = 12f
+            setTextColor(Color.parseColor("#9BA3B8"))
+            setPadding(dp(4), 0, dp(4), dp(6))
         }
-        searchBookItemsContainer = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
+        searchBookCard.addView(searchBookStatusView)
+
+        searchBookResultsAdapter = SearchBookResultsAdapter { result ->
+            closeSearchInBookOverlay()
+            openChapter(result.chapterIndex, initialScrollY = 0, isDirectJump = true)
         }
-        searchBookScrollView.addView(searchBookItemsContainer)
-        searchBookCard.addView(searchBookScrollView)
+        searchBookItemsContainer = RecyclerView(context).apply {
+            layoutManager = LinearLayoutManager(context)
+            adapter = searchBookResultsAdapter
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        }
+        searchBookCard.addView(searchBookItemsContainer)
         searchBookOverlayLayout.addView(searchBookCard)
         addView(searchBookOverlayLayout)
-
     }
+
+    private fun closeSearchInBookOverlay() {
+        searchInBookGeneration += 1L
+        searchInBookJob?.cancel()
+        searchInBookJob = null
+        if (::searchBookResultsAdapter.isInitialized) searchBookResultsAdapter.clear()
+        if (::searchBookStatusView.isInitialized) searchBookStatusView.text = ""
+        if (::searchBookOverlayLayout.isInitialized) searchBookOverlayLayout.visibility = View.GONE
+    }
+
 
     private fun handleReadingTouchEvent(ev: MotionEvent) {
         handleReadingTouchRaw(ev.actionMasked, ev.rawX, ev.rawY, ev.eventTime)
@@ -2883,66 +2977,37 @@ class ReaderReadingView(
         val book = currentBook ?: return
         clearSearchFocus()
         ensureSearchBookOverlay()
-
-        searchBookItemsContainer.removeAllViews()
-        searchBookItemsContainer.addView(TextView(appContext).apply {
-            text = "Searching across all chapters..."
-            textSize = 13f
-            setTextColor(Color.parseColor("#9BA3B8"))
-            setPadding(dp(12), dp(18), dp(12), dp(18))
-        })
+        closeSearchInBookOverlay()
         searchBookOverlayLayout.visibility = View.VISIBLE
+        searchBookStatusView.text = "Searching across all chapters…"
 
-        viewScope.launch {
-            val results = repository.searchInBook(book.id, query)
-            searchBookItemsContainer.removeAllViews()
-
-            if (results.isEmpty()) {
-                searchBookItemsContainer.addView(TextView(appContext).apply {
-                    text = "No matches found for '$query'"
-                    textSize = 13f
-                    setTextColor(Color.parseColor("#9BA3B8"))
-                    setPadding(dp(12), dp(18), dp(12), dp(18))
-                })
-                return@launch
+        val generation = searchInBookGeneration
+        searchInBookJob = viewScope.launch {
+            val results = try {
+                repository.searchInBook(book.id, query, LibraryRepository.MAX_BOOK_SEARCH_RESULTS)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                LogKeeper.logError(appContext, "ReaderReadingView", "Full-book search failed", error)
+                emptyList()
             }
 
-            for (res in results) {
-                val itemCard = LinearLayout(appContext).apply {
-                    orientation = LinearLayout.VERTICAL
-                    background = GradientDrawable().apply {
-                        setColor(Color.parseColor("#1B1C27"))
-                        cornerRadius = dpF(8f)
-                    }
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        setMargins(dp(2), dp(3), dp(2), dp(3))
-                    }
-                    setPadding(dp(12), dp(10), dp(12), dp(10))
-                    isClickable = true
-                    setOnClickListener {
-                        searchBookOverlayLayout.visibility = View.GONE
-                        openChapter(res.chapterIndex, initialScrollY = 0, isDirectJump = true)
-                    }
-                }
-                itemCard.addView(TextView(appContext).apply {
-                    text = "${res.chapterIndex + 1}. ${res.chapterTitle}"
-                    textSize = 13f
-                    typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(Color.parseColor("#89B4FA"))
-                })
-                itemCard.addView(TextView(appContext).apply {
-                    text = res.snippet
-                    textSize = 12f
-                    setTextColor(Color.parseColor("#CDD6F4"))
-                    setPadding(0, dp(4), 0, 0)
-                })
-                searchBookItemsContainer.addView(itemCard)
+            if (generation != searchInBookGeneration ||
+                currentBook?.id != book.id ||
+                !::searchBookOverlayLayout.isInitialized ||
+                searchBookOverlayLayout.visibility != View.VISIBLE
+            ) return@launch
+
+            searchBookResultsAdapter.submitList(results)
+            searchBookStatusView.text = when {
+                results.isEmpty() -> "No matches found for '${query}'"
+                results.size >= LibraryRepository.MAX_BOOK_SEARCH_RESULTS ->
+                    "Showing the first ${LibraryRepository.MAX_BOOK_SEARCH_RESULTS} matches"
+                else -> "${results.size} matches found"
             }
         }
     }
+
 
     // --- Auto-Scroll Feature ---
     private fun toggleAutoScrollBar() {
