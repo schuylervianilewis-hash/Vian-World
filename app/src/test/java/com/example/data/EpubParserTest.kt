@@ -434,7 +434,7 @@ Winston Smith, his chin nuzzled into his breast in an effort to escape the vile 
 
         // A one-chapter move shifts the memory working set, while disk retention remains independent.
         EpubParser.getChapterText(testContext, bookId, 51)
-        assertEquals(setOf(51), EpubParser.getCachedChapterIndicesInMemory(bookId))
+        assertEquals(setOf(50, 51), EpubParser.getCachedChapterIndicesInMemory(bookId))
         EpubParser.preloadAdjacentChapters(testContext, bookId, 51)
         assertEquals((50..52).toSet(), EpubParser.getCachedChapterIndicesInMemory(bookId))
         assertTrue(EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId).containsAll(setOf(50, 51)))
@@ -552,7 +552,7 @@ Winston Smith, his chin nuzzled into his breast in an effort to escape the vile 
         EpubParser.resetTxtTestCounters()
         val ch51 = EpubParser.getChapterText(testContext, bookId, 51)
         assertTrue(ch51.contains("UNIQUE_SECTION_51"))
-        assertEquals(setOf(51), EpubParser.getCachedChapterIndicesInMemory(bookId))
+        assertEquals(setOf(50, 51), EpubParser.getCachedChapterIndicesInMemory(bookId))
         assertEquals(setOf(50, 51), EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId))
         assertEquals(1, EpubParser.txtMaterializeReadCallCountForTesting)
         assertTrue(
@@ -563,7 +563,7 @@ Winston Smith, his chin nuzzled into his breast in an effort to escape the vile 
         EpubParser.resetTxtTestCounters()
         val ch49 = EpubParser.getChapterText(testContext, bookId, 49)
         assertTrue(ch49.contains("UNIQUE_SECTION_49"))
-        assertEquals(setOf(49), EpubParser.getCachedChapterIndicesInMemory(bookId))
+        assertEquals(setOf(49, 50), EpubParser.getCachedChapterIndicesInMemory(bookId))
         assertEquals(setOf(49, 50, 51), EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId))
         assertEquals(1, EpubParser.txtMaterializeReadCallCountForTesting)
 
