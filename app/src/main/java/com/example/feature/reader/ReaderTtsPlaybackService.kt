@@ -221,8 +221,8 @@ class ReaderTtsPlaybackService : Service() {
         }
         when (command.action) {
             ACTION_START -> {
-                if (!ensureForeground()) return START_NOT_STICKY
                 handleStart(command)
+                if (isActive && !ensureForeground()) return START_NOT_STICKY
             }
             ACTION_PAUSE -> pauseInternal()
             ACTION_RESUME -> resumeInternal()
@@ -581,7 +581,11 @@ class ReaderTtsPlaybackService : Service() {
             true
         } catch (error: Throwable) {
             LogKeeper.logError(this, "ReaderTtsPlaybackService", "Could not enter media playback foreground state", error)
-            stopSelf()
+            if (isActive) {
+                stopInternal("Background playback unavailable")
+            } else {
+                stopSelf()
+            }
             false
         }
     }
