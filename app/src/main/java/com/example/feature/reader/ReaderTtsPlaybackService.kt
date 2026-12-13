@@ -1,9 +1,6 @@
 package com.example.feature.reader
 
-import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -15,12 +12,11 @@ import android.os.IBinder
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import com.example.R
 import com.example.core.LogKeeper
 import com.example.data.EpubBook
 import com.example.data.LibraryRepository
+import eu.faircode.netguard.ShieldNotificationFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -107,11 +103,6 @@ class ReaderTtsPlaybackService : Service() {
         private const val EXTRA_CHAR_OFFSET = "char_offset"
         private const val EXTRA_SPEECH_RATE = "speech_rate"
 
-        private const val CHANNEL_ID = "reader_tts_playback"
-        private const val CHANNEL_NAME = "Reader audio"
-        private const val NOTIFICATION_ID = 7419
-        private const val REQUEST_PAUSE_RESUME = 7420
-        private const val REQUEST_STOP = 7421
 
         fun startPlayback(
             context: Context,
@@ -246,7 +237,6 @@ class ReaderTtsPlaybackService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        createNotificationChannel()
         LogKeeper.log(this, "ReaderTtsPlaybackService", "Playback service created")
     }
 
@@ -564,10 +554,7 @@ class ReaderTtsPlaybackService : Service() {
         isPaused = false
         chunks = emptyList()
         ReaderTtsPlaybackEvents.publish(stopped)
-        if (isForeground) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            isForeground = false
-        }
+        releaseSharedNotificationAfterTts()
         stopSelf()
     }
 
@@ -596,6 +583,13 @@ class ReaderTtsPlaybackService : Service() {
             status = status,
             chapterCompleted = chapterCompleted
         )
+        ShieldNotificationFactory.setReaderTtsState(
+            this,
+            active = state.isActive,
+            playing = state.isPlaying,
+            bookTitle = state.bookTitle,
+            chapterTitle = state.chapterTitle
+        )
         ReaderTtsPlaybackEvents.publish(state)
         if (updateNotification) updateNotification()
     }
@@ -603,15 +597,15 @@ class ReaderTtsPlaybackService : Service() {
     private fun ensureForeground(): Boolean {
         if (isForeground) return true
         return try {
-            val notification = buildNotification()
+            val notification = ShieldNotificationFactory.buildReaderTtsNotification(this)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
-                    NOTIFICATION_ID,
+                    ShieldNotificationFactory.NOTIFICATION_ID,
                     notification,
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
                 )
             } else {
-                startForeground(NOTIFICATION_ID, notification)
+                startForeground(ShieldNotificationFactory.NOTIFICATION_ID, notification)
             }
             isForeground = true
             true
@@ -626,58 +620,48 @@ class ReaderTtsPlaybackService : Service() {
         }
     }
 
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = getSystemService(NotificationManager::class.java) ?: return
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Controls for Reader text-to-speech playback"
-                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
-                setSound(null, null)
-                enableVibration(false)
-            }
-        )
-    }
-
-    private fun buildNotification(): Notification {
-        val resumeAction = if (isPlaying) ACTION_PAUSE else ACTION_RESUME
-        val resumeLabel = if (isPlaying) "Pause" else "Resume"
-        val resumeIcon = if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
-        val resumeIntent = PendingIntent.getService(
-            this,
-            REQUEST_PAUSE_RESUME,
-            Intent(this, ReaderTtsPlaybackService::class.java).setAction(resumeAction),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val stopIntent = PendingIntent.getService(
-            this,
-            REQUEST_STOP,
-            Intent(this, ReaderTtsPlaybackService::class.java).setAction(ACTION_STOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val detail = when {
-            currentChapterTitle.isNotBlank() -> currentChapterTitle
-            else -> "Text to speech"
-        }
-        val stateLabel = if (isPlaying) "Reading aloud" else "Paused"
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_reader_tts_notification)
-            .setContentTitle(currentBookTitle.ifBlank { "Reader" })
-            .setContentText("$stateLabel · $detail")
-            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setOnlyAlertOnce(true)
-            .setOngoing(true)
-            .addAction(resumeIcon, resumeLabel, resumeIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopIntent)
-            .build()
-    }
-
     private fun updateNotification() {
         if (!isForeground) return
         try {
-            getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, buildNotification())
+            getSystemService(NotificationManager::class.java)?.notify(
+                ShieldNotificationFactory.NOTIFICATION_ID,
+                ShieldNotificationFactory.buildReaderTtsNotification(this)
+            )
         } catch (_: Throwable) {}
+    }
+
+    /**
+     * The TTS service shares Vian World's existing notification ID with HandleService and Shield.
+     * Detach rather than remove while another shared-notification owner is active.
+     */
+    private fun releaseSharedNotificationAfterTts() {
+        ShieldNotificationFactory.setReaderTtsState(
+            this,
+            active = false,
+            playing = false,
+            bookTitle = currentBookTitle,
+            chapterTitle = currentChapterTitle
+        )
+        if (isForeground) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_DETACH)
+            else stopForeground(false)
+            isForeground = false
+        }
+
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        if (ShieldNotificationFactory.hasSharedNotificationOwner(this)) {
+            manager.notify(
+                ShieldNotificationFactory.NOTIFICATION_ID,
+                ShieldNotificationFactory.buildCurrentSharedNotification(
+                    this,
+                    eu.faircode.netguard.R.drawable.ic_rocket_white,
+                    "Vian World",
+                    "Sidebar and Shield are available"
+                )
+            )
+        } else {
+            manager.cancel(ShieldNotificationFactory.NOTIFICATION_ID)
+        }
     }
 
     override fun onDestroy() {
@@ -689,6 +673,12 @@ class ReaderTtsPlaybackService : Service() {
         textToSpeech = null
         isTtsInitialized = false
         serviceScope.cancel()
+        if (isActive || isForeground) {
+            isActive = false
+            isPlaying = false
+            isPaused = false
+            releaseSharedNotificationAfterTts()
+        }
         if (isActive) ReaderTtsPlaybackEvents.publish(null)
         LogKeeper.log(this, "ReaderTtsPlaybackService", "Playback service destroyed")
         super.onDestroy()
