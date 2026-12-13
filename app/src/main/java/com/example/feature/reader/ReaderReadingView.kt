@@ -2095,9 +2095,11 @@ class ReaderReadingView(
         currentLineSpacingMult = snapshot.lineSpacingMultiplier
         currentThemePreset = snapshot.themePreset
         autoScrollSpeedMultiplier = snapshot.autoScrollSpeed
-        autoScrollSpeedValueView.text = formatAutoScrollSpeed(autoScrollSpeedMultiplier)
-        autoScrollSpeedDecreaseButton.isEnabled = autoScrollSpeedMultiplier > 0.5f
-        autoScrollSpeedIncreaseButton.isEnabled = autoScrollSpeedMultiplier < 3.0f
+        if (::autoScrollSpeedValueView.isInitialized) {
+            autoScrollSpeedValueView.text = formatAutoScrollSpeed(autoScrollSpeedMultiplier)
+            autoScrollSpeedDecreaseButton.isEnabled = autoScrollSpeedMultiplier > 0.5f
+            autoScrollSpeedIncreaseButton.isEnabled = autoScrollSpeedMultiplier < 3.0f
+        }
         ReaderTtsPlaybackService.updateSpeechRate(appContext, snapshot.ttsSpeechRate)
 
         val palette = ReaderPreferences.getPalette(currentThemePreset)
@@ -2106,12 +2108,14 @@ class ReaderReadingView(
         topHeaderLayout.setBackgroundColor(palette.backgroundColor)
         topBookProgressBar.setBackgroundColor(palette.surfaceColor)
         topBookProgressBar.progressDrawable?.setColorFilter(palette.accentColor, android.graphics.PorterDuff.Mode.SRC_IN)
-        bottomToolbarLayout.setBackgroundColor(palette.surfaceColor)
+        if (::bottomToolbarLayout.isInitialized) {
+            bottomToolbarLayout.setBackgroundColor(palette.surfaceColor)
+            fullBookProgressLabelView.setTextColor(palette.secondaryTextColor)
+        }
         readingContentTextView.setTextColor(palette.textColor)
         readingContentTextView.setLineSpacing(0f, currentLineSpacingMult)
         chapterHeadingView.setTextColor(palette.accentColor)
         chapterTitleTopView.setTextColor(palette.secondaryTextColor)
-        fullBookProgressLabelView.setTextColor(palette.secondaryTextColor)
     }
 
     private fun applyFontSize() {
@@ -2137,13 +2141,15 @@ class ReaderReadingView(
         )
         currentFullBookProgressPermille = permille
         topBookProgressBar.progress = permille
-        if (!isUserSeekingFullBook) {
+        if (!isUserSeekingFullBook && ::fullBookSeekBar.isInitialized) {
             isProgrammaticSeekUpdate = true
             try {
                 fullBookSeekBar.progress = permille
             } finally {
                 isProgrammaticSeekUpdate = false
             }
+        }
+        if (!isUserSeekingFullBook && ::fullBookProgressLabelView.isInitialized) {
             val pct = (permille.toFloat() / 10f).roundToInt().coerceIn(0, 100)
             fullBookProgressLabelView.text = "Ch. ${currentChapterIndex + 1}/$totalCh • $pct%"
         }
