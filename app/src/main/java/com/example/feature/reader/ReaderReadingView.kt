@@ -368,6 +368,7 @@ class ReaderReadingView(
     private lateinit var chapterEdgeProgressView: ChapterEdgeProgressView
     private var selectionActionMode: ActionMode? = null
     private var selectionActionStrip: LinearLayout? = null
+    private var selectionActionStripSelectedText: String = ""
     private var selectionActionStripRunnable: Runnable? = null
     private val touchSlopPx: Int = try {
         ViewConfiguration.get(context)?.scaledTouchSlop?.takeIf { it > 0 } ?: dp(8)
@@ -1697,6 +1698,7 @@ class ReaderReadingView(
             return
         }
 
+        selectionActionStripSelectedText = selectedText
         val strip = selectionActionStrip ?: LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -1741,12 +1743,12 @@ class ReaderReadingView(
 
             addAction("Copy") {
                 val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Selected text", selectedText))
+                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Selected text", selectionActionStripSelectedText))
                 Toast.makeText(appContext, "Copied selected text.", Toast.LENGTH_SHORT).show()
             }
-            addAction("Share") { shareSelectedText(selectedText) }
+            addAction("Share") { shareSelectedText(selectionActionStripSelectedText) }
             addAction("Bookmark") { bookmarkSelectedTextPosition() }
-            addAction("Dictionary") { lookupSelectedTextInDictionary(selectedText) }
+            addAction("Dictionary") { lookupSelectedTextInDictionary(selectionActionStripSelectedText) }
             addAction("Close") { selectionActionMode?.finish() }
             readingContentFrame.addView(created)
             selectionActionStrip = created
