@@ -367,8 +367,8 @@ class ReaderReadingView(
     private var edgeHoldHideRunnable: Runnable? = null
     private lateinit var chapterEdgeProgressView: ChapterEdgeProgressView
     private var selectionActionMode: ActionMode? = null
-    private var selectionPopupWindow: PopupWindow? = null
-    private var selectionPopupRetryRunnable: Runnable? = null
+    private var selectionActionStrip: LinearLayout? = null
+    private var selectionActionStripRunnable: Runnable? = null
     private val touchSlopPx: Int = try {
         ViewConfiguration.get(context)?.scaledTouchSlop?.takeIf { it > 0 } ?: dp(8)
     } catch (_: Throwable) {
@@ -391,6 +391,7 @@ class ReaderReadingView(
     private val chapterHeadingView: TextView
     private val readingContentTextView: TextView
     private val readingScrollView: ScrollView
+    private lateinit var readingContentFrame: FrameLayout
 
     // Thin persistent progress hairline at the very top edge (shown ONLY when toolbar is hidden)
     private val topBookProgressBar: ProgressBar
@@ -685,12 +686,12 @@ class ReaderReadingView(
                 cancelChapterEdgeHold()
                 requestReadingTextWindowFocus()
                 readingContentTextView.parent?.requestDisallowInterceptTouchEvent(true)
-                scheduleSelectionActionPopupRetry()
+                scheduleSelectionActionStrip()
                 return true
             }
 
             override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
-                scheduleSelectionActionPopupRetry()
+                scheduleSelectionActionStrip()
                 return true
             }
 
@@ -698,8 +699,8 @@ class ReaderReadingView(
 
             override fun onDestroyActionMode(mode: ActionMode) {
                 if (selectionActionMode === mode) selectionActionMode = null
-                cancelSelectionActionPopupRetry()
-                dismissSelectionActionPopup()
+                cancelSelectionActionStrip()
+                hideSelectionActionStrip()
                 readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
                 readingContentTextView.clearFocus()
                 onRequestWindowFocusable?.invoke(false)
@@ -707,7 +708,7 @@ class ReaderReadingView(
         }
         contentInnerLayout.addView(readingContentTextView)
         readingScrollView.addView(contentInnerLayout)
-        val readingContentFrame = FrameLayout(context).apply {
+        readingContentFrame = FrameLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 0,
@@ -1505,7 +1506,7 @@ class ReaderReadingView(
                 val dt = (eventTimeMs - tapDownTimeMs).coerceAtLeast(0L)
                 val hasSelectionNow = hasSelectionOverride ?: readingContentTextView.hasSelection()
                 if (hasSelectionNow || selectionActionMode != null) {
-                    scheduleSelectionActionPopupRetry()
+                    scheduleSelectionActionStrip()
                 }
                 if (!edgeHoldTriggered &&
                     selectionActionMode == null &&
@@ -1658,60 +1659,45 @@ class ReaderReadingView(
         }
     }
 
-    private fun scheduleSelectionActionPopupRetry() {
-        if (selectionActionMode == null ||
-            selectionPopupRetryRunnable != null ||
-            selectionPopupWindow?.isShowing == true
-        ) return
-        var attempts = 0
-        val retry = object : Runnable {
-            override fun run() {
-                if (selectionActionMode == null) {
-                    selectionPopupRetryRunnable = null
-                    return
-                }
-                if (readingContentTextView.hasSelection()) {
-                    selectionPopupRetryRunnable = null
-                    showSelectionActionPopup()
-                    return
-                }
-                attempts += 1
-                if (attempts >= 10) {
-                    selectionPopupRetryRunnable = null
-                } else {
-                    mainHandler.postDelayed(this, 36L)
-                }
+    private fun scheduleSelectionActionStrip() {
+        if (selectionActionMode == null || isHostVisualUpdatesSuppressed) return
+        cancelSelectionActionStrip()
+        val runnable = Runnable {
+            selectionActionStripRunnable = null
+            if (selectionActionMode != null && readingContentTextView.hasSelection()) {
+                showSelectionActionStrip()
             }
         }
-        selectionPopupRetryRunnable = retry
-        mainHandler.postDelayed(retry, 24L)
+        selectionActionStripRunnable = runnable
+        // Lite Reader-style single delayed check after the selection settles; no retry loop.
+        mainHandler.postDelayed(runnable, 50L)
     }
 
-    private fun cancelSelectionActionPopupRetry() {
-        selectionPopupRetryRunnable?.let(mainHandler::removeCallbacks)
-        selectionPopupRetryRunnable = null
+    private fun cancelSelectionActionStrip() {
+        selectionActionStripRunnable?.let(mainHandler::removeCallbacks)
+        selectionActionStripRunnable = null
     }
 
-    private fun showSelectionActionPopup() {
+    private fun hideSelectionActionStrip() {
+        selectionActionStrip?.visibility = View.GONE
+    }
+
+    private fun showSelectionActionStrip() {
         val rawStart = readingContentTextView.selectionStart
         val rawEnd = readingContentTextView.selectionEnd
         if (rawStart < 0 || rawEnd < 0 || rawStart == rawEnd) {
-            dismissSelectionActionPopup()
+            hideSelectionActionStrip()
             return
         }
         val start = minOf(rawStart, rawEnd)
         val end = maxOf(rawStart, rawEnd)
-        val textLayout = readingContentTextView.layout ?: return
         val selectedText = readingContentTextView.text?.subSequence(start, end)?.toString()?.trim().orEmpty()
         if (selectedText.isEmpty()) {
-            dismissSelectionActionPopup()
+            hideSelectionActionStrip()
             return
         }
 
-        dismissSelectionActionPopup()
-        val screenWidth = resources.displayMetrics.widthPixels
-        val popupWidth = minOf(dp(284), (screenWidth - dp(16)).coerceAtLeast(dp(220)))
-        val row = LinearLayout(appContext).apply {
+        val strip = selectionActionStrip ?: LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
@@ -1720,71 +1706,54 @@ class ReaderReadingView(
                 setStroke(dp(1), Color.parseColor("#4A5066"))
             }
             setPadding(dp(3), dp(2), dp(3), dp(2))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                dp(42),
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply {
+                leftMargin = dp(8)
+                rightMargin = dp(8)
+                topMargin = dp(8)
+            }
+        }.also { created ->
+            fun addAction(label: String, onClick: () -> Unit) {
+                created.addView(TextView(context).apply {
+                    text = label
+                    textSize = 10f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.parseColor("#F2F4FA"))
+                    gravity = Gravity.CENTER
+                    minHeight = dp(34)
+                    setPadding(dp(3), 0, dp(3), 0)
+                    isClickable = true
+                    isFocusable = true
+                    background = GradientDrawable().apply {
+                        setColor(Color.TRANSPARENT)
+                        cornerRadius = dpF(7f)
+                    }
+                    layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
+                    setOnClickListener {
+                        onClick()
+                        selectionActionMode?.finish()
+                    }
+                })
+            }
+
+            addAction("Copy") {
+                val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Selected text", selectedText))
+                Toast.makeText(appContext, "Copied selected text.", Toast.LENGTH_SHORT).show()
+            }
+            addAction("Share") { shareSelectedText(selectedText) }
+            addAction("Bookmark") { bookmarkSelectedTextPosition() }
+            addAction("Dictionary") { lookupSelectedTextInDictionary(selectedText) }
+            addAction("Close") { selectionActionMode?.finish() }
+            readingContentFrame.addView(created)
+            selectionActionStrip = created
         }
 
-        fun addAction(label: String, onClick: () -> Unit) {
-            row.addView(TextView(appContext).apply {
-                text = label
-                textSize = 10f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.parseColor("#F2F4FA"))
-                gravity = Gravity.CENTER
-                minHeight = dp(34)
-                setPadding(dp(3), 0, dp(3), 0)
-                isClickable = true
-                isFocusable = true
-                background = GradientDrawable().apply {
-                    setColor(Color.TRANSPARENT)
-                    cornerRadius = dpF(7f)
-                }
-                layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
-                setOnClickListener { onClick() }
-            })
-        }
-
-        addAction("Bookmark") {
-            bookmarkSelectedTextPosition()
-            selectionActionMode?.finish()
-        }
-        addAction("Share") {
-            shareSelectedText(selectedText)
-            selectionActionMode?.finish()
-        }
-        addAction("Dictionary") {
-            lookupSelectedTextInDictionary(selectedText)
-            selectionActionMode?.finish()
-        }
-        addAction("Close") {
-            selectionActionMode?.finish()
-            dismissSelectionActionPopup()
-        }
-
-        val popup = PopupWindow(row, popupWidth, dp(42), false).apply {
-            isOutsideTouchable = true
-            setBackgroundDrawable(row.background)
-            elevation = dpF(12f)
-        }
-        selectionPopupWindow = popup
-
-        val safeOffset = start.coerceIn(0, (readingContentTextView.text?.length ?: 0).coerceAtLeast(0))
-        val line = textLayout.getLineForOffset(safeOffset)
-        val horizontal = textLayout.getPrimaryHorizontal(safeOffset).toInt()
-        val location = IntArray(2)
-        readingContentTextView.getLocationOnScreen(location)
-        val x = (location[0] + horizontal - popupWidth / 2)
-            .coerceIn(dp(8), (screenWidth - popupWidth - dp(8)).coerceAtLeast(dp(8)))
-        val y = (location[1] + textLayout.getLineTop(line) - dp(48))
-            .coerceIn(dp(8), (resources.displayMetrics.heightPixels - dp(50)).coerceAtLeast(dp(8)))
-        try {
-            popup.showAtLocation(this, Gravity.TOP or Gravity.START, x, y)
-        } catch (_: Throwable) {
-            selectionPopupWindow = null
-        }
-    }
-
-    private fun dismissSelectionActionPopup() {
-        try { selectionPopupWindow?.dismiss() } catch (_: Throwable) {}
-        selectionPopupWindow = null
+        strip.visibility = View.VISIBLE
+        strip.bringToFront()
     }
 
     private fun shareSelectedText(selectedText: String) {
@@ -2158,6 +2127,11 @@ class ReaderReadingView(
 
     fun setHostVisualUpdatesSuppressed(suppressed: Boolean) {
         isHostVisualUpdatesSuppressed = suppressed
+        if (suppressed) {
+            hideSelectionActionStrip()
+        } else if (selectionActionMode != null) {
+            scheduleSelectionActionStrip()
+        }
         updateTtsVisualSuppression()
     }
 
@@ -3180,8 +3154,8 @@ class ReaderReadingView(
         pendingChapterLayoutListener = null
         cancelChapterEdgeHold()
         closeSearchInBookOverlay()
-        cancelSelectionActionPopupRetry()
-        dismissSelectionActionPopup()
+        cancelSelectionActionStrip()
+        hideSelectionActionStrip()
         selectionActionMode = null
         readingContentTextView.clearFocus()
         onRequestWindowFocusable?.invoke(false)
@@ -3218,10 +3192,10 @@ class ReaderReadingView(
     override fun onDetachedFromWindow() {
         isTtsVisualUpdatesSuppressed = true
         clearTtsHighlightSpans(force = true)
-        cancelSelectionActionPopupRetry()
+        cancelSelectionActionStrip()
         bookInfoPopupWindow?.dismiss()
         bookInfoPopupWindow = null
-        dismissSelectionActionPopup()
+        hideSelectionActionStrip()
         cancelChapterEdgeHold()
         pendingChapterLayoutListener?.let(readingContentTextView::removeOnLayoutChangeListener)
         pendingChapterLayoutListener = null
