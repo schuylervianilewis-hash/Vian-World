@@ -1835,7 +1835,7 @@ class ReaderReadingView(
 
         if (
             currentBook?.id == state.bookId &&
-            (state.chapterCompleted || (state.isActive && state.chunkIndex >= 1))
+            (state.chapterCompleted || (state.isActive && state.rangeStart >= 0))
         ) {
             recordTtsPlaybackProgress(state.bookId, state.chapterIndex)
         }
