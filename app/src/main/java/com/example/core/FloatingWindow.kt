@@ -265,6 +265,9 @@ open class FloatingWindow(
     open fun onHide() {}
     open fun onFocus(focused: Boolean) {}
     open fun onZOrder(newZOrder: Int) {}
+    /** Reader-only windows may keep their root attached while folded into a compact trigger. */
+    open fun keepViewAttachedWhenFolded(): Boolean = false
+
     open fun onFold(folded: Boolean) {}
     open fun onDetach(wm: WindowManager) {}
 
