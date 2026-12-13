@@ -770,7 +770,7 @@ object EpubParser {
             materializeChaptersFromSource(
                 bookDir = bookDir,
                 format = manifest?.format ?: if (sourceFile!!.name.endsWith(".txt", ignoreCase = true)) "txt" else "epub",
-                sourceFile = sourceFile,
+                sourceFile = sourceFile!!,
                 toc = toc,
                 indicesToLoad = setOf(index),
                 memMap = neighbourMap,
