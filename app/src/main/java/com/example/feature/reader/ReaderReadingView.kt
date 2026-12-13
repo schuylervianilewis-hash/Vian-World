@@ -1331,7 +1331,7 @@ class ReaderReadingView(
     private fun requestReadingTextWindowFocus() {
         // The floating Reader window is normally FLAG_NOT_FOCUSABLE. Selection handles and
         // ActionMode require a focusable window, but selection must never summon the keyboard.
-        if (searchEditText.hasFocus()) return
+        if (::searchEditText.isInitialized && searchEditText.hasFocus()) return
         onRequestWindowFocusable?.invoke(true)
         readingContentTextView.isFocusableInTouchMode = true
         if (!readingContentTextView.hasFocus()) readingContentTextView.requestFocus()
@@ -1425,7 +1425,7 @@ class ReaderReadingView(
                 cancelChapterEdgeHold(hideIndicator = !edgeHoldTriggered)
                 if (hasSelectionNow || selectionActionMode != null) {
                     readingContentTextView.parent?.requestDisallowInterceptTouchEvent(true)
-                } else if (!searchEditText.hasFocus()) {
+                } else if (!::searchEditText.isInitialized || !searchEditText.hasFocus()) {
                     readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
                     readingContentTextView.clearFocus()
                     onRequestWindowFocusable?.invoke(false)
@@ -1744,12 +1744,13 @@ class ReaderReadingView(
         isBottomToolbarVisible = visible
         isTopProgressLineVisible = !visible
         if (visible) {
+            ensureBottomToolbar()
             if (isAutoScrollRunning) stopAutoScroll()
             bottomToolbarLayout.visibility = View.VISIBLE
             topBookProgressBar.visibility = View.GONE
             updateFullBookProgressIndicators()
         } else {
-            bottomToolbarLayout.visibility = View.GONE
+            if (::bottomToolbarLayout.isInitialized) bottomToolbarLayout.visibility = View.GONE
             topBookProgressBar.visibility = View.VISIBLE
             clearSearchFocus()
         }
@@ -2176,7 +2177,7 @@ class ReaderReadingView(
     }
 
     private fun clearSearchFocus() {
-        searchEditText.clearFocus()
+        if (::searchEditText.isInitialized) searchEditText.clearFocus()
         onRequestWindowFocusable?.invoke(false)
     }
 
@@ -2193,12 +2194,14 @@ class ReaderReadingView(
     private fun updateBookmarkIconState() {
         val bookId = currentBook?.id ?: -1
         val bookmarked = ReaderBookmarkStore.isChapterBookmarked(appContext, bookId, currentChapterIndex)
-        bookmarkToolbarIcon.setImageResource(
-            if (bookmarked) R.drawable.ic_bookmark_ribbon else R.drawable.ic_bookmark_outline
-        )
-        bookmarkToolbarIcon.setColorFilter(
-            Color.parseColor(if (bookmarked) "#89B4FA" else "#E2E5F0")
-        )
+        if (::bookmarkToolbarIcon.isInitialized) {
+            bookmarkToolbarIcon.setImageResource(
+                if (bookmarked) R.drawable.ic_bookmark_ribbon else R.drawable.ic_bookmark_outline
+            )
+            bookmarkToolbarIcon.setColorFilter(
+                Color.parseColor(if (bookmarked) "#89B4FA" else "#E2E5F0")
+            )
+        }
         if (::bookmarkToggleBtn.isInitialized) {
             bookmarkToggleBtn.text = if (bookmarked) {
                 "Remove Bookmark (Ch. ${currentChapterIndex + 1})"
@@ -2482,8 +2485,8 @@ class ReaderReadingView(
         updateBookmarkIconState()
         updateFullBookProgressIndicators()
 
-        prevChapterButton.isEnabled = chapterIndex > 0
-        nextChapterButton.isEnabled = chapterIndex < chaptersList.size - 1
+        if (::prevChapterButton.isInitialized) prevChapterButton.isEnabled = chapterIndex > 0
+        if (::nextChapterButton.isInitialized) nextChapterButton.isEnabled = chapterIndex < chaptersList.size - 1
         if (::tocAdapter.isInitialized) tocAdapter.submitChapters(chaptersList, currentChapterIndex)
 
         openChapterJob?.cancel()
@@ -2943,9 +2946,11 @@ class ReaderReadingView(
 
     private fun setAutoScrollPlayPauseLabel(label: String) {
         autoScrollPlayPauseLabelState = label
-        autoScrollPlayPauseButton.text = label
-        autoScrollPlayPauseButton.contentDescription =
-            if (label == "▶") "Start auto-scroll" else "Pause auto-scroll"
+        if (::autoScrollPlayPauseButton.isInitialized) {
+            autoScrollPlayPauseButton.text = label
+            autoScrollPlayPauseButton.contentDescription =
+                if (label == "▶") "Start auto-scroll" else "Pause auto-scroll"
+        }
     }
 
     private fun toggleAutoScrollPlayPause() {
@@ -2969,9 +2974,11 @@ class ReaderReadingView(
     fun stopAutoScroll() {
         isAutoScrollRunning = false
         setAutoScrollPlayPauseLabel("▶")
-        autoScrollPlayPauseButton.background = GradientDrawable().apply {
-            setColor(Color.parseColor("#89B4FA"))
-            cornerRadius = dpF(8f)
+        if (::autoScrollPlayPauseButton.isInitialized) {
+            autoScrollPlayPauseButton.background = GradientDrawable().apply {
+                setColor(Color.parseColor("#89B4FA"))
+                cornerRadius = dpF(8f)
+            }
         }
         mainHandler.removeCallbacks(autoScrollRunnable)
     }
