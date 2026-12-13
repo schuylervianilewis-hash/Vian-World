@@ -678,10 +678,13 @@ object EpubParser {
 
             updateRollingWindow(context, bookId, chapterIndex)
             val memMap = memoryWindowCache.getOrPut(bookId) { ConcurrentHashMap() }
-            memMap[chapterIndex]?.let { return@synchronized it }
-
             val bookDir = File(context.filesDir, "book_$bookId")
             val chapterFile = File(bookDir, "chapter_$chapterIndex.txt")
+            memMap[chapterIndex]?.let { cachedText ->
+                // A neighbour becomes a durable disk-cache entry only when it becomes current.
+                if (!chapterFile.exists()) writeFileAtomic(chapterFile, cachedText)
+                return@synchronized cachedText
+            }
             if (chapterFile.exists()) {
                 val text = try { chapterFile.readText() } catch (_: Throwable) { "" }
                 if (text.isNotEmpty()) memMap[chapterIndex] = text
