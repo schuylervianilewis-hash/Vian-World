@@ -770,11 +770,16 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         val shieldEnabled = shieldPrefs.getBoolean("enabled", false)
         val showStats = shieldPrefs.getBoolean("show_stats", false)
         ShieldNotificationFactory.setHandleServiceActive(this, false)
-        if (shieldEnabled || showStats) {
+        val readerTtsActive = ShieldNotificationFactory.isReaderTtsActive(this)
+        if (shieldEnabled || showStats || readerTtsActive) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_DETACH)
             else stopForeground(false)
-            notificationManager.notify(NOTIFICATION_ID,
-                ShieldNotificationFactory.buildShieldOnlyNotification(this, shieldEnabled))
+            val sharedNotification = if (readerTtsActive && !shieldEnabled && !showStats) {
+                ShieldNotificationFactory.buildReaderTtsNotification(this)
+            } else {
+                ShieldNotificationFactory.buildShieldOnlyNotification(this, shieldEnabled)
+            }
+            notificationManager.notify(NOTIFICATION_ID, sharedNotification)
         } else {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
             else stopForeground(true)
