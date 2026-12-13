@@ -340,6 +340,22 @@ class ReaderMiniAppTest {
     }
 
     @Test
+    fun readerToolbarIsCreatedOnlyAfterTheFirstToolbarRequest() {
+        val instance = ReaderMiniAppInstance("lazy_toolbar_creation_test", "reader")
+        instance.onCreate(null)
+        val view = createReadingViewForTest(instance)
+
+        assertFalse("Hidden toolbar controls must not be constructed with the reading surface", view.isBottomToolbarCreatedForTesting())
+        assertFalse("Toolbar must start hidden", view.isBottomToolbarVisibleForTesting())
+
+        view.toggleBottomToolbarForTesting()
+
+        assertTrue("First toolbar request must create the toolbar", view.isBottomToolbarCreatedForTesting())
+        assertTrue("First toolbar request must show the toolbar", view.isBottomToolbarVisibleForTesting())
+        instance.onDestroy()
+    }
+
+    @Test
     fun testViewCreationAndLibraryDisplay() {
         val instance = ReaderMiniAppInstance("view_test_1", "reader")
         instance.onCreate(null)
