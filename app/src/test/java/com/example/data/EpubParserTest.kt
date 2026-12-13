@@ -409,11 +409,11 @@ Winston Smith, his chin nuzzled into his breast in an effort to escape the vile 
     }
 
     /**
-     * Case 12: 21-chapter rolling cache window (current - 10 .. current + 10) for books > 21 chapters,
-     * full retention for books <= 21 chapters, and transient search streaming without polluting cache.
+     * Case 12: three-chapter in-memory working set, current-first loading, independent disk retention,
+     * and transient search streaming without polluting the active working set.
      */
     @Test
-    fun testRolling21ChapterCacheAndTransientSearch() = runBlocking {
+    fun testThreeChapterWorkingSetAndTransientSearch() = runBlocking {
         val epubFile = File(tempDir, "book_200_chapters.epub")
         createMultiChapterEpub(epubFile, 200)
 
@@ -421,62 +421,54 @@ Winston Smith, his chin nuzzled into his breast in an effort to escape the vile 
         val parsed = EpubParser.parseEpub(testContext, bookId, epubFile)
         assertEquals(200, parsed.chapterCount)
 
-        // 1. Open chapter 50 -> caches only 40..60 (21 chapters)
+        // The current chapter is materialized first; neighbour extraction is not on this path.
         val ch50Text = EpubParser.getChapterText(testContext, bookId, 50)
         assertTrue(ch50Text.contains("Body of chapter 50"))
-        val cachedAt50 = EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId)
-        assertEquals("Opening ch 50 in 200-ch book must cache exactly 21 chapters", 21, cachedAt50.size)
-        assertEquals((40..60).toSet(), cachedAt50)
-        assertEquals((40..60).toSet(), EpubParser.getCachedChapterIndicesInMemory(bookId))
+        assertEquals(setOf(50), EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId))
+        assertEquals(setOf(50), EpubParser.getCachedChapterIndicesInMemory(bookId))
 
-        // 2. Move forward to chapter 52 -> shifts window to 42..62 and evicts 40, 41
-        EpubParser.getChapterText(testContext, bookId, 52)
-        val cachedAt52 = EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId)
-        assertEquals((42..62).toSet(), cachedAt52)
-        assertTrue("Old chapters 40 and 41 must be evicted", !cachedAt52.contains(40) && !cachedAt52.contains(41))
+        // Neighbours are loaded separately and remain memory-only.
+        assertEquals(49..51, EpubParser.preloadAdjacentChapters(testContext, bookId, 50))
+        assertEquals((49..51).toSet(), EpubParser.getCachedChapterIndicesInMemory(bookId))
+        assertEquals(setOf(50), EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId))
 
-        // 3. Move backward to chapter 49 -> shifts window to 39..59 and evicts 60, 61, 62
-        EpubParser.getChapterText(testContext, bookId, 49)
-        val cachedAt49 = EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId)
-        assertEquals((39..59).toSet(), cachedAt49)
-        assertTrue("Future chapters 60..62 must be evicted", !cachedAt49.contains(60) && !cachedAt49.contains(62))
+        // A one-chapter move shifts the memory working set, while disk retention remains independent.
+        EpubParser.getChapterText(testContext, bookId, 51)
+        assertEquals(setOf(51), EpubParser.getCachedChapterIndicesInMemory(bookId))
+        EpubParser.preloadAdjacentChapters(testContext, bookId, 51)
+        assertEquals((50..52).toSet(), EpubParser.getCachedChapterIndicesInMemory(bookId))
+        assertTrue(EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId).containsAll(setOf(50, 51)))
 
-        // 4. Jump to chapter 180 -> replaces window around 180 (170..190)
+        // A distant jump replaces the in-memory set around the destination.
         val ch180Text = EpubParser.getChapterText(testContext, bookId, 180)
         assertTrue(ch180Text.contains("Body of chapter 180"))
-        val cachedAt180 = EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId)
-        assertEquals((170..190).toSet(), cachedAt180)
-        assertEquals((170..190).toSet(), EpubParser.getCachedChapterIndicesInMemory(bookId))
+        assertEquals(setOf(180), EpubParser.getCachedChapterIndicesInMemory(bookId))
+        EpubParser.preloadAdjacentChapters(testContext, bookId, 180)
+        assertEquals((179..181).toSet(), EpubParser.getCachedChapterIndicesInMemory(bookId))
 
-        // 5. Full-book search outside window (e.g., chapter 5) streams transiently without polluting 170..190 cache
+        // A transient search read outside the active set does not change memory or disk cache.
         val transientCh5 = EpubParser.readChapterTextTransient(testContext, bookId, 5)
         assertTrue(transientCh5.contains("Body of chapter 5"))
-        assertEquals(
-            "Transient search read must not pollute disk rolling window",
-            (170..190).toSet(),
-            EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId)
-        )
-        assertEquals(
-            "Transient search read must not pollute in-memory rolling window",
-            (170..190).toSet(),
-            EpubParser.getCachedChapterIndicesInMemory(bookId)
-        )
+        assertEquals((179..181).toSet(), EpubParser.getCachedChapterIndicesInMemory(bookId))
+        assertFalse(EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId).contains(5))
 
-        // 6. Books with <= 21 chapters keep all chapters without unnecessary eviction
+        // Small books obey the same three-chapter memory bound.
         val smallEpub = File(tempDir, "book_15_chapters.epub")
         createMultiChapterEpub(smallEpub, 15)
         val smallBookId = 203
         EpubParser.parseEpub(testContext, smallBookId, smallEpub)
         EpubParser.getChapterText(testContext, smallBookId, 0)
-        assertEquals((0..14).toSet(), EpubParser.getCachedChapterIndicesOnDisk(testContext, smallBookId))
+        assertEquals(setOf(0), EpubParser.getCachedChapterIndicesInMemory(smallBookId))
+        EpubParser.preloadAdjacentChapters(testContext, smallBookId, 0)
+        assertEquals(setOf(0, 1), EpubParser.getCachedChapterIndicesInMemory(smallBookId))
         EpubParser.getChapterText(testContext, smallBookId, 14)
-        assertEquals((0..14).toSet(), EpubParser.getCachedChapterIndicesOnDisk(testContext, smallBookId))
+        assertEquals(setOf(14), EpubParser.getCachedChapterIndicesInMemory(smallBookId))
     }
 
     /**
      * Case 13: Very large TXT file (~6 MB across 120 chapters) parses via streaming byte-offsets
-     * without materializing chapters upfront, decodes UTF-8 multi-byte characters split across tiny
-     * read boundaries cleanly, and materializes only the requested rolling window byte range.
+     * without materializing chapters upfront, and a current-chapter read materializes only one
+     * requested byte range. UTF-8 and UTF-16 boundary handling remains covered.
      */
     @Test
     fun testLargeTxtStreamingAndUtf8BoundarySafetyWithoutFullFileMaterialization() = runBlocking {
@@ -486,40 +478,33 @@ Winston Smith, his chin nuzzled into his breast in an effort to escape the vile 
         largeTxt.bufferedWriter(Charsets.UTF_8).use { writer ->
             for (i in 0 until chapterCount) {
                 writer.write("Chapter ${i + 1}: Starlight_${i}\r\n")
-                writer.write("$sampleParagraph [TOKEN_CH_$i]\r\n\r\n")
+                writer.write("$sampleParagraph [TOKEN_CH_${i}]\r\n\r\n")
             }
         }
         val fileBytes = largeTxt.length()
         assertTrue("Generated TXT should be multi-megabyte (> 500 KB)", fileBytes > 500_000L)
 
         val bookId = 301
-        // Force a 37-byte prime buffer size so multi-byte UTF-8 and CRLF split across buffer boundaries
         val count = EpubParser.parseTxtToTextInternal(testContext, bookId, largeTxt, bufferSize = 37)
         assertEquals(chapterCount, count)
 
         val toc = EpubParser.getChapterList(testContext, bookId)
         assertEquals(chapterCount, toc.size)
         assertTrue("TOC must record byte-range sourceRefs", toc[0].sourceRef.startsWith("txt_bytes:"))
-        assertEquals(
-            "Zero chapter_*.txt files may be extracted upfront on TXT import",
-            0,
-            EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId).size
-        )
+        assertEquals(0, EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId).size)
 
-        // Verify loading chapter 90 reads ONLY the 21-chapter rolling window (~17% of file), NOT the whole file
         EpubParser.resetTxtTestCounters()
         val ch90 = EpubParser.getChapterText(testContext, bookId, 90)
         assertTrue(ch90.contains("Chapter 91: Starlight_90"))
         assertTrue(ch90.contains("[TOKEN_CH_90]"))
         assertTrue(ch90.contains("café — 世界 😀"))
-        assertTrue("Must not produce replacement character U+FFFD", !ch90.contains('\uFFFD'))
-        assertEquals((80..100).toSet(), EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId))
+        assertFalse("Must not produce replacement character U+FFFD", ch90.contains('\uFFFD'))
+        assertEquals(setOf(90), EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId))
         assertTrue(
-            "Materializing 21-chapter window must read far less than full file (read=${EpubParser.lastTxtMaterializeBytesReadForTesting}, total=$fileBytes)",
+            "One chapter must read far less than the full file (read=${EpubParser.lastTxtMaterializeBytesReadForTesting}, total=${fileBytes})",
             EpubParser.lastTxtMaterializeBytesReadForTesting < fileBytes / 3
         )
 
-        // Also test readTxtByteRange with tiny 19-byte chunkSize across multi-byte UTF-8 characters
         val parts90 = toc[90].sourceRef.removePrefix("txt_bytes:").split(':')
         val directRead = EpubParser.readTxtByteRange(
             file = largeTxt,
@@ -529,9 +514,8 @@ Winston Smith, his chin nuzzled into his breast in an effort to escape the vile 
             chunkSize = 19
         )
         assertTrue(directRead.contains("café — 世界 😀"))
-        assertTrue(!directRead.contains('\uFFFD'))
+        assertFalse(directRead.contains('\uFFFD'))
 
-        // Verify UTF-16LE BOM + split code units parse and decode cleanly
         val utf16File = File(tempDir, "utf16le_book.txt")
         val utf16Body = "\uFEFFChapter 1: Dawn — 世界\r\nFirst UTF-16 chapter content.\r\n\r\nChapter 2: Dusk — café\r\nSecond UTF-16 chapter content."
         utf16File.writeBytes(utf16Body.toByteArray(Charsets.UTF_16LE))
@@ -543,61 +527,52 @@ Winston Smith, his chin nuzzled into his breast in an effort to escape the vile 
     }
 
     /**
-     * Case 14: Repeated rolling chapter-window shifts on a large TXT file read ONLY the newly entered
-     * missing chapters' byte ranges and NEVER re-read the entire file.
+     * Case 14: Repeated current-chapter changes read only the requested chapter. Neighbour preloads
+     * remain separate, and no disk files are deleted as part of memory-window movement.
      */
     @Test
-    fun testRepeatedTxtWindowChangesDoNotReReadWholeFile() = runBlocking {
+    fun testRepeatedTxtChapterChangesKeepMemoryBoundedAndDiskIndependent() = runBlocking {
         val largeTxt = File(tempDir, "rolling_window_txt.txt")
         val chapterCount = 120
         val bodyBlock = "Rolling window streaming verification paragraph. ".repeat(100)
         largeTxt.bufferedWriter(Charsets.UTF_8).use { writer ->
             for (i in 0 until chapterCount) {
                 writer.write("Chapter ${i + 1}\n")
-                writer.write("$bodyBlock UNIQUE_SECTION_$i\n\n")
+                writer.write("$bodyBlock UNIQUE_SECTION_${i}\n\n")
             }
         }
         val totalBytes = largeTxt.length()
         val bookId = 303
         assertEquals(chapterCount, EpubParser.parseTxtToText(testContext, bookId, largeTxt))
 
-        // Open Chapter 50 -> caches 40..60
         EpubParser.getChapterText(testContext, bookId, 50)
-        assertEquals((40..60).toSet(), EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId))
+        assertEquals(setOf(50), EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId))
+        assertEquals(setOf(50), EpubParser.getCachedChapterIndicesInMemory(bookId))
 
-        // Reset counters, then move forward by 1 chapter to Chapter 51 -> only Chapter 61 is missing!
         EpubParser.resetTxtTestCounters()
         val ch51 = EpubParser.getChapterText(testContext, bookId, 51)
         assertTrue(ch51.contains("UNIQUE_SECTION_51"))
-        assertEquals((41..61).toSet(), EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId))
-        assertEquals(
-            "Advancing window by 1 chapter must read ONLY the 1 newly entered chapter",
-            1,
-            EpubParser.txtMaterializeReadCallCountForTesting
-        )
+        assertEquals(setOf(51), EpubParser.getCachedChapterIndicesInMemory(bookId))
+        assertEquals(setOf(50, 51), EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId))
+        assertEquals(1, EpubParser.txtMaterializeReadCallCountForTesting)
         assertTrue(
-            "Bytes read for 1-chapter shift must be < 3% of whole file (read=${EpubParser.lastTxtMaterializeBytesReadForTesting}, total=$totalBytes)",
+            "One chapter read must be < 3% of the whole file (read=${EpubParser.lastTxtMaterializeBytesReadForTesting}, total=${totalBytes})",
             EpubParser.lastTxtMaterializeBytesReadForTesting < (totalBytes / 30)
         )
 
-        // Reset counters, move backward by 2 chapters to Chapter 49 (window 39..59) -> only chapters 39 and 40 are missing!
         EpubParser.resetTxtTestCounters()
         val ch49 = EpubParser.getChapterText(testContext, bookId, 49)
         assertTrue(ch49.contains("UNIQUE_SECTION_49"))
-        assertEquals((39..59).toSet(), EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId))
-        assertEquals(
-            "Stepping backward 2 chapters must read ONLY the 2 missing chapters (39 and 40)",
-            2,
-            EpubParser.txtMaterializeReadCallCountForTesting
-        )
+        assertEquals(setOf(49), EpubParser.getCachedChapterIndicesInMemory(bookId))
+        assertEquals(setOf(49, 50, 51), EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId))
+        assertEquals(1, EpubParser.txtMaterializeReadCallCountForTesting)
 
-        // Reset counters, run transient search read on distant Chapter 5 -> reads ONLY Chapter 5 without polluting 39..59
         EpubParser.resetTxtTestCounters()
         val ch5 = EpubParser.readChapterTextTransient(testContext, bookId, 5)
         assertTrue(ch5.contains("UNIQUE_SECTION_5"))
         assertEquals(1, EpubParser.txtMaterializeReadCallCountForTesting)
-        assertEquals((39..59).toSet(), EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId))
-        assertEquals((39..59).toSet(), EpubParser.getCachedChapterIndicesInMemory(bookId))
+        assertEquals(setOf(49), EpubParser.getCachedChapterIndicesInMemory(bookId))
+        assertEquals(setOf(49, 50, 51), EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId))
     }
 
     private fun createMultiChapterEpub(target: File, count: Int) {
