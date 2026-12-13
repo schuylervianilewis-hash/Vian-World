@@ -65,6 +65,30 @@ class ReaderTtsTextNavigatorTest {
     }
 
     @Test
+    fun readerStartsTtsAtTheFirstVisibleTextLineAfterScrolling() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val view = ReaderReadingView(context, onBackToLibrary = {})
+        val source = (1..90).joinToString("\\n") { index ->
+            "Paragraph $index contains enough words to wrap across the Reader text column."
+        }
+
+        try {
+            view.setReadingTextForTtsTesting(source)
+            val width = android.view.View.MeasureSpec.makeMeasureSpec(360, android.view.View.MeasureSpec.EXACTLY)
+            val height = android.view.View.MeasureSpec.makeMeasureSpec(640, android.view.View.MeasureSpec.EXACTLY)
+            view.measure(width, height)
+            view.layout(0, 0, 360, 640)
+            view.scrollToForTtsTesting(320)
+
+            val visibleOffset = view.getVisibleTextOffsetForTesting()
+            assertTrue("TTS should not restart at chapter offset zero after scrolling", visibleOffset > 0)
+            assertTrue("Visible offset must remain inside the chapter text", visibleOffset < source.length)
+        } finally {
+            view.releaseResources()
+        }
+    }
+
+    @Test
     fun playbackStateIsImmediatelyAvailableWhenReaderReattaches() {
         ReaderTtsPlaybackEvents.publish(null)
         val received = mutableListOf<ReaderTtsPlaybackState?>()
