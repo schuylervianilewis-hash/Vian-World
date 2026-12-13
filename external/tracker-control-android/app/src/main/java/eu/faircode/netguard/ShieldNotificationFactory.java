@@ -35,6 +35,11 @@ public final class ShieldNotificationFactory {
     private static final String KEY_ICON = "small_icon";
     private static final String KEY_TITLE = "title";
     private static final String KEY_CONTENT = "content";
+    private static final String READER_TTS_PREFS = "reader_tts_notification_state";
+    private static final String KEY_TTS_ACTIVE = "active";
+    private static final String KEY_TTS_PLAYING = "playing";
+    private static final String KEY_TTS_BOOK = "book_title";
+    private static final String KEY_TTS_CHAPTER = "chapter_title";
     private static boolean processInitialized;
 
     private ShieldNotificationFactory() {}
@@ -70,6 +75,83 @@ public final class ShieldNotificationFactory {
         if (prefs.getBoolean(KEY_HANDLE_ACTIVE, false)) {
             return build(context, prefs.getInt(KEY_ICON, fallbackIcon), prefs.getString(KEY_TITLE, fallbackTitle),
                     prefs.getString(KEY_CONTENT, fallbackContent), prefs.getBoolean(KEY_SPEED_ENABLED, false));
+        }
+        return build(context, fallbackIcon, fallbackTitle, fallbackContent, false);
+    }
+
+    /**
+     * TTS runs in :heavy. These methods deliberately read the shared preference file directly
+     * instead of calling state(), whose first-call initialization resets the main-process
+     * HandleService flag. commit() makes the playback state visible to the other process promptly.
+     */
+    public static void setReaderTtsState(Context context, boolean active, boolean playing,
+                                         String bookTitle, String chapterTitle) {
+        context.getSharedPreferences(READER_TTS_PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_TTS_ACTIVE, active)
+                .putBoolean(KEY_TTS_PLAYING, playing)
+                .putString(KEY_TTS_BOOK, bookTitle == null ? "" : bookTitle)
+                .putString(KEY_TTS_CHAPTER, chapterTitle == null ? "" : chapterTitle)
+                .commit();
+    }
+
+    public static boolean isReaderTtsActive(Context context) {
+        return context.getSharedPreferences(READER_TTS_PREFS, Context.MODE_PRIVATE)
+                .getBoolean(KEY_TTS_ACTIVE, false);
+    }
+
+    public static boolean hasSharedNotificationOwner(Context context) {
+        SharedPreferences sidebar = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE);
+        SharedPreferences shield = PreferenceManager.getDefaultSharedPreferences(context);
+        return sidebar.getBoolean(KEY_HANDLE_ACTIVE, false)
+                || shield.getBoolean("enabled", false)
+                || shield.getBoolean("show_stats", false);
+    }
+
+    /** Builds the one shared notification from raw cross-process state without resetting it. */
+    public static Notification buildReaderTtsNotification(Context context) {
+        SharedPreferences sidebar = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE);
+        if (sidebar.getBoolean(KEY_HANDLE_ACTIVE, false)) {
+            return build(context, sidebar.getInt(KEY_ICON, R.drawable.ic_view_sidebar),
+                    sidebar.getString(KEY_TITLE, "Handles Active"),
+                    sidebar.getString(KEY_CONTENT, "Listening for edge gestures"),
+                    sidebar.getBoolean(KEY_SPEED_ENABLED, false));
+        }
+        SharedPreferences shield = PreferenceManager.getDefaultSharedPreferences(context);
+        boolean enabled = shield.getBoolean("enabled", false);
+        boolean showStats = shield.getBoolean("show_stats", false);
+        if (enabled || showStats) {
+            return build(context,
+                    enabled ? R.drawable.ic_shield_check : R.drawable.ic_shield_plain_white,
+                    enabled ? "Shield enabled" : "Shield off",
+                    enabled ? "Tap to open Shield and check protection status" : "Protection is off • Tap to open Shield",
+                    false);
+        }
+        SharedPreferences tts = context.getSharedPreferences(READER_TTS_PREFS, Context.MODE_PRIVATE);
+        String book = tts.getString(KEY_TTS_BOOK, "Reader");
+        return build(context, R.drawable.ic_rocket_white,
+                (book == null || book.isEmpty()) ? "Reader" : book,
+                "Reader audio playback", false);
+    }
+
+    /** Restores the non-TTS shared notification after TTS releases its foreground ownership. */
+    public static Notification buildCurrentSharedNotification(Context context, int fallbackIcon,
+                                                               String fallbackTitle, String fallbackContent) {
+        SharedPreferences sidebar = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE);
+        if (sidebar.getBoolean(KEY_HANDLE_ACTIVE, false)) {
+            return build(context, sidebar.getInt(KEY_ICON, fallbackIcon),
+                    sidebar.getString(KEY_TITLE, fallbackTitle),
+                    sidebar.getString(KEY_CONTENT, fallbackContent),
+                    sidebar.getBoolean(KEY_SPEED_ENABLED, false));
+        }
+        SharedPreferences shield = PreferenceManager.getDefaultSharedPreferences(context);
+        boolean enabled = shield.getBoolean("enabled", false);
+        boolean showStats = shield.getBoolean("show_stats", false);
+        if (enabled || showStats) {
+            return build(context,
+                    enabled ? R.drawable.ic_shield_check : R.drawable.ic_shield_plain_white,
+                    enabled ? "Shield enabled" : "Shield off",
+                    enabled ? "Tap to open Shield and check protection status" : "Protection is off • Tap to open Shield",
+                    false);
         }
         return build(context, fallbackIcon, fallbackTitle, fallbackContent, false);
     }
@@ -120,8 +202,9 @@ public final class ShieldNotificationFactory {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         String pauseLabel = getPauseLabel(context);
+        String readerStatus = getReaderTtsStatus(context);
         RemoteViews expanded = new RemoteViews(context.getPackageName(), R.layout.notification_shield_expanded);
-        bindContent(expanded, title, content, speedEnabled);
+        bindContent(expanded, title, content, speedEnabled, readerStatus);
         bindActions(expanded, pauseLabel, pause, open, speedEnabled);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(icon > 0 ? icon : R.drawable.ic_rocket_white)
@@ -136,7 +219,7 @@ public final class ShieldNotificationFactory {
                 .setColor(Color.rgb(48, 48, 48)).setColorized(speedEnabled);
 
         RemoteViews compact = new RemoteViews(context.getPackageName(), R.layout.notification_shield_compact);
-        bindContent(compact, title, content, speedEnabled);
+        bindContent(compact, title, content, speedEnabled, readerStatus);
         if (speedEnabled) {
             // The folded speed-monitor row is for live throughput only. Actions remain
             // available in the expanded presentation where they do not replace the data.
@@ -150,9 +233,25 @@ public final class ShieldNotificationFactory {
         return builder.build();
     }
 
-    private static void bindContent(RemoteViews views, String title, String content, boolean speedEnabled) {
+    private static String getReaderTtsStatus(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(READER_TTS_PREFS, Context.MODE_PRIVATE);
+        if (!prefs.getBoolean(KEY_TTS_ACTIVE, false)) return "";
+        String book = prefs.getString(KEY_TTS_BOOK, "");
+        String chapter = prefs.getString(KEY_TTS_CHAPTER, "");
+        String state = prefs.getBoolean(KEY_TTS_PLAYING, false) ? "Reading aloud" : "Paused";
+        StringBuilder status = new StringBuilder(state);
+        if (book != null && !book.isEmpty()) status.append(" · ").append(book);
+        if (chapter != null && !chapter.isEmpty()) status.append(" — ").append(chapter);
+        return status.toString();
+    }
+
+    private static void bindContent(RemoteViews views, String title, String content,
+                                    boolean speedEnabled, String readerStatus) {
         views.setTextViewText(R.id.notificationTitle, title);
         views.setTextViewText(R.id.notificationContent, content);
+        views.setTextViewText(R.id.notificationReaderStatus, readerStatus);
+        views.setViewVisibility(R.id.notificationReaderStatus,
+                android.text.TextUtils.isEmpty(readerStatus) ? View.GONE : View.VISIBLE);
         if (speedEnabled) {
             views.setInt(R.id.notificationRoot, "setBackgroundResource", R.drawable.bg_notification_speed_dark);
             views.setTextColor(R.id.notificationTitle, Color.WHITE);
