@@ -6,6 +6,8 @@ import android.provider.OpenableColumns
 import com.example.core.LogKeeper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -48,6 +50,7 @@ class LibraryRepository(private val context: Context) {
 
     companion object {
         private const val TAG = "LibraryRepository"
+        const val MAX_BOOK_SEARCH_RESULTS = 200
         val persistentIoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         fun computeFileDigestPrefix(file: File, maxBytes: Int = 65536): String {
@@ -779,24 +782,32 @@ class LibraryRepository(private val context: Context) {
     }
 
     /**
-     * Searches across all chapters in a book using transient on-demand chapter streaming
-     * so chapters outside the active 21-chapter rolling window are released immediately after scanning.
+     * Searches chapters one at a time using transient reads. Each chapter body is released before
+     * the next chapter is scanned. The result list is capped so a large book cannot create an
+     * unbounded in-memory result set or RecyclerView workload.
      */
-    suspend fun searchInBook(bookId: Int, query: String): List<BookSearchResult> = withContext(Dispatchers.IO) {
+    suspend fun searchInBook(
+        bookId: Int,
+        query: String,
+        maxResults: Int = MAX_BOOK_SEARCH_RESULTS
+    ): List<BookSearchResult> = withContext(Dispatchers.IO) {
         if (query.isBlank()) return@withContext emptyList()
-        val results = mutableListOf<BookSearchResult>()
+        val resultLimit = maxResults.coerceIn(1, MAX_BOOK_SEARCH_RESULTS)
+        val results = ArrayList<BookSearchResult>(minOf(resultLimit, 64))
         val chapters = getChapters(bookId)
-        val cleanQuery = query.lowercase().trim()
+        val cleanQuery = query.trim()
+        val coroutineContext = currentCoroutineContext()
 
         for (ch in chapters) {
+            coroutineContext.ensureActive()
             val text = EpubParser.readChapterTextTransient(context, bookId, ch.index)
             if (text.isBlank()) continue
-            val lowerText = text.lowercase()
 
             var startIndex = 0
             var matchCountInChapter = 0
-            while (startIndex < lowerText.length) {
-                val matchIdx = lowerText.indexOf(cleanQuery, startIndex)
+            while (startIndex < text.length) {
+                coroutineContext.ensureActive()
+                val matchIdx = text.indexOf(cleanQuery, startIndex, ignoreCase = true)
                 if (matchIdx == -1 || matchCountInChapter >= 5) break
 
                 val snippetStart = (matchIdx - 30).coerceAtLeast(0)
@@ -812,7 +823,8 @@ class LibraryRepository(private val context: Context) {
                     )
                 )
                 matchCountInChapter++
-                startIndex = matchIdx + cleanQuery.length
+                if (results.size >= resultLimit) return@withContext results
+                startIndex = matchIdx + cleanQuery.length.coerceAtLeast(1)
             }
         }
         results
