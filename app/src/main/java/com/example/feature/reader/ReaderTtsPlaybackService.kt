@@ -333,7 +333,7 @@ class ReaderTtsPlaybackService : Service() {
                     val book = repository.getBook(bookId) ?: return@withContext null
                     val chapterList = repository.getChapters(bookId)
                     if (chapterIndex !in chapterList.indices) return@withContext null
-                    val chapterText = repository.getChapterText(bookId, chapterIndex)
+                    val chapterText = repository.readChapterTextTransient(bookId, chapterIndex)
                     LoadedChapter(
                         book = book,
                         chapterTitle = chapterList[chapterIndex].title
