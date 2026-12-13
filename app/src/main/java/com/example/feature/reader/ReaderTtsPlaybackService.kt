@@ -302,7 +302,7 @@ class ReaderTtsPlaybackService : Service() {
                         chapterTitle = chapterList[chapterIndex].title
                             .takeIf { it.isNotBlank() } ?: "Chapter ${chapterIndex + 1}",
                         chapterCount = chapterList.size,
-                        text = chapterText
+                        text = ReaderReadingView.normalizeReaderParagraphSpacing(chapterText)
                     )
                 }
             } catch (cancelled: CancellationException) {
@@ -647,7 +647,7 @@ class ReaderTtsPlaybackService : Service() {
         textToSpeech = null
         isTtsInitialized = false
         serviceScope.cancel()
-        ReaderTtsPlaybackEvents.publish(null)
+        if (isActive) ReaderTtsPlaybackEvents.publish(null)
         LogKeeper.log(this, "ReaderTtsPlaybackService", "Playback service destroyed")
         super.onDestroy()
     }
