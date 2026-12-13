@@ -48,12 +48,14 @@ import com.example.data.EpubParser
 import com.example.data.HighWaterProgressUpdate
 import com.example.data.LibraryRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -510,6 +512,7 @@ class ReaderReadingView(
     private var scrollSaveJob: Job? = null
     private var loadBookJob: Job? = null
     private var openChapterJob: Job? = null
+    private var adjacentPreloadJob: Job? = null
     private var highWaterJob: Job? = null
     private var undoJob: Job? = null
 
@@ -2368,7 +2371,7 @@ class ReaderReadingView(
 
         loadBookJob?.cancel()
         loadBookJob = viewScope.launch {
-            chaptersList = repository.getChapters(book.id)
+            chaptersList = withContext(Dispatchers.IO) { repository.getChapters(book.id) }
             val activePlayback = ReaderTtsPlaybackEvents.currentState
                 ?.takeIf { it.isActive && it.bookId == book.id }
             val chapterIdx = activePlayback?.chapterIndex ?: initialChapter ?: book.lastReadChapter
@@ -2413,6 +2416,8 @@ class ReaderReadingView(
         val wasAutoScrolling = isAutoScrollRunning
         chapterLoadGeneration += 1L
         val loadGeneration = chapterLoadGeneration
+        adjacentPreloadJob?.cancel()
+        adjacentPreloadJob = null
         pendingChapterLayoutListener?.let(readingContentTextView::removeOnLayoutChangeListener)
         pendingChapterLayoutListener = null
         scrollSaveJob?.cancel()
@@ -2470,9 +2475,15 @@ class ReaderReadingView(
 
         openChapterJob?.cancel()
         openChapterJob = viewScope.launch {
-            val loadedText = repository.getChapterText(book.id, chapterIndex)
+            val loadedText = withContext(Dispatchers.IO) {
+                repository.getChapterText(book.id, chapterIndex)
+            }
             if (!isCurrentChapterLoad(loadGeneration, chapterLoadGeneration, chapterIndex, currentChapterIndex)) return@launch
             rawChapterText = normalizeReaderParagraphSpacing(loadedText)
+            adjacentPreloadJob?.cancel()
+            adjacentPreloadJob = viewScope.launch(Dispatchers.IO) {
+                repository.preloadAdjacentChapters(book.id, chapterIndex)
+            }
             readingContentTextView.text = rawChapterText
             renderedBookId = book.id
             renderedChapterIndex = chapterIndex
@@ -3078,6 +3089,7 @@ class ReaderReadingView(
         scrollSaveJob?.cancel()
         loadBookJob?.cancel()
         openChapterJob?.cancel()
+        adjacentPreloadJob?.cancel()
         highWaterJob?.cancel()
         undoJob?.cancel()
         clearJumpUndoState()
