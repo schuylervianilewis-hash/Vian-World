@@ -5,14 +5,13 @@ import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import android.text.Editable
 import android.text.SpannableString
 import android.text.Spanned
@@ -484,24 +483,20 @@ class ReaderReadingView(
         }
     }
 
-    // TTS state
-    private var textToSpeech: TextToSpeech? = null
-    private var isTtsInitialized = false
+    // TTS playback is owned by ReaderTtsPlaybackService, not by this view.
     private var isTtsSpeaking = false
-    private var pendingTtsStart = false
-    private var ttsEngineGeneration = 0
-    private var ttsUtteranceSequence = 0L
-    private var ttsParagraphs = listOf<String>()
-    private var ttsCurrentParagraphIndex = 0
-    private var ttsActiveUtteranceId: String? = null
-    private var ttsParagraphSearchOffset = 0
-    private var ttsCurrentParagraphStartOffset = 0
-    private var ttsLastRangeStart = -1
-    private var ttsLastRangeEnd = -1
+    private var latestTtsPlaybackState: ReaderTtsPlaybackState? = ReaderTtsPlaybackEvents.currentState
     private var ttsParagraphHighlightSpan: BackgroundColorSpan? = null
     private var ttsWordHighlightSpan: BackgroundColorSpan? = null
     private var isTtsVisualUpdatesSuppressed = false
     private var isHostVisualUpdatesSuppressed = false
+    private val ttsPlaybackListener: (ReaderTtsPlaybackState?) -> Unit = { state ->
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            handleTtsPlaybackState(state)
+        } else {
+            mainHandler.post { handleTtsPlaybackState(state) }
+        }
+    }
 
     // Search match state
     private val searchMatches = mutableListOf<Int>()
@@ -1085,6 +1080,7 @@ class ReaderReadingView(
 
         ReaderEventManager.registerSettingsListener(settingsListener)
         ReaderEventManager.registerListener(libraryChangedListener)
+        ReaderTtsPlaybackEvents.register(ttsPlaybackListener)
         applyReaderPreferences()
 
     }
@@ -1767,85 +1763,6 @@ class ReaderReadingView(
         }
     }
 
-    private fun ensureTtsEngine() {
-        if (textToSpeech != null) return
-        val generation = ++ttsEngineGeneration
-        ttsStatusView.text = "Initializing…"
-        try {
-            val engine = TextToSpeech(
-                appContext,
-                TextToSpeech.OnInitListener { status ->
-                    // Defer callback handling until after the constructor has returned and
-                    // textToSpeech has been assigned, even if a TTS provider calls back inline.
-                    android.os.Handler(android.os.Looper.getMainLooper()).post {
-                        if (generation != ttsEngineGeneration || textToSpeech == null) return@post
-                        if (status == TextToSpeech.SUCCESS) {
-                            isTtsInitialized = true
-                            textToSpeech?.language = Locale.getDefault()
-                            textToSpeech?.setSpeechRate(ReaderPreferences.getTtsSpeechRate(appContext))
-                            ttsStatusView.text = "TTS Ready"
-                            if (pendingTtsStart) {
-                                pendingTtsStart = false
-                                startTts()
-                            }
-                        } else {
-                            isTtsInitialized = false
-                            pendingTtsStart = false
-                            ttsStatusView.text = "TTS Unavailable"
-                            ttsPlayPauseButton.text = "▶"
-                            ttsPlayPauseButton.contentDescription = "Start speech"
-                            val failedEngine = textToSpeech
-                            textToSpeech = null
-                            try { failedEngine?.shutdown() } catch (_: Throwable) {}
-                        }
-                    }
-                }
-            )
-            textToSpeech = engine
-            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String) {
-                    mainHandler.post {
-                        if (utteranceId != ttsActiveUtteranceId || !isTtsSpeaking) return@post
-                        if (!isTtsVisualUpdatesSuppressed) {
-                            ttsStatusView.text = "Speaking ${ttsCurrentParagraphIndex + 1}/${ttsParagraphs.size}"
-                        }
-                        applyTtsParagraphHighlight()
-                    }
-                }
-
-                override fun onDone(utteranceId: String) {
-                    mainHandler.post { handleTtsUtteranceDone(utteranceId) }
-                }
-
-                override fun onError(utteranceId: String) {
-                    mainHandler.post { handleTtsUtteranceError(utteranceId) }
-                }
-
-                override fun onRangeStart(utteranceId: String, start: Int, end: Int, frame: Int) {
-                    if (start < 0 || end <= start) return
-                    mainHandler.post {
-                        if (utteranceId != ttsActiveUtteranceId || !isTtsSpeaking) return@post
-                        val absoluteStart = ttsCurrentParagraphStartOffset + start
-                        val absoluteEnd = ttsCurrentParagraphStartOffset + end
-                        ttsLastRangeStart = absoluteStart
-                        ttsLastRangeEnd = absoluteEnd
-                        applyTtsWordHighlight(absoluteStart, absoluteEnd)
-                    }
-                }
-            })
-        } catch (e: Exception) {
-            pendingTtsStart = false
-            isTtsInitialized = false
-            val failedEngine = textToSpeech
-            textToSpeech = null
-            try { failedEngine?.shutdown() } catch (_: Throwable) {}
-            ttsStatusView.text = "TTS Unavailable"
-            ttsPlayPauseButton.text = "▶"
-            ttsPlayPauseButton.contentDescription = "Start speech"
-            LogKeeper.log(appContext, "ReaderReadingView", "TTS init exception: ${e.message}")
-        }
-    }
-
     private fun showBookInfoPopup() {
         val book = currentBook ?: return
         bookInfoPopupWindow?.dismiss()
@@ -1900,39 +1817,121 @@ class ReaderReadingView(
         popup.showAtLocation(this, Gravity.CENTER, 0, 0)
     }
 
-    private fun handleTtsUtteranceDone(utteranceId: String) {
-        if (utteranceId != ttsActiveUtteranceId || !isTtsSpeaking) return
-        ttsActiveUtteranceId = null
-        clearTtsHighlightSpans()
-        ttsCurrentParagraphIndex += 1
-        speakCurrentTtsParagraph()
+    private fun handleTtsPlaybackState(state: ReaderTtsPlaybackState?) {
+        latestTtsPlaybackState = state
+        if (state == null) {
+            isTtsSpeaking = false
+            clearTtsHighlightSpans()
+            ttsPlayPauseButton.text = "▶"
+            ttsPlayPauseButton.contentDescription = "Start speech"
+            ttsStatusView.text = "TTS Idle"
+            return
+        }
+
+        if (state.chapterCompleted && currentBook?.id == state.bookId) {
+            recordGenuineReadingActivityOnCurrentChapter(state.chapterIndex)
+        } else if (
+            state.isActive &&
+            state.chunkIndex >= 1 &&
+            currentBook?.id == state.bookId &&
+            state.chapterIndex == currentChapterIndex &&
+            !hasGenuineReadingInCurrentChapter
+        ) {
+            recordGenuineReadingActivityOnCurrentChapter(state.chapterIndex)
+        }
+
+        if (currentBook?.id != state.bookId) {
+            if (!state.isActive) {
+                isTtsSpeaking = false
+                clearTtsHighlightSpans()
+            }
+            return
+        }
+
+        isTtsSpeaking = state.isActive && state.isPlaying
+        if (state.isActive) {
+            ttsBarLayout.visibility = View.VISIBLE
+            ttsPlayPauseButton.text = if (state.isPlaying) "⏸" else "▶"
+            ttsPlayPauseButton.contentDescription = if (state.isPlaying) "Pause speech" else "Resume speech"
+            ttsStatusView.text = if (state.isPlaying && state.chunkCount > 0) {
+                "Speaking ${(state.chunkIndex + 1).coerceAtMost(state.chunkCount)}/${state.chunkCount}"
+            } else {
+                state.status
+            }
+        } else {
+            ttsPlayPauseButton.text = "▶"
+            ttsPlayPauseButton.contentDescription = "Start speech"
+            ttsStatusView.text = state.status
+        }
+
+        if (!state.isActive) {
+            clearTtsHighlightSpans()
+            return
+        }
+
+        // While folded/hidden, retain only the latest offsets. Do not load chapters, scroll, or
+        // mutate text spans until the Reader is visible again.
+        if (isTtsVisualUpdatesSuppressed) return
+
+        if (state.chapterIndex != currentChapterIndex) {
+            openChapter(
+                chapterIndex = state.chapterIndex,
+                initialScrollY = 0,
+                isDirectJump = false,
+                fromTtsPlayback = true
+            )
+            return
+        }
+        if (rawChapterText.isNotBlank()) applyTtsPlaybackVisuals(state)
     }
 
-    private fun handleTtsUtteranceError(utteranceId: String) {
-        if (utteranceId != ttsActiveUtteranceId) return
-        ttsActiveUtteranceId = null
-        isTtsSpeaking = false
-        pendingTtsStart = false
-        clearTtsHighlightSpans()
-        ttsPlayPauseButton.text = "▶"
-        ttsPlayPauseButton.contentDescription = "Start speech"
-        ttsStatusView.text = "Speech unavailable"
-        LogKeeper.log(appContext, "ReaderReadingView", "TTS utterance failed: " + utteranceId)
+    private fun syncTtsPlaybackState() {
+        handleTtsPlaybackState(ReaderTtsPlaybackEvents.currentState)
     }
 
-    private fun applyTtsParagraphHighlight() {
+    private fun applyLatestTtsPlaybackStateAfterChapterLoad() {
+        val state = latestTtsPlaybackState ?: return
+        if (!state.isActive || state.bookId != currentBook?.id) return
+        if (state.chapterIndex != currentChapterIndex) {
+            handleTtsPlaybackState(state)
+            return
+        }
+        if (!isTtsVisualUpdatesSuppressed && rawChapterText.isNotBlank()) {
+            applyTtsPlaybackVisuals(state, forceReveal = true)
+        }
+    }
+
+    private fun applyTtsPlaybackVisuals(
+        state: ReaderTtsPlaybackState,
+        forceReveal: Boolean = false
+    ) {
+        if (isTtsVisualUpdatesSuppressed || rawChapterText.isBlank()) return
+        val start = if (state.rangeStart >= 0 && state.rangeEnd > state.rangeStart) {
+            state.rangeStart
+        } else {
+            state.chunkStartOffset
+        }
+        if (state.rangeStart >= 0 && state.rangeEnd > state.rangeStart) {
+            applyTtsWordHighlight(state.rangeStart, state.rangeEnd)
+        } else {
+            applyTtsChunkHighlight(state.chunkStartOffset, state.chunkEndOffset)
+        }
+        if (forceReveal && start >= 0) revealTtsRangeIfNeeded(start)
+    }
+
+    private fun applyTtsChunkHighlight(start: Int, end: Int) {
         if (isTtsVisualUpdatesSuppressed) return
         val text = readingContentTextView.text as? android.text.Spannable ?: return
-        val start = ttsCurrentParagraphStartOffset.coerceIn(0, text.length)
-        val end = (start + (ttsParagraphs.getOrNull(ttsCurrentParagraphIndex)?.length ?: 0)).coerceIn(start, text.length)
-        if (end <= start) return
+        val safeStart = start.coerceIn(0, text.length)
+        val safeEnd = end.coerceIn(safeStart, text.length)
+        if (safeEnd <= safeStart) return
         ttsWordHighlightSpan?.let(text::removeSpan)
         ttsWordHighlightSpan = null
         ttsParagraphHighlightSpan?.let(text::removeSpan)
         val span = BackgroundColorSpan(Color.parseColor("#3D89B4FA"))
-        text.setSpan(span, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        text.setSpan(span, safeStart, safeEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         ttsParagraphHighlightSpan = span
-        revealTtsRangeIfNeeded(start)
+        revealTtsRangeIfNeeded(safeStart)
     }
 
     private fun applyTtsWordHighlight(start: Int, end: Int) {
@@ -1957,8 +1956,10 @@ class ReaderReadingView(
         val safeOffset = offset.coerceIn(0, textLength - 1)
         val layout = readingContentTextView.layout ?: return
         val line = layout.getLineForOffset(safeOffset)
-        val top = readingContentTextView.top + layout.getLineTop(line)
-        val bottom = readingContentTextView.top + layout.getLineBottom(line)
+        val contentRect = Rect(0, 0, readingContentTextView.width, readingContentTextView.height)
+        readingScrollView.offsetDescendantRectToMyCoords(readingContentTextView, contentRect)
+        val top = contentRect.top + layout.getLineTop(line)
+        val bottom = contentRect.top + layout.getLineBottom(line)
         val viewportTop = readingScrollView.scrollY
         val viewportBottom = viewportTop + readingScrollView.height
         if (top < viewportTop + dp(16) || bottom > viewportBottom - dp(16)) {
@@ -1989,7 +1990,12 @@ class ReaderReadingView(
     private fun updateTtsVisualSuppression() {
         isTtsVisualUpdatesSuppressed =
             isHostVisualUpdatesSuppressed || !isAttachedToWindow || windowVisibility != View.VISIBLE
-        if (isTtsVisualUpdatesSuppressed) clearTtsHighlightSpans(force = true) else reapplyCurrentTtsHighlight()
+        if (isTtsVisualUpdatesSuppressed) {
+            clearTtsHighlightSpans(force = true)
+        } else {
+            syncTtsPlaybackState()
+            reapplyCurrentTtsHighlight()
+        }
     }
 
     fun setHostVisualUpdatesSuppressed(suppressed: Boolean) {
@@ -1998,11 +2004,9 @@ class ReaderReadingView(
     }
 
     private fun reapplyCurrentTtsHighlight() {
-        if (!isTtsSpeaking || isTtsVisualUpdatesSuppressed) return
-        if (ttsLastRangeStart >= 0 && ttsLastRangeEnd > ttsLastRangeStart) {
-            applyTtsWordHighlight(ttsLastRangeStart, ttsLastRangeEnd)
-        } else {
-            applyTtsParagraphHighlight()
+        val state = latestTtsPlaybackState ?: return
+        if (state.isActive && !isTtsVisualUpdatesSuppressed) {
+            applyTtsPlaybackVisuals(state, forceReveal = true)
         }
     }
 
@@ -2030,7 +2034,7 @@ class ReaderReadingView(
         autoScrollSpeedValueView.text = formatAutoScrollSpeed(autoScrollSpeedMultiplier)
         autoScrollSpeedDecreaseButton.isEnabled = autoScrollSpeedMultiplier > 0.5f
         autoScrollSpeedIncreaseButton.isEnabled = autoScrollSpeedMultiplier < 3.0f
-        textToSpeech?.setSpeechRate(snapshot.ttsSpeechRate)
+        ReaderTtsPlaybackService.updateSpeechRate(appContext, snapshot.ttsSpeechRate)
 
         val palette = ReaderPreferences.getPalette(currentThemePreset)
         setBackgroundColor(palette.backgroundColor)
@@ -2290,6 +2294,10 @@ class ReaderReadingView(
         fontSizeSp: Float? = null
     ) {
         currentBook = book
+        val activePlayback = ReaderTtsPlaybackEvents.currentState
+        if (activePlayback?.isActive == true && activePlayback.bookId != book.id) {
+            stopTts()
+        }
         onActiveBookChanged?.invoke(book)
         setBottomToolbarVisible(false) // Toolbar always hidden by default on reading start
         setTocOverlayVisible(false)
@@ -2309,10 +2317,18 @@ class ReaderReadingView(
         loadBookJob?.cancel()
         loadBookJob = viewScope.launch {
             chaptersList = repository.getChapters(book.id)
-            val chapterIdx = initialChapter ?: book.lastReadChapter
-            val scrollY = initialScrollY ?: book.lastReadScrollY
+            val activePlayback = ReaderTtsPlaybackEvents.currentState
+                ?.takeIf { it.isActive && it.bookId == book.id }
+            val chapterIdx = activePlayback?.chapterIndex ?: initialChapter ?: book.lastReadChapter
+            val scrollY = if (activePlayback != null) 0 else initialScrollY ?: book.lastReadScrollY
             val clampedIdx = chapterIdx.coerceIn(0, (chaptersList.size - 1).coerceAtLeast(0))
-            openChapter(clampedIdx, scrollY, isDirectJump = false, isInitialRestore = true)
+            openChapter(
+                chapterIndex = clampedIdx,
+                initialScrollY = scrollY,
+                isDirectJump = false,
+                isInitialRestore = true,
+                fromTtsPlayback = activePlayback != null
+            )
         }
     }
 
@@ -2328,9 +2344,14 @@ class ReaderReadingView(
         initialScrollY: Int = 0,
         isDirectJump: Boolean = false,
         isInitialRestore: Boolean = false,
-        pendingSeekFraction: Float? = null
+        pendingSeekFraction: Float? = null,
+        fromTtsPlayback: Boolean = false
     ) {
-        val wasTtsSpeaking = isTtsSpeaking
+        val activePlayback = latestTtsPlaybackState ?: ReaderTtsPlaybackEvents.currentState
+        val shouldRetargetPlayback = !fromTtsPlayback &&
+            activePlayback?.isActive == true &&
+            activePlayback.bookId == currentBook?.id &&
+            chapterIndex != currentChapterIndex
         val wasAutoScrolling = isAutoScrollRunning
         chapterLoadGeneration += 1L
         val loadGeneration = chapterLoadGeneration
@@ -2369,18 +2390,7 @@ class ReaderReadingView(
         chapterOpenedAtMs = nowMs()
         autoScrollPixelsAccumulated = 0
 
-        if (!wasTtsSpeaking) {
-            stopTts()
-        } else {
-            textToSpeech?.stop()
-            ttsActiveUtteranceId = null
-            ttsParagraphs = emptyList()
-            ttsCurrentParagraphIndex = 0
-            ttsParagraphSearchOffset = 0
-            ttsLastRangeStart = -1
-            ttsLastRangeEnd = -1
-            clearTtsHighlightSpans()
-        }
+        clearTtsHighlightSpans()
         if (!wasAutoScrolling) {
             stopAutoScroll()
         }
@@ -2497,9 +2507,10 @@ class ReaderReadingView(
                 updateOpenRecency = true
             )
 
-            if (wasTtsSpeaking && rawChapterText.isNotBlank()) {
-                startTts()
+            if (shouldRetargetPlayback) {
+                ReaderTtsPlaybackService.seekToChapter(appContext, book.id, chapterIndex)
             }
+            readingScrollView.post { applyLatestTtsPlaybackStateAfterChapterLoad() }
         }
     }
 
@@ -2904,6 +2915,7 @@ class ReaderReadingView(
             ttsBarLayout.visibility = View.VISIBLE
             searchBarLayout.visibility = View.GONE
             autoScrollBarLayout.visibility = View.GONE
+            syncTtsPlaybackState()
         }
     }
 
@@ -2912,88 +2924,62 @@ class ReaderReadingView(
     }
 
     private fun startTts() {
-        if (!isTtsInitialized || textToSpeech == null) {
-            pendingTtsStart = true
-            ttsPlayPauseButton.text = "…"
-            ttsPlayPauseButton.contentDescription = "Initializing speech"
-            ensureTtsEngine()
-            return
-        }
-        pendingTtsStart = false
+        val book = currentBook ?: return
         if (rawChapterText.isBlank()) {
             ttsStatusView.text = "No chapter text"
             return
         }
-        if (ttsParagraphs.isEmpty()) {
-            ttsParagraphs = rawChapterText.split(Regex("\\n+")).map { it.trim() }.filter { it.isNotBlank() }
-            ttsCurrentParagraphIndex = 0
-            ttsParagraphSearchOffset = 0
-        }
-        if (ttsCurrentParagraphIndex >= ttsParagraphs.size) {
-            ttsCurrentParagraphIndex = 0
-            ttsParagraphSearchOffset = 0
-        }
-        isTtsSpeaking = true
-        ttsPlayPauseButton.text = "⏸"
-        ttsPlayPauseButton.contentDescription = "Pause speech"
-        speakCurrentTtsParagraph()
-    }
-
-    private fun speakCurrentTtsParagraph() {
-        if (!isTtsSpeaking) return
-        if (ttsCurrentParagraphIndex >= ttsParagraphs.size) {
-            recordGenuineReadingActivityOnCurrentChapter()
-            if (currentChapterIndex < chaptersList.size - 1) {
-                openChapter(currentChapterIndex + 1, initialScrollY = 0, isDirectJump = false)
-            } else {
-                stopTts()
-            }
+        val activeState = ReaderTtsPlaybackEvents.currentState
+        if (activeState?.isActive == true && activeState.bookId == book.id) {
+            if (activeState.isPaused) ReaderTtsPlaybackService.resumePlayback(appContext)
             return
         }
-        if (ttsCurrentParagraphIndex >= 1 && !hasGenuineReadingInCurrentChapter) {
-            recordGenuineReadingActivityOnCurrentChapter()
-        }
-        val text = ttsParagraphs[ttsCurrentParagraphIndex]
-        val foundAt = rawChapterText.indexOf(text, ttsParagraphSearchOffset)
-            .takeIf { it >= 0 } ?: rawChapterText.indexOf(text).coerceAtLeast(0)
-        ttsCurrentParagraphStartOffset = foundAt
-        ttsParagraphSearchOffset = (foundAt + text.length).coerceAtMost(rawChapterText.length)
-        ttsLastRangeStart = -1
-        ttsLastRangeEnd = -1
-        clearTtsHighlightSpans()
-        if (!isTtsVisualUpdatesSuppressed) {
-            ttsStatusView.text = "Speaking ${ttsCurrentParagraphIndex + 1}/${ttsParagraphs.size}"
-        }
-        ttsUtteranceSequence += 1L
-        val utteranceId = "reader_tts_${chapterLoadGeneration}_${ttsCurrentParagraphIndex}_${ttsEngineGeneration}_${ttsUtteranceSequence}"
-        ttsActiveUtteranceId = utteranceId
-        val result = textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
-        if (result == TextToSpeech.ERROR) handleTtsUtteranceError(utteranceId)
+
+        val visibleOffset = resolveVisibleTextOffset()
+        ttsBarLayout.visibility = View.VISIBLE
+        ttsPlayPauseButton.text = "…"
+        ttsPlayPauseButton.contentDescription = "Starting speech"
+        ttsStatusView.text = "Starting…"
+        ReaderTtsPlaybackService.startPlayback(
+            context = appContext,
+            bookId = book.id,
+            chapterIndex = currentChapterIndex,
+            charOffset = visibleOffset,
+            speechRate = ReaderPreferences.getTtsSpeechRate(appContext)
+        )
     }
 
     private fun pauseTts() {
-        pendingTtsStart = false
-        isTtsSpeaking = false
-        ttsActiveUtteranceId = null
-        textToSpeech?.stop()
-        clearTtsHighlightSpans()
-        ttsPlayPauseButton.text = "▶"
-        ttsPlayPauseButton.contentDescription = "Start speech"
-        ttsStatusView.text = "Paused at ${ttsCurrentParagraphIndex + 1}/${ttsParagraphs.size}"
+        if (ReaderTtsPlaybackEvents.currentState?.isActive == true) {
+            ReaderTtsPlaybackService.pausePlayback(appContext)
+        }
     }
 
     fun stopTts() {
-        pendingTtsStart = false
-        isTtsSpeaking = false
-        ttsActiveUtteranceId = null
-        ttsCurrentParagraphIndex = 0
-        ttsParagraphSearchOffset = 0
-        ttsParagraphs = emptyList()
-        textToSpeech?.stop()
-        clearTtsHighlightSpans()
-        ttsPlayPauseButton.text = "▶"
-        ttsPlayPauseButton.contentDescription = "Start speech"
-        ttsStatusView.text = "TTS Stopped"
+        if (ReaderTtsPlaybackEvents.currentState?.isActive == true) {
+            ReaderTtsPlaybackService.stopPlayback(appContext)
+        } else {
+            isTtsSpeaking = false
+            clearTtsHighlightSpans(force = true)
+            ttsPlayPauseButton.text = "▶"
+            ttsPlayPauseButton.contentDescription = "Start speech"
+            ttsStatusView.text = "TTS Stopped"
+        }
+    }
+
+    private fun resolveVisibleTextOffset(): Int {
+        val textLength = readingContentTextView.text?.length ?: 0
+        if (textLength <= 0) return 0
+        val layout = readingContentTextView.layout ?: return 0
+        if (readingScrollView.height <= 0 || readingContentTextView.height <= 0) return 0
+
+        val contentRect = Rect(0, 0, readingContentTextView.width, readingContentTextView.height)
+        readingScrollView.offsetDescendantRectToMyCoords(readingContentTextView, contentRect)
+        val visibleTextY = readingScrollView.scrollY - contentRect.top
+        if (visibleTextY <= 0) return 0
+        if (visibleTextY >= readingContentTextView.height) return textLength
+        val line = layout.getLineForVertical(visibleTextY.coerceIn(0, readingContentTextView.height - 1))
+        return layout.getLineStart(line).coerceIn(0, textLength)
     }
 
     private fun setTocOverlayVisible(visible: Boolean) {
@@ -3018,9 +3004,6 @@ class ReaderReadingView(
     fun releaseResources() {
         bookInfoPopupWindow?.dismiss()
         bookInfoPopupWindow = null
-        ttsEngineGeneration += 1
-        pendingTtsStart = false
-        isTtsInitialized = false
         chapterLoadGeneration += 1L
         pendingChapterLayoutListener?.let(readingContentTextView::removeOnLayoutChangeListener)
         pendingChapterLayoutListener = null
@@ -3034,8 +3017,7 @@ class ReaderReadingView(
         ReaderEventManager.unregisterListener(libraryChangedListener)
         stopAutoScroll()
         stopTts()
-        try { textToSpeech?.shutdown() } catch (_: Throwable) {}
-        textToSpeech = null
+        ReaderTtsPlaybackEvents.unregister(ttsPlaybackListener)
         scrollSaveJob?.cancel()
         loadBookJob?.cancel()
         openChapterJob?.cancel()
@@ -3051,11 +3033,13 @@ class ReaderReadingView(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         updateTtsVisualSuppression()
+        syncTtsPlaybackState()
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
         updateTtsVisualSuppression()
+        if (visibility == View.VISIBLE) syncTtsPlaybackState()
     }
 
     override fun onDetachedFromWindow() {
@@ -3106,7 +3090,8 @@ class ReaderReadingView(
     fun getPendingJumpUndoChapterForTesting(): Int? = pendingJumpUndoSnapshot?.previousChapterIndex
     fun getLastHighWaterUpdateForTesting(): HighWaterProgressUpdate? = lastHighWaterUpdate
     fun getTocRecyclerViewForTesting(): RecyclerView? = tocRecyclerView
-    fun isTtsEngineCreatedForTesting(): Boolean = textToSpeech != null
+    fun isTtsEngineCreatedForTesting(): Boolean = false
+    internal fun getVisibleTextOffsetForTesting(): Int = resolveVisibleTextOffset()
     fun isTocOverlayCreatedForTesting(): Boolean = ::tocOverlayLayout.isInitialized
     fun isBookmarkOverlayCreatedForTesting(): Boolean = ::bookmarkOverlayLayout.isInitialized
     fun isSearchInBookOverlayCreatedForTesting(): Boolean = ::searchBookOverlayLayout.isInitialized
