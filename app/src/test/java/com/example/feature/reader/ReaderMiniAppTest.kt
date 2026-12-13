@@ -356,6 +356,30 @@ class ReaderMiniAppTest {
     }
 
     @Test
+    fun selectionActionStripMatchesLiteReaderActionsAndAppearsInLayout() {
+        val view = ReaderReadingView(
+            context = testContext,
+            instanceId = "selection_strip_test",
+            onBackToLibrary = {}
+        )
+        try {
+            view.setReadingTextForTtsTesting("Copy this selected passage for the Reader menu.")
+            view.showSelectionActionStripForTesting(0, 4)
+
+            assertTrue("Selection action strip must appear after a valid selection", view.isSelectionActionStripVisibleForTesting())
+            assertEquals(
+                listOf("Copy", "Share", "Bookmark", "Dictionary", "Close"),
+                view.getSelectionActionStripLabelsForTesting()
+            )
+
+            view.setHostVisualUpdatesSuppressed(true)
+            assertFalse("Selection strip must hide while Reader visuals are suppressed", view.isSelectionActionStripVisibleForTesting())
+        } finally {
+            view.releaseResources()
+        }
+    }
+
+    @Test
     fun testViewCreationAndLibraryDisplay() {
         val instance = ReaderMiniAppInstance("view_test_1", "reader")
         instance.onCreate(null)
