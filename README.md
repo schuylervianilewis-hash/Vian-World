@@ -1,10 +1,10 @@
-# Vian World — Branch 019
+# Vian World — Branch 020
 
-**Branch number:** `019`  
-**Branch role:** Reader performance, selection, navigation and backup hardening  
-**Based on:** `feature/firewall-settings-appbar-repair-20261212` (`018`)  
-**Base commit:** `47978b946c25c75a13824a0633ac67186bca9af6`  
-**Implementation plan:** `work-in-progress/READER_PERFORMANCE_SELECTION_NAVIGATION_PLAN.md`  
+**Branch number:** `020`  
+**Branch role:** Reader background TTS playback and visible-position synchronization  
+**Based on:** `feature/reader-performance-selection-navigation-20261213` (`019`)  
+**Base commit:** `22d4ef4358ebb2480d120d2c6e151e8806f91a72`  
+**Implementation scope:** `ReaderTtsPlaybackService`, visible-offset start, fold/unfold audio continuity, Reader TTS UI reconnection  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -12,28 +12,30 @@
 
 Made on a low-end phone using GitHub, ChatGPT and Android tooling.
 
-## Branch 019 purpose
+## Branch 020 purpose
 
-Branch `019` was created directly from the verified Branch `018` head. It preserves the Firewall Settings/AppBar repair and inherited Branch 017/016 work, and applies only the consolidated Reader performance, selection, navigation, and backup scope. GitHub is the implementation source of truth; no Google AI Studio changes are part of this branch.
+Branch `020` was created from the verified Branch `019` head (`22d4ef4358ebb2480d120d2c6e151e8806f91a72`). It isolates the Reader background-TTS change; Branch `019` remains unchanged. GitHub is the implementation source of truth; no Google AI Studio changes are part of this branch.
 
-### Reader implementation scope
+### Branch 020 implementation scope
 
-- Create the Reader Library only when needed; when a last-book auto-open is pending, show a lightweight opening state and avoid constructing an unused Library tree.
-- Create the Reading view only when a book is opened, and create the full File Browser only when requested.
-- Defer the Library's embedded File Browser until its tab is selected; preserve SAF/DocumentFile access and IO-dispatched directory listing.
-- Defer TOC, Bookmarks, and Search-in-Book panels until first use.
-- Initialize Android TextToSpeech only when playback starts. Use utterance completion and range callbacks for progress and word highlighting, with paragraph highlighting when range callbacks are unavailable. Keep speech rate settings and suppress highlight/scroll work while the host is folded or hidden.
-- Stabilize selectable-text context actions by retrying popup presentation after Android finishes updating the selection.
-- Make edge-gesture chapter transitions explicit: next chapter starts at fraction 0; previous chapter from the start edge lands at fraction 1. Preserve the one-second hold gesture, progress accounting, and stale-load generation checks.
-- Keep Book Info separate from the Chapter List/TOC action. Preserve the one-line chapter/percentage progress label and the existing rolling chapter cache.
-- Harden the modular Book Tracker backup: persist a stable per-record origin key, merge progress monotonically, use metadata timestamps to avoid overwriting newer local details, and preserve only verified local EPUB links. Keep EPUB binaries, library rows, resume positions, and SAF grants outside this module. Continue accepting schema-v1 settings-only archives.
-- Preserve existing warm-instance recovery, CLOSED/SLEEPING distinction, Tracker high-water progress, bookmark/search/TOC functionality, and undo behaviour.
+- Move TextToSpeech ownership out of ReaderReadingView into ReaderTtsPlaybackService, declared as a media-playback foreground service in the existing :heavy process.
+- Start from the first visible text line at the current Reader scroll position, preserving the source character offset through chunking.
+- Keep audio running when the floating Reader folds or its view is detached; suppress visual/highlight work while hidden and reconnect the view to the active playback state when it returns.
+- Preserve chapter continuation, manual chapter seeking, pause/resume, stop, speech rate, current spoken offset, and Tracker high-water semantics.
+- Show a private ongoing playback notification with Pause/Resume and Stop actions. This is only the Reader playback notification; do not change Sidebar speed-monitor or Firewall/VPN notification ownership.
+- Keep explicit stop on Reader close/release. Folding is not a stop action.
+- Focused tests cover chunk/source offsets, visible scroll-position resolution, and playback-state reattachment. Device QA is still required for fold/unfold audio continuity, Android foreground-service restrictions, notification controls, TTS engine variation, chapter changes, and process recovery.
 
-### Verification and remaining device QA
+### Verification status
 
-- Focused unit tests cover lazy screen/panel creation, chapter-edge landing targets, Tracker backup merge semantics, and safe local EPUB link handling.
-- GitHub Actions is the build/test authority. The workflow runs launcher, Firewall and Reader app tests as separate timed steps, still attempts debug APK assembly, uploads reports, and returns a failing status if any test suite fails. Existing Branch 018 failures must be distinguished from Reader regressions; this branch does not alter Firewall product code.
-- Physical-device QA is still required for selection handles/context popup, cold/repeat startup, folded TTS/highlighting, SAF permissions, chapter edge gestures, process recovery, and backup/restore against real local EPUB records.
+- GitHub Actions is the build/test authority. Launcher, Firewall and Reader suites run separately; APK assembly/upload is attempted and the workflow fails if a suite fails.
+- Branch 020 CI is pending/in progress at the time of this README update. Do not treat this branch as device-verified.
+- No changes to Sidebar/VPN notification ownership, Pomodoro, Notes, Launcher refresh, Daily Usage correction, or backup whitelist behavior are included.
+
+## Inherited Branch 019 baseline
+
+Branch 019 is retained unchanged as the source baseline for the Reader performance, selection, navigation and Tracker backup work. Its implementation details and earlier inherited recovery history remain below for traceability.
+
 
 ## Inherited Branch 018 baseline
 
@@ -128,7 +130,7 @@ Branch `018` started at the verified Branch `017` head (`8e9a38c7f06dedb210d6b19
 
 ## Numbering
 
-Branch `000` is reserved for `main`. Branch `019` follows Branch `018`; the next new branch is `020`. New branches receive the next sequential number. Older branches created before the numbering scheme remain untouched and are not retroactively renumbered.
+Branch `000` is reserved for `main`. Branch `020` follows Branch `019`; the next new branch is `021`. New branches receive the next sequential number. Older branches created before the numbering scheme remain untouched and are not retroactively renumbered.
 
 ## Features
 
