@@ -4432,10 +4432,13 @@ class FloatingMiniAppWindow(
     override fun onFold(folded: Boolean) {
         super.onFold(folded)
         if (isReaderApp()) {
+            val instance = readerInstance
+            // Folding detaches the floating surface without calling onHide(). Explicitly suppress
+            // Reader visuals here so the independent TTS service can continue as audio-only.
+            instance?.getReadingViewForTesting()?.setHostVisualUpdatesSuppressed(folded)
             if (folded) {
                 setReaderBottomRightStickerHidden(false)
             } else {
-                val instance = readerInstance
                 val toolbarVisibleInReading =
                     instance?.getCurrentScreenModeForTesting() == com.example.feature.reader.ReaderScreenMode.READING &&
                         instance.getReadingViewForTesting()?.isBottomToolbarVisibleForTesting() == true
