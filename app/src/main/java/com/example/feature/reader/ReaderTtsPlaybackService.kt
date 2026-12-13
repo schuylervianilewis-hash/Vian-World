@@ -128,7 +128,43 @@ class ReaderTtsPlaybackService : Service() {
                 putExtra(EXTRA_CHAR_OFFSET, charOffset.coerceAtLeast(0))
                 putExtra(EXTRA_SPEECH_RATE, speechRate.coerceIn(0.5f, 2f))
             }
-            ContextCompat.startForegroundService(context.applicationContext, intent)
+            try {
+                ContextCompat.startForegroundService(context.applicationContext, intent)
+            } catch (error: IllegalStateException) {
+                LogKeeper.logError(context, "ReaderTtsPlaybackService", "Background playback start was not allowed", error)
+                publishStartFailure(bookId, chapterIndex, charOffset, "Background playback unavailable")
+            } catch (error: SecurityException) {
+                LogKeeper.logError(context, "ReaderTtsPlaybackService", "Background playback permission was denied", error)
+                publishStartFailure(bookId, chapterIndex, charOffset, "Background playback permission denied")
+            }
+        }
+
+        private fun publishStartFailure(
+            bookId: Int,
+            chapterIndex: Int,
+            charOffset: Int,
+            status: String
+        ) {
+            ReaderTtsPlaybackEvents.publish(
+                ReaderTtsPlaybackState(
+                    bookId = bookId,
+                    chapterIndex = chapterIndex,
+                    chapterCount = 0,
+                    bookTitle = "",
+                    chapterTitle = "",
+                    charOffset = charOffset,
+                    rangeStart = -1,
+                    rangeEnd = -1,
+                    chunkStartOffset = charOffset,
+                    chunkEndOffset = charOffset,
+                    chunkIndex = 0,
+                    chunkCount = 0,
+                    isActive = false,
+                    isPlaying = false,
+                    isPaused = false,
+                    status = status
+                )
+            )
         }
 
         fun pausePlayback(context: Context) = sendCommand(context, ACTION_PAUSE)
