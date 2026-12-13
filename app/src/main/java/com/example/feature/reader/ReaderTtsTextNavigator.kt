@@ -42,7 +42,7 @@ internal object ReaderTtsTextNavigator {
             while (cursor < contentEnd) {
                 var end = minOf(cursor + limit, contentEnd)
                 if (end < contentEnd) {
-                    val boundary = source.lastIndexOfAny(charArrayOf(' ', '\\t'), end - 1)
+                    val boundary = source.lastIndexOfAny(charArrayOf(' ', '\t'), end - 1)
                     if (boundary > cursor + limit / 2) end = boundary
                 }
                 while (end > cursor && source[end - 1].isWhitespace()) end--
