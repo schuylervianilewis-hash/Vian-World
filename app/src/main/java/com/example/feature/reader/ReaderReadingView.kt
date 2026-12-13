@@ -2479,7 +2479,7 @@ class ReaderReadingView(
         setBottomToolbarVisible(false) // Toolbar always hidden by default on reading start
         setTocOverlayVisible(false)
         if (::bookmarkOverlayLayout.isInitialized) bookmarkOverlayLayout.visibility = View.GONE
-        if (::searchBookOverlayLayout.isInitialized) searchBookOverlayLayout.visibility = View.GONE
+        if (::searchBookOverlayLayout.isInitialized) closeSearchInBookOverlay()
 
         val prefs = appContext.getSharedPreferences(ReaderPreferences.PREFS_NAME, Context.MODE_PRIVATE)
         currentFontSizeSp = when {
@@ -2531,6 +2531,9 @@ class ReaderReadingView(
             activePlayback.bookId == currentBook?.id &&
             chapterIndex != currentChapterIndex
         val bookForLoad = currentBook ?: return
+        if (::searchBookOverlayLayout.isInitialized && searchBookOverlayLayout.visibility == View.VISIBLE) {
+            closeSearchInBookOverlay()
+        }
         if (shouldRetargetPlayback) {
             pendingTtsChapterSeekIndex = chapterIndex
             ReaderTtsPlaybackService.seekToChapter(appContext, bookForLoad.id, chapterIndex)
@@ -3171,10 +3174,12 @@ class ReaderReadingView(
     fun releaseResources() {
         bookInfoPopupWindow?.dismiss()
         bookInfoPopupWindow = null
+        closeSearchInBookOverlay()
         chapterLoadGeneration += 1L
         pendingChapterLayoutListener?.let(readingContentTextView::removeOnLayoutChangeListener)
         pendingChapterLayoutListener = null
         cancelChapterEdgeHold()
+        closeSearchInBookOverlay()
         cancelSelectionActionPopupRetry()
         dismissSelectionActionPopup()
         selectionActionMode = null
@@ -3230,6 +3235,7 @@ class ReaderReadingView(
     internal suspend fun awaitPendingJobsForTesting() {
         loadBookJob?.join()
         openChapterJob?.join()
+        searchInBookJob?.join()
         highWaterJob?.join()
         undoJob?.join()
     }
