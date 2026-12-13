@@ -544,6 +544,20 @@ class FloatingWindowManager private constructor(context: Context) {
         if (window.isFolded && !window.isAttached && window.state == WindowState.FOLDED) return true
 
         val view = window.getView()
+        if (view != null && window.isAttached && window.keepViewAttachedWhenFolded()) {
+            // Reader folding is a presentation change inside the same attached root. Its
+            // FloatingMiniAppWindow swaps the expanded UI for its 36dp folded-book trigger.
+            window.isFolded = true
+            val oldState = window.state
+            if (oldState != WindowState.FOLDED) {
+                window.notifyStateChanged(oldState, WindowState.FOLDED)
+                window.onFold(true)
+            }
+            if (focusedWindowId == windowId) {
+                setFocus(getTopVisibleWindow()?.windowId)
+            }
+            return true
+        }
         if (view != null && window.isAttached) {
             try {
                 windowManager.removeViewImmediate(view)
