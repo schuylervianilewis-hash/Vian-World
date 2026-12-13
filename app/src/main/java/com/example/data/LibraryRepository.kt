@@ -627,7 +627,7 @@ class LibraryRepository(private val context: Context) {
     }
 
     /**
-     * Resolves the text content of a chapter and maintains the 21-chapter rolling window around [chapterIndex].
+     * Resolves the text content of the current chapter and maintains the three-chapter in-memory working set around [chapterIndex].
      */
     fun getChapterText(bookId: Int, chapterIndex: Int): String {
         return EpubParser.getChapterText(context, bookId, chapterIndex)
@@ -650,7 +650,7 @@ class LibraryRepository(private val context: Context) {
     }
 
     /**
-     * Explicitly updates the 21-chapter rolling cache window around [centerChapterIndex].
+     * Explicitly updates the three-chapter in-memory working set around [centerChapterIndex].
      */
     fun updateRollingWindow(bookId: Int, centerChapterIndex: Int): IntRange {
         return EpubParser.updateRollingWindow(context, bookId, centerChapterIndex)
