@@ -1,0 +1,97 @@
+package com.example.feature.reader
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ReaderTtsTextNavigatorTest {
+
+    @Test
+    fun longParagraphsAreSplitAtWordBoundariesAndKeepExactSourceOffsets() {
+        val source = "alpha beta gamma delta ".repeat(35).trim()
+        val chunks = ReaderTtsTextNavigator.createChunks(source, maxUtteranceChars = 128)
+
+        assertTrue(chunks.size > 1)
+        chunks.forEach { chunk ->
+            assertTrue(chunk.text.length <= 128)
+            assertEquals(chunk.text, source.substring(chunk.startOffset, chunk.endOffset))
+        }
+        assertEquals(
+            source.replace(Regex("\\s+"), " "),
+            chunks.joinToString(" ") { it.text }.replace(Regex("\\s+"), " ")
+        )
+    }
+
+    @Test
+    fun visibleCharacterOffsetResolvesInsideTheCorrectChunk() {
+        val source = "Opening paragraph.\\nThe visible sentence begins here."
+        val chunks = ReaderTtsTextNavigator.createChunks(source)
+        val visibleOffset = source.indexOf("visible") + 3
+
+        val position = ReaderTtsTextNavigator.resolvePosition(chunks, visibleOffset)
+        val chunk = chunks[position.chunkIndex]
+
+        assertEquals(visibleOffset, chunk.startOffset + position.offsetWithinChunk)
+        assertEquals("sible", chunk.text.substring(position.offsetWithinChunk).take(5))
+    }
+
+    @Test
+    fun offsetInWhitespaceAdvancesToNextSpokenChunk() {
+        val source = "First paragraph\\n\\nSecond paragraph"
+        val chunks = ReaderTtsTextNavigator.createChunks(source)
+        val secondParagraphOffset = source.indexOf("Second")
+
+        val position = ReaderTtsTextNavigator.resolvePosition(chunks, secondParagraphOffset + 2)
+        val chunk = chunks[position.chunkIndex]
+
+        assertEquals("Second paragraph", chunk.text)
+        assertEquals(2, position.offsetWithinChunk)
+    }
+
+    @Test
+    fun offsetAtChapterEndReturnsTerminalPosition() {
+        val chunks = ReaderTtsTextNavigator.createChunks("One paragraph.\\nAnother paragraph.")
+        val position = ReaderTtsTextNavigator.resolvePosition(chunks, "One paragraph.\\nAnother paragraph.".length)
+
+        assertEquals(chunks.size, position.chunkIndex)
+        assertEquals(0, position.offsetWithinChunk)
+    }
+
+    @Test
+    fun playbackStateIsImmediatelyAvailableWhenReaderReattaches() {
+        ReaderTtsPlaybackEvents.publish(null)
+        val received = mutableListOf<ReaderTtsPlaybackState?>()
+        val listener: (ReaderTtsPlaybackState?) -> Unit = { received += it }
+        val state = ReaderTtsPlaybackState(
+            bookId = 7,
+            chapterIndex = 3,
+            chapterCount = 12,
+            bookTitle = "Test book",
+            chapterTitle = "Chapter 4",
+            charOffset = 240,
+            rangeStart = 240,
+            rangeEnd = 246,
+            chunkStartOffset = 200,
+            chunkEndOffset = 280,
+            chunkIndex = 2,
+            chunkCount = 8,
+            isActive = true,
+            isPlaying = true,
+            isPaused = false,
+            status = "Speaking"
+        )
+
+        ReaderTtsPlaybackEvents.publish(state)
+        ReaderTtsPlaybackEvents.register(listener)
+
+        assertTrue(received.isNotEmpty())
+        assertSame(state, received.last())
+        assertSame(state, ReaderTtsPlaybackEvents.currentState)
+
+        ReaderTtsPlaybackEvents.unregister(listener)
+        ReaderTtsPlaybackEvents.publish(null)
+        assertFalse(received.last() === ReaderTtsPlaybackEvents.currentState)
+    }
+}
