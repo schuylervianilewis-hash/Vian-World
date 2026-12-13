@@ -2199,6 +2199,7 @@ class ReaderReadingView(
     }
 
     private fun updateSeekPreviewLabel(permille: Int) {
+        if (!::fullBookProgressLabelView.isInitialized) return
         val totalCh = chaptersList.size.coerceAtLeast(1)
         val target = resolveSeekTarget(chaptersList, totalCh, permille)
         val pct = (permille.toFloat() / 10f).roundToInt().coerceIn(0, 100)
@@ -3014,6 +3015,7 @@ class ReaderReadingView(
     }
 
     private fun startAutoScroll() {
+        ensureBottomToolbar()
         isAutoScrollRunning = true
         setAutoScrollPlayPauseLabel("⏸")
         autoScrollPlayPauseButton.background = GradientDrawable().apply {
@@ -3040,6 +3042,7 @@ class ReaderReadingView(
     }
 
     private fun adjustAutoScrollSpeed(delta: Float) {
+        ensureBottomToolbar()
         autoScrollSpeedMultiplier = (autoScrollSpeedMultiplier + delta).coerceIn(0.5f, 3.0f)
         ReaderPreferences.setAutoScrollSpeed(appContext, autoScrollSpeedMultiplier)
         autoScrollSpeedValueView.text = formatAutoScrollSpeed(autoScrollSpeedMultiplier)
@@ -3068,6 +3071,7 @@ class ReaderReadingView(
     }
 
     private fun startTts() {
+        ensureBottomToolbar()
         val book = currentBook ?: return
         if (rawChapterText.isBlank()) {
             ttsStatusView.text = "No chapter text"
