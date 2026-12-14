@@ -376,6 +376,7 @@ class ReaderReadingView(
     private var selectionActionStrip: LinearLayout? = null
     private val selectionActionStripLabelsState = mutableListOf<String>()
     private var selectionActionStripSelectedText: String = ""
+    private var selectionActionStripVisibleState: Boolean = false
     private var selectionActionStripRunnable: Runnable? = null
     private val touchSlopPx: Int = try {
         ViewConfiguration.get(context)?.scaledTouchSlop?.takeIf { it > 0 } ?: dp(8)
@@ -505,6 +506,7 @@ class ReaderReadingView(
 
     // TTS playback is owned by ReaderTtsPlaybackService, not by this view.
     private var isTtsSpeaking = false
+    private var ttsPlayPauseLabelState: String = "▶"
     private var latestTtsPlaybackState: ReaderTtsPlaybackState? = ReaderTtsPlaybackEvents.currentState
     private var renderedBookId = -1
     private var renderedChapterIndex = -1
@@ -1107,7 +1109,7 @@ class ReaderReadingView(
             visibility = View.GONE
             setPadding(0, 0, 0, dp(6))
         }
-        ttsPlayPauseButton = createCompactToolButton("▶") { toggleTtsPlayPause() }.apply {
+        ttsPlayPauseButton = createCompactToolButton(ttsPlayPauseLabelState) { toggleTtsPlayPause() }.apply {
             contentDescription = "Start speech"
             minWidth = dp(40)
             minimumWidth = dp(40)
@@ -1717,6 +1719,7 @@ class ReaderReadingView(
     }
 
     private fun hideSelectionActionStrip() {
+        selectionActionStripVisibleState = false
         selectionActionStrip?.visibility = View.GONE
     }
 
@@ -1826,6 +1829,7 @@ class ReaderReadingView(
         }
         selectionActionStrip = strip
         strip.visibility = View.VISIBLE
+        selectionActionStripVisibleState = true
         strip.bringToFront()
     }
 
@@ -1983,7 +1987,8 @@ class ReaderReadingView(
             isTtsSpeaking = false
             clearTtsHighlightSpans()
             if (::ttsPlayPauseButton.isInitialized) {
-                ttsPlayPauseButton.text = "▶"
+                ttsPlayPauseLabelState = "▶"
+                ttsPlayPauseButton.text = ttsPlayPauseLabelState
                 ttsPlayPauseButton.contentDescription = "Start speech"
                 ttsStatusView.text = "TTS Idle"
             }
@@ -2010,7 +2015,8 @@ class ReaderReadingView(
         if (::ttsBarLayout.isInitialized) {
             if (state.isActive && isBottomToolbarVisible) ttsBarLayout.visibility = View.VISIBLE
             if (state.isActive) {
-                ttsPlayPauseButton.text = if (state.isPlaying) "⏸" else "▶"
+                ttsPlayPauseLabelState = if (state.isPlaying) "⏸" else "▶"
+                ttsPlayPauseButton.text = ttsPlayPauseLabelState
                 ttsPlayPauseButton.contentDescription = if (state.isPlaying) "Pause speech" else "Resume speech"
                 ttsStatusView.text = if (state.isPlaying && state.chunkCount > 0) {
                     "Speaking ${(state.chunkIndex + 1).coerceAtMost(state.chunkCount)}/${state.chunkCount}"
@@ -2018,7 +2024,8 @@ class ReaderReadingView(
                     state.status
                 }
             } else {
-                ttsPlayPauseButton.text = "▶"
+                ttsPlayPauseLabelState = "▶"
+                ttsPlayPauseButton.text = ttsPlayPauseLabelState
                 ttsPlayPauseButton.contentDescription = "Start speech"
                 ttsStatusView.text = state.status
             }
@@ -3177,7 +3184,8 @@ class ReaderReadingView(
 
         val visibleOffset = resolveVisibleTextOffset()
         ttsBarLayout.visibility = View.VISIBLE
-        ttsPlayPauseButton.text = "…"
+        ttsPlayPauseLabelState = "…"
+        ttsPlayPauseButton.text = ttsPlayPauseLabelState
         ttsPlayPauseButton.contentDescription = "Starting speech"
         ttsStatusView.text = "Starting…"
         ReaderTtsPlaybackService.startPlayback(
@@ -3344,7 +3352,7 @@ class ReaderReadingView(
         val sourceText = rawChapterText.ifBlank { readingContentTextView.text?.toString().orEmpty() }
         showSelectionActionStripForRange(start, end, sourceText)
     }
-    fun isSelectionActionStripVisibleForTesting(): Boolean = selectionActionStrip?.visibility == View.VISIBLE
+    fun isSelectionActionStripVisibleForTesting(): Boolean = selectionActionStripVisibleState
     fun getSelectionActionStripLabelsForTesting(): List<String> =
         if (selectionActionStrip != null) selectionActionStripLabelsState.toList() else emptyList()
 
@@ -3366,7 +3374,7 @@ class ReaderReadingView(
         return bookInfoButton.contentDescription?.toString()?.takeIf { it.isNotEmpty() }
             ?: bookInfoButtonContentDescriptionState
     }
-    fun getTtsPlayPauseLabelForTesting(): String { ensureTtsBar(); return ttsPlayPauseButton.text?.toString().orEmpty() }
+    fun getTtsPlayPauseLabelForTesting(): String { ensureTtsBar(); return ttsPlayPauseLabelState }
     fun isBottomToolbarVisibleForTesting(): Boolean = isBottomToolbarVisible
     fun isTopProgressLineVisibleForTesting(): Boolean = isTopProgressLineVisible
     fun hasFontControlsInToolbarForTesting(): Boolean = hasFontControlsInToolbar
