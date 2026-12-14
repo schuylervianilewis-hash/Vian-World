@@ -1735,7 +1735,7 @@ class ReaderReadingView(
             }
             setPadding(dp(3), dp(2), dp(3), dp(2))
             layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
                 dp(42),
                 Gravity.TOP or Gravity.CENTER_HORIZONTAL
             ).apply {
@@ -1751,15 +1751,22 @@ class ReaderReadingView(
                     typeface = Typeface.DEFAULT_BOLD
                     setTextColor(Color.parseColor("#F2F4FA"))
                     gravity = Gravity.CENTER
+                    minWidth = dp(46)
                     minHeight = dp(34)
-                    setPadding(dp(3), 0, dp(3), 0)
+                    setPadding(dp(6), 0, dp(6), 0)
                     isClickable = true
                     isFocusable = true
                     background = GradientDrawable().apply {
                         setColor(Color.TRANSPARENT)
                         cornerRadius = dpF(7f)
                     }
-                    layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        dp(38)
+                    ).apply {
+                        marginStart = dp(1)
+                        marginEnd = dp(1)
+                    }
                     setOnClickListener {
                         onClick()
                         selectionActionMode?.finish()
