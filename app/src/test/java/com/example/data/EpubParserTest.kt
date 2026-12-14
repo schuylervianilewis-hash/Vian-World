@@ -466,6 +466,22 @@ Winston Smith, his chin nuzzled into his breast in an effort to escape the vile 
     }
 
     @Test
+    fun cancelledCurrentChapterLoadDoesNotPopulateTheActiveMemoryWindow() {
+        val epubFile = File(tempDir, "cancelled_current_load.epub")
+        createMultiChapterEpub(epubFile, 3)
+        val bookId = 205
+        EpubParser.parseEpub(testContext, bookId, epubFile)
+
+        val cancelledText = EpubParser.getChapterText(testContext, bookId, 0) { false }
+        assertEquals("", cancelledText)
+        assertTrue(EpubParser.getCachedChapterIndicesInMemory(bookId).isEmpty())
+
+        val loadedText = EpubParser.getChapterText(testContext, bookId, 0)
+        assertTrue(loadedText.contains("Body of chapter 0"))
+        assertEquals(setOf(0), EpubParser.getCachedChapterIndicesInMemory(bookId))
+    }
+
+    @Test
     fun oversizedAdjacentChapterIsNotRetainedAndCancelledPrefetchDoesNotStart() = runBlocking {
         val epubFile = File(tempDir, "book_with_oversized_neighbour.epub")
         createMultiChapterEpub(epubFile, 3, largeChapterIndex = 1)
