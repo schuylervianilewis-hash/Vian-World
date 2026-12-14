@@ -4512,7 +4512,7 @@ class FloatingMiniAppWindow(
         rootBorderOverlay?.visibility = View.GONE
         editPopoverView?.visibility = View.GONE
         bottomRightStickerView?.visibility = View.GONE
-        root.background = Color.TRANSPARENT
+        root.setBackgroundColor(Color.TRANSPARENT)
         root.clipToOutline = false
         root.elevation = 0f
 
