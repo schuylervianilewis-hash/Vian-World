@@ -612,7 +612,9 @@ Winston Smith, his chin nuzzled into his breast in an effort to escape the vile 
         val ch5 = EpubParser.readChapterTextTransient(testContext, bookId, 5)
         assertTrue(ch5.contains("UNIQUE_SECTION_5"))
         assertEquals(1, EpubParser.txtMaterializeReadCallCountForTesting)
-        assertEquals(setOf(49), EpubParser.getCachedChapterIndicesInMemory(bookId))
+        // Chapter 50 remains inside the active three-chapter window around chapter 49.
+        // A transient search read must leave that existing working set unchanged.
+        assertEquals(setOf(49, 50), EpubParser.getCachedChapterIndicesInMemory(bookId))
         assertEquals(setOf(49, 50, 51), EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId))
     }
 
