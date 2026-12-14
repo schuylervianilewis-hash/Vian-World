@@ -428,6 +428,9 @@ class ReaderMiniAppTest {
             assertFalse(readingView.isAutoScrollBarCreatedForTesting())
             assertFalse(readingView.isTtsBarCreatedForTesting())
 
+            // Exercise lazy panel creation without constructing the embedded IME subclass through
+            // mockable-android.jar; its bridge is covered by the dedicated floating-input tests.
+            readingView.searchInputFactoryForTesting = { android.widget.EditText(testContext) }
             readingView.toggleSearchBarForTesting()
             assertTrue("Search controls should be built only when Search is requested", readingView.isSearchBarCreatedForTesting())
             assertFalse(readingView.isAutoScrollBarCreatedForTesting())
