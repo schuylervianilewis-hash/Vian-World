@@ -29,6 +29,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -449,6 +450,9 @@ class ReaderReadingView(
     // Expandable inline sub-toolbars (shown inside bottomToolbarLayout when active)
     private lateinit var searchBarLayout: LinearLayout
     private lateinit var searchEditText: com.example.feature.floating.EmbeddedInputEditText
+    // JVM unit tests can substitute a plain EditText because Android's mockable stubs do not
+    // fully construct the embedded IME subclass. Production always uses EmbeddedInputEditText.
+    internal var searchInputFactoryForTesting: (() -> EditText)? = null
     private lateinit var searchCountView: TextView
     private lateinit var autoScrollBarLayout: LinearLayout
     private lateinit var autoScrollPlayPauseButton: Button
@@ -978,7 +982,8 @@ class ReaderReadingView(
             visibility = View.GONE
             setPadding(0, 0, 0, dp(3))
         }
-        searchEditText = com.example.feature.floating.EmbeddedInputEditText(appContext) { instanceId }.apply {
+        searchEditText = (searchInputFactoryForTesting?.invoke()
+            ?: com.example.feature.floating.EmbeddedInputEditText(appContext) { instanceId }).apply {
             hint = "Search chapter..."
             setHintTextColor(Color.parseColor("#6C7086"))
             setTextColor(Color.WHITE)
@@ -1768,11 +1773,15 @@ class ReaderReadingView(
                 rightMargin = dp(8)
                 topMargin = dp(8)
             }
-        }.also { created ->
-            selectionActionStripLabelsState.clear()
+        }
+
+        // Keep the action model and its views in sync even if the strip view was created by an
+        // earlier selection path before the action list was populated.
+        if (selectionActionStripLabelsState.isEmpty()) {
+            strip.removeAllViews()
             fun addAction(label: String, onClick: () -> Unit) {
                 selectionActionStripLabelsState += label
-                created.addView(TextView(appContext).apply {
+                strip.addView(TextView(appContext).apply {
                     text = label
                     textSize = 10f
                     typeface = Typeface.DEFAULT_BOLD
@@ -1810,10 +1819,12 @@ class ReaderReadingView(
             addAction("Bookmark") { bookmarkSelectedTextPosition() }
             addAction("Dictionary") { lookupSelectedTextInDictionary(selectionActionStripSelectedText) }
             addAction("Close") { selectionActionMode?.finish() }
-            readingContentFrame.addView(created)
-            selectionActionStrip = created
         }
 
+        if (selectionActionStrip == null) {
+            readingContentFrame.addView(strip)
+        }
+        selectionActionStrip = strip
         strip.visibility = View.VISIBLE
         strip.bringToFront()
     }
