@@ -1732,12 +1732,12 @@ class ReaderReadingView(
         }
         val start = minOf(rawStart, rawEnd)
         val end = maxOf(rawStart, rawEnd)
-        val text = readingContentTextView.text
-        if (start !in 0..(text?.length ?: 0) || end !in 0..(text?.length ?: 0)) {
+        val contentText = readingContentTextView.text
+        if (start !in 0..(contentText?.length ?: 0) || end !in 0..(contentText?.length ?: 0)) {
             hideSelectionActionStrip()
             return
         }
-        val selectedText = text?.subSequence(start, end)?.toString()?.trim().orEmpty()
+        val selectedText = contentText?.subSequence(start, end)?.toString()?.trim().orEmpty()
         if (selectedText.isEmpty()) {
             hideSelectionActionStrip()
             return
