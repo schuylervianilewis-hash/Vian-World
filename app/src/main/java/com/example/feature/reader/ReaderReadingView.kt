@@ -256,9 +256,12 @@ class ReaderReadingView(
         internal fun isCurrentChapterLoad(
             requestedGeneration: Long,
             currentGeneration: Long,
+            requestedBookId: Int,
+            currentBookId: Int,
             requestedChapterIndex: Int,
             currentChapterIndex: Int
         ): Boolean = requestedGeneration == currentGeneration &&
+            requestedBookId == currentBookId &&
             requestedChapterIndex == currentChapterIndex
 
         internal fun shouldTriggerChapterEdgeHold(
@@ -2443,6 +2446,17 @@ class ReaderReadingView(
         fontSizeSp: Float? = null
     ) {
         val previousBookId = currentBook?.id
+        // Invalidate an in-flight chapter extraction immediately when the selected book changes.
+        // The new book may reuse the same chapter index, so generation alone is not enough unless
+        // the old request is cancelled before its result can be applied.
+        chapterLoadGeneration += 1L
+        openChapterJob?.cancel()
+        openChapterJob = null
+        adjacentPreloadJob?.cancel()
+        adjacentPreloadJob = null
+        pendingChapterLayoutListener?.let(readingContentTextView::removeOnLayoutChangeListener)
+        pendingChapterLayoutListener = null
+        scrollSaveJob?.cancel()
         currentBook = book
         if (previousBookId != book.id) {
             ttsProgressRecordedChapters.clear()
@@ -2580,7 +2594,7 @@ class ReaderReadingView(
             val loadedText = withContext(Dispatchers.IO) {
                 repository.getChapterText(book.id, chapterIndex)
             }
-            if (!isCurrentChapterLoad(loadGeneration, chapterLoadGeneration, chapterIndex, currentChapterIndex)) return@launch
+            if (!isCurrentChapterLoad(loadGeneration, chapterLoadGeneration, book.id, currentBook?.id ?: -1, chapterIndex, currentChapterIndex)) return@launch
             rawChapterText = normalizeReaderParagraphSpacing(loadedText)
             adjacentPreloadJob?.cancel()
             adjacentPreloadJob = viewScope.launch(Dispatchers.IO) {
@@ -2647,7 +2661,7 @@ class ReaderReadingView(
                 }
                 // The view may receive input before this posted callback runs (notably while a
                 // short chapter is settling). In that case the user's current position wins.
-                if (!isCurrentChapterLoad(loadGeneration, chapterLoadGeneration, chapterIndex, currentChapterIndex)) {
+                if (!isCurrentChapterLoad(loadGeneration, chapterLoadGeneration, book.id, currentBook?.id ?: -1, chapterIndex, currentChapterIndex)) {
                     postedHandled = true
                     return@post
                 }
