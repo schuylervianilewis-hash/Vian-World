@@ -111,7 +111,7 @@ public final class ShieldNotificationFactory {
     public static Notification buildReaderTtsNotification(Context context) {
         SharedPreferences sidebar = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE);
         if (sidebar.getBoolean(KEY_HANDLE_ACTIVE, false)) {
-            return build(context, sidebar.getInt(KEY_ICON, R.drawable.ic_view_sidebar),
+            return build(context, sidebar.getInt(KEY_ICON, R.drawable.ic_rocket_white),
                     sidebar.getString(KEY_TITLE, "Handles Active"),
                     sidebar.getString(KEY_CONTENT, "Listening for edge gestures"),
                     sidebar.getBoolean(KEY_SPEED_ENABLED, false));
