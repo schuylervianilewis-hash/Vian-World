@@ -1110,6 +1110,9 @@ class ReaderMiniAppTest {
                 totalChapters = 5
             )
             readView.loadBook(bookWithTitle)
+            // loadBook extracts chapter metadata and opens the chapter asynchronously.
+            // Wait for both jobs before comparing the floating-window title callback.
+            runBlocking { readView.awaitPendingJobsForTesting() }
             val expectedChapterTitle = readView.getMinimalHeaderTitleForTesting()
             assertTrue(expectedChapterTitle.isNotEmpty())
             assertFalse("Minimal chapter header must NOT show full book name", expectedChapterTitle.contains("Northern Archipelago"))
