@@ -472,6 +472,10 @@ Winston Smith, his chin nuzzled into his breast in an effort to escape the vile 
 
         val bookId = 204
         EpubParser.parseEpub(testContext, bookId, epubFile)
+        assertTrue("The oversized chapter should pass the word-count precheck and exercise the character cap",
+            EpubParser.getChapterList(testContext, bookId)[1].wordCount < 40_000)
+        val oversizedText = EpubParser.readChapterTextTransient(testContext, bookId, 1)
+        assertTrue(oversizedText.length > EpubParser.MAX_ADJACENT_PREFETCH_CHARS)
         val currentText = EpubParser.getChapterText(testContext, bookId, 0)
         assertTrue(currentText.contains("Body of chapter 0"))
         assertEquals(setOf(0), EpubParser.getCachedChapterIndicesInMemory(bookId))
@@ -481,7 +485,7 @@ Winston Smith, his chin nuzzled into his breast in an effort to escape the vile 
         assertEquals(setOf(0), EpubParser.getCachedChapterIndicesInMemory(bookId))
 
         EpubParser.preloadAdjacentChapters(testContext, bookId, 0)
-        // The oversized neighbour is extracted only transiently and never retained speculatively.
+        // The oversized neighbour is never retained speculatively.
         assertEquals(setOf(0), EpubParser.getCachedChapterIndicesInMemory(bookId))
     }
 
