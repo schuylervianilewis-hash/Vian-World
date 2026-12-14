@@ -373,6 +373,7 @@ class ReaderReadingView(
     private lateinit var chapterEdgeProgressView: ChapterEdgeProgressView
     private var selectionActionMode: ActionMode? = null
     private var selectionActionStrip: LinearLayout? = null
+    private val selectionActionStripLabelsState = mutableListOf<String>()
     private var selectionActionStripSelectedText: String = ""
     private var selectionActionStripRunnable: Runnable? = null
     private val touchSlopPx: Int = try {
@@ -971,13 +972,13 @@ class ReaderReadingView(
         ensureBottomToolbar()
         if (::searchBarLayout.isInitialized) return
         // Expandable Search Sub-bar
-        searchBarLayout = LinearLayout(context).apply {
+        searchBarLayout = LinearLayout(appContext).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
             setPadding(0, 0, 0, dp(3))
         }
-        searchEditText = com.example.feature.floating.EmbeddedInputEditText(context) { instanceId }.apply {
+        searchEditText = com.example.feature.floating.EmbeddedInputEditText(appContext) { instanceId }.apply {
             hint = "Search chapter..."
             setHintTextColor(Color.parseColor("#6C7086"))
             setTextColor(Color.WHITE)
@@ -994,7 +995,7 @@ class ReaderReadingView(
                     onRequestWindowFocusable?.invoke(true)
                     v.post {
                         v.requestFocus()
-                        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                        val imm = appContext.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
                         imm?.showSoftInput(v, InputMethodManager.SHOW_IMPLICIT)
                     }
                 }
@@ -1010,7 +1011,7 @@ class ReaderReadingView(
         }
         searchBarLayout.addView(searchEditText)
 
-        searchCountView = TextView(context).apply {
+        searchCountView = TextView(appContext).apply {
             text = ""
             textSize = 11f
             setTextColor(Color.parseColor("#9BA3B8"))
@@ -1037,7 +1038,7 @@ class ReaderReadingView(
         ensureBottomToolbar()
         if (::autoScrollBarLayout.isInitialized) return
         // Expandable Auto-Scroll Sub-bar
-        autoScrollBarLayout = LinearLayout(context).apply {
+        autoScrollBarLayout = LinearLayout(appContext).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
@@ -1061,7 +1062,7 @@ class ReaderReadingView(
         }
         autoScrollBarLayout.addView(autoScrollSpeedDecreaseButton)
         autoScrollControlOrderState += "decrease"
-        autoScrollSpeedValueView = TextView(context).apply {
+        autoScrollSpeedValueView = TextView(appContext).apply {
             text = formatAutoScrollSpeed(autoScrollSpeedMultiplier)
             textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
@@ -1082,7 +1083,7 @@ class ReaderReadingView(
         autoScrollSpeedValueView.contentDescription = "Auto-scroll speed"
         autoScrollSpeedDecreaseButton.isEnabled = autoScrollSpeedMultiplier > 0.5f
         autoScrollSpeedIncreaseButton.isEnabled = autoScrollSpeedMultiplier < 3.0f
-        autoScrollBarLayout.addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(0, 0, 1f) })
+        autoScrollBarLayout.addView(View(appContext).apply { layoutParams = LinearLayout.LayoutParams(0, 0, 1f) })
         autoScrollControlOrderState += "spacer"
         autoScrollCloseButton = createCompactToolButton("✕") { toggleAutoScrollBar() }
         autoScrollBarLayout.addView(autoScrollCloseButton)
@@ -1095,7 +1096,7 @@ class ReaderReadingView(
         ensureBottomToolbar()
         if (::ttsBarLayout.isInitialized) return
         // Expandable TTS Sub-bar
-        ttsBarLayout = LinearLayout(context).apply {
+        ttsBarLayout = LinearLayout(appContext).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
@@ -1121,7 +1122,7 @@ class ReaderReadingView(
                 marginStart = dp(6)
             }
         })
-        ttsStatusView = TextView(context).apply {
+        ttsStatusView = TextView(appContext).apply {
             text = "TTS Idle"
             textSize = 11f
             setTextColor(Color.parseColor("#9BA3B8"))
@@ -1768,8 +1769,10 @@ class ReaderReadingView(
                 topMargin = dp(8)
             }
         }.also { created ->
+            selectionActionStripLabelsState.clear()
             fun addAction(label: String, onClick: () -> Unit) {
-                created.addView(TextView(context).apply {
+                selectionActionStripLabelsState += label
+                created.addView(TextView(appContext).apply {
                     text = label
                     textSize = 10f
                     typeface = Typeface.DEFAULT_BOLD
@@ -3332,9 +3335,7 @@ class ReaderReadingView(
     }
     fun isSelectionActionStripVisibleForTesting(): Boolean = selectionActionStrip?.visibility == View.VISIBLE
     fun getSelectionActionStripLabelsForTesting(): List<String> =
-        (0 until (selectionActionStrip?.childCount ?: 0)).mapNotNull { index ->
-            (selectionActionStrip?.getChildAt(index) as? TextView)?.text?.toString()
-        }
+        if (selectionActionStrip != null) selectionActionStripLabelsState.toList() else emptyList()
 
     internal fun setReadingTextForTtsTesting(text: String) {
         rawChapterText = normalizeReaderParagraphSpacing(text)
