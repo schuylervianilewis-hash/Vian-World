@@ -3210,7 +3210,8 @@ class ReaderReadingView(
             isTtsSpeaking = false
             clearTtsHighlightSpans(force = true)
             if (::ttsPlayPauseButton.isInitialized) {
-                ttsPlayPauseButton.text = "▶"
+                ttsPlayPauseLabelState = "▶"
+                ttsPlayPauseButton.text = ttsPlayPauseLabelState
                 ttsPlayPauseButton.contentDescription = "Start speech"
                 ttsStatusView.text = "TTS Stopped"
             }
