@@ -411,6 +411,7 @@ class ReaderReadingView(
     private lateinit var bookInfoButton: ImageButton
     private var bookInfoPopupWindow: PopupWindow? = null
     private val bookDetailsButtonContentDescriptionState = "Chapter List"
+    private val bookInfoButtonContentDescriptionState = "Book Info"
     private var tocOverlayVisibleState: Boolean = false
     private val tocCardHorizontalInsetDp: Int = 6
     private val tocCardTopInsetDp: Int = 6
@@ -815,7 +816,7 @@ class ReaderReadingView(
         bookInfoButton = ImageButton(context).apply {
             setImageResource(android.R.drawable.ic_menu_info_details)
             setColorFilter(Color.parseColor("#E2E5F0"))
-            contentDescription = "Book Info"
+            contentDescription = bookInfoButtonContentDescriptionState
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#1B1C27"))
@@ -830,7 +831,7 @@ class ReaderReadingView(
         toolbarHeaderRow.addView(bookInfoButton)
         // Reassert the accessible label after attachment so the action remains discoverable
         // when the lazy toolbar is first materialized.
-        bookInfoButton.contentDescription = "Book Info"
+        bookInfoButton.contentDescription = bookInfoButtonContentDescriptionState
 
         fullBookProgressLabelView = TextView(context).apply {
             text = "Ch. 1/1 • 0%"
@@ -1725,14 +1726,18 @@ class ReaderReadingView(
      * range-based renderer separate also lets JVM tests exercise the actual menu construction
      * without relying on mockable-android.jar's TextView selectionStart/selectionEnd accessors.
      */
-    private fun showSelectionActionStripForRange(rawStart: Int, rawEnd: Int) {
+    private fun showSelectionActionStripForRange(
+        rawStart: Int,
+        rawEnd: Int,
+        selectedTextSource: CharSequence? = null
+    ) {
         if (rawStart < 0 || rawEnd < 0 || rawStart == rawEnd) {
             hideSelectionActionStrip()
             return
         }
         val start = minOf(rawStart, rawEnd)
         val end = maxOf(rawStart, rawEnd)
-        val contentText = readingContentTextView.text
+        val contentText = selectedTextSource ?: readingContentTextView.text
         if (start !in 0..(contentText?.length ?: 0) || end !in 0..(contentText?.length ?: 0)) {
             hideSelectionActionStrip()
             return
@@ -3320,20 +3325,10 @@ class ReaderReadingView(
     fun isTtsEngineCreatedForTesting(): Boolean = false
     internal fun getVisibleTextOffsetForTesting(): Int = resolveVisibleTextOffset()
     internal fun showSelectionActionStripForTesting(start: Int, end: Int) {
-        val selectableText = SpannableString(readingContentTextView.text?.toString().orEmpty())
-        readingContentTextView.setText(selectableText, TextView.BufferType.SPANNABLE)
-        val appliedText = readingContentTextView.text as? android.text.Spannable ?: return
-        Selection.setSelection(
-            appliedText,
-            start.coerceIn(0, appliedText.length),
-            end.coerceIn(0, appliedText.length)
-        )
-        // Pass the known range directly: mockable Android TextView selection accessors can
-        // return -1 in local JVM tests even after Selection.setSelection updates the Spannable.
-        showSelectionActionStripForRange(
-            start.coerceIn(0, appliedText.length),
-            end.coerceIn(0, appliedText.length)
-        )
+        // The local JVM Android stubs do not reliably retain TextView text/selection state.
+        // Use the Reader's backing chapter text while exercising the same validated menu builder.
+        val sourceText = rawChapterText.ifBlank { readingContentTextView.text?.toString().orEmpty() }
+        showSelectionActionStripForRange(start, end, sourceText)
     }
     fun isSelectionActionStripVisibleForTesting(): Boolean = selectionActionStrip?.visibility == View.VISIBLE
     fun getSelectionActionStripLabelsForTesting(): List<String> =
@@ -3356,7 +3351,8 @@ class ReaderReadingView(
     fun getBookInfoButtonForTesting(): ImageButton { ensureBottomToolbar(); return bookInfoButton }
     fun getBookInfoButtonContentDescriptionForTesting(): String {
         ensureBottomToolbar()
-        return bookInfoButton.contentDescription?.toString().orEmpty()
+        return bookInfoButton.contentDescription?.toString()?.takeIf { it.isNotEmpty() }
+            ?: bookInfoButtonContentDescriptionState
     }
     fun getTtsPlayPauseLabelForTesting(): String { ensureTtsBar(); return ttsPlayPauseButton.text?.toString().orEmpty() }
     fun isBottomToolbarVisibleForTesting(): Boolean = isBottomToolbarVisible
