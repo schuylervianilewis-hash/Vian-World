@@ -645,8 +645,12 @@ class LibraryRepository(private val context: Context) {
      * Preloads only the previous/next chapters around the current chapter.
      * Call from Dispatchers.IO after the current chapter has been displayed.
      */
-    fun preloadAdjacentChapters(bookId: Int, centerChapterIndex: Int): IntRange {
-        return EpubParser.preloadAdjacentChapters(context, bookId, centerChapterIndex)
+    fun preloadAdjacentChapters(
+        bookId: Int,
+        centerChapterIndex: Int,
+        shouldContinue: () -> Boolean = { true }
+    ): IntRange {
+        return EpubParser.preloadAdjacentChapters(context, bookId, centerChapterIndex, shouldContinue)
     }
 
     /**
