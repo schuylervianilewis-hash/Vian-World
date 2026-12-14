@@ -54,6 +54,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -2598,7 +2599,10 @@ class ReaderReadingView(
             rawChapterText = normalizeReaderParagraphSpacing(loadedText)
             adjacentPreloadJob?.cancel()
             adjacentPreloadJob = viewScope.launch(Dispatchers.IO) {
-                repository.preloadAdjacentChapters(book.id, chapterIndex)
+                val preloadContext = currentCoroutineContext()
+                repository.preloadAdjacentChapters(book.id, chapterIndex) {
+                    preloadContext[Job]?.isActive == true
+                }
             }
             readingContentTextView.text = rawChapterText
             renderedBookId = book.id
