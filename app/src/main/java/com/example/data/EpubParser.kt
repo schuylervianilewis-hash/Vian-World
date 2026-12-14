@@ -77,6 +77,10 @@ object EpubParser {
     private const val TAG = "EpubParser"
     const val ROLLING_WINDOW_RADIUS = 1
     const val MAX_ROLLING_WINDOW_CHAPTERS = 3
+    // Adjacent chapters are speculative. Keep each neighbour modest; current chapters are never capped.
+    const val MAX_ADJACENT_PREFETCH_CHARS = 256 * 1024
+    private const val MAX_ADJACENT_PREFETCH_FILE_BYTES = MAX_ADJACENT_PREFETCH_CHARS * 4L
+    private const val MAX_ADJACENT_PREFETCH_WORDS = 40_000
 
     // In-memory rolling chapter text cache per bookId: bookId -> (chapterIndex -> text)
     private val memoryWindowCache = ConcurrentHashMap<Int, ConcurrentHashMap<Int, String>>()
@@ -716,7 +720,13 @@ object EpubParser {
      * Call from an IO dispatcher after the current chapter has loaded. If navigation has moved
      * since this request was scheduled, the stale preload exits without changing the cache.
      */
-    fun preloadAdjacentChapters(context: Context, bookId: Int, centerChapterIndex: Int): IntRange {
+    fun preloadAdjacentChapters(
+        context: Context,
+        bookId: Int,
+        centerChapterIndex: Int,
+        shouldContinue: () -> Boolean = { true }
+    ): IntRange {
+        if (!shouldContinue()) return IntRange.EMPTY
         val toc = getChapterList(context, bookId)
         if (centerChapterIndex !in toc.indices) return IntRange.EMPTY
         val range = computeRollingWindowRange(centerChapterIndex, toc.size)
@@ -736,6 +746,7 @@ object EpubParser {
         if (!initialStateIsCurrent) return IntRange.EMPTY
 
         for (index in range) {
+            if (!shouldContinue()) return IntRange.EMPTY
             if (index == centerChapterIndex) continue
 
             val shouldLoad = synchronized(lockFor(bookId)) {
@@ -748,14 +759,22 @@ object EpubParser {
                     } else {
                         val chapterFile = File(bookDir, "chapter_$index.txt")
                         if (chapterFile.exists()) {
-                            try {
-                                memMap[index] = chapterFile.readText()
-                            } catch (_: Throwable) {
-                                // A failed neighbour read must never block the current chapter.
+                            // Do not pull a very large durable chapter into memory speculatively.
+                            if (chapterFile.length() <= MAX_ADJACENT_PREFETCH_FILE_BYTES) {
+                                try {
+                                    val cachedText = chapterFile.readText()
+                                    if (cachedText.length <= MAX_ADJACENT_PREFETCH_CHARS) {
+                                        memMap[index] = cachedText
+                                    }
+                                } catch (_: Throwable) {
+                                    // A failed neighbour read must never block the current chapter.
+                                }
                             }
                             false
                         } else {
-                            sourceFile != null && sourceFile.exists()
+                            val meta = toc.getOrNull(index)
+                            sourceFile != null && sourceFile.exists() &&
+                                (meta == null || meta.wordCount <= MAX_ADJACENT_PREFETCH_WORDS)
                         }
                     }
                 }
@@ -779,8 +798,11 @@ object EpubParser {
                 memMap = neighbourMap,
                 persistToDisk = false
             )
+            // A blocking read of the current neighbour may finish after cancellation, but its
+            // result is discarded and no second neighbour is started.
+            if (!shouldContinue()) return IntRange.EMPTY
             val neighbourText = neighbourMap[index]
-            if (!neighbourText.isNullOrEmpty()) {
+            if (!neighbourText.isNullOrEmpty() && neighbourText.length <= MAX_ADJACENT_PREFETCH_CHARS) {
                 synchronized(lockFor(bookId)) {
                     if (activeWindowCenter[bookId] == centerChapterIndex) {
                         val memMap = memoryWindowCache.getOrPut(bookId) { ConcurrentHashMap() }
