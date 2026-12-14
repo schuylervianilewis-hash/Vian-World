@@ -449,7 +449,7 @@ class ReaderReadingView(
 
     // Expandable inline sub-toolbars (shown inside bottomToolbarLayout when active)
     private lateinit var searchBarLayout: LinearLayout
-    private lateinit var searchEditText: com.example.feature.floating.EmbeddedInputEditText
+    private lateinit var searchEditText: EditText
     // JVM unit tests can substitute a plain EditText because Android's mockable stubs do not
     // fully construct the embedded IME subclass. Production always uses EmbeddedInputEditText.
     internal var searchInputFactoryForTesting: (() -> EditText)? = null
