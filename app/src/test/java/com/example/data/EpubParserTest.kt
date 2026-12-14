@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -466,7 +467,7 @@ Winston Smith, his chin nuzzled into his breast in an effort to escape the vile 
     }
 
     @Test
-    fun cancelledCurrentChapterLoadDoesNotPopulateTheActiveMemoryWindow() {
+    fun cancelledCurrentChapterLoadDoesNotPopulateTheActiveMemoryWindow() = runBlocking {
         val epubFile = File(tempDir, "cancelled_current_load.epub")
         createMultiChapterEpub(epubFile, 3)
         val bookId = 205
