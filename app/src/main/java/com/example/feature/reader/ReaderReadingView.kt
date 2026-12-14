@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.text.Editable
+import android.text.Selection
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.TextUtils
@@ -3301,10 +3302,13 @@ class ReaderReadingView(
     fun isTtsEngineCreatedForTesting(): Boolean = false
     internal fun getVisibleTextOffsetForTesting(): Int = resolveVisibleTextOffset()
     internal fun showSelectionActionStripForTesting(start: Int, end: Int) {
-        readingContentTextView.setSelection(
-            start.coerceIn(0, readingContentTextView.text?.length ?: 0),
-            end.coerceIn(0, readingContentTextView.text?.length ?: 0)
+        val selectableText = SpannableString(readingContentTextView.text?.toString().orEmpty())
+        Selection.setSelection(
+            selectableText,
+            start.coerceIn(0, selectableText.length),
+            end.coerceIn(0, selectableText.length)
         )
+        readingContentTextView.text = selectableText
         showSelectionActionStrip()
     }
     fun isSelectionActionStripVisibleForTesting(): Boolean = selectionActionStrip?.visibility == View.VISIBLE
