@@ -465,6 +465,26 @@ Winston Smith, his chin nuzzled into his breast in an effort to escape the vile 
         assertEquals(setOf(14), EpubParser.getCachedChapterIndicesInMemory(smallBookId))
     }
 
+    @Test
+    fun oversizedAdjacentChapterIsNotRetainedAndCancelledPrefetchDoesNotStart() = runBlocking {
+        val epubFile = File(tempDir, "book_with_oversized_neighbour.epub")
+        createMultiChapterEpub(epubFile, 3, largeChapterIndex = 1)
+
+        val bookId = 204
+        EpubParser.parseEpub(testContext, bookId, epubFile)
+        val currentText = EpubParser.getChapterText(testContext, bookId, 0)
+        assertTrue(currentText.contains("Body of chapter 0"))
+        assertEquals(setOf(0), EpubParser.getCachedChapterIndicesInMemory(bookId))
+
+        val cancelled = EpubParser.preloadAdjacentChapters(testContext, bookId, 0) { false }
+        assertEquals(IntRange.EMPTY, cancelled)
+        assertEquals(setOf(0), EpubParser.getCachedChapterIndicesInMemory(bookId))
+
+        EpubParser.preloadAdjacentChapters(testContext, bookId, 0)
+        // The oversized neighbour is extracted only transiently and never retained speculatively.
+        assertEquals(setOf(0), EpubParser.getCachedChapterIndicesInMemory(bookId))
+    }
+
     /**
      * Case 13: Very large TXT file (~6 MB across 120 chapters) parses via streaming byte-offsets
      * without materializing chapters upfront, and a current-chapter read materializes only one
@@ -575,13 +595,18 @@ Winston Smith, his chin nuzzled into his breast in an effort to escape the vile 
         assertEquals(setOf(49, 50, 51), EpubParser.getCachedChapterIndicesOnDisk(testContext, bookId))
     }
 
-    private fun createMultiChapterEpub(target: File, count: Int) {
+    private fun createMultiChapterEpub(target: File, count: Int, largeChapterIndex: Int? = null) {
         createZip(target) { zos ->
             writeEntry(zos, "META-INF/container.xml", containerXml("OEBPS/content.opf"))
             val manifestItems = StringBuilder()
             val spineItems = StringBuilder()
             for (i in 0 until count) {
-                writeEntry(zos, "OEBPS/ch_$i.xhtml", htmlDoc("Chapter ${i + 1}", "Body of chapter $i unique token_$i"))
+                val body = if (i == largeChapterIndex) {
+                    "oversized ".repeat(35_000)
+                } else {
+                    "Body of chapter $i unique token_$i"
+                }
+                writeEntry(zos, "OEBPS/ch_$i.xhtml", htmlDoc("Chapter ${i + 1}", body))
                 manifestItems.append("""    <item id="c$i" href="ch_$i.xhtml" media-type="application/xhtml+xml"/>""").append("\n")
                 spineItems.append("""    <itemref idref="c$i"/>""").append("\n")
             }
