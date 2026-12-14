@@ -629,8 +629,12 @@ class LibraryRepository(private val context: Context) {
     /**
      * Resolves the text content of the current chapter and maintains the three-chapter in-memory working set around [chapterIndex].
      */
-    fun getChapterText(bookId: Int, chapterIndex: Int): String {
-        return EpubParser.getChapterText(context, bookId, chapterIndex)
+    fun getChapterText(
+        bookId: Int,
+        chapterIndex: Int,
+        shouldContinue: () -> Boolean = { true }
+    ): String {
+        return EpubParser.getChapterText(context, bookId, chapterIndex, shouldContinue)
     }
 
     /**
