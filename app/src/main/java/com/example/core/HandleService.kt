@@ -774,7 +774,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         if (shieldEnabled || showStats || readerTtsActive) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_DETACH)
             else stopForeground(false)
-            val sharedNotification = if (readerTtsActive && !shieldEnabled && !showStats) {
+            val sharedNotification = if (readerTtsActive) {
                 ShieldNotificationFactory.buildReaderTtsNotification(this)
             } else {
                 ShieldNotificationFactory.buildShieldOnlyNotification(this, shieldEnabled)
