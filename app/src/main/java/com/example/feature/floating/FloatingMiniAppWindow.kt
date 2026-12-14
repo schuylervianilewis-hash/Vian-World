@@ -4468,7 +4468,7 @@ class FloatingMiniAppWindow(
             isFocusable = true
             contentDescription = "Unfold Reader"
             setOnClickListener {
-                manager?.unfoldWindow(windowId)
+                manager?.unfoldWindow(instanceId)
             }
         }
         val icon = ImageView(context).apply {
@@ -4586,7 +4586,9 @@ class FloatingMiniAppWindow(
         if (isMainOnlyApp()) {
             if (isReaderApp()) {
                 val instance = readerInstance
-                instance?.onResume()
+                // A folded Reader resumes in onFold(false); avoid a duplicate resume when a
+                // hidden folded window is shown before its expanded presentation is restored.
+                if (foldedReaderButtonView == null) instance?.onResume()
                 val toolbarVisibleInReading =
                     instance?.getCurrentScreenModeForTesting() == com.example.feature.reader.ReaderScreenMode.READING &&
                         instance.getReadingViewForTesting()?.isBottomToolbarVisibleForTesting() == true
