@@ -745,10 +745,12 @@ class ReaderMiniAppTest {
 
     @Test
     fun staleChapterRestoreCannotApplyEvenWhenNavigationReturnsToSameChapterIndex() {
-        assertTrue(ReaderReadingView.isCurrentChapterLoad(7L, 7L, 3, 3))
+        assertTrue(ReaderReadingView.isCurrentChapterLoad(7L, 7L, 42, 42, 3, 3))
         assertFalse("Older A→B→A restore must not be mistaken for the latest A load",
-            ReaderReadingView.isCurrentChapterLoad(5L, 7L, 3, 3))
-        assertFalse(ReaderReadingView.isCurrentChapterLoad(7L, 7L, 2, 3))
+            ReaderReadingView.isCurrentChapterLoad(5L, 7L, 42, 42, 3, 3))
+        assertFalse("A late result from the previous book must not be applied to the newly selected book",
+            ReaderReadingView.isCurrentChapterLoad(7L, 7L, 41, 42, 3, 3))
+        assertFalse(ReaderReadingView.isCurrentChapterLoad(7L, 7L, 42, 42, 2, 3))
     }
 
     @Test
