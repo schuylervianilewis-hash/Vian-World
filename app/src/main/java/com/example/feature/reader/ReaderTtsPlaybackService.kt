@@ -585,10 +585,10 @@ class ReaderTtsPlaybackService : Service() {
         )
         ShieldNotificationFactory.setReaderTtsState(
             this,
-            active = state.isActive,
-            playing = state.isPlaying,
-            bookTitle = state.bookTitle,
-            chapterTitle = state.chapterTitle
+            state.isActive,
+            state.isPlaying,
+            state.bookTitle,
+            state.chapterTitle
         )
         ReaderTtsPlaybackEvents.publish(state)
         if (updateNotification) updateNotification()
@@ -637,10 +637,10 @@ class ReaderTtsPlaybackService : Service() {
     private fun releaseSharedNotificationAfterTts() {
         ShieldNotificationFactory.setReaderTtsState(
             this,
-            active = false,
-            playing = false,
-            bookTitle = currentBookTitle,
-            chapterTitle = currentChapterTitle
+            false,
+            false,
+            currentBookTitle,
+            currentChapterTitle
         )
         if (isForeground) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_DETACH)
