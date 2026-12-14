@@ -2614,8 +2614,11 @@ class ReaderReadingView(
 
         openChapterJob?.cancel()
         openChapterJob = viewScope.launch {
+            val loadJob = currentCoroutineContext()[Job]
             val loadedText = withContext(Dispatchers.IO) {
-                repository.getChapterText(book.id, chapterIndex)
+                repository.getChapterText(book.id, chapterIndex) {
+                    loadJob?.isActive == true
+                }
             }
             if (!isCurrentChapterLoad(loadGeneration, chapterLoadGeneration, book.id, currentBook?.id ?: -1, chapterIndex, currentChapterIndex)) return@launch
             rawChapterText = normalizeReaderParagraphSpacing(loadedText)
