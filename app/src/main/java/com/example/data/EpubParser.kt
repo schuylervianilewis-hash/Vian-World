@@ -749,7 +749,8 @@ object EpubParser {
             if (!shouldContinue()) return IntRange.EMPTY
             if (index == centerChapterIndex) continue
 
-            val shouldLoad = synchronized(lockFor(bookId)) {
+            var existingChapterFile: File? = null
+            val shouldExtract = synchronized(lockFor(bookId)) {
                 if (activeWindowCenter[bookId] != centerChapterIndex) {
                     false
                 } else {
@@ -759,16 +760,10 @@ object EpubParser {
                     } else {
                         val chapterFile = File(bookDir, "chapter_$index.txt")
                         if (chapterFile.exists()) {
-                            // Do not pull a very large durable chapter into memory speculatively.
+                            // The file read itself happens outside the cache lock so a current
+                            // chapter request is not serialized behind speculative disk IO.
                             if (chapterFile.length() <= MAX_ADJACENT_PREFETCH_FILE_BYTES) {
-                                try {
-                                    val cachedText = chapterFile.readText()
-                                    if (cachedText.length <= MAX_ADJACENT_PREFETCH_CHARS) {
-                                        memMap[index] = cachedText
-                                    }
-                                } catch (_: Throwable) {
-                                    // A failed neighbour read must never block the current chapter.
-                                }
+                                existingChapterFile = chapterFile
                             }
                             false
                         } else {
@@ -779,7 +774,27 @@ object EpubParser {
                     }
                 }
             }
-            if (!shouldLoad) {
+            if (existingChapterFile != null) {
+                if (!shouldContinue()) return IntRange.EMPTY
+                val cachedText = try {
+                    existingChapterFile!!.readText()
+                } catch (_: Throwable) {
+                    ""
+                }
+                if (!shouldContinue()) return IntRange.EMPTY
+                if (cachedText.isNotEmpty() && cachedText.length <= MAX_ADJACENT_PREFETCH_CHARS) {
+                    synchronized(lockFor(bookId)) {
+                        if (activeWindowCenter[bookId] == centerChapterIndex &&
+                            index in computeRollingWindowRange(centerChapterIndex, toc.size)
+                        ) {
+                            memoryWindowCache.getOrPut(bookId) { ConcurrentHashMap() }
+                                .putIfAbsent(index, cachedText)
+                        }
+                    }
+                }
+                continue
+            }
+            if (!shouldExtract) {
                 if (synchronized(lockFor(bookId)) { activeWindowCenter[bookId] != centerChapterIndex }) {
                     return IntRange.EMPTY
                 }
@@ -823,34 +838,40 @@ object EpubParser {
      * active Reader memory working set or leaving temporary chapter files outside the active window.
      */
     fun readChapterTextTransient(context: Context, bookId: Int, chapterIndex: Int): String {
-        synchronized(lockFor(bookId)) {
-            val memMap = memoryWindowCache[bookId]
-            if (memMap != null && memMap.containsKey(chapterIndex)) {
-                return memMap[chapterIndex] ?: ""
-            }
-            val bookDir = File(context.filesDir, "book_$bookId")
-            val chapterFile = File(bookDir, "chapter_$chapterIndex.txt")
-            if (chapterFile.exists()) {
-                return try { chapterFile.readText() } catch (_: Throwable) { "" }
-            }
-            val toc = getChapterList(context, bookId)
-            if (chapterIndex !in toc.indices) return ""
-            val manifest = loadCacheManifest(bookDir)
-            val sourceFile = resolveSourceFile(context, bookId, manifest, null) ?: return ""
-            if (!sourceFile.exists()) return ""
-
-            val transientMap = ConcurrentHashMap<Int, String>()
-            materializeChaptersFromSource(
-                bookDir = bookDir,
-                format = manifest?.format ?: if (sourceFile.name.endsWith(".txt", ignoreCase = true)) "txt" else "epub",
-                sourceFile = sourceFile,
-                toc = toc,
-                indicesToLoad = setOf(chapterIndex),
-                memMap = transientMap,
-                persistToDisk = false
-            )
-            return transientMap[chapterIndex] ?: ""
+        // Only inspect the in-memory map while holding the cache lock. A full-book search may
+        // extract a large chapter, but it must never make a newly requested current chapter wait.
+        val cachedText = synchronized(lockFor(bookId)) {
+            memoryWindowCache[bookId]?.get(chapterIndex)
         }
+        if (cachedText != null) return cachedText
+
+        val bookDir = File(context.filesDir, "book_$bookId")
+        val chapterFile = File(bookDir, "chapter_$chapterIndex.txt")
+        if (chapterFile.exists()) {
+            try {
+                return chapterFile.readText()
+            } catch (_: Throwable) {
+                // Fall through to the source file if a durable cache entry is unreadable.
+            }
+        }
+
+        val toc = getChapterList(context, bookId)
+        if (chapterIndex !in toc.indices) return ""
+        val manifest = loadCacheManifest(bookDir)
+        val sourceFile = resolveSourceFile(context, bookId, manifest, null) ?: return ""
+        if (!sourceFile.exists()) return ""
+
+        val transientMap = ConcurrentHashMap<Int, String>()
+        materializeChaptersFromSource(
+            bookDir = bookDir,
+            format = manifest?.format ?: if (sourceFile.name.endsWith(".txt", ignoreCase = true)) "txt" else "epub",
+            sourceFile = sourceFile,
+            toc = toc,
+            indicesToLoad = setOf(chapterIndex),
+            memMap = transientMap,
+            persistToDisk = false
+        )
+        return transientMap[chapterIndex] ?: ""
     }
 
     /**
