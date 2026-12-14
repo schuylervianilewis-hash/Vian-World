@@ -419,11 +419,29 @@ class ReaderMiniAppTest {
         val readingView = ReaderReadingView(context = testContext, instanceId = "lazy_panels_test", onBackToLibrary = {})
         try {
             assertFalse("TTS engine must not initialize with the Reading view", readingView.isTtsEngineCreatedForTesting())
+            assertFalse("Search sub-bar must not be constructed with the reading surface", readingView.isSearchBarCreatedForTesting())
+            assertFalse("Auto-scroll sub-bar must not be constructed with the reading surface", readingView.isAutoScrollBarCreatedForTesting())
+            assertFalse("TTS sub-bar must not be constructed with the reading surface", readingView.isTtsBarCreatedForTesting())
+            assertEquals("Book Info must be a separate action", "Book Info", readingView.getBookInfoButtonContentDescriptionForTesting())
+            assertTrue("Opening the toolbar action shell must not create optional sub-bars", readingView.isBottomToolbarCreatedForTesting())
+            assertFalse(readingView.isSearchBarCreatedForTesting())
+            assertFalse(readingView.isAutoScrollBarCreatedForTesting())
+            assertFalse(readingView.isTtsBarCreatedForTesting())
+
+            readingView.toggleSearchBarForTesting()
+            assertTrue("Search controls should be built only when Search is requested", readingView.isSearchBarCreatedForTesting())
+            assertFalse(readingView.isAutoScrollBarCreatedForTesting())
+            assertFalse(readingView.isTtsBarCreatedForTesting())
+
+            readingView.toggleAutoScrollBarForTesting()
+            assertTrue("Auto-scroll controls should be built only when Auto-scroll is requested", readingView.isAutoScrollBarCreatedForTesting())
+            assertFalse(readingView.isTtsBarCreatedForTesting())
+
             assertEquals("TTS controls must be symbol-only", "▶", readingView.getTtsPlayPauseLabelForTesting())
+            assertTrue("TTS controls should be built only when TTS is requested", readingView.isTtsBarCreatedForTesting())
             assertFalse("TOC panel must be deferred", readingView.isTocOverlayCreatedForTesting())
             assertFalse("Bookmarks panel must be deferred", readingView.isBookmarkOverlayCreatedForTesting())
             assertFalse("Search-in-book panel must be deferred", readingView.isSearchInBookOverlayCreatedForTesting())
-            assertEquals("Book Info must be a separate action", "Book Info", readingView.getBookInfoButtonContentDescriptionForTesting())
 
             readingView.openBookDetailsForTesting()
             assertTrue("Opening Chapters must create the TOC panel", readingView.isTocOverlayCreatedForTesting())
