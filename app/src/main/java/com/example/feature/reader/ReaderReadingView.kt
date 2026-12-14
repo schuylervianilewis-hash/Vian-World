@@ -747,10 +747,7 @@ class ReaderReadingView(
 
     }
 
-    /**
-     * The Reader's optional toolbar is constructed only after the user first opens it.
-     * The reading surface and top progress hairline remain available without creating controls.
-     */
+    /** Creates a compact action control for the Reader's lazily built toolbar groups. */
     private fun createCompactToolButton(label: String, onClick: () -> Unit): Button {
         return Button(context).apply {
             text = label
@@ -769,6 +766,11 @@ class ReaderReadingView(
         }
     }
 
+    /**
+     * The Reader's optional toolbar shell is constructed only after the user first opens it.
+     * Search, auto-scroll and TTS sub-bars are created separately when their actions are selected.
+     * The reading surface and top progress hairline remain available without creating controls.
+     */
     private fun ensureBottomToolbar() {
         if (::bottomToolbarLayout.isInitialized) return
         // --- Hidden-By-Default Bottom Action Toolbar ---
