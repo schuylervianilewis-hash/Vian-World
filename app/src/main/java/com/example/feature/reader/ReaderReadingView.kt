@@ -1716,13 +1716,28 @@ class ReaderReadingView(
     private fun showSelectionActionStrip() {
         val rawStart = readingContentTextView.selectionStart
         val rawEnd = readingContentTextView.selectionEnd
+        showSelectionActionStripForRange(rawStart, rawEnd)
+    }
+
+    /**
+     * Builds the in-layout selection actions for a validated text range.
+     * The Android selection callback supplies offsets from the TextView at runtime. Keeping the
+     * range-based renderer separate also lets JVM tests exercise the actual menu construction
+     * without relying on mockable-android.jar's TextView selectionStart/selectionEnd accessors.
+     */
+    private fun showSelectionActionStripForRange(rawStart: Int, rawEnd: Int) {
         if (rawStart < 0 || rawEnd < 0 || rawStart == rawEnd) {
             hideSelectionActionStrip()
             return
         }
         val start = minOf(rawStart, rawEnd)
         val end = maxOf(rawStart, rawEnd)
-        val selectedText = readingContentTextView.text?.subSequence(start, end)?.toString()?.trim().orEmpty()
+        val text = readingContentTextView.text
+        if (start !in 0..(text?.length ?: 0) || end !in 0..(text?.length ?: 0)) {
+            hideSelectionActionStrip()
+            return
+        }
+        val selectedText = text?.subSequence(start, end)?.toString()?.trim().orEmpty()
         if (selectedText.isEmpty()) {
             hideSelectionActionStrip()
             return
@@ -3313,7 +3328,12 @@ class ReaderReadingView(
             start.coerceIn(0, appliedText.length),
             end.coerceIn(0, appliedText.length)
         )
-        showSelectionActionStrip()
+        // Pass the known range directly: mockable Android TextView selection accessors can
+        // return -1 in local JVM tests even after Selection.setSelection updates the Spannable.
+        showSelectionActionStripForRange(
+            start.coerceIn(0, appliedText.length),
+            end.coerceIn(0, appliedText.length)
+        )
     }
     fun isSelectionActionStripVisibleForTesting(): Boolean = selectionActionStrip?.visibility == View.VISIBLE
     fun getSelectionActionStripLabelsForTesting(): List<String> =
