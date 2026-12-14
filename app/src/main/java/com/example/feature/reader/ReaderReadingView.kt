@@ -409,7 +409,7 @@ class ReaderReadingView(
     private lateinit var bookDetailsButton: ImageButton
     private lateinit var bookInfoButton: ImageButton
     private var bookInfoPopupWindow: PopupWindow? = null
-    private val bookDetailsButtonContentDescriptionState = "Book details and chapters"
+    private val bookDetailsButtonContentDescriptionState = "Chapter List"
     private var tocOverlayVisibleState: Boolean = false
     private val tocCardHorizontalInsetDp: Int = 6
     private val tocCardTopInsetDp: Int = 6
