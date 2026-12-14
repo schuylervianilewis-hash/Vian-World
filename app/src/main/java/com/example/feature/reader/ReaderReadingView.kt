@@ -828,6 +828,9 @@ class ReaderReadingView(
             setOnClickListener { showBookInfoPopup() }
         }
         toolbarHeaderRow.addView(bookInfoButton)
+        // Reassert the accessible label after attachment so the action remains discoverable
+        // when the lazy toolbar is first materialized.
+        bookInfoButton.contentDescription = "Book Info"
 
         fullBookProgressLabelView = TextView(context).apply {
             text = "Ch. 1/1 • 0%"
@@ -3303,12 +3306,13 @@ class ReaderReadingView(
     internal fun getVisibleTextOffsetForTesting(): Int = resolveVisibleTextOffset()
     internal fun showSelectionActionStripForTesting(start: Int, end: Int) {
         val selectableText = SpannableString(readingContentTextView.text?.toString().orEmpty())
+        readingContentTextView.setText(selectableText, TextView.BufferType.SPANNABLE)
+        val appliedText = readingContentTextView.text as? android.text.Spannable ?: return
         Selection.setSelection(
-            selectableText,
-            start.coerceIn(0, selectableText.length),
-            end.coerceIn(0, selectableText.length)
+            appliedText,
+            start.coerceIn(0, appliedText.length),
+            end.coerceIn(0, appliedText.length)
         )
-        readingContentTextView.text = selectableText
         showSelectionActionStrip()
     }
     fun isSelectionActionStripVisibleForTesting(): Boolean = selectionActionStrip?.visibility == View.VISIBLE
