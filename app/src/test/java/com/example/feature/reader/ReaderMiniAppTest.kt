@@ -553,6 +553,8 @@ class ReaderMiniAppTest {
 
         val wmContext = object : ContextWrapper(testContext) {
             override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences =
+                testContext.getSharedPreferences(name, mode)
             override fun getSystemService(name: String): Any? {
                 return if (name == Context.WINDOW_SERVICE) countingWm else super.getSystemService(name)
             }
