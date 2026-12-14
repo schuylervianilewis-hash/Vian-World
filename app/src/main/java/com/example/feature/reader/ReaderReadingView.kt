@@ -751,6 +751,24 @@ class ReaderReadingView(
      * The Reader's optional toolbar is constructed only after the user first opens it.
      * The reading surface and top progress hairline remain available without creating controls.
      */
+    private fun createCompactToolButton(label: String, onClick: () -> Unit): Button {
+        return Button(context).apply {
+            text = label
+            textSize = 11f
+            setTextColor(Color.parseColor("#F5F5F7"))
+            minWidth = dp(34)
+            minimumWidth = dp(34)
+            minHeight = dp(30)
+            minimumHeight = dp(30)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#1D1E2A"))
+                cornerRadius = dpF(8f)
+            }
+            setPadding(dp(7), 0, dp(7), 0)
+            setOnClickListener { onClick() }
+        }
+    }
+
     private fun ensureBottomToolbar() {
         if (::bottomToolbarLayout.isInitialized) return
         // --- Hidden-By-Default Bottom Action Toolbar ---
@@ -765,179 +783,6 @@ class ReaderReadingView(
             bottomToolbarBottomPaddingPx = dp(3)
             setPadding(dp(8), dp(2), dp(8), bottomToolbarBottomPaddingPx)
         }
-
-        fun createCompactToolButton(label: String, onClick: () -> Unit): Button {
-            return Button(context).apply {
-                text = label
-                textSize = 11f
-                setTextColor(Color.parseColor("#F5F5F7"))
-                minWidth = dp(34)
-                minimumWidth = dp(34)
-                minHeight = dp(30)
-                minimumHeight = dp(30)
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1D1E2A"))
-                    cornerRadius = dpF(8f)
-                }
-                setPadding(dp(7), 0, dp(7), 0)
-                setOnClickListener { onClick() }
-            }
-        }
-
-        // Expandable Search Sub-bar
-        searchBarLayout = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            visibility = View.GONE
-            setPadding(0, 0, 0, dp(3))
-        }
-        searchEditText = com.example.feature.floating.EmbeddedInputEditText(context) { instanceId }.apply {
-            hint = "Search chapter..."
-            setHintTextColor(Color.parseColor("#6C7086"))
-            setTextColor(Color.WHITE)
-            textSize = 13f
-            isSingleLine = true
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#1D1E2A"))
-                cornerRadius = dpF(8f)
-            }
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            setOnTouchListener { v, event ->
-                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                    onRequestWindowFocusable?.invoke(true)
-                    v.post {
-                        v.requestFocus()
-                        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-                        imm?.showSoftInput(v, InputMethodManager.SHOW_IMPLICIT)
-                    }
-                }
-                false
-            }
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                    performChapterSearch(s?.toString() ?: "")
-                }
-                override fun afterTextChanged(s: Editable?) {}
-            })
-        }
-        searchBarLayout.addView(searchEditText)
-
-        searchCountView = TextView(context).apply {
-            text = ""
-            textSize = 11f
-            setTextColor(Color.parseColor("#9BA3B8"))
-            setPadding(dp(6), 0, dp(6), 0)
-        }
-        searchBarLayout.addView(searchCountView)
-        searchBarLayout.addView(createCompactToolButton("▲") { navigateSearchMatch(-1) }.apply {
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(32)).apply { marginEnd = dp(3) }
-        })
-        searchBarLayout.addView(createCompactToolButton("▼") { navigateSearchMatch(1) }.apply {
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(32)).apply { marginEnd = dp(3) }
-        })
-        searchBarLayout.addView(createCompactToolButton("Book") { openSearchInBookDialog() }.apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32)).apply { marginEnd = dp(3) }
-        })
-        searchBarLayout.addView(createCompactToolButton("✕") { toggleSearchBar() }.apply {
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(32))
-        })
-        bottomToolbarLayout.addView(searchBarLayout)
-
-        // Expandable Auto-Scroll Sub-bar
-        autoScrollBarLayout = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            visibility = View.GONE
-            setPadding(0, 0, 0, dp(2))
-        }
-        autoScrollPlayPauseButton = createCompactToolButton("▶") { toggleAutoScrollPlayPause() }.apply {
-            contentDescription = "Start auto-scroll"
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#89B4FA"))
-                cornerRadius = dpF(8f)
-            }
-            setTextColor(Color.parseColor("#0B0B10"))
-            layoutParams = LinearLayout.LayoutParams(0, dp(34), 1.15f)
-        }
-        autoScrollBarLayout.addView(autoScrollPlayPauseButton)
-        autoScrollControlOrderState += "play"
-        autoScrollSpeedDecreaseButton = createCompactToolButton("−") { adjustAutoScrollSpeed(-0.5f) }.apply {
-            minWidth = dp(34)
-            minimumWidth = dp(34)
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginStart = dp(4) }
-        }
-        autoScrollBarLayout.addView(autoScrollSpeedDecreaseButton)
-        autoScrollControlOrderState += "decrease"
-        autoScrollSpeedValueView = TextView(context).apply {
-            text = formatAutoScrollSpeed(autoScrollSpeedMultiplier)
-            textSize = 11f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#F5F5F7"))
-            gravity = Gravity.CENTER
-            minWidth = dp(42)
-            layoutParams = LinearLayout.LayoutParams(dp(46), dp(34))
-        }
-        autoScrollBarLayout.addView(autoScrollSpeedValueView)
-        autoScrollControlOrderState += "speed"
-        autoScrollSpeedIncreaseButton = createCompactToolButton("+") { adjustAutoScrollSpeed(0.5f) }.apply {
-            minWidth = dp(34)
-            minimumWidth = dp(34)
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
-        }
-        autoScrollBarLayout.addView(autoScrollSpeedIncreaseButton)
-        autoScrollControlOrderState += "increase"
-        autoScrollSpeedValueView.contentDescription = "Auto-scroll speed"
-        autoScrollSpeedDecreaseButton.isEnabled = autoScrollSpeedMultiplier > 0.5f
-        autoScrollSpeedIncreaseButton.isEnabled = autoScrollSpeedMultiplier < 3.0f
-        autoScrollBarLayout.addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(0, 0, 1f) })
-        autoScrollControlOrderState += "spacer"
-        autoScrollCloseButton = createCompactToolButton("✕") { toggleAutoScrollBar() }
-        autoScrollBarLayout.addView(autoScrollCloseButton)
-        autoScrollControlOrderState += "close"
-        bottomToolbarLayout.addView(autoScrollBarLayout)
-
-        // Expandable TTS Sub-bar
-        ttsBarLayout = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            visibility = View.GONE
-            setPadding(0, 0, 0, dp(6))
-        }
-        ttsPlayPauseButton = createCompactToolButton("▶") { toggleTtsPlayPause() }.apply {
-            contentDescription = "Start speech"
-            minWidth = dp(40)
-            minimumWidth = dp(40)
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(38))
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#A6E3A1"))
-                cornerRadius = dpF(8f)
-            }
-            setTextColor(Color.parseColor("#0B0B10"))
-        }
-        ttsBarLayout.addView(ttsPlayPauseButton)
-        ttsBarLayout.addView(createCompactToolButton("■") { stopTts() }.apply {
-            contentDescription = "Stop speech"
-            minWidth = dp(36)
-            minimumWidth = dp(36)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(38)).apply {
-                marginStart = dp(6)
-            }
-        })
-        ttsStatusView = TextView(context).apply {
-            text = "TTS Idle"
-            textSize = 11f
-            setTextColor(Color.parseColor("#9BA3B8"))
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginStart = dp(8)
-            }
-        }
-        ttsBarLayout.addView(ttsStatusView)
-        ttsBarLayout.addView(createCompactToolButton("✕") { toggleTtsBar() })
-        bottomToolbarLayout.addView(ttsBarLayout)
 
         // Book title (wrapped cleanly up to 3 lines) + full-book progress indicator row
         val toolbarHeaderRow = LinearLayout(context).apply {
@@ -1115,6 +960,181 @@ class ReaderReadingView(
         handleTtsPlaybackState(latestTtsPlaybackState)
     }
 
+    private fun ensureSearchBar() {
+        ensureBottomToolbar()
+        if (::searchBarLayout.isInitialized) return
+        // Expandable Search Sub-bar
+        searchBarLayout = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            setPadding(0, 0, 0, dp(3))
+        }
+        searchEditText = com.example.feature.floating.EmbeddedInputEditText(context) { instanceId }.apply {
+            hint = "Search chapter..."
+            setHintTextColor(Color.parseColor("#6C7086"))
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            isSingleLine = true
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#1D1E2A"))
+                cornerRadius = dpF(8f)
+            }
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setOnTouchListener { v, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    onRequestWindowFocusable?.invoke(true)
+                    v.post {
+                        v.requestFocus()
+                        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                        imm?.showSoftInput(v, InputMethodManager.SHOW_IMPLICIT)
+                    }
+                }
+                false
+            }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    performChapterSearch(s?.toString() ?: "")
+                }
+                override fun afterTextChanged(s: Editable?) {}
+            })
+        }
+        searchBarLayout.addView(searchEditText)
+
+        searchCountView = TextView(context).apply {
+            text = ""
+            textSize = 11f
+            setTextColor(Color.parseColor("#9BA3B8"))
+            setPadding(dp(6), 0, dp(6), 0)
+        }
+        searchBarLayout.addView(searchCountView)
+        searchBarLayout.addView(createCompactToolButton("▲") { navigateSearchMatch(-1) }.apply {
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(32)).apply { marginEnd = dp(3) }
+        })
+        searchBarLayout.addView(createCompactToolButton("▼") { navigateSearchMatch(1) }.apply {
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(32)).apply { marginEnd = dp(3) }
+        })
+        searchBarLayout.addView(createCompactToolButton("Book") { openSearchInBookDialog() }.apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32)).apply { marginEnd = dp(3) }
+        })
+        searchBarLayout.addView(createCompactToolButton("✕") { toggleSearchBar() }.apply {
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(32))
+        })
+        bottomToolbarLayout.addView(searchBarLayout, 0)
+
+    }
+
+    private fun ensureAutoScrollBar() {
+        ensureBottomToolbar()
+        if (::autoScrollBarLayout.isInitialized) return
+        // Expandable Auto-Scroll Sub-bar
+        autoScrollBarLayout = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            setPadding(0, 0, 0, dp(2))
+        }
+        autoScrollPlayPauseButton = createCompactToolButton("▶") { toggleAutoScrollPlayPause() }.apply {
+            contentDescription = "Start auto-scroll"
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#89B4FA"))
+                cornerRadius = dpF(8f)
+            }
+            setTextColor(Color.parseColor("#0B0B10"))
+            layoutParams = LinearLayout.LayoutParams(0, dp(34), 1.15f)
+        }
+        autoScrollBarLayout.addView(autoScrollPlayPauseButton)
+        autoScrollControlOrderState += "play"
+        autoScrollSpeedDecreaseButton = createCompactToolButton("−") { adjustAutoScrollSpeed(-0.5f) }.apply {
+            minWidth = dp(34)
+            minimumWidth = dp(34)
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginStart = dp(4) }
+        }
+        autoScrollBarLayout.addView(autoScrollSpeedDecreaseButton)
+        autoScrollControlOrderState += "decrease"
+        autoScrollSpeedValueView = TextView(context).apply {
+            text = formatAutoScrollSpeed(autoScrollSpeedMultiplier)
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#F5F5F7"))
+            gravity = Gravity.CENTER
+            minWidth = dp(42)
+            layoutParams = LinearLayout.LayoutParams(dp(46), dp(34))
+        }
+        autoScrollBarLayout.addView(autoScrollSpeedValueView)
+        autoScrollControlOrderState += "speed"
+        autoScrollSpeedIncreaseButton = createCompactToolButton("+") { adjustAutoScrollSpeed(0.5f) }.apply {
+            minWidth = dp(34)
+            minimumWidth = dp(34)
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
+        }
+        autoScrollBarLayout.addView(autoScrollSpeedIncreaseButton)
+        autoScrollControlOrderState += "increase"
+        autoScrollSpeedValueView.contentDescription = "Auto-scroll speed"
+        autoScrollSpeedDecreaseButton.isEnabled = autoScrollSpeedMultiplier > 0.5f
+        autoScrollSpeedIncreaseButton.isEnabled = autoScrollSpeedMultiplier < 3.0f
+        autoScrollBarLayout.addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(0, 0, 1f) })
+        autoScrollControlOrderState += "spacer"
+        autoScrollCloseButton = createCompactToolButton("✕") { toggleAutoScrollBar() }
+        autoScrollBarLayout.addView(autoScrollCloseButton)
+        autoScrollControlOrderState += "close"
+        bottomToolbarLayout.addView(autoScrollBarLayout, 0)
+
+    }
+
+    private fun ensureTtsBar() {
+        ensureBottomToolbar()
+        if (::ttsBarLayout.isInitialized) return
+        // Expandable TTS Sub-bar
+        ttsBarLayout = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            setPadding(0, 0, 0, dp(6))
+        }
+        ttsPlayPauseButton = createCompactToolButton("▶") { toggleTtsPlayPause() }.apply {
+            contentDescription = "Start speech"
+            minWidth = dp(40)
+            minimumWidth = dp(40)
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(38))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#A6E3A1"))
+                cornerRadius = dpF(8f)
+            }
+            setTextColor(Color.parseColor("#0B0B10"))
+        }
+        ttsBarLayout.addView(ttsPlayPauseButton)
+        ttsBarLayout.addView(createCompactToolButton("■") { stopTts() }.apply {
+            contentDescription = "Stop speech"
+            minWidth = dp(36)
+            minimumWidth = dp(36)
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(38)).apply {
+                marginStart = dp(6)
+            }
+        })
+        ttsStatusView = TextView(context).apply {
+            text = "TTS Idle"
+            textSize = 11f
+            setTextColor(Color.parseColor("#9BA3B8"))
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(8)
+            }
+        }
+        ttsBarLayout.addView(ttsStatusView)
+        ttsBarLayout.addView(createCompactToolButton("✕") { toggleTtsBar() })
+        bottomToolbarLayout.addView(ttsBarLayout, 0)
+
+    }
+
+    fun isSearchBarCreatedForTesting(): Boolean = ::searchBarLayout.isInitialized
+    fun isAutoScrollBarCreatedForTesting(): Boolean = ::autoScrollBarLayout.isInitialized
+    fun isTtsBarCreatedForTesting(): Boolean = ::ttsBarLayout.isInitialized
+    internal fun toggleSearchBarForTesting() = toggleSearchBar()
+    internal fun toggleAutoScrollBarForTesting() = toggleAutoScrollBar()
     fun isBottomToolbarCreatedForTesting(): Boolean = ::bottomToolbarLayout.isInitialized
     fun toggleBottomToolbarForTesting() = toggleBottomToolbar()
 
@@ -2888,14 +2908,15 @@ class ReaderReadingView(
 
     // --- Search Feature ---
     private fun toggleSearchBar() {
+        ensureSearchBar()
         if (searchBarLayout.visibility == View.VISIBLE) {
             searchBarLayout.visibility = View.GONE
             clearSearchFocus()
             clearSearchHighlights()
         } else {
             searchBarLayout.visibility = View.VISIBLE
-            autoScrollBarLayout.visibility = View.GONE
-            ttsBarLayout.visibility = View.GONE
+            if (::autoScrollBarLayout.isInitialized) autoScrollBarLayout.visibility = View.GONE
+            if (::ttsBarLayout.isInitialized) ttsBarLayout.visibility = View.GONE
             onRequestWindowFocusable?.invoke(true)
             searchEditText.requestFocus()
         }
@@ -3009,13 +3030,14 @@ class ReaderReadingView(
 
     // --- Auto-Scroll Feature ---
     private fun toggleAutoScrollBar() {
+        ensureAutoScrollBar()
         if (autoScrollBarLayout.visibility == View.VISIBLE) {
             autoScrollBarLayout.visibility = View.GONE
             stopAutoScroll()
         } else {
             autoScrollBarLayout.visibility = View.VISIBLE
-            searchBarLayout.visibility = View.GONE
-            ttsBarLayout.visibility = View.GONE
+            if (::searchBarLayout.isInitialized) searchBarLayout.visibility = View.GONE
+            if (::ttsBarLayout.isInitialized) ttsBarLayout.visibility = View.GONE
         }
     }
 
@@ -3033,7 +3055,7 @@ class ReaderReadingView(
     }
 
     private fun startAutoScroll() {
-        ensureBottomToolbar()
+        ensureAutoScrollBar()
         isAutoScrollRunning = true
         setAutoScrollPlayPauseLabel("⏸")
         autoScrollPlayPauseButton.background = GradientDrawable().apply {
@@ -3060,7 +3082,7 @@ class ReaderReadingView(
     }
 
     private fun adjustAutoScrollSpeed(delta: Float) {
-        ensureBottomToolbar()
+        ensureAutoScrollBar()
         autoScrollSpeedMultiplier = (autoScrollSpeedMultiplier + delta).coerceIn(0.5f, 3.0f)
         ReaderPreferences.setAutoScrollSpeed(appContext, autoScrollSpeedMultiplier)
         autoScrollSpeedValueView.text = formatAutoScrollSpeed(autoScrollSpeedMultiplier)
@@ -3073,13 +3095,14 @@ class ReaderReadingView(
 
     // --- Text-to-Speech Feature ---
     private fun toggleTtsBar() {
+        ensureTtsBar()
         if (ttsBarLayout.visibility == View.VISIBLE) {
             ttsBarLayout.visibility = View.GONE
             stopTts()
         } else {
             ttsBarLayout.visibility = View.VISIBLE
-            searchBarLayout.visibility = View.GONE
-            autoScrollBarLayout.visibility = View.GONE
+            if (::searchBarLayout.isInitialized) searchBarLayout.visibility = View.GONE
+            if (::autoScrollBarLayout.isInitialized) autoScrollBarLayout.visibility = View.GONE
             syncTtsPlaybackState()
         }
     }
@@ -3089,7 +3112,8 @@ class ReaderReadingView(
     }
 
     private fun startTts() {
-        ensureBottomToolbar()
+        ensureTtsBar()
+        syncTtsPlaybackState()
         val book = currentBook ?: return
         if (rawChapterText.isBlank()) {
             ttsStatusView.text = "No chapter text"
@@ -3242,19 +3266,19 @@ class ReaderReadingView(
     fun startAutoScrollForTesting() = startAutoScroll()
     internal fun adjustAutoScrollSpeedForTesting(delta: Float) = adjustAutoScrollSpeed(delta)
     internal fun toggleAutoScrollPlayPauseForTesting() = toggleAutoScrollPlayPause()
-    fun getAutoScrollPlayPauseButtonForTesting(): Button { ensureBottomToolbar(); return autoScrollPlayPauseButton }
-    fun getAutoScrollSpeedDecreaseButtonForTesting(): Button { ensureBottomToolbar(); return autoScrollSpeedDecreaseButton }
-    fun getAutoScrollSpeedIncreaseButtonForTesting(): Button { ensureBottomToolbar(); return autoScrollSpeedIncreaseButton }
+    fun getAutoScrollPlayPauseButtonForTesting(): Button { ensureAutoScrollBar(); return autoScrollPlayPauseButton }
+    fun getAutoScrollSpeedDecreaseButtonForTesting(): Button { ensureAutoScrollBar(); return autoScrollSpeedDecreaseButton }
+    fun getAutoScrollSpeedIncreaseButtonForTesting(): Button { ensureAutoScrollBar(); return autoScrollSpeedIncreaseButton }
     fun getAutoScrollSpeedForTesting(): Float = autoScrollSpeedMultiplier
     fun isUndoBannerOverlayForTesting(): Boolean = undoBannerLayout.parent is FrameLayout
-    fun getAutoScrollControlLabelsForTesting(): List<String> { ensureBottomToolbar(); return listOf(
+    fun getAutoScrollControlLabelsForTesting(): List<String> { ensureAutoScrollBar(); return listOf(
         autoScrollPlayPauseLabelState,
         "−",
         formatAutoScrollSpeed(autoScrollSpeedMultiplier),
         "+",
         "✕"
     ) }
-    fun getAutoScrollControlOrderForTesting(): List<String> { ensureBottomToolbar(); return autoScrollControlOrderState.toList() }
+    fun getAutoScrollControlOrderForTesting(): List<String> { ensureAutoScrollBar(); return autoScrollControlOrderState.toList() }
     fun getChapterLoadGenerationForTesting(): Long = chapterLoadGeneration
     fun isTtsSpeakingForTesting(): Boolean = isTtsSpeaking
     fun isUndoBannerVisibleForTesting(): Boolean = undoBannerVisibleState
@@ -3294,7 +3318,7 @@ class ReaderReadingView(
         ensureBottomToolbar()
         return bookInfoButton.contentDescription?.toString().orEmpty()
     }
-    fun getTtsPlayPauseLabelForTesting(): String { ensureBottomToolbar(); return ttsPlayPauseButton.text?.toString().orEmpty() }
+    fun getTtsPlayPauseLabelForTesting(): String { ensureTtsBar(); return ttsPlayPauseButton.text?.toString().orEmpty() }
     fun isBottomToolbarVisibleForTesting(): Boolean = isBottomToolbarVisible
     fun isTopProgressLineVisibleForTesting(): Boolean = isTopProgressLineVisible
     fun hasFontControlsInToolbarForTesting(): Boolean = hasFontControlsInToolbar
