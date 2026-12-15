@@ -4,7 +4,7 @@
 **Branch role:** Corrective Reader rebuild after Branch 021 device QA failure  
 **Based on:** `feature/reader-lightweight-rebuild-20261213` (`021`)  
 **Base commit:** `17dcbce998fb7d3404179cb65d36e4500e04567d`  
-**Implementation scope:** Reader TTS Main/:heavy IPC and lifecycle, visible-line start and word highlighting, LiteReader-style selection timing, persistent fold bubble, and Reader toolbar/top-bar layout correction  
+**Implementation scope:** Reader TTS Main/:heavy IPC and lifecycle, visible-line start and word highlighting, LiteReader-style selection timing, Reader hide/show folding, toolbar/top-bar layout correction, and shared one-second hold-before-drag gestures for mini-app top bars and folded triggers  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -14,7 +14,7 @@ Made on a low-end phone using GitHub, ChatGPT and Android tooling.
 
 ## Branch 022 purpose
 
-Branch `022` corrects the Reader defects found during physical-device testing of Branch `021`. Branch `021` remains the immediate source baseline and is not merged or rewritten. This is a Reader-only corrective line; GitHub remains the implementation source of truth and no Google AI Studio changes are part of this branch.
+Branch `022` corrects the Reader defects found during physical-device testing of Branch `021`. Branch `021` remains the immediate source baseline and is not merged or rewritten. This is a Reader corrective line with one narrowly scoped shared floating-window gesture correction; GitHub remains the implementation source of truth and no Google AI Studio changes are part of this branch.
 
 ### Approved implementation scope
 
@@ -25,10 +25,11 @@ Branch `022` corrects the Reader defects found during physical-device testing of
 5. Keep one folded Reader bubble attached to the floating root and reuse it by visibility changes. Preserve the same Reader instance, chapter and scroll position; folded presentation remains audio-only.
 6. Move the Chapter List/TOC action into the toolbar icon row. Move chapter/total/percentage progress into the floating top-bar title slot, replacing the chapter title there. Keep the progress SeekBar and the separate Book Info action.
 7. Preserve the previous/current/next chapter-text working set and keep memory policy separate from disk-cache retention.
+8. Correct the shared floating-mini-app gesture layer: top bars, generic folded launcher bubbles, and Reader's attached folded trigger must require a stationary one-second hold before drag begins. Early movement cancels the drag; clean taps, top-bar double-tap maximize/restore, independent folded/expanded positions, and each mini-app's existing lifecycle remain intact.
 
 ### Explicit boundaries
 
-- Do not rewrite EPUB import, unrelated Sidebar, Launcher, Firewall, backup or other mini-app behaviour.
+- Do not change non-Reader mini-app lifecycle, content, or fold/detach policy. The only non-Reader change allowed is the shared top-bar/folded-bubble hold-before-drag gesture.
 - Do not change the three-chapter policy or introduce a three-file disk-retention limit.
 - Do not move TTS into ReaderReadingView or stop TTS when the Reader is folded.
 - Do not suppress, weaken or silently replace inherited tests to make CI green.
@@ -42,6 +43,7 @@ Branch `022` corrects the Reader defects found during physical-device testing of
 - Verify TTS starts at the first visible line, follows the spoken word, and resumes from the correct offset after Pause.
 - Verify selection handles and all five custom actions on-device, including selection after ActionMode dismissal.
 - Verify repeated fold/unfold reuses the attached bubble/root, preserves Reader instance/chapter/scroll and leaves TTS audio running with no folded controls.
+- Verify top-bar and folded-trigger drag requires a one-second stationary hold across Reader, Notes, Dictionary, Translation, Pomodoro and other mini-apps; verify early movement does not drag or accidentally trigger a tap, and clean taps/double-taps still work.
 - Verify Chapter List/TOC is in the toolbar row, Book Info remains separate, and the top bar shows chapter/total/percentage while the progress SeekBar remains usable.
 - Preserve and inspect the three inherited Reader test failures recorded by Branch 021; do not mark them resolved without identifying and testing each.
 - Run the complete GitHub Actions test/build pipeline and inspect test reports and the APK artifact.
