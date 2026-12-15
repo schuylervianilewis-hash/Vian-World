@@ -2342,10 +2342,13 @@ class ReaderReadingView(
                 isProgrammaticSeekUpdate = false
             }
         }
-        if (!isUserSeekingFullBook && ::fullBookProgressLabelView.isInitialized) {
+        if (!isUserSeekingFullBook) {
             val pct = (permille.toFloat() / 10f).roundToInt().coerceIn(0, 100)
             val label = "Ch. ${currentChapterIndex + 1}/$totalCh • $pct%"
-            fullBookProgressLabelView.text = label
+            if (::fullBookProgressLabelView.isInitialized) {
+                fullBookProgressLabelView.text = label
+            }
+            // Top-bar progress must update even while the lazy bottom toolbar is still unbuilt.
             updateTopBarProgressLabel(label)
         }
     }
