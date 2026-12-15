@@ -4823,6 +4823,8 @@ class FloatingMiniAppWindow(
 
     override fun onDestroy() {
         dismissPomodoroCompletionDialog()
+        readerFoldDragGateForTesting?.cancel()
+        readerFoldDragGateForTesting = null
         topBarPomodoroPauseButton = null
         lastPomodoroDialogPhase = null
         super.onDestroy()
