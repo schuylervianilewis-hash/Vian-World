@@ -3,6 +3,7 @@ package com.example.feature.reader
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import android.view.View
 import com.example.core.FakeSharedPreferences
 import com.example.core.WindowBounds
 import com.example.data.EpubBook
