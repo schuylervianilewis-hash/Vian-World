@@ -89,6 +89,41 @@ class ReaderTtsTextNavigatorTest {
     }
 
     @Test
+    fun selectionStripAppearsAfterTouchUpEvenWhenActionModeHasAlreadyEnded() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val view = ReaderReadingView(context, onBackToLibrary = {})
+        try {
+            view.setReadingTextForTtsTesting("Select this passage and show the custom Reader actions.")
+            val width = android.view.View.MeasureSpec.makeMeasureSpec(360, android.view.View.MeasureSpec.EXACTLY)
+            val height = android.view.View.MeasureSpec.makeMeasureSpec(640, android.view.View.MeasureSpec.EXACTLY)
+            view.measure(width, height)
+            view.layout(0, 0, 360, 640)
+            view.setTextSelectionForTesting(0, 6)
+
+            view.dispatchTouchCoordinatesForTesting(
+                actionMasked = android.view.MotionEvent.ACTION_UP,
+                rawX = 40f,
+                rawY = 40f,
+                eventTimeMs = System.currentTimeMillis(),
+                hasSelection = true
+            )
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+                .idleFor(60, java.util.concurrent.TimeUnit.MILLISECONDS)
+
+            assertTrue(
+                "Selection menu must be based on the settled TextView selection, not a live ActionMode",
+                view.isSelectionActionStripVisibleForTesting()
+            )
+            assertEquals(
+                listOf("Copy", "Share", "Bookmark", "Dictionary", "Close"),
+                view.getSelectionActionStripLabelsForTesting()
+            )
+        } finally {
+            view.releaseResources()
+        }
+    }
+
+    @Test
     fun playbackStateIntentRoundTripsPlaybackAndWordRangeAcrossProcesses() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         val state = ReaderTtsPlaybackState(
