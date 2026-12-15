@@ -476,7 +476,10 @@ class ReaderReadingView(
     private lateinit var bookmarkItemsContainer: LinearLayout
 
     private lateinit var searchBookOverlayLayout: FrameLayout
-    private lateinit var searchBookItemsContainer: RecyclerView
+    private lateinit var searchBookItemsContainer: View
+    // JVM tests can replace RecyclerView, whose Android ViewConfiguration dependencies are not
+    // initialized by mockable android.jar. Production continues to use the real RecyclerView.
+    internal var searchBookResultsViewFactoryForTesting: (() -> View)? = null
     private lateinit var searchBookStatusView: TextView
     private lateinit var searchBookResultsAdapter: SearchBookResultsAdapter
     private var searchInBookJob: Job? = null
@@ -1436,16 +1439,17 @@ class ReaderReadingView(
             closeSearchInBookOverlay()
             openChapter(result.chapterIndex, initialScrollY = 0, isDirectJump = true)
         }
-        searchBookItemsContainer = RecyclerView(context).apply {
-            layoutManager = LinearLayoutManager(context)
-            adapter = searchBookResultsAdapter
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
-            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-        }
+        searchBookItemsContainer = searchBookResultsViewFactoryForTesting?.invoke()
+            ?: RecyclerView(context).apply {
+                layoutManager = LinearLayoutManager(context)
+                adapter = searchBookResultsAdapter
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    0,
+                    1f
+                )
+                overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            }
         searchBookCard.addView(searchBookItemsContainer)
         searchBookOverlayLayout.addView(searchBookCard)
         addView(searchBookOverlayLayout)
