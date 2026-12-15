@@ -464,6 +464,9 @@ class FloatingMiniAppWindow(
     fun getTopBarViewForTesting(): LinearLayout? = topBarView
     fun getTopBarIconViewForTesting(): ImageView? = topBarIconView
     fun getTopBarTitleTextForTesting(): String = titleView?.text?.toString() ?: windowTitle
+    fun getFoldedReaderButtonForTesting(): View? = foldedReaderButtonView
+    fun isFoldedReaderButtonAttachedForTesting(): Boolean =
+        foldedReaderButtonView?.parent === rootCardView
     fun getTopBarReaderEditButtonForTesting(): ImageButton? = topBarReaderEditIconBtn
     fun getTopBarNoteEditButtonForTesting(): TextView? = topBarEditBtn
     fun getTopBarNoteCopyButtonForTesting(): TextView? = topBarCopyBtn
@@ -740,6 +743,22 @@ class FloatingMiniAppWindow(
             }
         }
         rootCardView = root
+
+        // Keep the folded trigger in the root from the first render. Fold/unfold now changes
+        // visibility only; it does not allocate, attach or remove a child on every transition.
+        if (isReaderApp()) {
+            val foldedButton = createFoldedReaderButton(context).apply {
+                visibility = View.GONE
+            }
+            foldedReaderButtonView = foldedButton
+            root.addView(
+                foldedButton,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
 
         val mainLayout = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -4491,7 +4510,7 @@ class FloatingMiniAppWindow(
     private fun showReaderFoldedPresentation() {
         if (!isReaderApp()) return
         val root = rootCardView ?: return
-        if (foldedReaderButtonView != null) return
+        if (foldedReaderButtonView?.visibility == View.VISIBLE) return
 
         readerFoldRestoreBounds = if (isImeShifted && !isMaximized) {
             normalFloatingBounds.copyBounds()
@@ -4516,15 +4535,8 @@ class FloatingMiniAppWindow(
         root.clipToOutline = false
         root.elevation = 0f
 
-        val button = createFoldedReaderButton(context)
-        foldedReaderButtonView = button
-        root.addView(
-            button,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
+        // The bubble was created once with the root. Reuse it rather than rebuilding the view.
+        foldedReaderButtonView?.visibility = View.VISIBLE
 
         val density = context.resources.displayMetrics.density
         val size = (36 * density).toInt().coerceAtLeast(1)
@@ -4543,10 +4555,7 @@ class FloatingMiniAppWindow(
     private fun restoreReaderExpandedPresentation() {
         if (!isReaderApp()) return
         val root = rootCardView ?: return
-        foldedReaderButtonView?.let { button ->
-            root.removeView(button)
-        }
-        foldedReaderButtonView = null
+        foldedReaderButtonView?.visibility = View.GONE
 
         root.background = rootCardBackground
         root.clipToOutline = !isMaximized
