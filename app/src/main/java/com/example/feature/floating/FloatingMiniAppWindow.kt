@@ -61,6 +61,65 @@ import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.max
 
+
+internal const val MINI_APP_DRAG_HOLD_DURATION_MS = 1_000L
+
+/** Shared hold-before-drag gate for mini-app top bars and folded triggers. */
+internal class MiniAppLongPressDragGate(
+    private val handler: Handler,
+    private val holdDurationMs: Long = MINI_APP_DRAG_HOLD_DURATION_MS
+) {
+    private var touchActive = false
+    private var cancelledBeforeHold = false
+    var isLongPressReady: Boolean = false
+        private set
+
+    private val holdRunnable = Runnable {
+        if (touchActive && !cancelledBeforeHold) isLongPressReady = true
+    }
+
+    fun begin() {
+        handler.removeCallbacks(holdRunnable)
+        touchActive = true
+        cancelledBeforeHold = false
+        isLongPressReady = false
+        handler.postDelayed(holdRunnable, holdDurationMs)
+    }
+
+    fun canStartDrag(dx: Float, dy: Float, touchSlop: Float): Boolean {
+        if (!touchActive) return false
+        val movedBeyondSlop = kotlin.math.abs(dx) > touchSlop || kotlin.math.abs(dy) > touchSlop
+        if (!isLongPressReady) {
+            if (movedBeyondSlop) {
+                handler.removeCallbacks(holdRunnable)
+                cancelledBeforeHold = true
+            }
+            return false
+        }
+        return movedBeyondSlop
+    }
+
+    /** True only for a clean tap that ended before the hold threshold and without early movement. */
+    fun finish(): Boolean {
+        val isTap = touchActive && !isLongPressReady && !cancelledBeforeHold
+        reset()
+        return isTap
+    }
+
+    fun cancel() = reset()
+
+    internal fun forceLongPressForTesting() {
+        if (touchActive && !cancelledBeforeHold) isLongPressReady = true
+    }
+
+    private fun reset() {
+        handler.removeCallbacks(holdRunnable)
+        touchActive = false
+        cancelledBeforeHold = false
+        isLongPressReady = false
+    }
+}
+
 /**
  * FloatingMiniAppWindow: A specialized FloatingWindow representation in the Main process
  * for floating mini-apps whose business logic runs in :heavy.
@@ -212,6 +271,8 @@ class FloatingMiniAppWindow(
     private var mainLayoutView: LinearLayout? = null
     private var foldedReaderButtonView: FrameLayout? = null
     private var readerFoldRestoreBounds: WindowBounds? = null
+    private var readerFoldedPosition: Pair<Int, Int>? = null
+    private var readerFoldDragGateForTesting: MiniAppLongPressDragGate? = null
     private var readerFoldEditPopoverWasVisible: Boolean = false
     private var isApplyingReaderFoldBounds: Boolean = false
     private var rootCardBackground: GradientDrawable? = null
@@ -379,6 +440,7 @@ class FloatingMiniAppWindow(
     override fun keepViewAttachedWhenFolded(): Boolean = isReaderApp()
 
     fun getFoldedReaderButtonForTesting(): View? = foldedReaderButtonView
+    fun triggerFoldedReaderLongPressForTesting() = readerFoldDragGateForTesting?.forceLongPressForTesting()
 
     fun isReaderFoldedPresentationForTesting(): Boolean = foldedReaderButtonView?.visibility == View.VISIBLE
 
@@ -3429,6 +3491,7 @@ class FloatingMiniAppWindow(
         var initialBoundsX = 0
         var initialBoundsY = 0
         var cachedDragSafeBounds: WindowBounds? = null
+        val dragGate = MiniAppLongPressDragGate(Handler(Looper.getMainLooper()))
 
         val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDoubleTap(e: MotionEvent): Boolean {
@@ -3438,17 +3501,11 @@ class FloatingMiniAppWindow(
                 return true
             }
 
-            override fun onLongPress(e: MotionEvent) {
-                if (!isMaximized) {
-                    isDragging = true
-                    LogKeeper.log(context, "FloatingMiniAppWindow", "MOVE_START id=$instanceId trigger=long_press initialBounds=($initialBoundsX,$initialBoundsY)")
-                }
-            }
-
-            override fun onDown(e: MotionEvent): Boolean {
-                return true
-            }
-        })
+            override fun onDown(e: MotionEvent): Boolean = true
+        }).apply {
+            // Double-tap remains enabled; drag timing is governed by the shared one-second gate.
+            setIsLongpressEnabled(false)
+        }
 
         topBar.setOnTouchListener { _, event ->
             gestureDetector.onTouchEvent(event)
@@ -3468,6 +3525,7 @@ class FloatingMiniAppWindow(
                     cachedDragSafeBounds = getSafeDisplayBounds(context)
                     isDragging = false
                     isDraggingWindow = false
+                    dragGate.begin()
                     LogKeeper.log(context, "FloatingMiniAppWindow", "TOPBAR_DOWN id=$instanceId rawX=${event.rawX} rawY=${event.rawY} bounds=$bounds")
 
                     manager?.setFocus(windowId)
@@ -3483,10 +3541,10 @@ class FloatingMiniAppWindow(
                     val dx = event.rawX - dragStartRawX
                     val dy = event.rawY - dragStartRawY
 
-                    if (!isDragging && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
+                    if (!isDragging && dragGate.canStartDrag(dx, dy, touchSlop.toFloat())) {
                         isDragging = true
                         isDraggingWindow = true
-                        LogKeeper.log(context, "FloatingMiniAppWindow", "MOVE_START id=$instanceId initialBounds=($initialBoundsX,$initialBoundsY)")
+                        LogKeeper.log(context, "FloatingMiniAppWindow", "MOVE_START id=$instanceId trigger=long_press initialBounds=($initialBoundsX,$initialBoundsY)")
                     }
 
                     if (isDragging) {
@@ -3521,6 +3579,7 @@ class FloatingMiniAppWindow(
                 }
 
                 MotionEvent.ACTION_UP -> {
+                    dragGate.finish()
                     cachedDragSafeBounds = null
                     if (isDragging) {
                         isDragging = false
@@ -3535,6 +3594,7 @@ class FloatingMiniAppWindow(
                 }
 
                 MotionEvent.ACTION_CANCEL -> {
+                    dragGate.cancel()
                     cachedDragSafeBounds = null
                     if (isDragging) {
                         isDragging = false
@@ -4490,6 +4550,62 @@ class FloatingMiniAppWindow(
                 manager?.unfoldWindow(instanceId)
             }
         }
+        val foldDragGate = MiniAppLongPressDragGate(Handler(Looper.getMainLooper()))
+        readerFoldDragGateForTesting = foldDragGate
+        val foldTouchSlop = try {
+            android.view.ViewConfiguration.get(context)?.scaledTouchSlop?.toFloat()
+                ?: (8 * density)
+        } catch (_: Throwable) {
+            8 * density
+        }
+        var foldDownRawX = 0f
+        var foldDownRawY = 0f
+        var foldInitialX = 0
+        var foldInitialY = 0
+        var isFoldButtonDragging = false
+        button.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    foldDownRawX = event.rawX
+                    foldDownRawY = event.rawY
+                    foldInitialX = bounds.x
+                    foldInitialY = bounds.y
+                    isFoldButtonDragging = false
+                    foldDragGate.begin()
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - foldDownRawX
+                    val dy = event.rawY - foldDownRawY
+                    if (!isFoldButtonDragging && foldDragGate.canStartDrag(dx, dy, foldTouchSlop)) {
+                        isFoldButtonDragging = true
+                    }
+                    if (isFoldButtonDragging) {
+                        val screenW = manager?.screenWidth?.takeIf { it > 0 }
+                            ?: context.resources.displayMetrics.widthPixels
+                        val screenH = manager?.screenHeight?.takeIf { it > 0 }
+                            ?: context.resources.displayMetrics.heightPixels
+                        val newX = (foldInitialX + dx.toInt()).coerceIn(0, (screenW - size).coerceAtLeast(0))
+                        val newY = (foldInitialY + dy.toInt()).coerceIn(0, (screenH - size).coerceAtLeast(0))
+                        readerFoldedPosition = newX to newY
+                        applyReaderFoldBounds(WindowBounds(newX, newY, size, size))
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val shouldClick = foldDragGate.finish()
+                    if (!isFoldButtonDragging && shouldClick) view.performClick()
+                    isFoldButtonDragging = false
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    foldDragGate.cancel()
+                    isFoldButtonDragging = false
+                    true
+                }
+                else -> true
+            }
+        }
         val icon = ImageView(context).apply {
             setImageResource(com.example.R.drawable.ic_reader_folded_book)
             setColorFilter(Color.LTGRAY)
@@ -4542,10 +4658,13 @@ class FloatingMiniAppWindow(
         val size = (36 * density).toInt().coerceAtLeast(1)
         val maxX = (manager?.screenWidth ?: context.resources.displayMetrics.widthPixels) - size
         val maxY = (manager?.screenHeight ?: context.resources.displayMetrics.heightPixels) - size
+        val foldedPosition = readerFoldedPosition ?: (bounds.x to bounds.y).also {
+            readerFoldedPosition = it
+        }
         applyReaderFoldBounds(
             WindowBounds(
-                x = bounds.x.coerceIn(0, maxX.coerceAtLeast(0)),
-                y = bounds.y.coerceIn(0, maxY.coerceAtLeast(0)),
+                x = foldedPosition.first.coerceIn(0, maxX.coerceAtLeast(0)),
+                y = foldedPosition.second.coerceIn(0, maxY.coerceAtLeast(0)),
                 width = size,
                 height = size
             )
