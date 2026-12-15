@@ -273,6 +273,7 @@ class FloatingMiniAppWindow(
     private var readerFoldRestoreBounds: WindowBounds? = null
     private var readerFoldedPosition: Pair<Int, Int>? = null
     private var readerFoldDragGateForTesting: MiniAppLongPressDragGate? = null
+    private var topBarDragGateForTesting: MiniAppLongPressDragGate? = null
     private var readerFoldEditPopoverWasVisible: Boolean = false
     private var isApplyingReaderFoldBounds: Boolean = false
     private var rootCardBackground: GradientDrawable? = null
@@ -3492,6 +3493,7 @@ class FloatingMiniAppWindow(
         var initialBoundsY = 0
         var cachedDragSafeBounds: WindowBounds? = null
         val dragGate = MiniAppLongPressDragGate(Handler(Looper.getMainLooper()))
+        topBarDragGateForTesting = dragGate
 
         val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDoubleTap(e: MotionEvent): Boolean {
@@ -4823,6 +4825,8 @@ class FloatingMiniAppWindow(
 
     override fun onDestroy() {
         dismissPomodoroCompletionDialog()
+        topBarDragGateForTesting?.cancel()
+        topBarDragGateForTesting = null
         readerFoldDragGateForTesting?.cancel()
         readerFoldDragGateForTesting = null
         topBarPomodoroPauseButton = null
