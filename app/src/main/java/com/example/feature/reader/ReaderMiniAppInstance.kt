@@ -28,7 +28,7 @@ import kotlinx.coroutines.withContext
  * Implements the complete sleep, warm fold/unfold, and cold-restart recovery contract:
  * - [prepareForSleep]: Marks warm session in [ReaderSessionTracker], flushes latest reading
  *   position and book identity into recovery snapshot.
- * - [releaseRuntime]: Releases view tree, TextToSpeech, auto-scroll handlers, and 21-chapter buffers.
+ * - [releaseRuntime]: Releases the view tree, TextToSpeech, auto-scroll handlers, and bounded chapter working set.
  * - [restoreFromSnapshot]: On warm unfold, restores exact active screen, book, chapter, and scroll
  *   position; on clean launch / cold start ([KEY_COLD_START] == "true" or null snapshot), restores and
  *   opens the last-read book (or opens Library if none exists or binary is missing).
