@@ -3401,6 +3401,9 @@ class ReaderReadingView(
     fun getTocRecyclerViewForTesting(): RecyclerView? = tocRecyclerView
     fun isTtsEngineCreatedForTesting(): Boolean = false
     internal fun getVisibleTextOffsetForTesting(): Int = resolveVisibleTextOffset()
+    internal fun getReadingTextTopInScrollContentForTesting(): Int = readingTextTopInScrollContent()
+    internal fun getReadingTextLayoutForTesting(): android.text.Layout? = readingContentTextView.layout
+    internal fun getScrollYForTtsTesting(): Int = readingScrollView.scrollY
     internal fun showSelectionActionStripForTesting(start: Int, end: Int) {
         // The local JVM Android stubs do not reliably retain TextView text/selection state.
         // Use the Reader's backing chapter text while exercising the same validated menu builder.
