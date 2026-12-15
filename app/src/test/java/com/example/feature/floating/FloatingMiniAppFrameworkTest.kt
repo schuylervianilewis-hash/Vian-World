@@ -3,6 +3,8 @@ package com.example.feature.floating
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
 import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -570,6 +572,31 @@ class FloatingMiniAppFrameworkTest {
         assertEquals(initialH, bubble.bounds.height)
         assertEquals(initialW, bubble.layoutParams.width)
         assertEquals(initialH, bubble.layoutParams.height)
+    }
+
+    @Test
+    fun miniAppTopBarsAndFoldedButtonsRequireTheFullLongPressBeforeDragging() {
+        assertEquals(1_000L, MINI_APP_DRAG_HOLD_DURATION_MS)
+        val gate = MiniAppLongPressDragGate(Handler(Looper.getMainLooper()))
+
+        // Movement before the hold threshold cancels the drag and cannot be re-armed mid-gesture.
+        gate.begin()
+        assertFalse(gate.canStartDrag(dx = 32f, dy = 0f, touchSlop = 8f))
+        gate.forceLongPressForTesting()
+        assertFalse("Early movement must cancel the pending hold", gate.isLongPressReady)
+        assertFalse("An early-moving gesture is not a tap", gate.finish())
+
+        // A stationary hold arms dragging; movement beyond touch slop then starts it.
+        gate.begin()
+        assertFalse(gate.canStartDrag(dx = 4f, dy = 3f, touchSlop = 8f))
+        gate.forceLongPressForTesting()
+        assertTrue(gate.isLongPressReady)
+        assertTrue(gate.canStartDrag(dx = 24f, dy = 0f, touchSlop = 8f))
+        assertFalse("A held drag must not be treated as a tap", gate.finish())
+
+        // A short, stationary release remains a normal tap (unfold/wake).
+        gate.begin()
+        assertTrue(gate.finish())
     }
 
     @Test
