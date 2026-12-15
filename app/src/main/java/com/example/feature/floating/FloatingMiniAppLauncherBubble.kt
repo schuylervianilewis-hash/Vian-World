@@ -4,10 +4,13 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewOutlineProvider
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -57,6 +60,9 @@ class FloatingMiniAppLauncherBubble(
     private var initialBoundsY = 0
     private var isDragging = false
     private var activeTouchInsideCircle = false
+    private val dragGate = MiniAppLongPressDragGate(Handler(Looper.getMainLooper()))
+    private val dragTouchSlop = ViewConfiguration.get(context)?.scaledTouchSlop?.toFloat()
+        ?: (8 * context.resources.displayMetrics.density)
 
     internal var isCircularClipAppliedForTesting: Boolean = false
         private set
@@ -116,6 +122,7 @@ class FloatingMiniAppLauncherBubble(
         bubbleContainerView = null
         activeTouchInsideCircle = false
         isDragging = false
+        dragGate.cancel()
         super.onDestroy()
     }
 
@@ -171,7 +178,6 @@ class FloatingMiniAppLauncherBubble(
         rawX: Float,
         rawY: Float
     ): Boolean {
-        val touchSlop = 8 * context.resources.displayMetrics.density
         return when (actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 startRawX = rawX
@@ -179,6 +185,7 @@ class FloatingMiniAppLauncherBubble(
                 initialBoundsX = bounds.x
                 initialBoundsY = bounds.y
                 isDragging = false
+                dragGate.begin()
                 true
             }
 
@@ -186,12 +193,12 @@ class FloatingMiniAppLauncherBubble(
                 if (!activeTouchInsideCircle) return false
                 val dx = rawX - startRawX
                 val dy = rawY - startRawY
-                if (!isDragging && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
+                if (!isDragging && dragGate.canStartDrag(dx, dy, dragTouchSlop)) {
                     isDragging = true
                     com.example.core.LogKeeper.log(
                         context,
                         "FloatingMiniAppLauncherBubble",
-                        "LAUNCHER_MOVE_START bounds=$bounds"
+                        "LAUNCHER_MOVE_START trigger=long_press bounds=${bounds}"
                     )
                 }
                 if (isDragging) {
@@ -216,7 +223,8 @@ class FloatingMiniAppLauncherBubble(
                 true
             }
 
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP -> {
+                val shouldTap = dragGate.finish()
                 val wasInside = activeTouchInsideCircle
                 activeTouchInsideCircle = false
                 if (!wasInside) {
@@ -227,7 +235,7 @@ class FloatingMiniAppLauncherBubble(
                     com.example.core.LogKeeper.log(
                         context,
                         "FloatingMiniAppLauncherBubble",
-                        "LAUNCHER_MOVE_END bounds=$bounds"
+                        "LAUNCHER_MOVE_END bounds=${bounds}"
                     )
                     // Persist ONLY buttonPosition in Main's authoritative store
                     DurableMiniAppStore.getInstance(context)
@@ -237,8 +245,8 @@ class FloatingMiniAppLauncherBubble(
                         "FloatingMiniAppLauncherBubble",
                         "LAUNCHER_POSITION_CHANGED instance=$instanceId buttonPosition=(${bounds.x},${bounds.y})"
                     )
-                } else if (actionMasked == MotionEvent.ACTION_UP) {
-                    // Tapped: wake mini-app
+                } else if (shouldTap) {
+                    // A short, stationary tap wakes the mini-app. Early movement cancels the tap.
                     com.example.core.LogKeeper.log(
                         context,
                         "FloatingMiniAppLauncherBubble",
@@ -250,9 +258,20 @@ class FloatingMiniAppLauncherBubble(
                 true
             }
 
+            MotionEvent.ACTION_CANCEL -> {
+                dragGate.cancel()
+                activeTouchInsideCircle = false
+                isDragging = false
+                true
+            }
+
             else -> false
         }
     }
+
+    internal fun triggerLongPressForTesting() = dragGate.forceLongPressForTesting()
+
+    internal fun isDraggingForTesting(): Boolean = isDragging
 
     internal fun dispatchTouchForTesting(
         actionMasked: Int,
