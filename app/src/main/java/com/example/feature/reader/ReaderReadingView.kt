@@ -967,7 +967,8 @@ class ReaderReadingView(
         iconRowLayout.addView(createToolbarIcon(R.drawable.ic_library_books, "Back to Library") {
             navigateBackToLibrary()
         })
-        bookDetailsButton.layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f).apply {
+        // Preserve the original 40dp Chapter List touch target when moving it into the icon row.
+        bookDetailsButton.layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
             setMargins(dp(1), 0, dp(1), 0)
         }
         iconRowLayout.addView(bookDetailsButton)
