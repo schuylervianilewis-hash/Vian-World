@@ -104,14 +104,18 @@ internal object ReaderTtsPlaybackEvents {
                         publish(readStateIntent(intent))
                     }
                 }
-                ContextCompat.registerReceiver(
-                    appContext,
-                    receiver,
-                    IntentFilter(ACTION_STATE_CHANGED),
-                    ContextCompat.RECEIVER_NOT_EXPORTED
-                )
-                stateReceiver = receiver
-                stateReceiverContext = appContext
+                val registered = runCatching {
+                    ContextCompat.registerReceiver(
+                        appContext,
+                        receiver,
+                        IntentFilter(ACTION_STATE_CHANGED),
+                        ContextCompat.RECEIVER_NOT_EXPORTED
+                    )
+                }.isSuccess
+                if (registered) {
+                    stateReceiver = receiver
+                    stateReceiverContext = appContext
+                }
             }
         }
         requestCurrentState(appContext)
