@@ -300,6 +300,8 @@ class ReaderTtsPlaybackService : Service() {
         fun stopPlayback(context: Context) = sendCommand(context, ACTION_STOP)
 
         fun seekToChapter(context: Context, bookId: Int, chapterIndex: Int) {
+            val state = ReaderTtsPlaybackEvents.currentState ?: return
+            if (!state.isActive || state.bookId != bookId) return
             sendCommand(context, ACTION_SEEK_CHAPTER) {
                 putExtra(EXTRA_BOOK_ID, bookId)
                 putExtra(EXTRA_CHAPTER_INDEX, chapterIndex.coerceAtLeast(0))
@@ -307,6 +309,8 @@ class ReaderTtsPlaybackService : Service() {
         }
 
         fun updateSpeechRate(context: Context, speechRate: Float) {
+            val state = ReaderTtsPlaybackEvents.currentState ?: return
+            if (!state.isActive) return
             sendCommand(context, ACTION_SET_RATE) {
                 putExtra(EXTRA_SPEECH_RATE, speechRate.coerceIn(0.5f, 2f))
             }
