@@ -450,6 +450,9 @@ class ReaderMiniAppTest {
             assertTrue("Opening Chapters must create the TOC panel", readingView.isTocOverlayCreatedForTesting())
             readingView.toggleBookmarkOverlayForTesting()
             assertTrue("Opening Bookmarks must create its panel", readingView.isBookmarkOverlayCreatedForTesting())
+            // This test verifies lazy panel creation, not RecyclerView behavior. The JVM
+            // Android stubs cannot initialize RecyclerView's ViewConfiguration dependency.
+            readingView.searchBookResultsViewFactoryForTesting = { View(testContext) }
             readingView.ensureSearchInBookOverlayForTesting()
             assertTrue("Opening Search in Book must create its panel", readingView.isSearchInBookOverlayCreatedForTesting())
         } finally {
