@@ -708,19 +708,25 @@ class ReaderReadingView(
             }
 
             override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
+                menu.clear()
                 scheduleSelectionActionStrip()
-                return true
+                return false
             }
 
             override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean = false
 
             override fun onDestroyActionMode(mode: ActionMode) {
                 if (selectionActionMode === mode) selectionActionMode = null
-                cancelSelectionActionStrip()
-                hideSelectionActionStrip()
-                readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
-                readingContentTextView.clearFocus()
-                onRequestWindowFocusable?.invoke(false)
+                // LiteReader checks the actual TextView selection after Android finishes its
+                // selection-mode transition. Do not hide the custom menu prematurely.
+                scheduleSelectionActionStrip()
+                mainHandler.postDelayed({
+                    if (!readingContentTextView.hasSelection()) {
+                        readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
+                        readingContentTextView.clearFocus()
+                        onRequestWindowFocusable?.invoke(false)
+                    }
+                }, 50L)
             }
         }
         contentInnerLayout.addView(readingContentTextView)
@@ -754,7 +760,7 @@ class ReaderReadingView(
 
         ReaderEventManager.registerSettingsListener(settingsListener)
         ReaderEventManager.registerListener(libraryChangedListener)
-        ReaderTtsPlaybackEvents.register(ttsPlaybackListener)
+        ReaderTtsPlaybackEvents.register(appContext, ttsPlaybackListener)
         applyReaderPreferences()
 
     }
@@ -805,8 +811,7 @@ class ReaderReadingView(
             setPadding(dp(2), 0, dp(2), dp(2))
         }
 
-        // A compact book-details control replaces the space-hungry full book title.
-        // It opens the scrollable chapter list previously reached from the icon row.
+        // Chapter List / TOC is placed in the icon row below, not above the progress SeekBar.
         bookDetailsButton = ImageButton(context).apply {
             setImageResource(R.drawable.ic_chapters_list)
             setColorFilter(Color.parseColor("#E2E5F0"))
@@ -822,7 +827,6 @@ class ReaderReadingView(
             }
             setOnClickListener { toggleTocOverlay() }
         }
-        toolbarHeaderRow.addView(bookDetailsButton)
         bookInfoButton = ImageButton(context).apply {
             setImageResource(android.R.drawable.ic_menu_info_details)
             setColorFilter(Color.parseColor("#E2E5F0"))
@@ -851,7 +855,8 @@ class ReaderReadingView(
             maxLines = 1
             setPadding(dp(4), 0, dp(2), 0)
         }
-        toolbarHeaderRow.addView(fullBookProgressLabelView)
+        // Chapter/total/percentage now lives in the floating window top bar.
+        // Keep this label model for seek previews and tests, but do not render it above the SeekBar.
         bottomToolbarLayout.addView(toolbarHeaderRow)
 
         // Single compact row strictly ordered: Prev chapter -> full-book progress SeekBar -> Next chapter
@@ -922,8 +927,7 @@ class ReaderReadingView(
         navSeekRowChildrenForTesting.add(nextChapterButton)
         bottomToolbarLayout.addView(navSeekRow)
 
-        // 6-Icon Action Row: Library, Bookmark, TTS, Auto-Scroll, Search, Reader Settings.
-        // Chapters are opened by the compact book-details button above.
+        // 7-Icon Action Row: Library, Chapter List/TOC, Bookmark, TTS, Auto-Scroll, Search, Settings.
         iconRowLayout = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -952,6 +956,11 @@ class ReaderReadingView(
         iconRowLayout.addView(createToolbarIcon(R.drawable.ic_library_books, "Back to Library") {
             navigateBackToLibrary()
         })
+        bookDetailsButton.layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f).apply {
+            setMargins(dp(1), 0, dp(1), 0)
+        }
+        iconRowLayout.addView(bookDetailsButton)
+        iconRowActionsForTesting.add(bookDetailsButton to "Chapter List / TOC")
         bookmarkToolbarIcon = createToolbarIcon(R.drawable.ic_bookmark_outline, "Bookmarks") {
             toggleBookmarkOverlay()
         }
@@ -1549,9 +1558,9 @@ class ReaderReadingView(
                 val dy = abs(rawY - tapDownY)
                 val dt = (eventTimeMs - tapDownTimeMs).coerceAtLeast(0L)
                 val hasSelectionNow = hasSelectionOverride ?: readingContentTextView.hasSelection()
-                if (hasSelectionNow || selectionActionMode != null) {
-                    scheduleSelectionActionStrip()
-                }
+                // LiteReader's reliable path checks selection after Android has processed ACTION_UP.
+                // Run this even when ActionMode has already been dismissed; a valid selection can remain.
+                scheduleSelectionActionStrip()
                 if (!edgeHoldTriggered &&
                     selectionActionMode == null &&
                     !hadSelectionAtTapDown &&
@@ -1704,12 +1713,14 @@ class ReaderReadingView(
     }
 
     private fun scheduleSelectionActionStrip() {
-        if (selectionActionMode == null || isHostVisualUpdatesSuppressed) return
+        if (isHostVisualUpdatesSuppressed) return
         cancelSelectionActionStrip()
         val runnable = Runnable {
             selectionActionStripRunnable = null
-            if (selectionActionMode != null && readingContentTextView.hasSelection()) {
+            if (readingContentTextView.hasSelection()) {
                 showSelectionActionStrip()
+            } else {
+                hideSelectionActionStrip()
             }
         }
         selectionActionStripRunnable = runnable
@@ -1725,6 +1736,16 @@ class ReaderReadingView(
     private fun hideSelectionActionStrip() {
         selectionActionStripVisibleState = false
         selectionActionStrip?.visibility = View.GONE
+    }
+
+    private fun finishSelectionActionMode() {
+        selectionActionMode?.finish()
+        val text = readingContentTextView.text
+        if (text is Spannable && readingContentTextView.hasSelection()) {
+            Selection.removeSelection(text)
+        }
+        hideSelectionActionStrip()
+        readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
     }
 
     private fun showSelectionActionStrip() {
@@ -1812,7 +1833,7 @@ class ReaderReadingView(
                     }
                     setOnClickListener {
                         onClick()
-                        selectionActionMode?.finish()
+                        finishSelectionActionMode()
                     }
                 })
             }
@@ -1825,7 +1846,7 @@ class ReaderReadingView(
             addAction("Share") { shareSelectedText(selectionActionStripSelectedText) }
             addAction("Bookmark") { bookmarkSelectedTextPosition() }
             addAction("Dictionary") { lookupSelectedTextInDictionary(selectionActionStripSelectedText) }
-            addAction("Close") { selectionActionMode?.finish() }
+            addAction("Close") { finishSelectionActionMode() }
         }
 
         if (selectionActionStrip == null) {
@@ -2075,7 +2096,8 @@ class ReaderReadingView(
     }
 
     private fun syncTtsPlaybackState() {
-        handleTtsPlaybackState(ReaderTtsPlaybackEvents.currentState)
+        handleTtsPlaybackState(latestTtsPlaybackState)
+        ReaderTtsPlaybackEvents.requestCurrentState(appContext)
     }
 
     private fun recordTtsPlaybackProgress(bookId: Int, chapterIndex: Int) {
@@ -2167,10 +2189,9 @@ class ReaderReadingView(
         val safeOffset = offset.coerceIn(0, textLength - 1)
         val layout = readingContentTextView.layout ?: return
         val line = layout.getLineForOffset(safeOffset)
-        val contentRect = Rect(0, 0, readingContentTextView.width, readingContentTextView.height)
-        readingScrollView.offsetDescendantRectToMyCoords(readingContentTextView, contentRect)
-        val top = contentRect.top + layout.getLineTop(line)
-        val bottom = contentRect.top + layout.getLineBottom(line)
+        val textTop = readingTextTopInScrollContent()
+        val top = textTop + layout.getLineTop(line)
+        val bottom = textTop + layout.getLineBottom(line)
         val viewportTop = readingScrollView.scrollY
         val viewportBottom = viewportTop + readingScrollView.height
         if (top < viewportTop + dp(16) || bottom > viewportBottom - dp(16)) {
@@ -2285,7 +2306,9 @@ class ReaderReadingView(
         val totalCh = chaptersList.size.coerceAtLeast(1)
         val target = resolveSeekTarget(chaptersList, totalCh, permille)
         val pct = (permille.toFloat() / 10f).roundToInt().coerceIn(0, 100)
-        fullBookProgressLabelView.text = "Ch. ${target.chapterIndex + 1}/$totalCh • $pct%"
+        val label = "Ch. ${target.chapterIndex + 1}/$totalCh • $pct%"
+        fullBookProgressLabelView.text = label
+        updateTopBarProgressLabel(label)
     }
 
     private fun updateFullBookProgressIndicators(scrollableRangeOverridePx: Int? = null) {
@@ -2310,8 +2333,18 @@ class ReaderReadingView(
         }
         if (!isUserSeekingFullBook && ::fullBookProgressLabelView.isInitialized) {
             val pct = (permille.toFloat() / 10f).roundToInt().coerceIn(0, 100)
-            fullBookProgressLabelView.text = "Ch. ${currentChapterIndex + 1}/$totalCh • $pct%"
+            val label = "Ch. ${currentChapterIndex + 1}/$totalCh • $pct%"
+            fullBookProgressLabelView.text = label
+            updateTopBarProgressLabel(label)
         }
+    }
+
+    private fun updateTopBarProgressLabel(
+        label: String = "Ch. ${currentChapterIndex + 1}/${chaptersList.size.coerceAtLeast(1)} • ${(currentFullBookProgressPermille.toFloat() / 10f).roundToInt().coerceIn(0, 100)}%"
+    ) {
+        minimalHeaderTitleState = label
+        chapterTitleTopView.text = label
+        onChapterTitleChanged?.invoke(label)
     }
 
     private fun commitSeekToFullBookPermille(permille: Int) {
@@ -2347,13 +2380,8 @@ class ReaderReadingView(
     }
 
     private fun updateMinimalHeaderTitle(chapterTitleOverride: String? = null) {
-        val chTitle = chapterTitleOverride
-            ?: chaptersList.getOrNull(currentChapterIndex)?.title?.takeIf { it.isNotBlank() }
-            ?: "Chapter ${currentChapterIndex + 1}"
-        // Display current chapter title in the shared floating window top bar
-        minimalHeaderTitleState = chTitle
-        chapterTitleTopView.text = chTitle
-        onChapterTitleChanged?.invoke(chTitle)
+        // The shared floating top bar is reserved for compact book progress, not chapter title.
+        updateTopBarProgressLabel()
     }
 
     private fun updateBookmarkIconState() {
@@ -3180,7 +3208,7 @@ class ReaderReadingView(
             ttsStatusView.text = "No chapter text"
             return
         }
-        val activeState = ReaderTtsPlaybackEvents.currentState
+        val activeState = latestTtsPlaybackState
         if (activeState?.isActive == true && activeState.bookId == book.id) {
             if (activeState.isPaused) ReaderTtsPlaybackService.resumePlayback(appContext)
             return
@@ -3202,24 +3230,27 @@ class ReaderReadingView(
     }
 
     private fun pauseTts() {
-        if (ReaderTtsPlaybackEvents.currentState?.isActive == true) {
-            ReaderTtsPlaybackService.pausePlayback(appContext)
-        }
+        // The playback service runs in :heavy while this Reader view runs in Main.
+        // Never gate a control command on the process-local singleton state.
+        ReaderTtsPlaybackService.pausePlayback(appContext)
     }
 
     fun stopTts() {
-        if (ReaderTtsPlaybackEvents.currentState?.isActive == true) {
-            ReaderTtsPlaybackService.stopPlayback(appContext)
-        } else {
-            isTtsSpeaking = false
-            clearTtsHighlightSpans(force = true)
-            if (::ttsPlayPauseButton.isInitialized) {
-                ttsPlayPauseLabelState = "▶"
-                ttsPlayPauseButton.text = ttsPlayPauseLabelState
-                ttsPlayPauseButton.contentDescription = "Start speech"
-                ttsStatusView.text = "TTS Stopped"
-            }
+        // Stop must reach :heavy even if its state broadcast has not arrived yet.
+        ReaderTtsPlaybackService.stopPlayback(appContext)
+        isTtsSpeaking = false
+        clearTtsHighlightSpans(force = true)
+        if (::ttsPlayPauseButton.isInitialized) {
+            ttsPlayPauseLabelState = "▶"
+            ttsPlayPauseButton.text = ttsPlayPauseLabelState
+            ttsPlayPauseButton.contentDescription = "Start speech"
+            ttsStatusView.text = "Stopping…"
         }
+    }
+
+    private fun readingTextTopInScrollContent(): Int {
+        val scrollContent = readingScrollView.getChildAt(0)
+        return (scrollContent?.top ?: 0) + readingContentTextView.top
     }
 
     private fun resolveVisibleTextOffset(): Int {
@@ -3228,9 +3259,9 @@ class ReaderReadingView(
         val layout = readingContentTextView.layout ?: return 0
         if (readingScrollView.height <= 0 || readingContentTextView.height <= 0) return 0
 
-        val contentRect = Rect(0, 0, readingContentTextView.width, readingContentTextView.height)
-        readingScrollView.offsetDescendantRectToMyCoords(readingContentTextView, contentRect)
-        val visibleTextY = readingScrollView.scrollY - contentRect.top
+        // scrollY is measured in ScrollView content coordinates. Do not use
+        // offsetDescendantRectToMyCoords here: it already subtracts scrollY.
+        val visibleTextY = readingScrollView.scrollY - readingTextTopInScrollContent()
         if (visibleTextY <= 0) return 0
         if (visibleTextY >= readingContentTextView.height) return textLength
         val line = layout.getLineForVertical(visibleTextY.coerceIn(0, readingContentTextView.height - 1))
@@ -3274,7 +3305,7 @@ class ReaderReadingView(
         ReaderEventManager.unregisterListener(libraryChangedListener)
         stopAutoScroll()
         stopTts()
-        ReaderTtsPlaybackEvents.unregister(ttsPlaybackListener)
+        ReaderTtsPlaybackEvents.unregister(appContext, ttsPlaybackListener)
         scrollSaveJob?.cancel()
         loadBookJob?.cancel()
         openChapterJob?.cancel()
@@ -3389,6 +3420,14 @@ class ReaderReadingView(
         chapterTitleTopView.text?.toString()?.takeIf { it.isNotEmpty() } ?: minimalHeaderTitleState
     fun getTopHeaderVerticalPaddingPxForTesting(): Int = topHeaderVerticalPaddingPx
     fun getBookDetailsButtonForTesting(): ImageButton { ensureBottomToolbar(); return bookDetailsButton }
+    fun isBookDetailsButtonInIconRowForTesting(): Boolean {
+        ensureBottomToolbar()
+        return bookDetailsButton.parent === iconRowLayout
+    }
+    fun isFullBookProgressLabelAttachedForTesting(): Boolean {
+        ensureBottomToolbar()
+        return fullBookProgressLabelView.parent != null
+    }
     fun getBookDetailsButtonContentDescriptionForTesting(): String { ensureBottomToolbar(); return bookDetailsButtonContentDescriptionState }
     fun openBookDetailsForTesting() = toggleTocOverlay()
     fun isTocOverlayVisibleForTesting(): Boolean = tocOverlayVisibleState
