@@ -1,5 +1,7 @@
 package com.example.feature.reader
 
+import android.text.Spannable
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
