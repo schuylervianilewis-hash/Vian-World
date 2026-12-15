@@ -2241,6 +2241,8 @@ class ReaderReadingView(
         }
     }
 
+    internal fun isHostVisualUpdatesSuppressedForTesting(): Boolean = isHostVisualUpdatesSuppressed
+
     fun setHostVisualUpdatesSuppressed(suppressed: Boolean) {
         isHostVisualUpdatesSuppressed = suppressed
         if (suppressed) {
