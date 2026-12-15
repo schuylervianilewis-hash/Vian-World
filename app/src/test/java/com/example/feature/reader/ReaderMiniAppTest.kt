@@ -388,6 +388,10 @@ class ReaderMiniAppTest {
             onBackToLibrary = {}
         )
         try {
+            // The top-bar progress must update before the lazy toolbar has ever been built.
+            view.refreshProgressIndicatorsForTesting(scrollableRangePx = 100)
+            assertEquals("Ch. 1/1 • 0%", view.getMinimalHeaderTitleForTesting())
+
             view.toggleBottomToolbarForTesting()
 
             assertTrue(
