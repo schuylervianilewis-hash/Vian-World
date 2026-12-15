@@ -1179,12 +1179,13 @@ class ReaderMiniAppTest {
             // loadBook extracts chapter metadata and opens the chapter asynchronously.
             // Wait for both jobs before comparing the floating-window title callback.
             runBlocking { readView.awaitPendingJobsForTesting() }
-            val expectedChapterTitle = readView.getMinimalHeaderTitleForTesting()
-            assertTrue(expectedChapterTitle.isNotEmpty())
-            assertFalse("Minimal chapter header must NOT show full book name", expectedChapterTitle.contains("Northern Archipelago"))
+            val expectedProgressTitle = readView.getMinimalHeaderTitleForTesting()
+            assertTrue(expectedProgressTitle.startsWith("Ch. 1/5 • "))
+            assertTrue(expectedProgressTitle.endsWith("%"))
+            assertFalse("Top bar progress must NOT show the full book name", expectedProgressTitle.contains("Northern Archipelago"))
 
-            // Scope 2.A: Chapter title renders in floating window top bar and separate header bar is detached
-            assertEquals(expectedChapterTitle, readerWin.getTopBarTitleTextForTesting())
+            // Chapter/total/percentage replaces the chapter title in the floating top bar.
+            assertEquals(expectedProgressTitle, readerWin.getTopBarTitleTextForTesting())
             assertTrue(
                 "Separate chapter header underneath top bar must be detached",
                 readView.getTopHeaderLayoutForTesting().parent == null
@@ -1210,7 +1211,7 @@ class ReaderMiniAppTest {
                 ReaderReadingView.resolveDisplayBookName(bookWithTitle.copy(title = "  "))
             )
 
-            // Strict single-row order: Prev -> SeekBar -> Next, plus the six remaining icon actions
+            // Strict single-row order: Prev -> SeekBar -> Next, plus seven toolbar icon actions.
             val navSeekChildren = readView.getNavSeekRowChildrenForTesting()
             assertEquals(3, navSeekChildren.size)
             assertEquals(readView.getPrevChapterButtonForTesting(), navSeekChildren[0])
@@ -1218,8 +1219,9 @@ class ReaderMiniAppTest {
             assertEquals(readView.getNextChapterButtonForTesting(), navSeekChildren[2])
             assertTrue(readView.getPrevChapterContentDescriptionForTesting().isNotBlank())
             assertTrue(readView.getNextChapterContentDescriptionForTesting().isNotBlank())
-            assertEquals(6, readView.getBottomToolbarIconDescriptionsForTesting().size)
-            assertFalse(readView.getBottomToolbarIconDescriptionsForTesting().contains("Chapters / Table of Contents"))
+            assertEquals(7, readView.getBottomToolbarIconDescriptionsForTesting().size)
+            assertTrue(readView.getBottomToolbarIconDescriptionsForTesting().contains("Chapter List / TOC"))
+            assertFalse(readView.isFullBookProgressLabelAttachedForTesting())
         } finally {
             readerWin.onDestroy()
         }
