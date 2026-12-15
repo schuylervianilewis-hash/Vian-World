@@ -330,7 +330,15 @@ class ReaderTtsPlaybackService : Service() {
             } catch (error: IllegalStateException) {
                 LogKeeper.logError(context, "ReaderTtsPlaybackService", "Could not send playback command", error)
             } catch (error: SecurityException) {
-                LogKeeper.logError(context, "ReaderTtsPlaybackService", "Playback command was blocked", error)
+                runCatching {
+                    LogKeeper.logError(context, "ReaderTtsPlaybackService", "Playback command was blocked", error)
+                }
+            } catch (error: RuntimeException) {
+                // A Reader may be torn down from a test/fallback Context without a running service.
+                // Command dispatch must never crash Reader release or window-close cleanup.
+                runCatching {
+                    LogKeeper.logError(context, "ReaderTtsPlaybackService", "Playback command dispatch failed", error)
+                }
             }
         }
     }
