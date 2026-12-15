@@ -751,13 +751,17 @@ class ReaderTtsPlaybackService : Service() {
             chapterCompleted = chapterCompleted
         )
         lastPlaybackState = state
-        ShieldNotificationFactory.setReaderTtsState(
-            this,
-            state.isActive,
-            state.isPlaying,
-            state.bookTitle,
-            state.chapterTitle
-        )
+        if (updateNotification) {
+            // Word-range callbacks can arrive several times per second. Keep their IPC updates,
+            // but do not rewrite shared notification preferences for every spoken word.
+            ShieldNotificationFactory.setReaderTtsState(
+                this,
+                state.isActive,
+                state.isPlaying,
+                state.bookTitle,
+                state.chapterTitle
+            )
+        }
         ReaderTtsPlaybackEvents.publish(state)
         ReaderTtsPlaybackEvents.broadcastState(this, state)
         if (updateNotification) updateNotification()
