@@ -381,6 +381,31 @@ class ReaderMiniAppTest {
     }
 
     @Test
+    fun readerFoldUsesLightweightVisibilityLifecycleWithoutRebuildingTheView() {
+        val instance = ReaderMiniAppInstance("reader_fold_visibility_test", "reader")
+        instance.onCreate(null)
+        val view = createReadingViewForTest(instance)
+        instance.javaClass.getDeclaredField("currentScreenMode").apply {
+            isAccessible = true
+            set(instance, ReaderScreenMode.READING)
+        }
+
+        try {
+            instance.onFoldPresentationChanged(true)
+            assertEquals(MiniAppLifecycleState.PAUSED, instance.lifecycleState)
+            assertTrue(view.isHostVisualUpdatesSuppressedForTesting())
+            assertTrue("Fold must retain the same Reader view instance", instance.getReadingViewForTesting() === view)
+
+            instance.onFoldPresentationChanged(false)
+            assertEquals(MiniAppLifecycleState.RESUMED, instance.lifecycleState)
+            assertFalse(view.isHostVisualUpdatesSuppressedForTesting())
+            assertTrue("Unfold must reuse the retained Reader view instance", instance.getReadingViewForTesting() === view)
+        } finally {
+            instance.onDestroy()
+        }
+    }
+
+    @Test
     fun chapterListMovesToToolbarAndProgressMovesToFloatingTopBar() {
         val view = ReaderReadingView(
             context = testContext,
