@@ -81,6 +81,17 @@ class ReaderTtsTextNavigatorTest {
             view.scrollToForTtsTesting(320)
 
             val visibleOffset = view.getVisibleTextOffsetForTesting()
+            val layout = view.getReadingTextLayoutForTesting()!!
+            val visibleTextY = (
+                view.getScrollYForTtsTesting() - view.getReadingTextTopInScrollContentForTesting()
+            ).coerceIn(0, view.getReadingTextLayoutForTesting()!!.height)
+            val expectedLine = layout.getLineForVertical(visibleTextY)
+            val expectedOffset = layout.getLineStart(expectedLine)
+            assertEquals(
+                "TTS must start at the first line actually visible in the TextView, not a double-scrolled offset",
+                expectedOffset,
+                visibleOffset
+            )
             assertTrue("TTS should not restart at chapter offset zero after scrolling", visibleOffset > 0)
             assertTrue("Visible offset must remain inside the chapter text", visibleOffset < source.length)
         } finally {
