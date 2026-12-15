@@ -188,7 +188,7 @@ Branch `018` started at the verified Branch `017` head (`8e9a38c7f06dedb210d6b19
 
 ## Numbering
 
-Branch `000` is reserved for `main`. Branch `021` follows Branch `020`; the next new branch is `022`. New branches receive the next sequential number. Older branches created before the numbering scheme remain untouched and are not retroactively renumbered.
+Branch `000` is reserved for `main`. Branch `022` is the current corrective Reader line; the next new branch is `023`. New branches receive the next sequential number. Older branches created before the numbering scheme remain untouched and are not retroactively renumbered.
 
 ## Features
 
