@@ -815,7 +815,7 @@ class ReaderReadingView(
             setPadding(dp(8), dp(2), dp(8), bottomToolbarBottomPaddingPx)
         }
 
-        // Book title (wrapped cleanly up to 3 lines) + full-book progress indicator row
+        // Separate Book Info action row; chapter progress is in the floating top bar.
         val toolbarHeaderRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -2398,7 +2398,7 @@ class ReaderReadingView(
         onRequestWindowFocusable?.invoke(false)
     }
 
-    private fun updateMinimalHeaderTitle(chapterTitleOverride: String? = null) {
+    private fun updateMinimalHeaderTitle() {
         // The shared floating top bar is reserved for compact book progress, not chapter title.
         updateTopBarProgressLabel()
     }
@@ -2706,7 +2706,7 @@ class ReaderReadingView(
         val chapterMeta = chaptersList.getOrNull(chapterIndex)
         val title = chapterMeta?.title?.takeIf { it.isNotBlank() } ?: "Chapter ${chapterIndex + 1}"
 
-        updateMinimalHeaderTitle(title)
+        updateMinimalHeaderTitle()
         chapterHeadingView.text = title
         updateBookmarkIconState()
         updateFullBookProgressIndicators()
