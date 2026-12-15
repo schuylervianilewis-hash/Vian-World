@@ -2,8 +2,10 @@ package com.example.feature.reader
 
 import android.app.NotificationManager
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.os.Build
@@ -52,7 +54,31 @@ internal data class ReaderTtsPlaybackState(
 )
 
 internal object ReaderTtsPlaybackEvents {
+    const val ACTION_STATE_CHANGED = "shura.el.viabhronicat.reader.tts.STATE_CHANGED"
+    const val ACTION_QUERY_STATE = "shura.el.viabhronicat.reader.tts.QUERY_STATE"
+
+    private const val EXTRA_HAS_STATE = "reader_tts_has_state"
+    private const val EXTRA_BOOK_ID = "reader_tts_book_id"
+    private const val EXTRA_CHAPTER_INDEX = "reader_tts_chapter_index"
+    private const val EXTRA_CHAPTER_COUNT = "reader_tts_chapter_count"
+    private const val EXTRA_BOOK_TITLE = "reader_tts_book_title"
+    private const val EXTRA_CHAPTER_TITLE = "reader_tts_chapter_title"
+    private const val EXTRA_CHAR_OFFSET = "reader_tts_char_offset"
+    private const val EXTRA_RANGE_START = "reader_tts_range_start"
+    private const val EXTRA_RANGE_END = "reader_tts_range_end"
+    private const val EXTRA_CHUNK_START = "reader_tts_chunk_start"
+    private const val EXTRA_CHUNK_END = "reader_tts_chunk_end"
+    private const val EXTRA_CHUNK_INDEX = "reader_tts_chunk_index"
+    private const val EXTRA_CHUNK_COUNT = "reader_tts_chunk_count"
+    private const val EXTRA_IS_ACTIVE = "reader_tts_is_active"
+    private const val EXTRA_IS_PLAYING = "reader_tts_is_playing"
+    private const val EXTRA_IS_PAUSED = "reader_tts_is_paused"
+    private const val EXTRA_STATUS = "reader_tts_status"
+    private const val EXTRA_CHAPTER_COMPLETED = "reader_tts_chapter_completed"
+
     private val listeners = LinkedHashSet<(ReaderTtsPlaybackState?) -> Unit>()
+    private var stateReceiver: BroadcastReceiver? = null
+    private var stateReceiverContext: Context? = null
 
     @Volatile
     var currentState: ReaderTtsPlaybackState? = null
@@ -63,8 +89,116 @@ internal object ReaderTtsPlaybackEvents {
         listener(currentState)
     }
 
+    /**
+     * Reader UI runs in the app's Main process while playback runs in :heavy.
+     * A Kotlin singleton is process-local, so this receiver is the explicit state bridge.
+     */
+    fun register(context: Context, listener: (ReaderTtsPlaybackState?) -> Unit) {
+        register(listener)
+        val appContext = context.applicationContext
+        synchronized(listeners) {
+            if (stateReceiver == null) {
+                val receiver = object : BroadcastReceiver() {
+                    override fun onReceive(context: Context?, intent: Intent?) {
+                        if (intent?.action != ACTION_STATE_CHANGED) return
+                        publish(readStateIntent(intent))
+                    }
+                }
+                ContextCompat.registerReceiver(
+                    appContext,
+                    receiver,
+                    IntentFilter(ACTION_STATE_CHANGED),
+                    ContextCompat.RECEIVER_NOT_EXPORTED
+                )
+                stateReceiver = receiver
+                stateReceiverContext = appContext
+            }
+        }
+        requestCurrentState(appContext)
+    }
+
     fun unregister(listener: (ReaderTtsPlaybackState?) -> Unit) {
         synchronized(listeners) { listeners.remove(listener) }
+    }
+
+    fun unregister(context: Context, listener: (ReaderTtsPlaybackState?) -> Unit) {
+        unregister(listener)
+        val toRemove = synchronized(listeners) {
+            if (listeners.isEmpty()) {
+                val receiver = stateReceiver
+                val receiverContext = stateReceiverContext
+                stateReceiver = null
+                stateReceiverContext = null
+                if (receiver != null && receiverContext != null) receiver to receiverContext else null
+            } else {
+                null
+            }
+        }
+        toRemove?.let { (receiver, receiverContext) ->
+            runCatching { receiverContext.unregisterReceiver(receiver) }
+        }
+    }
+
+    fun requestCurrentState(context: Context) {
+        runCatching {
+            context.applicationContext.sendBroadcast(
+                Intent(ACTION_QUERY_STATE).setPackage(context.packageName)
+            )
+        }
+    }
+
+    fun broadcastState(context: Context, state: ReaderTtsPlaybackState?) {
+        runCatching {
+            context.applicationContext.sendBroadcast(createStateIntent(context, state))
+        }
+    }
+
+    internal fun createStateIntent(context: Context, state: ReaderTtsPlaybackState?): Intent {
+        return Intent(ACTION_STATE_CHANGED).setPackage(context.packageName).apply {
+            putExtra(EXTRA_HAS_STATE, state != null)
+            if (state != null) {
+                putExtra(EXTRA_BOOK_ID, state.bookId)
+                putExtra(EXTRA_CHAPTER_INDEX, state.chapterIndex)
+                putExtra(EXTRA_CHAPTER_COUNT, state.chapterCount)
+                putExtra(EXTRA_BOOK_TITLE, state.bookTitle)
+                putExtra(EXTRA_CHAPTER_TITLE, state.chapterTitle)
+                putExtra(EXTRA_CHAR_OFFSET, state.charOffset)
+                putExtra(EXTRA_RANGE_START, state.rangeStart)
+                putExtra(EXTRA_RANGE_END, state.rangeEnd)
+                putExtra(EXTRA_CHUNK_START, state.chunkStartOffset)
+                putExtra(EXTRA_CHUNK_END, state.chunkEndOffset)
+                putExtra(EXTRA_CHUNK_INDEX, state.chunkIndex)
+                putExtra(EXTRA_CHUNK_COUNT, state.chunkCount)
+                putExtra(EXTRA_IS_ACTIVE, state.isActive)
+                putExtra(EXTRA_IS_PLAYING, state.isPlaying)
+                putExtra(EXTRA_IS_PAUSED, state.isPaused)
+                putExtra(EXTRA_STATUS, state.status)
+                putExtra(EXTRA_CHAPTER_COMPLETED, state.chapterCompleted)
+            }
+        }
+    }
+
+    internal fun readStateIntent(intent: Intent): ReaderTtsPlaybackState? {
+        if (!intent.getBooleanExtra(EXTRA_HAS_STATE, false)) return null
+        return ReaderTtsPlaybackState(
+            bookId = intent.getIntExtra(EXTRA_BOOK_ID, -1),
+            chapterIndex = intent.getIntExtra(EXTRA_CHAPTER_INDEX, 0),
+            chapterCount = intent.getIntExtra(EXTRA_CHAPTER_COUNT, 0),
+            bookTitle = intent.getStringExtra(EXTRA_BOOK_TITLE).orEmpty(),
+            chapterTitle = intent.getStringExtra(EXTRA_CHAPTER_TITLE).orEmpty(),
+            charOffset = intent.getIntExtra(EXTRA_CHAR_OFFSET, 0),
+            rangeStart = intent.getIntExtra(EXTRA_RANGE_START, -1),
+            rangeEnd = intent.getIntExtra(EXTRA_RANGE_END, -1),
+            chunkStartOffset = intent.getIntExtra(EXTRA_CHUNK_START, 0),
+            chunkEndOffset = intent.getIntExtra(EXTRA_CHUNK_END, 0),
+            chunkIndex = intent.getIntExtra(EXTRA_CHUNK_INDEX, 0),
+            chunkCount = intent.getIntExtra(EXTRA_CHUNK_COUNT, 0),
+            isActive = intent.getBooleanExtra(EXTRA_IS_ACTIVE, false),
+            isPlaying = intent.getBooleanExtra(EXTRA_IS_PLAYING, false),
+            isPaused = intent.getBooleanExtra(EXTRA_IS_PAUSED, false),
+            status = intent.getStringExtra(EXTRA_STATUS).orEmpty(),
+            chapterCompleted = intent.getBooleanExtra(EXTRA_CHAPTER_COMPLETED, false)
+        )
     }
 
     fun publish(state: ReaderTtsPlaybackState?) {
@@ -83,8 +217,9 @@ internal object ReaderTtsPlaybackEvents {
 /**
  * Owns Android TextToSpeech independently of ReaderReadingView.
  *
- * Starting speech from the visible Reader creates a media-playback foreground service in the same
- * :heavy process. Folding/detaching the floating Reader therefore cannot destroy the TTS engine.
+ * Starting speech from the visible Reader creates a media-playback foreground service in :heavy.
+ * Reader UI lives in Main, so state is sent back through package-scoped broadcasts. Folding the
+ * floating Reader therefore cannot destroy the TTS engine.
  * The service loads chapters itself, advances across chapter boundaries, and publishes source
  * character offsets so a reattached Reader can restore the current spoken word.
  */
@@ -123,14 +258,15 @@ class ReaderTtsPlaybackService : Service() {
                 ContextCompat.startForegroundService(context.applicationContext, intent)
             } catch (error: IllegalStateException) {
                 LogKeeper.logError(context, "ReaderTtsPlaybackService", "Background playback start was not allowed", error)
-                publishStartFailure(bookId, chapterIndex, charOffset, "Background playback unavailable")
+                publishStartFailure(context, bookId, chapterIndex, charOffset, "Background playback unavailable")
             } catch (error: SecurityException) {
                 LogKeeper.logError(context, "ReaderTtsPlaybackService", "Background playback permission was denied", error)
-                publishStartFailure(bookId, chapterIndex, charOffset, "Background playback permission denied")
+                publishStartFailure(context, bookId, chapterIndex, charOffset, "Background playback permission denied")
             }
         }
 
         private fun publishStartFailure(
+            context: Context,
             bookId: Int,
             chapterIndex: Int,
             charOffset: Int,
@@ -165,8 +301,6 @@ class ReaderTtsPlaybackService : Service() {
         fun stopPlayback(context: Context) = sendCommand(context, ACTION_STOP)
 
         fun seekToChapter(context: Context, bookId: Int, chapterIndex: Int) {
-            val state = ReaderTtsPlaybackEvents.currentState ?: return
-            if (!state.isActive || state.bookId != bookId) return
             sendCommand(context, ACTION_SEEK_CHAPTER) {
                 putExtra(EXTRA_BOOK_ID, bookId)
                 putExtra(EXTRA_CHAPTER_INDEX, chapterIndex.coerceAtLeast(0))
@@ -174,8 +308,6 @@ class ReaderTtsPlaybackService : Service() {
         }
 
         fun updateSpeechRate(context: Context, speechRate: Float) {
-            val state = ReaderTtsPlaybackEvents.currentState ?: return
-            if (!state.isActive) return
             sendCommand(context, ACTION_SET_RATE) {
                 putExtra(EXTRA_SPEECH_RATE, speechRate.coerceIn(0.5f, 2f))
             }
@@ -234,9 +366,25 @@ class ReaderTtsPlaybackService : Service() {
     private var isActive = false
     private var isPlaying = false
     private var isPaused = false
+    private var lastPlaybackState: ReaderTtsPlaybackState? = null
+    private var stateQueryReceiver: BroadcastReceiver? = null
 
     override fun onCreate() {
         super.onCreate()
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == ReaderTtsPlaybackEvents.ACTION_QUERY_STATE) {
+                    ReaderTtsPlaybackEvents.broadcastState(this@ReaderTtsPlaybackService, lastPlaybackState)
+                }
+            }
+        }
+        ContextCompat.registerReceiver(
+            this,
+            receiver,
+            IntentFilter(ReaderTtsPlaybackEvents.ACTION_QUERY_STATE),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        stateQueryReceiver = receiver
         LogKeeper.log(this, "ReaderTtsPlaybackService", "Playback service created")
     }
 
@@ -250,19 +398,25 @@ class ReaderTtsPlaybackService : Service() {
                 handleStart(command)
                 if (isActive && !ensureForeground()) return START_NOT_STICKY
             }
-            ACTION_PAUSE -> pauseInternal()
-            ACTION_RESUME -> resumeInternal()
+            ACTION_PAUSE -> if (isActive) pauseInternal() else stopSelf(startId)
+            ACTION_RESUME -> if (isActive) resumeInternal() else stopSelf(startId)
             ACTION_STOP -> stopInternal("Stopped")
             ACTION_SEEK_CHAPTER -> {
                 val bookId = command.getIntExtra(EXTRA_BOOK_ID, -1)
                 val targetChapter = command.getIntExtra(EXTRA_CHAPTER_INDEX, -1)
                 if (isActive && bookId == currentBookId && targetChapter >= 0) {
                     loadChapter(bookId, targetChapter, 0, shouldPlay = isPlaying)
+                } else if (!isActive) {
+                    stopSelf(startId)
                 }
             }
             ACTION_SET_RATE -> {
-                speechRate = command.getFloatExtra(EXTRA_SPEECH_RATE, speechRate).coerceIn(0.5f, 2f)
-                textToSpeech?.setSpeechRate(speechRate)
+                if (isActive) {
+                    speechRate = command.getFloatExtra(EXTRA_SPEECH_RATE, speechRate).coerceIn(0.5f, 2f)
+                    textToSpeech?.setSpeechRate(speechRate)
+                } else {
+                    stopSelf(startId)
+                }
             }
         }
         return START_NOT_STICKY
@@ -553,7 +707,9 @@ class ReaderTtsPlaybackService : Service() {
         isPlaying = false
         isPaused = false
         chunks = emptyList()
+        lastPlaybackState = stopped
         ReaderTtsPlaybackEvents.publish(stopped)
+        ReaderTtsPlaybackEvents.broadcastState(this, stopped)
         releaseSharedNotificationAfterTts()
         stopSelf()
     }
@@ -583,6 +739,7 @@ class ReaderTtsPlaybackService : Service() {
             status = status,
             chapterCompleted = chapterCompleted
         )
+        lastPlaybackState = state
         ShieldNotificationFactory.setReaderTtsState(
             this,
             state.isActive,
@@ -591,6 +748,7 @@ class ReaderTtsPlaybackService : Service() {
             state.chapterTitle
         )
         ReaderTtsPlaybackEvents.publish(state)
+        ReaderTtsPlaybackEvents.broadcastState(this, state)
         if (updateNotification) updateNotification()
     }
 
@@ -673,6 +831,10 @@ class ReaderTtsPlaybackService : Service() {
         textToSpeech = null
         isTtsInitialized = false
         serviceScope.cancel()
+        stateQueryReceiver?.let { receiver ->
+            runCatching { unregisterReceiver(receiver) }
+        }
+        stateQueryReceiver = null
         val wasActive = isActive
         if (wasActive || isForeground) {
             isActive = false
@@ -680,7 +842,11 @@ class ReaderTtsPlaybackService : Service() {
             isPaused = false
             releaseSharedNotificationAfterTts()
         }
-        if (wasActive) ReaderTtsPlaybackEvents.publish(null)
+        if (wasActive) {
+            lastPlaybackState = null
+            ReaderTtsPlaybackEvents.publish(null)
+            ReaderTtsPlaybackEvents.broadcastState(this, null)
+        }
         LogKeeper.log(this, "ReaderTtsPlaybackService", "Playback service destroyed")
         super.onDestroy()
     }
