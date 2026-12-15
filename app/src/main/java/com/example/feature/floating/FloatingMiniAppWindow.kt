@@ -4597,7 +4597,7 @@ class FloatingMiniAppWindow(
                 val instance = readerInstance
                 // A folded Reader resumes in onFold(false); avoid a duplicate resume when a
                 // hidden folded window is shown before its expanded presentation is restored.
-                if (foldedReaderButtonView == null) instance?.onResume()
+                if (foldedReaderButtonView?.visibility != View.VISIBLE) instance?.onResume()
                 val toolbarVisibleInReading =
                     instance?.getCurrentScreenModeForTesting() == com.example.feature.reader.ReaderScreenMode.READING &&
                         instance.getReadingViewForTesting()?.isBottomToolbarVisibleForTesting() == true
