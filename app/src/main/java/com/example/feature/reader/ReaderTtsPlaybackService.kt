@@ -332,7 +332,9 @@ class ReaderTtsPlaybackService : Service() {
                 }
                 context.applicationContext.startService(intent)
             } catch (error: IllegalStateException) {
-                LogKeeper.logError(context, "ReaderTtsPlaybackService", "Could not send playback command", error)
+                runCatching {
+                    LogKeeper.logError(context, "ReaderTtsPlaybackService", "Could not send playback command", error)
+                }
             } catch (error: SecurityException) {
                 runCatching {
                     LogKeeper.logError(context, "ReaderTtsPlaybackService", "Playback command was blocked", error)
