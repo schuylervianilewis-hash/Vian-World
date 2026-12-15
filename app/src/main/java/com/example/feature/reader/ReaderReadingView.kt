@@ -2584,7 +2584,7 @@ class ReaderReadingView(
             ttsProgressRecordedChapters.clear()
             pendingTtsChapterSeekIndex = null
         }
-        val activePlayback = ReaderTtsPlaybackEvents.currentState
+        val activePlayback = latestTtsPlaybackState
         if (activePlayback?.isActive == true && activePlayback.bookId != book.id) {
             stopTts()
         }
@@ -2607,7 +2607,7 @@ class ReaderReadingView(
         loadBookJob?.cancel()
         loadBookJob = viewScope.launch {
             chaptersList = withContext(Dispatchers.IO) { repository.getChapters(book.id) }
-            val activePlayback = ReaderTtsPlaybackEvents.currentState
+            val activePlayback = latestTtsPlaybackState
                 ?.takeIf { it.isActive && it.bookId == book.id }
             val chapterIdx = activePlayback?.chapterIndex ?: initialChapter ?: book.lastReadChapter
             val scrollY = if (activePlayback != null) 0 else initialScrollY ?: book.lastReadScrollY
@@ -2638,7 +2638,7 @@ class ReaderReadingView(
         pendingSeekFraction: Float? = null,
         fromTtsPlayback: Boolean = false
     ) {
-        val activePlayback = latestTtsPlaybackState ?: ReaderTtsPlaybackEvents.currentState
+        val activePlayback = latestTtsPlaybackState
         val shouldRetargetPlayback = !fromTtsPlayback &&
             activePlayback?.isActive == true &&
             activePlayback.bookId == currentBook?.id &&
