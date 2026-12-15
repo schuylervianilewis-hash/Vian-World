@@ -608,12 +608,19 @@ class ReaderMiniAppInstance(
         val ctx = hostContext ?: return
         com.example.feature.floating.EmbeddedImeBridge.clearFocusRecursive(container)
         onRequestWindowFocusable?.invoke(false)
+        if (currentScreenMode != ReaderScreenMode.READING) {
+            // Leaving the reading screen is an explicit Reader exit, unlike folding the window.
+            // Stop the independent playback service before retaining the warm Reader view.
+            readingView?.stopTts()
+            readingView?.setHostVisualUpdatesSuppressed(true)
+        }
         container.removeAllViews()
 
         when {
             currentScreenMode == ReaderScreenMode.READING && currentBookId > 0 -> {
                 val rView = readingView ?: createReadingView(ctx).also { readingView = it }
                 container.addView(rView)
+                rView.setHostVisualUpdatesSuppressed(false)
                 onReadingToolbarVisibilityChanged?.invoke(rView.isBottomToolbarVisibleForTesting())
 
                 if (alreadyLoadedBook != null && alreadyLoadedBook.id == currentBookId) {
