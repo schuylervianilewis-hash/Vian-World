@@ -3411,6 +3411,11 @@ class ReaderReadingView(
         rawChapterText = normalizeReaderParagraphSpacing(text)
         readingContentTextView.text = rawChapterText
     }
+
+    internal fun setTextSelectionForTesting(start: Int, end: Int) {
+        val text = readingContentTextView.text as? Spannable ?: return
+        Selection.setSelection(text, start.coerceIn(0, text.length), end.coerceIn(0, text.length))
+    }
     internal fun scrollToForTtsTesting(scrollY: Int) {
         readingScrollView.scrollTo(0, scrollY.coerceAtLeast(0))
     }
