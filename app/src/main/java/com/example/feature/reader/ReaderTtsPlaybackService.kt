@@ -30,8 +30,8 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /**
- * Playback state shared only inside the :heavy process. Reader and this Service are both declared
- * in :heavy, so the view can reconnect without binding its lifetime to the playback engine.
+ * Playback state model for the Reader UI and the independent :heavy playback service.
+ * The in-memory event bus is process-local; package-scoped broadcasts bridge the two processes.
  */
 internal data class ReaderTtsPlaybackState(
     val bookId: Int,
@@ -258,15 +258,14 @@ class ReaderTtsPlaybackService : Service() {
                 ContextCompat.startForegroundService(context.applicationContext, intent)
             } catch (error: IllegalStateException) {
                 LogKeeper.logError(context, "ReaderTtsPlaybackService", "Background playback start was not allowed", error)
-                publishStartFailure(context, bookId, chapterIndex, charOffset, "Background playback unavailable")
+                publishStartFailure(bookId, chapterIndex, charOffset, "Background playback unavailable")
             } catch (error: SecurityException) {
                 LogKeeper.logError(context, "ReaderTtsPlaybackService", "Background playback permission was denied", error)
-                publishStartFailure(context, bookId, chapterIndex, charOffset, "Background playback permission denied")
+                publishStartFailure(bookId, chapterIndex, charOffset, "Background playback permission denied")
             }
         }
 
         private fun publishStartFailure(
-            context: Context,
             bookId: Int,
             chapterIndex: Int,
             charOffset: Int,
