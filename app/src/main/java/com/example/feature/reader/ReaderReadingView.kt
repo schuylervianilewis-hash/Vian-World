@@ -251,6 +251,17 @@ class ReaderReadingView(
             return fileName.substringBeforeLast('.').ifBlank { fileName }
         }
 
+        internal fun formatTopBarProgressLabel(
+            chapterIndex: Int,
+            totalChapters: Int,
+            progressPermille: Int
+        ): String {
+            val total = totalChapters.coerceAtLeast(1)
+            val chapter = (chapterIndex + 1).coerceIn(1, total)
+            val percent = (progressPermille.toFloat() / 10f).roundToInt().coerceIn(0, 100)
+            return "Ch. $chapter/$total • $percent%"
+        }
+
         internal fun normalizeReaderParagraphSpacing(text: String): String =
             text.replace("\r\n", "\n")
                 .replace('\r', '\n')
@@ -2340,7 +2351,11 @@ class ReaderReadingView(
     }
 
     private fun updateTopBarProgressLabel(
-        label: String = "Ch. ${currentChapterIndex + 1}/${chaptersList.size.coerceAtLeast(1)} • ${(currentFullBookProgressPermille.toFloat() / 10f).roundToInt().coerceIn(0, 100)}%"
+        label: String = formatTopBarProgressLabel(
+            currentChapterIndex,
+            chaptersList.size,
+            currentFullBookProgressPermille
+        )
     ) {
         minimalHeaderTitleState = label
         chapterTitleTopView.text = label
