@@ -53,6 +53,25 @@ Branch `022` corrects the Reader defects found during physical-device testing of
 
 Branch `022` is the current corrective development line. Branch `021` and all earlier branches remain unchanged. The next new numbered branch is `023`.
 
+### CI receipt — 16 December 2026 (Run #1619)
+
+- Workflow: [Build Vian World Android #1619](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/49640581984)
+- Tested commit: `98c1549d84c01506ce15f5e1f0c92b67722f038d`
+- Launcher unit tests: passed.
+- Firewall unit tests: passed.
+- Reader unit tests: 715 tests executed; 712 passed and 3 failed.
+- APK assembly: passed.
+- APK artifact upload: passed; artifact `vian-world-debug` (53,344,456-byte ZIP; contains `app-debug.apk`, 60,497,316 bytes).
+- APK SHA-256: `80ba2a05a438b76e9715edc15590f5bd1eb7c12ade995317302274f61bd42416`.
+- Overall workflow: failed at the final unit-test gate because the Reader suite failed. Do not describe this run as CI-green.
+
+Reader failures recorded without suppression:
+1. `ReaderMiniAppTest.testReadingViewMinimalHeaderAndBottomToolbarOrderAndTitle` — assertion at line 1183; also present in Branch 021.
+2. `ReaderMiniAppTest.testRestoreAfterBookTrackerDoesNotReAddAttachedHiddenViewAndIdempotentRestore` — assertion at line 1020; also present in Branch 021.
+3. `ReaderMiniAppTest.chapterListMovesToToolbarAndProgressMovesToFloatingTopBar` — assertion at line 422; newly introduced in Branch 022 (not present in Branch 021). This is a regression/verification failure in the newly requested toolbar relocation and must be investigated; do not classify it as inherited or waive it.
+
+The duplicate Kotlin accessor and missing `Spannable` import are corrected; production Kotlin compilation and APK assembly now complete. The APK is available as a CI artifact, but full CI remains failed and physical-device QA has not been performed.
+
 ## Inherited Branch 021 purpose — preserved implementation baseline
 
 Branch `021` is a targeted Reader rebuild based on the exact verified Branch `020` head. Branches `019` and `020` remain unchanged. GitHub is the implementation source of truth; no Google AI Studio changes are part of this branch.
