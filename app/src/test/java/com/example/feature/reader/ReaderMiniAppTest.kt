@@ -381,6 +381,36 @@ class ReaderMiniAppTest {
     }
 
     @Test
+    fun chapterListMovesToToolbarAndProgressMovesToFloatingTopBar() {
+        val view = ReaderReadingView(
+            context = testContext,
+            instanceId = "reader_toolbar_relocation_test",
+            onBackToLibrary = {}
+        )
+        try {
+            view.toggleBottomToolbarForTesting()
+
+            assertTrue(
+                "Chapter List / TOC action must be in the toolbar icon row",
+                view.isBookDetailsButtonInIconRowForTesting()
+            )
+            assertTrue(
+                "Toolbar must expose the Chapter List / TOC action",
+                view.getBottomToolbarIconDescriptionsForTesting().contains("Chapter List / TOC")
+            )
+            assertFalse(
+                "The old progress label must no longer occupy the row above the SeekBar",
+                view.isFullBookProgressLabelAttachedForTesting()
+            )
+
+            view.refreshProgressIndicatorsForTesting(scrollableRangePx = 100)
+            assertEquals("Ch. 1/1 • 0%", view.getMinimalHeaderTitleForTesting())
+        } finally {
+            view.releaseResources()
+        }
+    }
+
+    @Test
     fun testViewCreationAndLibraryDisplay() {
         val instance = ReaderMiniAppInstance("view_test_1", "reader")
         instance.onCreate(null)
