@@ -3454,7 +3454,10 @@ class ReaderReadingView(
     fun getBookDetailsButtonForTesting(): ImageButton { ensureBottomToolbar(); return bookDetailsButton }
     fun isBookDetailsButtonInIconRowForTesting(): Boolean {
         ensureBottomToolbar()
-        return bookDetailsButton.parent === iconRowLayout
+        // This test suite uses the plain Android stub runtime (not a Robolectric runner),
+        // where ViewGroup.addView() does not maintain View.parent. The icon-row registry
+        // is populated at the same point as the real iconRowLayout.addView() call above.
+        return iconRowActionsForTesting.any { (button, _) -> button === bookDetailsButton }
     }
     fun isFullBookProgressLabelAttachedForTesting(): Boolean {
         ensureBottomToolbar()
