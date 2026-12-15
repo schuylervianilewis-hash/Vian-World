@@ -89,6 +89,74 @@ class ReaderTtsTextNavigatorTest {
     }
 
     @Test
+    fun playbackStateIntentRoundTripsPlaybackAndWordRangeAcrossProcesses() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val state = ReaderTtsPlaybackState(
+            bookId = 19,
+            chapterIndex = 4,
+            chapterCount = 28,
+            bookTitle = "Bridge Test",
+            chapterTitle = "Chapter Five",
+            charOffset = 812,
+            rangeStart = 812,
+            rangeEnd = 818,
+            chunkStartOffset = 760,
+            chunkEndOffset = 940,
+            chunkIndex = 3,
+            chunkCount = 9,
+            isActive = true,
+            isPlaying = true,
+            isPaused = false,
+            status = "Speaking",
+            chapterCompleted = false
+        )
+
+        val intent = ReaderTtsPlaybackEvents.createStateIntent(context, state)
+        val decoded = ReaderTtsPlaybackEvents.readStateIntent(intent)
+
+        assertEquals(context.packageName, intent.getPackage())
+        assertEquals(state, decoded)
+    }
+
+    @Test
+    fun mainProcessReceiverAcceptsPlaybackBroadcastFromHeavyService() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        ReaderTtsPlaybackEvents.publish(null)
+        val received = mutableListOf<ReaderTtsPlaybackState?>()
+        val listener: (ReaderTtsPlaybackState?) -> Unit = { received += it }
+        val state = ReaderTtsPlaybackState(
+            bookId = 23,
+            chapterIndex = 1,
+            chapterCount = 7,
+            bookTitle = "Remote State",
+            chapterTitle = "Chapter Two",
+            charOffset = 145,
+            rangeStart = 145,
+            rangeEnd = 151,
+            chunkStartOffset = 120,
+            chunkEndOffset = 220,
+            chunkIndex = 1,
+            chunkCount = 5,
+            isActive = true,
+            isPlaying = true,
+            isPaused = false,
+            status = "Speaking"
+        )
+
+        try {
+            ReaderTtsPlaybackEvents.register(context, listener)
+            ReaderTtsPlaybackEvents.broadcastState(context, state)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+
+            assertEquals(state, received.last())
+            assertEquals(state, ReaderTtsPlaybackEvents.currentState)
+        } finally {
+            ReaderTtsPlaybackEvents.unregister(context, listener)
+            ReaderTtsPlaybackEvents.publish(null)
+        }
+    }
+
+    @Test
     fun playbackStateIsImmediatelyAvailableWhenReaderReattaches() {
         ReaderTtsPlaybackEvents.publish(null)
         val received = mutableListOf<ReaderTtsPlaybackState?>()
