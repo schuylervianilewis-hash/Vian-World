@@ -34,8 +34,9 @@ Made on a low-end phone using GitHub and ChatGPT, with a little Claude along the
 | `019` | `feature/reader-performance-selection-navigation-20261213` | Reader performance/lazy initialization, selection popup, chapter-edge navigation, TTS highlighting and Book Tracker backup hardening |
 | `020` | `feature/reader-background-tts-20261213` | Reader TTS starts at visible scroll position and continues as foreground audio while folded, with playback-state reconnection on unfold |
 | `021` | `feature/reader-lightweight-rebuild-20261213` | Lightweight Reader: three-chapter working set, active in-place folding, lazy UI, Lite Reader-style selection, and unified TTS notification |
+| `022` | `feature/reader-apk-corrections-20261216` | Corrective Reader rebuild: Main/:heavy TTS IPC and stop lifecycle, visible-word highlighting, LiteReader-style selection timing, persistent fold bubble, and toolbar/top-bar progress relocation |
 
-Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch `021` is current; the next new branch is `022`. Existing older branches are intentionally left untouched and are not being classified retroactively.
+Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch `022` is current; the next new branch is `023`. Existing older branches are intentionally left untouched and are not being classified retroactively.
 
 ## Features
 
@@ -45,7 +46,7 @@ Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch
 
 GitHub is the source of truth for Vian World. ChatGPT edits this repository directly; GitHub Actions builds and tests the APK.
 
-> Branch `016` is the recovery baseline, created from Branch `008` before the warm cached-Sidebar lifecycle changes introduced in Branch `009`. Branch `015` remains a historical behavioural reference; later features are recreated independently on numbered branches based on Branch `016` only after individual review. Branch `018` remains the targeted Firewall Settings AppBar crash repair baseline; Branch `019` is retained as the Reader performance, selection, navigation and backup baseline; Branch `020` is the Reader background-TTS baseline; Branch `021` is the current lightweight Reader rebuild. Do not assume `main` contains the latest app changes.
+> Branch `016` is the recovery baseline, created from Branch `008` before the warm cached-Sidebar lifecycle changes introduced in Branch `009`. Branch `015` remains a historical behavioural reference; later features are recreated independently on numbered branches based on Branch `016` only after individual review. Branch `018` remains the targeted Firewall Settings AppBar crash repair baseline; Branch `019` is retained as the Reader performance, selection, navigation and backup baseline; Branch `020` is the Reader background-TTS baseline; Branch `021` is the prior lightweight Reader rebuild baseline; Branch `022` is the current corrective Reader line. Do not assume `main` contains the latest app changes.
 
 ## License
 
