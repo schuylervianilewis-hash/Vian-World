@@ -123,6 +123,33 @@ class ReaderTtsTextNavigatorTest {
         }
     }
 
+    private class RecordingServiceContext(base: android.content.Context) :
+        android.content.ContextWrapper(base) {
+        val startedServices = mutableListOf<android.content.Intent>()
+
+        override fun getApplicationContext(): android.content.Context = this
+
+        override fun startService(service: android.content.Intent): android.content.ComponentName? {
+            startedServices += android.content.Intent(service)
+            return android.content.ComponentName(packageName, ReaderTtsPlaybackService::class.java.name)
+        }
+    }
+
+    @Test
+    fun pauseAndStopCommandsAreDispatchedEvenWithoutLocalPlaybackState() {
+        val base = org.robolectric.RuntimeEnvironment.getApplication()
+        val context = RecordingServiceContext(base)
+        ReaderTtsPlaybackEvents.publish(null)
+
+        ReaderTtsPlaybackService.pausePlayback(context)
+        ReaderTtsPlaybackService.stopPlayback(context)
+
+        val actions = context.startedServices.mapNotNull { it.action }
+        assertEquals(2, actions.size)
+        assertTrue(actions.any { it.endsWith(".PAUSE") })
+        assertTrue(actions.any { it.endsWith(".STOP") })
+    }
+
     @Test
     fun playbackStateIntentRoundTripsPlaybackAndWordRangeAcrossProcesses() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
