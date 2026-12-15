@@ -527,7 +527,6 @@ class FloatingMiniAppWindow(
     fun getTopBarViewForTesting(): LinearLayout? = topBarView
     fun getTopBarIconViewForTesting(): ImageView? = topBarIconView
     fun getTopBarTitleTextForTesting(): String = titleView?.text?.toString() ?: windowTitle
-    fun getFoldedReaderButtonForTesting(): View? = foldedReaderButtonView
     fun isFoldedReaderButtonAttachedForTesting(): Boolean =
         foldedReaderButtonView?.parent === rootCardView
     fun getTopBarReaderEditButtonForTesting(): ImageButton? = topBarReaderEditIconBtn
