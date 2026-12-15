@@ -4520,7 +4520,7 @@ class FloatingMiniAppWindow(
         readerFoldEditPopoverWasVisible = editPopoverView?.visibility == View.VISIBLE
 
         readerInstance?.clearEmbeddedImeFocus()
-        readerInstance?.onPause()
+        readerInstance?.onFoldPresentationChanged(true)
         isReaderFocusRequested = false
         if ((layoutParams.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0) {
             layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
@@ -4573,7 +4573,7 @@ class FloatingMiniAppWindow(
             applyReaderFoldBounds(restoreBounds)
         }
 
-        readerInstance?.onResume()
+        readerInstance?.onFoldPresentationChanged(false)
         val toolbarVisibleInReading =
             readerInstance?.getCurrentScreenModeForTesting() == com.example.feature.reader.ReaderScreenMode.READING &&
                 readerInstance?.getReadingViewForTesting()?.isBottomToolbarVisibleForTesting() == true
