@@ -139,6 +139,28 @@ class ReaderMiniAppInstance(
         readingView?.saveCurrentProgressImmediately()
     }
 
+    /**
+     * Fold is a presentation change, not a Reader lifecycle rebuild. Avoid the normal onResume
+     * preference refresh for the reading screen; its settings listener remains live while folded.
+     */
+    fun onFoldPresentationChanged(folded: Boolean) {
+        if (currentScreenMode != ReaderScreenMode.READING) {
+            if (folded) onPause() else onResume()
+            return
+        }
+        lifecycleState = if (folded) MiniAppLifecycleState.PAUSED else MiniAppLifecycleState.RESUMED
+        if (folded) {
+            readingView?.setHostVisualUpdatesSuppressed(true)
+            readingView?.pauseAutoScrollForHostPause()
+            readingView?.saveCurrentProgressImmediately()
+        } else {
+            readingView?.setHostVisualUpdatesSuppressed(false)
+            onReadingToolbarVisibilityChanged?.invoke(
+                readingView?.isBottomToolbarVisibleForTesting() == true
+            )
+        }
+    }
+
     override fun onStop() {
         lifecycleState = MiniAppLifecycleState.STOPPED
     }
