@@ -2245,7 +2245,8 @@ class ReaderReadingView(
         isHostVisualUpdatesSuppressed = suppressed
         if (suppressed) {
             hideSelectionActionStrip()
-        } else if (selectionActionMode != null) {
+        } else {
+            // A valid selection may outlive Android's ActionMode while the window was folded.
             scheduleSelectionActionStrip()
         }
         updateTtsVisualSuppression()
