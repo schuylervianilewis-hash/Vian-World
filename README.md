@@ -1,10 +1,10 @@
-# Vian World — Branch 021
+# Vian World — Branch 022
 
-**Branch number:** `021`  
-**Branch role:** Lightweight Reader rebuild, active folding, bounded chapter memory and TTS integration  
-**Based on:** `feature/reader-background-tts-20261213` (`020`)  
-**Base commit:** `67f4ca8faca6f8862430eaa50ff0609573bb69bc`  
-**Implementation scope:** Reader-only chapter memory/loading, lazy UI, active fold/unfold, search lifecycle, text selection menu, TTS chapter loading and single Vian World notification integration  
+**Branch number:** `022`  
+**Branch role:** Corrective Reader rebuild after Branch 021 device QA failure  
+**Based on:** `feature/reader-lightweight-rebuild-20261213` (`021`)  
+**Base commit:** `17dcbce998fb7d3404179cb65d36e4500e04567d`  
+**Implementation scope:** Reader TTS Main/:heavy IPC and lifecycle, visible-line start and word highlighting, LiteReader-style selection timing, persistent fold bubble, and Reader toolbar/top-bar layout correction  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -12,7 +12,46 @@
 
 Made on a low-end phone using GitHub, ChatGPT and Android tooling.
 
-## Branch 021 purpose
+## Branch 022 purpose
+
+Branch `022` corrects the Reader defects found during physical-device testing of Branch `021`. Branch `021` remains the immediate source baseline and is not merged or rewritten. This is a Reader-only corrective line; GitHub remains the implementation source of truth and no Google AI Studio changes are part of this branch.
+
+### Approved implementation scope
+
+1. Replace the invalid process-local TTS state assumption with explicit package-scoped state broadcasts between the Main-process Reader and the `:heavy` playback service. Support state replay when the Reader view reconnects.
+2. Ensure Pause, Stop and explicit Reader release dispatch commands without depending on a process-local `currentState` value. Keep folding separate from explicit Reader close: folding must not stop audio.
+3. Correct the visible-line character offset calculation and TTS reveal coordinates. Apply word-range highlighting from `onRangeStart`, retaining the existing chunk fallback when word-range callbacks are unavailable.
+4. Rework selection-menu timing around LiteReader's post-`ACTION_UP` selection check. Preserve Vian's Copy, Share, Bookmark, Dictionary and Close actions and native selection handles; do not import LiteReader's unrelated Reader/backup implementation.
+5. Keep one folded Reader bubble attached to the floating root and reuse it by visibility changes. Preserve the same Reader instance, chapter and scroll position; folded presentation remains audio-only.
+6. Move the Chapter List/TOC action into the toolbar icon row. Move chapter/total/percentage progress into the floating top-bar title slot, replacing the chapter title there. Keep the progress SeekBar and the separate Book Info action.
+7. Preserve the previous/current/next chapter-text working set and keep memory policy separate from disk-cache retention.
+
+### Explicit boundaries
+
+- Do not rewrite EPUB import, unrelated Sidebar, Launcher, Firewall, backup or other mini-app behaviour.
+- Do not change the three-chapter policy or introduce a three-file disk-retention limit.
+- Do not move TTS into ReaderReadingView or stop TTS when the Reader is folded.
+- Do not suppress, weaken or silently replace inherited tests to make CI green.
+- Do not claim smoothness or memory improvement without device measurements.
+- Do not merge to `main` without approval.
+
+### Verification gates
+
+- Verify Main-to-`:heavy` state delivery, initial state replay, word-range delivery, Pause, Resume, Stop, repeated commands and explicit Reader-exit cleanup.
+- Verify the single shared Vian World notification clears Read Aloud after Stop/exit without breaking Shield or Internet Speed Monitor ownership.
+- Verify TTS starts at the first visible line, follows the spoken word, and resumes from the correct offset after Pause.
+- Verify selection handles and all five custom actions on-device, including selection after ActionMode dismissal.
+- Verify repeated fold/unfold reuses the attached bubble/root, preserves Reader instance/chapter/scroll and leaves TTS audio running with no folded controls.
+- Verify Chapter List/TOC is in the toolbar row, Book Info remains separate, and the top bar shows chapter/total/percentage while the progress SeekBar remains usable.
+- Preserve and inspect the three inherited Reader test failures recorded by Branch 021; do not mark them resolved without identifying and testing each.
+- Run the complete GitHub Actions test/build pipeline and inspect test reports and the APK artifact.
+- Physical-device QA remains mandatory for Android TTS engine behaviour, notification ownership, selection handles, overlay lifecycle and low-end fold/unfold responsiveness.
+
+### Branch status
+
+Branch `022` is the current corrective development line. Branch `021` and all earlier branches remain unchanged. The next new numbered branch is `023`.
+
+## Inherited Branch 021 purpose — preserved implementation baseline
 
 Branch `021` is a targeted Reader rebuild based on the exact verified Branch `020` head. Branches `019` and `020` remain unchanged. GitHub is the implementation source of truth; no Google AI Studio changes are part of this branch.
 
