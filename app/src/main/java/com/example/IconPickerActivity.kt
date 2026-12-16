@@ -25,6 +25,8 @@ import androidx.lifecycle.lifecycleScope
 import com.example.core.IconCacheManager
 import com.example.core.LogKeeper
 import kotlinx.coroutines.launch
+import shura.home.dialogs.PickAppIconDialog
+import shura.home.helpers.IconCache
 
 class IconPickerActivity : ComponentActivity() {
 
@@ -53,6 +55,34 @@ class IconPickerActivity : ComponentActivity() {
     }
 
     private fun showInstalledAppPicker() {
+        val targetId = targetItemId ?: return
+        if (IconCache.launchers.isNotEmpty()) {
+            PickAppIconDialog(this) { selectedBitmap ->
+                lifecycleScope.launch {
+                    val savedBitmap = IconCacheManager.saveCustomIconFromBitmap(
+                        this@IconPickerActivity,
+                        targetId,
+                        selectedBitmap
+                    )
+                    if (savedBitmap != null) {
+                        Toast.makeText(this@IconPickerActivity, "Launcher app icon copied and saved", Toast.LENGTH_SHORT).show()
+                        sendBroadcast(Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
+                            putExtra("item_id", targetId)
+                        })
+                        setResult(Activity.RESULT_OK)
+                        finish()
+                    } else {
+                        Toast.makeText(this@IconPickerActivity, "Unable to save that app icon", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            return
+        }
+        showInstalledAppPickerFallback()
+    }
+
+    /** Fallback for a cold launcher cache; retains the same searchable installed-app choice. */
+    private fun showInstalledAppPickerFallback() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val installedApps = packageManager.queryIntentActivities(launchIntent, 0)
             .mapNotNull { resolveInfo ->
