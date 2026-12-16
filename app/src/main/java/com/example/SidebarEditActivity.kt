@@ -11,10 +11,13 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
+import android.text.InputType
 import androidx.activity.ComponentActivity
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -52,6 +55,10 @@ class SidebarEditActivity : ComponentActivity() {
     private var folderName: String = "Folder"
     private var folderColor: String = "#444444"
     private var folderStyle: Int = 0
+    private var folderNameInput: EditText? = null
+    private var folderIconDirty = false
+    private var folderIconReset = false
+    private var folderIconStagingId: String? = null
     private var totalCols = 3
     private var totalRows = 3
 
@@ -65,6 +72,7 @@ class SidebarEditActivity : ComponentActivity() {
         
         prefs = getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
         folderUuid = intent.getStringExtra("FOLDER_UUID")
+        folderIconStagingId = folderUuid?.let { "folder_edit_pending_$it" }
         pageId = intent.getStringExtra("PAGE_ID") ?: "default_apps"
         val containerId = intent.getStringExtra("CONTAINER_ID") ?: intent.getStringExtra("HANDLE_ID") ?: "sidebar"
         val handleId = intent.getStringExtra("HANDLE_ID") ?: "sidebar"
@@ -93,6 +101,9 @@ class SidebarEditActivity : ComponentActivity() {
                 folderStyle = savedInstanceState.getInt("FOLDER_PENDING_STYLE", folderStyle)
                 totalCols = savedInstanceState.getInt("FOLDER_PENDING_COLUMNS", totalCols)
                 totalRows = savedInstanceState.getInt("FOLDER_PENDING_ROWS", totalRows)
+                folderIconDirty = savedInstanceState.getBoolean("FOLDER_PENDING_ICON_DIRTY", false)
+                folderIconReset = savedInstanceState.getBoolean("FOLDER_PENDING_ICON_RESET", false)
+                folderIconStagingId = savedInstanceState.getString("FOLDER_ICON_STAGING_ID") ?: folderIconStagingId
                 folderEditTransaction?.replaceChildren(localIds)
             }
         }
@@ -133,6 +144,31 @@ class SidebarEditActivity : ComponentActivity() {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(0, 0, 0, 8)
+        }
+
+        if (folderUuid != null) {
+            val nameLabel = TextView(this).apply {
+                text = "Folder name"
+                setTextColor(Color.LTGRAY)
+                textSize = 12f
+            }
+            val nameInput = EditText(this).apply {
+                setText(folderName)
+                setTextColor(Color.WHITE)
+                setHintTextColor(Color.GRAY)
+                hint = "Folder name"
+                singleLine = true
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                setPadding((10 * resources.displayMetrics.density).toInt(), 0, (10 * resources.displayMetrics.density).toInt(), 0)
+                setBackgroundColor(Color.parseColor("#292929"))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    (48 * resources.displayMetrics.density).toInt()
+                )
+            }
+            folderNameInput = nameInput
+            fullHeaderLayout.addView(nameLabel)
+            fullHeaderLayout.addView(nameInput)
         }
 
         val controlsLayout = LinearLayout(this).apply {
@@ -207,14 +243,24 @@ class SidebarEditActivity : ComponentActivity() {
         }
         val btnSave = createSmallBtn("Save") {
             saveIds()
-            finish()
+            if (folderUuid == null || folderEditTransaction?.committedResult() != null) finish()
         }
         val btnCancel = createSmallBtn("Cancel") {
             if (folderUuid != null) cancelFolderEdit("Cancel")
             finish()
         }
-        
+        val btnChangeFolderIcon = if (folderUuid != null) createSmallBtn("Change Icon") {
+            val stagingId = folderIconStagingId ?: "folder_edit_pending_$folderUuid"
+            folderIconStagingId = stagingId
+            val pickerIntent = Intent(this, IconPickerActivity::class.java).apply {
+                putExtra("item_id", stagingId)
+                putExtra("DEFER_ICON_RESET", true)
+            }
+            startActivityForResult(pickerIntent, 300)
+        } else null
+
         buttonsLayout.addView(btnAdd)
+        btnChangeFolderIcon?.let { buttonsLayout.addView(it) }
         if (folderUuid == null) buttonsLayout.addView(btnEmpty)
         buttonsLayout.addView(btnSave)
         buttonsLayout.addView(btnCancel)
@@ -235,8 +281,15 @@ class SidebarEditActivity : ComponentActivity() {
         setupItemTouchHelper()
     }
     
+    private fun discardPendingFolderIcon() {
+        folderIconStagingId?.let { com.example.core.IconCacheManager.removeCustomIcon(this, it) }
+        folderIconDirty = false
+        folderIconReset = false
+    }
+
     private fun cancelFolderEdit(source: String) {
         if (folderUuid == null) return
+        discardPendingFolderIcon()
         folderEditCancelled = true
         val pendingCount = localIds.size
         folderEditTransaction?.cancel()
@@ -254,6 +307,7 @@ class SidebarEditActivity : ComponentActivity() {
         ) {
             folderEditCancelled = true
             folderEditTransaction?.cancel()
+            discardPendingFolderIcon()
             setResult(RESULT_CANCELED)
             com.example.core.LogKeeper.writeLog(
                 "FolderElement",
@@ -278,8 +332,11 @@ class SidebarEditActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         if (folderUuid != null) {
             outState.putStringArrayList("FOLDER_PENDING_CHILD_IDS", ArrayList(localIds))
-            outState.putString("FOLDER_PENDING_NAME", folderName)
+            outState.putString("FOLDER_PENDING_NAME", folderNameInput?.text?.toString() ?: folderName)
             outState.putString("FOLDER_PENDING_COLOR", folderColor)
+            outState.putBoolean("FOLDER_PENDING_ICON_DIRTY", folderIconDirty)
+            outState.putBoolean("FOLDER_PENDING_ICON_RESET", folderIconReset)
+            outState.putString("FOLDER_ICON_STAGING_ID", folderIconStagingId)
             outState.putInt("FOLDER_PENDING_STYLE", folderStyle)
             outState.putInt("FOLDER_PENDING_COLUMNS", totalCols)
             outState.putInt("FOLDER_PENDING_ROWS", totalRows)
@@ -294,6 +351,18 @@ class SidebarEditActivity : ComponentActivity() {
             "MiniAppLaunchRouting",
             "ROUTING_DIAG: SIDEBAR_EDIT_ON_ACTIVITY_RESULT req=$requestCode res=$resultCode id=${data?.getStringExtra("ELEMENT_ID")} pageId=$pageId"
         )
+        if (requestCode == 300 && folderUuid != null) {
+            if (resultCode == RESULT_OK) {
+                folderIconDirty = true
+                folderIconReset = data?.getBooleanExtra("ICON_RESET", false) == true
+                Toast.makeText(
+                    this,
+                    if (folderIconReset) "Folder icon will reset when you Save" else "Folder icon will update when you Save",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            return
+        }
         if (requestCode == 100 && resultCode == RESULT_OK) {
             if (data?.getBooleanExtra("ELEMENTS_SAVED_DIRECTLY", false) == true) {
                 // Apps Grid additions were committed as each item was selected.
@@ -460,6 +529,21 @@ class SidebarEditActivity : ComponentActivity() {
         
         if (folderUuid != null) {
             val currentFolderUuid = folderUuid ?: return
+            folderName = folderNameInput?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: folderName
+            if (folderIconDirty) {
+                val stableIconId = "folder:$currentFolderUuid"
+                val iconApplied = if (folderIconReset) {
+                    com.example.core.IconCacheManager.removeCustomIcon(this, stableIconId)
+                    true
+                } else {
+                    val stagingId = folderIconStagingId ?: "folder_edit_pending_$currentFolderUuid"
+                    com.example.core.IconCacheManager.copyCustomIcon(this, stagingId, stableIconId)
+                }
+                if (!iconApplied) {
+                    Toast.makeText(this, "Could not save the selected Folder icon. Your Folder was not saved.", Toast.LENGTH_LONG).show()
+                    return
+                }
+            }
             val transaction = folderEditTransaction ?: FolderEditTransaction(
                 folderUuid = currentFolderUuid,
                 originalFolderJson = null,
@@ -479,6 +563,7 @@ class SidebarEditActivity : ComponentActivity() {
                 putExtra("FOLDER_UUID", folderUuid)
             }
             setResult(RESULT_OK, resultIntent)
+            folderIconStagingId?.let { com.example.core.IconCacheManager.removeCustomIcon(this, it) }
             com.example.core.LogKeeper.writeLog("FolderElement", "explicitly saved child count: ${localIds.size}")
         } else {
             val containerId = intent.getStringExtra("CONTAINER_ID") ?: intent.getStringExtra("HANDLE_ID") ?: "sidebar"
