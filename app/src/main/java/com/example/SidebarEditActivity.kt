@@ -73,6 +73,9 @@ class SidebarEditActivity : ComponentActivity() {
         prefs = getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
         folderUuid = intent.getStringExtra("FOLDER_UUID")
         folderIconStagingId = folderUuid?.let { "folder_edit_pending_$it" }
+        if (savedInstanceState == null) {
+            folderIconStagingId?.let { com.example.core.IconCacheManager.removeCustomIcon(this, it) }
+        }
         pageId = intent.getStringExtra("PAGE_ID") ?: "default_apps"
         val containerId = intent.getStringExtra("CONTAINER_ID") ?: intent.getStringExtra("HANDLE_ID") ?: "sidebar"
         val handleId = intent.getStringExtra("HANDLE_ID") ?: "sidebar"
