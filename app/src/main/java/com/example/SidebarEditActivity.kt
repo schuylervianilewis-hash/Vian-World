@@ -447,6 +447,10 @@ class SidebarEditActivity : ComponentActivity() {
                 "FolderElement",
                 "discarded pending folder edit on finish; parent unchanged"
             )
+        } else if (folderUuid == null && pendingFolderIconChanges.isNotEmpty()) {
+            // A root Sidebar editor may own staged icon operations from a nested Folder editor.
+            // If its own save did not commit them, remove the temporary files on exit.
+            discardPendingFolderIcon()
         }
         super.finish()
     }
