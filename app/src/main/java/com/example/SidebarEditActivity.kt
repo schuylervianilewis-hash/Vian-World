@@ -722,9 +722,13 @@ class SidebarEditActivity : ComponentActivity() {
         if (isDefaultContainer) editor.putString("sidebar_apps_$pageId", appsJson)
         if (!editor.commit()) return false
 
-        com.example.core.OverlaySyncManager.syncString(this, myPrefKey, appsJson)
-        if (isDefaultContainer) {
-            com.example.core.OverlaySyncManager.syncString(this, "sidebar_apps_$pageId", appsJson)
+        try {
+            com.example.core.OverlaySyncManager.syncString(this, myPrefKey, appsJson)
+            if (isDefaultContainer) {
+                com.example.core.OverlaySyncManager.syncString(this, "sidebar_apps_$pageId", appsJson)
+            }
+        } catch (error: Exception) {
+            com.example.core.LogKeeper.writeLog("FolderElement", "Folder persisted but overlay sync failed: ${error.message}")
         }
         return true
     }
