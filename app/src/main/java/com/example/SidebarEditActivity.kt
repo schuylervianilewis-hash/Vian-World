@@ -65,6 +65,7 @@ class SidebarEditActivity : ComponentActivity() {
     private var folderUuid: String? = null
     private var folderEditTransaction: FolderEditTransaction? = null
     private var folderEditCancelled = false
+    private var folderSaveSucceeded = false
     private var pageId: String = "default_apps"
     private var folderName: String = "Folder"
     private var folderColor: String = "#444444"
@@ -436,7 +437,7 @@ class SidebarEditActivity : ComponentActivity() {
 
     override fun finish() {
         if (folderUuid != null &&
-            folderEditTransaction?.committedResult() == null &&
+            !folderSaveSucceeded &&
             !folderEditCancelled
         ) {
             folderEditCancelled = true
@@ -785,6 +786,7 @@ class SidebarEditActivity : ComponentActivity() {
             }
 
             if (!deferIconChanges) finalizeFolderIconChanges(iconBackups.orEmpty())
+            folderSaveSucceeded = true
             com.example.core.LogKeeper.writeLog(
                 "FolderElement",
                 "explicitly saved child count: ${localIds.size}; deferredIconChanges=$deferIconChanges"
