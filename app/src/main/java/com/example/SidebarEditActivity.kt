@@ -110,6 +110,9 @@ class SidebarEditActivity : ComponentActivity() {
             }
         }
         loadLocalIds()
+        if (savedInstanceState != null) {
+            restorePendingFolderIconChanges(savedInstanceState.getString("PENDING_FOLDER_ICON_OPS"))
+        }
         if (folderUuid != null && savedInstanceState != null) {
             savedInstanceState.getStringArrayList("FOLDER_PENDING_CHILD_IDS")?.let { restoredIds ->
                 localIds.clear()
@@ -122,7 +125,6 @@ class SidebarEditActivity : ComponentActivity() {
                 folderIconDirty = savedInstanceState.getBoolean("FOLDER_PENDING_ICON_DIRTY", false)
                 folderIconReset = savedInstanceState.getBoolean("FOLDER_PENDING_ICON_RESET", false)
                 folderIconStagingId = savedInstanceState.getString("FOLDER_ICON_STAGING_ID") ?: folderIconStagingId
-                restorePendingFolderIconChanges(savedInstanceState.getString("PENDING_FOLDER_ICON_OPS"))
                 folderEditTransaction?.replaceChildren(localIds)
             }
         }
@@ -469,6 +471,7 @@ class SidebarEditActivity : ComponentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("PENDING_FOLDER_ICON_OPS", serializePendingFolderIconChanges(includeOwn = false))
         if (folderUuid != null) {
             outState.putStringArrayList("FOLDER_PENDING_CHILD_IDS", ArrayList(localIds))
             outState.putString("FOLDER_PENDING_NAME", folderNameInput?.text?.toString() ?: folderName)
@@ -476,7 +479,6 @@ class SidebarEditActivity : ComponentActivity() {
             outState.putBoolean("FOLDER_PENDING_ICON_DIRTY", folderIconDirty)
             outState.putBoolean("FOLDER_PENDING_ICON_RESET", folderIconReset)
             outState.putString("FOLDER_ICON_STAGING_ID", folderIconStagingId)
-            outState.putString("PENDING_FOLDER_ICON_OPS", serializePendingFolderIconChanges(includeOwn = false))
             outState.putInt("FOLDER_PENDING_STYLE", folderStyle)
             outState.putInt("FOLDER_PENDING_COLUMNS", totalCols)
             outState.putInt("FOLDER_PENDING_ROWS", totalRows)
