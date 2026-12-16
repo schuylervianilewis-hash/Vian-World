@@ -10,7 +10,11 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.text.Editable
+import android.text.TextWatcher
+import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.ListView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -67,40 +71,75 @@ class IconPickerActivity : ComponentActivity() {
             return
         }
 
-        AlertDialog.Builder(this)
+        val density = resources.displayMetrics.density
+        val filteredApps = installedApps.toMutableList()
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((16 * density).toInt(), (8 * density).toInt(), (16 * density).toInt(), 0)
+        }
+        val search = EditText(this).apply {
+            hint = "Search installed apps"
+            singleLine = true
+            setTextColor(Color.BLACK)
+            setHintTextColor(Color.GRAY)
+        }
+        val list = ListView(this)
+        val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, filteredApps.map { it.second }.toMutableList())
+        list.adapter = adapter
+        content.addView(search, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            (52 * density).toInt()
+        ))
+        content.addView(list, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            (420 * density).toInt()
+        ))
+
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Choose an installed app icon")
-            .setItems(installedApps.map { it.second }.toTypedArray()) { dialog, which ->
-                val sourcePackage = installedApps[which].first
-                val targetId = targetItemId ?: return@setItems
-                lifecycleScope.launch {
-                    val bitmap = IconCacheManager.saveCustomIconFromPackage(
-                        this@IconPickerActivity,
-                        targetId,
-                        sourcePackage
-                    )
-                    if (bitmap != null) {
-                        Toast.makeText(
-                            this@IconPickerActivity,
-                            "Icon copied and saved",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        sendBroadcast(Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
-                            putExtra("item_id", targetId)
-                        })
-                        setResult(Activity.RESULT_OK)
-                        finish()
-                    } else {
-                        Toast.makeText(
-                            this@IconPickerActivity,
-                            "Unable to copy that app icon",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                }
-                dialog.dismiss()
-            }
+            .setView(content)
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .create()
+
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                val query = s?.toString()?.trim()?.lowercase().orEmpty()
+                val matches = if (query.isEmpty()) installedApps else installedApps.filter {
+                    it.second.lowercase().contains(query)
+                }
+                filteredApps.clear()
+                filteredApps.addAll(matches)
+                adapter.clear()
+                adapter.addAll(matches.map { it.second })
+                adapter.notifyDataSetChanged()
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+
+        list.setOnItemClickListener { _, _, which, _ ->
+            val sourcePackage = filteredApps.getOrNull(which)?.first ?: return@setOnItemClickListener
+            val targetId = targetItemId ?: return@setOnItemClickListener
+            lifecycleScope.launch {
+                val bitmap = IconCacheManager.saveCustomIconFromPackage(
+                    this@IconPickerActivity,
+                    targetId,
+                    sourcePackage
+                )
+                if (bitmap != null) {
+                    Toast.makeText(this@IconPickerActivity, "Icon copied and saved", Toast.LENGTH_SHORT).show()
+                    sendBroadcast(Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
+                        putExtra("item_id", targetId)
+                    })
+                    setResult(Activity.RESULT_OK)
+                    finish()
+                } else {
+                    Toast.makeText(this@IconPickerActivity, "Unable to copy that app icon", Toast.LENGTH_SHORT).show()
+                }
+            }
+            dialog.dismiss()
+        }
+        dialog.show()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -186,13 +225,16 @@ class IconPickerActivity : ComponentActivity() {
         val resetBtn = createOptionButton("Reset to Default Icon", android.R.drawable.ic_menu_revert) {
             targetItemId?.let { id ->
                 IconCacheManager.evictIcon(this, id)
-                val intent = Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
+                sendBroadcast(Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
                     putExtra("item_id", id)
-                }
-                sendBroadcast(intent)
+                })
             }
             Toast.makeText(this, "Icon reset to default", Toast.LENGTH_SHORT).show()
-            setResult(Activity.RESULT_OK)
+            if (intent.getBooleanExtra("DEFER_ICON_RESET", false)) {
+                setResult(Activity.RESULT_OK, Intent().putExtra("ICON_RESET", true))
+            } else {
+                setResult(Activity.RESULT_OK)
+            }
             finish()
         }
         rootLayout.addView(resetBtn)
