@@ -43,6 +43,20 @@ internal fun uniqueSidebarEditorAdditions(existingIds: List<String>, selectedIds
 
 class SidebarEditActivity : ComponentActivity() {
 
+    private data class PendingFolderIconChange(
+        val targetId: String,
+        val stagingId: String,
+        val reset: Boolean
+    )
+
+    private data class AppliedFolderIconBackup(
+        val targetId: String,
+        val backupId: String,
+        val hadExisting: Boolean
+    )
+
+    private val pendingFolderIconChanges = linkedMapOf<String, PendingFolderIconChange>()
+
     private lateinit var recyclerView: RecyclerView
     private lateinit var adapter: EditAdapter
     private lateinit var itemTouchHelper: ItemTouchHelper
@@ -107,6 +121,7 @@ class SidebarEditActivity : ComponentActivity() {
                 folderIconDirty = savedInstanceState.getBoolean("FOLDER_PENDING_ICON_DIRTY", false)
                 folderIconReset = savedInstanceState.getBoolean("FOLDER_PENDING_ICON_RESET", false)
                 folderIconStagingId = savedInstanceState.getString("FOLDER_ICON_STAGING_ID") ?: folderIconStagingId
+                restorePendingFolderIconChanges(savedInstanceState.getString("PENDING_FOLDER_ICON_OPS"))
                 folderEditTransaction?.replaceChildren(localIds)
             }
         }
@@ -283,8 +298,125 @@ class SidebarEditActivity : ComponentActivity() {
         setupItemTouchHelper()
     }
     
+    private fun serializePendingFolderIconChanges(includeOwn: Boolean = true): String {
+        val changes = LinkedHashMap(pendingFolderIconChanges)
+        if (includeOwn && folderIconDirty && folderUuid != null) {
+            val targetId = "folder:$folderUuid"
+            val stagingId = folderIconStagingId ?: "folder_edit_pending_$folderUuid"
+            changes[targetId] = PendingFolderIconChange(targetId, stagingId, folderIconReset)
+        }
+        return JSONArray().apply {
+            changes.values.forEach { change ->
+                put(org.json.JSONObject().apply {
+                    put("targetId", change.targetId)
+                    put("stagingId", change.stagingId)
+                    put("reset", change.reset)
+                })
+            }
+        }.toString()
+    }
+
+    private fun restorePendingFolderIconChanges(encoded: String?) {
+        pendingFolderIconChanges.clear()
+        if (encoded.isNullOrBlank()) return
+        try {
+            val array = JSONArray(encoded)
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                val targetId = item.optString("targetId")
+                val stagingId = item.optString("stagingId")
+                if (targetId.isNotBlank() && stagingId.isNotBlank()) {
+                    pendingFolderIconChanges[targetId] = PendingFolderIconChange(
+                        targetId,
+                        stagingId,
+                        item.optBoolean("reset", false)
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            com.example.core.LogKeeper.writeLog("FolderElement", "Unable to restore pending nested Folder icon operations")
+        }
+    }
+
+    private fun mergePendingFolderIconChanges(encoded: String?) {
+        if (encoded.isNullOrBlank()) return
+        val incoming = linkedMapOf<String, PendingFolderIconChange>()
+        val previous = pendingFolderIconChanges.toMap()
+        restorePendingFolderIconChanges(encoded)
+        incoming.putAll(pendingFolderIconChanges)
+        pendingFolderIconChanges.clear()
+        pendingFolderIconChanges.putAll(previous)
+        incoming.forEach { (targetId, change) ->
+            val replaced = pendingFolderIconChanges.put(targetId, change)
+            if (replaced != null && replaced.stagingId != change.stagingId) {
+                com.example.core.IconCacheManager.removeCustomIcon(this, replaced.stagingId)
+            }
+        }
+    }
+
+    private fun applyPendingFolderIconChanges(): List<AppliedFolderIconBackup>? {
+        val changes = linkedMapOf<String, PendingFolderIconChange>()
+        changes.putAll(pendingFolderIconChanges)
+        if (folderIconDirty && folderUuid != null) {
+            val targetId = "folder:$folderUuid"
+            val stagingId = folderIconStagingId ?: "folder_edit_pending_$folderUuid"
+            changes[targetId] = PendingFolderIconChange(targetId, stagingId, folderIconReset)
+        }
+
+        val backups = mutableListOf<AppliedFolderIconBackup>()
+        for ((index, change) in changes.values.withIndex()) {
+            val targetFile = com.example.core.IconCacheManager.getCustomIconFile(this, change.targetId)
+            val hadExisting = targetFile.isFile && targetFile.length() > 0L
+            val backupId = "folder_icon_backup_${change.targetId.hashCode()}_${System.currentTimeMillis()}_$index"
+            if (hadExisting && !com.example.core.IconCacheManager.copyCustomIcon(this, change.targetId, backupId)) {
+                rollbackFolderIconChanges(backups)
+                return null
+            }
+            val backup = AppliedFolderIconBackup(change.targetId, backupId, hadExisting)
+            backups.add(backup)
+
+            val applied = if (change.reset) {
+                com.example.core.IconCacheManager.removeCustomIcon(this, change.targetId)
+                true
+            } else {
+                com.example.core.IconCacheManager.copyCustomIcon(this, change.stagingId, change.targetId)
+            }
+            if (!applied) {
+                rollbackFolderIconChanges(backups)
+                return null
+            }
+        }
+        return backups
+    }
+
+    private fun rollbackFolderIconChanges(backups: List<AppliedFolderIconBackup>) {
+        backups.asReversed().forEach { backup ->
+            if (backup.hadExisting) {
+                com.example.core.IconCacheManager.copyCustomIcon(this, backup.backupId, backup.targetId)
+            } else {
+                com.example.core.IconCacheManager.removeCustomIcon(this, backup.targetId)
+            }
+            com.example.core.IconCacheManager.removeCustomIcon(this, backup.backupId)
+        }
+    }
+
+    private fun finalizeFolderIconChanges(backups: List<AppliedFolderIconBackup>) {
+        backups.forEach { com.example.core.IconCacheManager.removeCustomIcon(this, it.backupId) }
+        pendingFolderIconChanges.values.forEach {
+            com.example.core.IconCacheManager.removeCustomIcon(this, it.stagingId)
+        }
+        folderIconStagingId?.let { com.example.core.IconCacheManager.removeCustomIcon(this, it) }
+        pendingFolderIconChanges.clear()
+        folderIconDirty = false
+        folderIconReset = false
+    }
+
     private fun discardPendingFolderIcon() {
         folderIconStagingId?.let { com.example.core.IconCacheManager.removeCustomIcon(this, it) }
+        pendingFolderIconChanges.values.forEach {
+            com.example.core.IconCacheManager.removeCustomIcon(this, it.stagingId)
+        }
+        pendingFolderIconChanges.clear()
         folderIconDirty = false
         folderIconReset = false
     }
@@ -339,6 +471,7 @@ class SidebarEditActivity : ComponentActivity() {
             outState.putBoolean("FOLDER_PENDING_ICON_DIRTY", folderIconDirty)
             outState.putBoolean("FOLDER_PENDING_ICON_RESET", folderIconReset)
             outState.putString("FOLDER_ICON_STAGING_ID", folderIconStagingId)
+            outState.putString("PENDING_FOLDER_ICON_OPS", serializePendingFolderIconChanges(includeOwn = false))
             outState.putInt("FOLDER_PENDING_STYLE", folderStyle)
             outState.putInt("FOLDER_PENDING_COLUMNS", totalCols)
             outState.putInt("FOLDER_PENDING_ROWS", totalRows)
@@ -415,6 +548,7 @@ class SidebarEditActivity : ComponentActivity() {
                     com.example.core.LogKeeper.writeLog("FolderElement", "child count after adding/removing: $newCount")
                     com.example.core.LogKeeper.writeLog("FolderElement", "folder replacement in the parent page: replacing index $index in Apps page with $newCount children")
                     localIds[index] = updatedFolder
+                    mergePendingFolderIconChanges(data.getStringExtra("PENDING_FOLDER_ICON_OPS"))
                     adapter.notifyItemChanged(index)
                     if (folderUuid == null) saveIds()
                     com.example.core.LogKeeper.writeLog(
@@ -869,6 +1003,7 @@ class SidebarEditActivity : ComponentActivity() {
                             ?: this@SidebarEditActivity.intent.getStringExtra("CONTAINER_ID") ?: "sidebar"
                         putExtra("HANDLE_ID", hId)
                         putExtra("CONTAINER_ID", hId)
+                        putExtra("FOLDER_ICON_DEFER_TO_PARENT", true)
                     }
                     startActivityForResult(intent, 200)
                 }
