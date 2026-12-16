@@ -78,17 +78,6 @@ jobs:
             firewall/build/reports/tests/testGithubDebugUnitTest/
           if-no-files-found: warn
           retention-days: 14
-      - name: Snapshot memory before APK packaging
-        if: always() && !cancelled()
-        run: |
-          echo "=== Runner memory before APK packaging ==="
-          free -h
-          grep -E 'MemTotal|MemAvailable|SwapTotal|SwapFree' /proc/meminfo
-          df -h .
-          echo "=== Gradle JVM configuration ==="
-          grep '^org.gradle.jvmargs=' gradle.properties || true
-          echo "=== Largest existing build intermediates ==="
-          du -ah app/build/intermediates 2>/dev/null | sort -h | tail -n 25 || true
       - name: Assemble Vian World debug APK
         id: assemble_apk
         if: always() && !cancelled()

@@ -53,15 +53,23 @@ Branch `022` corrects the Reader defects found during physical-device testing of
 
 Branch `022` is the current corrective development line. Branch `021` and all earlier branches remain unchanged. The next new numbered branch is `023`.
 
-### Implementation update — 16 December 2026 (CI pending)
+### Implementation and CI receipt — 16 December 2026 (Run #1623, attempt 2)
 
-- Commit: `3750b2aa2077118f0b092728cd0b3a94a5c99f97` — targeted Reader test fixture, fold-state seam, and APK packaging diagnostics.
-- Corrected the five-chapter progress test to seed a five-entry `toc.json` plus the matching chapter cache files. The test now reflects the actual Reader metadata source instead of relying only on `EpubBook.totalChapters`.
-- Added an explicit Reader folded-presentation state. Fold/unfold idempotence and test observation no longer infer lifecycle state from Android `View.visibility`, while the existing attached-root and visibility operations remain in place.
-- Increased the Gradle JVM heap from 2 GB to 4 GB.
-- Added a pre-package memory/disk snapshot and largest-intermediate listing to the Android workflow.
-- Full CI has not yet been verified for this commit. Do not treat these corrections as passing until the Reader suite, Launcher suite, Firewall suite, APK assembly and artifact upload are inspected.
-- Physical-device QA remains outstanding. No merge to `main`.
+- Implementation commit: `3750b2aa2077118f0b092728cd0b3a94a5c99f97`.
+- CI-tested commit: `373950b03ad5f8b0343142714a0fce0387e76f28` (the subsequent README documentation commit; application source is unchanged from the implementation commit).
+- Workflow: [Build Vian World Android #1623](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/49865445437).
+- Attempt 1 was blocked before Reader tests ran because Maven Central returned HTTP 429 while Gradle downloaded `org.robolectric:nativeruntime-dist-compat:1.0.20`. This was a dependency-rate-limit failure, not a failing test. Attempt 2 completed successfully.
+- Launcher unit tests: 3 passed, 0 failures.
+- Firewall unit-test Gradle task: passed.
+- Reader app unit tests: 715 passed, 0 failures, 0 errors, 0 skipped across 98 test suites. `ReaderMiniAppTest` ran 34 tests.
+- The two previously failing Reader tests now pass:
+  1. `testReadingViewMinimalHeaderAndBottomToolbarOrderAndTitle` — the fixture now seeds a real five-entry TOC and matching chapter cache files.
+  2. `testRestoreAfterBookTrackerDoesNotReAddAttachedHiddenViewAndIdempotentRestore` — the explicit folded-presentation state seam and idempotence guard pass while preserving the attached root and real view visibility operations.
+- APK assembly and artifact upload: passed. Artifact `vian-world-debug`, ID `17032943179`; APK size 60,497,596 bytes; SHA-256 `0e36c47a8001e40ebe50f64381a29d4fafd078eb6553daee6135666a37ac512e`.
+- Gradle heap: 4 GB. The pre-package snapshot recorded 15.6 GB total RAM, approximately 11.9 GB available RAM, 3 GB free swap, and 81 GB free disk. APK packaging completed without an OutOfMemoryError.
+- Overall workflow: **success** on attempt 2.
+- Physical-device QA has not been performed. Do not treat CI success as verification of on-device Reader folding, TTS, selection, notification or overlay behaviour.
+- No merge to `main`.
 
 ## CI receipt — 16 December 2026 (Run #1619)
 
