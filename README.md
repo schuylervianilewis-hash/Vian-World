@@ -53,7 +53,17 @@ Branch `022` corrects the Reader defects found during physical-device testing of
 
 Branch `022` is the current corrective development line. Branch `021` and all earlier branches remain unchanged. The next new numbered branch is `023`.
 
-### CI receipt — 16 December 2026 (Run #1619)
+### Implementation update — 16 December 2026 (CI pending)
+
+- Commit: `3750b2aa2077118f0b092728cd0b3a94a5c99f97` — targeted Reader test fixture, fold-state seam, and APK packaging diagnostics.
+- Corrected the five-chapter progress test to seed a five-entry `toc.json` plus the matching chapter cache files. The test now reflects the actual Reader metadata source instead of relying only on `EpubBook.totalChapters`.
+- Added an explicit Reader folded-presentation state. Fold/unfold idempotence and test observation no longer infer lifecycle state from Android `View.visibility`, while the existing attached-root and visibility operations remain in place.
+- Increased the Gradle JVM heap from 2 GB to 4 GB.
+- Added a pre-package memory/disk snapshot and largest-intermediate listing to the Android workflow.
+- Full CI has not yet been verified for this commit. Do not treat these corrections as passing until the Reader suite, Launcher suite, Firewall suite, APK assembly and artifact upload are inspected.
+- Physical-device QA remains outstanding. No merge to `main`.
+
+## CI receipt — 16 December 2026 (Run #1619)
 
 - Workflow: [Build Vian World Android #1619](https://github.com/schuylervianilewis-hash/Vian-World/actions/runs/49640581984)
 - Tested commit: `98c1549d84c01506ce15f5e1f0c92b67722f038d`
