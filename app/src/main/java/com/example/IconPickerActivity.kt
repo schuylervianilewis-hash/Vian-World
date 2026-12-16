@@ -109,7 +109,7 @@ class IconPickerActivity : ComponentActivity() {
         }
         val search = EditText(this).apply {
             hint = "Search installed apps"
-            singleLine = true
+            isSingleLine = true
             setTextColor(Color.BLACK)
             setHintTextColor(Color.GRAY)
         }
