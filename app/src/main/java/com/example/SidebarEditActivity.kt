@@ -175,7 +175,7 @@ class SidebarEditActivity : ComponentActivity() {
                 setTextColor(Color.WHITE)
                 setHintTextColor(Color.GRAY)
                 hint = "Folder name"
-                singleLine = true
+                isSingleLine = true
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 setPadding((10 * resources.displayMetrics.density).toInt(), 0, (10 * resources.displayMetrics.density).toInt(), 0)
                 setBackgroundColor(Color.parseColor("#292929"))
@@ -568,7 +568,7 @@ class SidebarEditActivity : ComponentActivity() {
         localIds.clear()
         val fullFolderId = intent.getStringExtra("FOLDER_FULL_ID")
         if (folderUuid != null) {
-            val currentFolderUuid = folderUuid ?: return false
+            val currentFolderUuid = folderUuid ?: return
             var folderDataStr: String? = null
             val folderItems = mutableListOf<String>()
 
