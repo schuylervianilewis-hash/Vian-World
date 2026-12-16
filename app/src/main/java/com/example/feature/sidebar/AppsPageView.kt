@@ -754,7 +754,7 @@ class AppsPageView(
                     currentFolderPopup?.dismiss()
                     onCloseSidebar()
                 } else if (item is SidebarItem.Folder) {
-                    showFolderPopup(itemView, item)
+                    showFolderPopup(itemView, item, folderPath + item)
                 } else if (item is SidebarItem.Link) {
                     com.example.feature.element.ElementActionDispatcher.execute(context, item)
                     currentFolderPopup?.dismiss()
