@@ -532,6 +532,25 @@ class AppsPageView(
         }
     }
 
+    private fun findFolderParentPath(targetFolderId: String): List<SidebarItem.Folder> {
+        val visited = mutableSetOf<String>()
+        fun search(
+            items: List<SidebarItem>,
+            parentPath: List<SidebarItem.Folder>
+        ): List<SidebarItem.Folder>? {
+            for (item in items) {
+                if (item.id == targetFolderId) return parentPath
+                if (item is SidebarItem.Folder && visited.add(item.uuid)) {
+                    val children = item.items.mapNotNull { manager.parseId(it) }
+                    val found = search(children, parentPath + item)
+                    if (found != null) return found
+                }
+            }
+            return null
+        }
+        return search(manager.activeItems, emptyList()).orEmpty()
+    }
+
     private fun showFolderPopup(
         anchor: View,
         folder: SidebarItem.Folder,
@@ -923,6 +942,7 @@ class AppsPageView(
                             title = "Edit",
                             iconResId = android.R.drawable.ic_menu_edit
                         ) {
+                            val parentPath = if (folderPath.isNotEmpty()) folderPath else findFolderParentPath(item.id)
                             val intent = android.content.Intent(context, com.example.SidebarEditActivity::class.java).apply {
                                 putExtra("FOLDER_UUID", item.uuid)
                                 putExtra("FOLDER_FULL_ID", item.id)
@@ -931,7 +951,7 @@ class AppsPageView(
                                 putExtra("HANDLE_ID", handleId)
                                 putExtra("PAGE_TYPE", pageConfig?.type ?: "apps")
                                 putExtra("FOLDER_COMMIT_DIRECT", true)
-                                putStringArrayListExtra("FOLDER_PARENT_PATH", ArrayList(folderPath.map { it.id }))
+                                putStringArrayListExtra("FOLDER_PARENT_PATH", ArrayList(parentPath.map { it.id }))
                                 addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             com.example.feature.sidebar.EditNavigation.launch(context, intent)
