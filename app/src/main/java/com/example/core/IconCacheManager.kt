@@ -429,6 +429,37 @@ object IconCacheManager {
         return File(customDir, "$safeName.webp")
     }
 
+    /**
+     * Promotes a staged custom icon to its stable element ID after the owning editor commits.
+     * The source is retained until the caller explicitly removes it, allowing cancellation to
+     * leave the previously assigned icon untouched.
+     */
+    fun copyCustomIcon(context: Context, sourceId: String, targetId: String): Boolean {
+        val source = getCustomIconFile(context, sourceId)
+        if (!source.isFile || source.length() <= 0L) return false
+        val target = getCustomIconFile(context, targetId)
+        val temp = File(target.parentFile, target.name + ".tmp")
+        return try {
+            source.copyTo(temp, overwrite = true)
+            FileOutputStream(temp, true).use { it.fd.sync() }
+            if (!temp.renameTo(target)) {
+                temp.copyTo(target, overwrite = true)
+                temp.delete()
+            }
+            evictCustomIcon(targetId)
+            true
+        } catch (e: Exception) {
+            LogKeeper.writeLog(TAG, "Unable to promote staged icon $sourceId -> $targetId: ${e.message}")
+            temp.delete()
+            false
+        }
+    }
+
+    fun removeCustomIcon(context: Context, targetId: String) {
+        getCustomIconFile(context, targetId).delete()
+        evictCustomIcon(targetId)
+    }
+
     suspend fun saveCustomIconFromUri(context: Context, targetId: String, uri: android.net.Uri): Bitmap? =
         withContext(Dispatchers.IO) {
             var sampled: Bitmap? = null
