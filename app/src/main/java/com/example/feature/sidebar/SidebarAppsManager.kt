@@ -258,7 +258,8 @@ class SidebarAppsManager(
             icon.setImageDrawable(null)
             return
         }
-        val customIcon = com.example.core.IconCacheManager.getCustomIcon(context, id)
+        val customIconTargetId = if (parsed is SidebarItem.Folder) "folder:${parsed.uuid}" else id
+        val customIcon = com.example.core.IconCacheManager.getCustomIcon(context, customIconTargetId)
         if (customIcon != null) {
             icon.setImageDrawable(null)
             icon.clearColorFilter()
@@ -571,7 +572,8 @@ class SidebarAppsManager(
 
     fun getIconBitmap(id: String): Bitmap? {
         val customIconFile = java.io.File(context.filesDir, "custom_icons/${id.replace(Regex("[^a-zA-Z0-9.-]"), "_")}.webp")
-        val customIcon = com.example.core.IconCacheManager.getCustomIcon(context, id)
+        val customIconTargetId = if (id.startsWith("folder:")) "folder:${id.removePrefix("folder:").substringBefore(":")}" else id
+        val customIcon = com.example.core.IconCacheManager.getCustomIcon(context, customIconTargetId)
         if (customIcon != null) return customIcon
 
         if (id.startsWith("link:")) {
