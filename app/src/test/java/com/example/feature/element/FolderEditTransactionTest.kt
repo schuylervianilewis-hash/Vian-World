@@ -93,4 +93,33 @@ class FolderEditTransactionTest {
             (0 until json.getJSONArray("items").length()).map { json.getJSONArray("items").getString(it) }
         )
     }
+    @Test
+    fun explicitCommitPreservesNestedFolderLinkAndPwaChildrenInOrder() {
+        val children = listOf(
+            "app:com.example.one",
+            """link:link-1:{"url":"https://example.com","label":"Example"}""",
+            "pwa:pwa-1",
+            """folder:nested-1:{"name":"Nested","items":["app:child"]}"""
+        )
+        val transaction = FolderEditTransaction(
+            folderUuid = "mixed-folder",
+            originalFolderJson = """{"name":"Mixed","customMetadata":{"preserve":true},"items":[]}""",
+            initialChildren = children
+        )
+
+        val committed = transaction.commit(
+            name = "Mixed Updated",
+            colorHex = "#444444",
+            folderStyle = 0,
+            popupColumns = 3,
+            popupRows = 3
+        )
+        val json = JSONObject(committed.substringAfter("folder:mixed-folder:"))
+        val restoredChildren = (0 until json.getJSONArray("items").length())
+            .map { json.getJSONArray("items").getString(it) }
+
+        assertEquals(children, restoredChildren)
+        assertEquals(true, json.getJSONObject("customMetadata").getBoolean("preserve"))
+    }
+
 }
