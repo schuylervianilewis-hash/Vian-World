@@ -532,30 +532,7 @@ class AppsPageView(
         }
     }
 
-    private fun findFolderParentPath(targetFolderId: String): List<SidebarItem.Folder> {
-        val visited = mutableSetOf<String>()
-        fun search(
-            items: List<SidebarItem>,
-            parentPath: List<SidebarItem.Folder>
-        ): List<SidebarItem.Folder>? {
-            for (item in items) {
-                if (item.id == targetFolderId) return parentPath
-                if (item is SidebarItem.Folder && visited.add(item.uuid)) {
-                    val children = item.items.mapNotNull { manager.parseId(it) }
-                    val found = search(children, parentPath + item)
-                    if (found != null) return found
-                }
-            }
-            return null
-        }
-        return search(manager.activeItems, emptyList()).orEmpty()
-    }
-
-    private fun showFolderPopup(
-        anchor: View,
-        folder: SidebarItem.Folder,
-        folderPath: List<SidebarItem.Folder> = emptyList()
-    ) {
+    private fun showFolderPopup(anchor: View, folder: SidebarItem.Folder) {
         val tapAction = folderPopupToggleState.onFolderTapped(folder.id)
         if (tapAction == FolderPopupTapAction.CLOSE) {
             dismissCurrentPopup(clearFolderState = false, notifyDim = false)
@@ -589,7 +566,7 @@ class AppsPageView(
         val validCols = if (columns > 0) columns else 1
         
         recyclerView.layoutManager = GridLayoutManager(context, validCols)
-        val popupAdapter = AppsAdapter(folderItems, folderPath)
+        val popupAdapter = AppsAdapter(folderItems)
         recyclerView.adapter = popupAdapter
         
         val popupOpacity = if (pageConfig?.useCustomSettings == true) pageConfig.transparency else prefs.getFloat("handle_${handleId}_sidebar_transparency", prefs.getFloat("sidebar_transparency", 0.9f))
@@ -697,10 +674,7 @@ class AppsPageView(
         super.onDetachedFromWindow()
     }
 
-    private inner class AppsAdapter(
-        var items: List<SidebarItem>,
-        private val folderPath: List<SidebarItem.Folder> = emptyList()
-    ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+    private inner class AppsAdapter(var items: List<SidebarItem>) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         fun updateItems(newItems: List<SidebarItem>) {
             items = newItems
             notifyDataSetChanged()
@@ -773,7 +747,7 @@ class AppsPageView(
                     currentFolderPopup?.dismiss()
                     onCloseSidebar()
                 } else if (item is SidebarItem.Folder) {
-                    showFolderPopup(itemView, item, folderPath + item)
+                    showFolderPopup(itemView, item)
                 } else if (item is SidebarItem.Link) {
                     com.example.feature.element.ElementActionDispatcher.execute(context, item)
                     currentFolderPopup?.dismiss()
@@ -942,7 +916,6 @@ class AppsPageView(
                             title = "Edit",
                             iconResId = android.R.drawable.ic_menu_edit
                         ) {
-                            val parentPath = if (folderPath.isNotEmpty()) folderPath else findFolderParentPath(item.id)
                             val intent = android.content.Intent(context, com.example.SidebarEditActivity::class.java).apply {
                                 putExtra("FOLDER_UUID", item.uuid)
                                 putExtra("FOLDER_FULL_ID", item.id)
@@ -951,7 +924,6 @@ class AppsPageView(
                                 putExtra("HANDLE_ID", handleId)
                                 putExtra("PAGE_TYPE", pageConfig?.type ?: "apps")
                                 putExtra("FOLDER_COMMIT_DIRECT", true)
-                                putStringArrayListExtra("FOLDER_PARENT_PATH", ArrayList(parentPath.map { it.id }))
                                 addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             com.example.feature.sidebar.EditNavigation.launch(context, intent)
