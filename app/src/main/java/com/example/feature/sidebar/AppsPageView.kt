@@ -910,11 +910,40 @@ class AppsPageView(
                         }
                     )
                 }
-                val isApp = item is SidebarItem.App
-                if (isApp) {
+                if (item is SidebarItem.Folder) {
                     menuItems.add(
                         SidebarActionMenuHelper.ActionMenuItem(
                             title = "Edit",
+                            iconResId = android.R.drawable.ic_menu_edit
+                        ) {
+                            val intent = android.content.Intent(context, com.example.SidebarEditActivity::class.java).apply {
+                                putExtra("FOLDER_UUID", item.uuid)
+                                putExtra("FOLDER_FULL_ID", item.id)
+                                putExtra("PAGE_ID", pageConfig?.id ?: "default_apps")
+                                putExtra("CONTAINER_ID", containerId)
+                                putExtra("HANDLE_ID", handleId)
+                                putExtra("PAGE_TYPE", pageConfig?.type ?: "apps")
+                                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            com.example.feature.sidebar.EditNavigation.launch(context, intent)
+                            currentFolderPopup?.dismiss()
+                            onCloseSidebar()
+                        }
+                    )
+                }
+
+                val isFloatingMiniApp = item.id in setOf(
+                    "system:dictionary_floating",
+                    "system:translation_floating",
+                    "system:ebook_reader",
+                    "system:pomodoro_floating",
+                    "system:test_notes"
+                )
+                val supportsCustomIcon = item !is SidebarItem.Folder && item !is SidebarItem.Spacer
+                if (supportsCustomIcon) {
+                    menuItems.add(
+                        SidebarActionMenuHelper.ActionMenuItem(
+                            title = if (isFloatingMiniApp) "Edit" else "Change Icon",
                             iconResId = android.R.drawable.ic_menu_edit
                         ) {
                             val intent = android.content.Intent(context, com.example.IconPickerActivity::class.java).apply {
@@ -927,17 +956,16 @@ class AppsPageView(
                         }
                     )
                 }
-                val customIconFile = java.io.File(context.filesDir, "custom_icons/${item.id.replace(Regex("[^a-zA-Z0-9.-]"), "_")}.webp")
-                if (customIconFile.exists()) {
+
+                val iconTargetId = if (item is SidebarItem.Folder) "folder:${item.uuid}" else item.id
+                val customIconFile = com.example.core.IconCacheManager.getCustomIconFile(context, iconTargetId)
+                if (customIconFile.isFile && customIconFile.length() > 0L) {
                     menuItems.add(
                         SidebarActionMenuHelper.ActionMenuItem(
                             title = "Reset Icon",
                             iconResId = android.R.drawable.ic_menu_revert
                         ) {
-                            val file = java.io.File(context.filesDir, "custom_icons/${item.id.replace(Regex("[^a-zA-Z0-9.-]"), "_")}.webp")
-                            if (file.exists()) file.delete()
-                            manager.iconCache.remove("custom_${item.id}")
-                            manager.iconCache.remove(item.id)
+                            com.example.core.IconCacheManager.removeCustomIcon(context, iconTargetId)
                             context.sendBroadcast(android.content.Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
                                 putExtra("item_id", item.id)
                             })
@@ -965,7 +993,8 @@ class AppsPageView(
                 true
             }
 
-            val customIcon = com.example.core.IconCacheManager.getCustomIcon(context, item.id)
+            val iconTargetId = if (item is SidebarItem.Folder) "folder:${item.uuid}" else item.id
+            val customIcon = com.example.core.IconCacheManager.getCustomIcon(context, iconTargetId)
             if (customIcon != null) {
                 icon.setImageDrawable(null)
                 icon.clearColorFilter()
