@@ -245,8 +245,7 @@ class SidebarEditActivity : ComponentActivity() {
             adapter.notifyItemInserted(localIds.size - 1)
         }
         val btnSave = createSmallBtn("Save") {
-            saveIds()
-            if (folderUuid == null || folderEditTransaction?.committedResult() != null) finish()
+            if (saveIds()) finish()
         }
         val btnCancel = createSmallBtn("Cancel") {
             if (folderUuid != null) cancelFolderEdit("Cancel")
@@ -431,7 +430,7 @@ class SidebarEditActivity : ComponentActivity() {
         localIds.clear()
         val fullFolderId = intent.getStringExtra("FOLDER_FULL_ID")
         if (folderUuid != null) {
-            val currentFolderUuid = folderUuid ?: return
+            val currentFolderUuid = folderUuid ?: return false
             var folderDataStr: String? = null
             val folderItems = mutableListOf<String>()
 
@@ -526,7 +525,71 @@ class SidebarEditActivity : ComponentActivity() {
         }
     }
 
-    private fun saveIds() {
+    private fun folderUuidFromSerializedId(id: String): String? {
+        if (!id.startsWith("folder:")) return null
+        return id.removePrefix("folder:").substringBefore(":").takeIf { it.isNotBlank() }
+    }
+
+    private fun replaceFolderInArray(items: JSONArray, targetUuid: String, replacementId: String): Boolean {
+        for (index in 0 until items.length()) {
+            val raw = items.opt(index)
+            val currentId = if (raw is org.json.JSONObject) raw.optString("id") else raw?.toString().orEmpty()
+            if (folderUuidFromSerializedId(currentId) == targetUuid) {
+                if (raw is org.json.JSONObject) {
+                    items.put(index, org.json.JSONObject(raw.toString()).put("id", replacementId))
+                } else {
+                    items.put(index, replacementId)
+                }
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun persistStandaloneFolderUpdate(updatedFolderId: String): Boolean {
+        val parentPath = intent.getStringArrayListExtra("FOLDER_PARENT_PATH").orEmpty()
+        var replacementId = updatedFolderId
+        var replacementUuid = folderUuidFromSerializedId(replacementId) ?: return false
+
+        for (parentId in parentPath.asReversed()) {
+            val parentUuid = folderUuidFromSerializedId(parentId) ?: return false
+            val parentJson = parentId.split(":", limit = 3).getOrNull(2) ?: return false
+            val parentObject = try {
+                org.json.JSONObject(parentJson)
+            } catch (_: Exception) {
+                return false
+            }
+            val children = parentObject.optJSONArray("items") ?: JSONArray()
+            if (!replaceFolderInArray(children, replacementUuid, replacementId)) return false
+            parentObject.put("items", children)
+            replacementId = "folder:$parentUuid:$parentObject"
+            replacementUuid = parentUuid
+        }
+
+        val rootArray = try {
+            JSONArray(prefs.getString(myPrefKey, "[]") ?: "[]")
+        } catch (_: Exception) {
+            return false
+        }
+        if (!replaceFolderInArray(rootArray, replacementUuid, replacementId)) return false
+
+        val containerId = intent.getStringExtra("CONTAINER_ID") ?: intent.getStringExtra("HANDLE_ID") ?: "sidebar"
+        val isDefaultContainer = containerId == "sidebar" ||
+            containerId == "handle_1_swipe_left" || containerId == "handle_1"
+        val appsJson = rootArray.toString()
+        val editor = prefs.edit().putString(myPrefKey, appsJson)
+        if (isDefaultContainer) editor.putString("sidebar_apps_$pageId", appsJson)
+        if (!editor.commit()) return false
+
+        com.example.core.OverlaySyncManager.syncString(this, myPrefKey, appsJson)
+        if (isDefaultContainer) {
+            com.example.core.OverlaySyncManager.syncString(this, "sidebar_apps_$pageId", appsJson)
+        }
+        sendBroadcast(Intent(com.example.core.HandleService.ACTION_RELOAD_HANDLES))
+        return true
+    }
+
+    private fun saveIds(): Boolean {
         val arr = JSONArray()
         localIds.forEach { arr.put(it) }
         
@@ -544,7 +607,7 @@ class SidebarEditActivity : ComponentActivity() {
                 }
                 if (!iconApplied) {
                     Toast.makeText(this, "Could not save the selected Folder icon. Your Folder was not saved.", Toast.LENGTH_LONG).show()
-                    return
+                    return false
                 }
             }
             val transaction = folderEditTransaction ?: FolderEditTransaction(
@@ -561,11 +624,19 @@ class SidebarEditActivity : ComponentActivity() {
                 popupColumns = totalCols,
                 popupRows = totalRows
             )
-            val resultIntent = Intent().apply {
-                putExtra("UPDATED_FOLDER", newItemStr)
-                putExtra("FOLDER_UUID", folderUuid)
+            if (intent.getBooleanExtra("FOLDER_COMMIT_DIRECT", false)) {
+                if (!persistStandaloneFolderUpdate(newItemStr)) {
+                    Toast.makeText(this, "Could not update the Folder in its parent. Nothing was committed.", Toast.LENGTH_LONG).show()
+                    return false
+                }
+                setResult(RESULT_OK)
+            } else {
+                val resultIntent = Intent().apply {
+                    putExtra("UPDATED_FOLDER", newItemStr)
+                    putExtra("FOLDER_UUID", folderUuid)
+                }
+                setResult(RESULT_OK, resultIntent)
             }
-            setResult(RESULT_OK, resultIntent)
             folderIconStagingId?.let { com.example.core.IconCacheManager.removeCustomIcon(this, it) }
             com.example.core.LogKeeper.writeLog("FolderElement", "explicitly saved child count: ${localIds.size}")
         } else {
@@ -603,7 +674,7 @@ class SidebarEditActivity : ComponentActivity() {
             }
             com.example.util.AppLogger.d("SidebarEdit", "Saved ${localIds.size} items to apps grid.")
         }
-        
+
         try {
             val handleIntent = Intent(this, com.example.core.HandleService::class.java).apply {
                 action = com.example.core.HandleService.ACTION_RELOAD_HANDLES
@@ -612,6 +683,7 @@ class SidebarEditActivity : ComponentActivity() {
         } catch (e: Exception) {
             e.printStackTrace()
         }
+        return true
     }
 
     private fun setupItemTouchHelper() {
