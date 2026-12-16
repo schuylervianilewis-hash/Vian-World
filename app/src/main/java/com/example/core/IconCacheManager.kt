@@ -470,11 +470,11 @@ object IconCacheManager {
                 val scale = minOf(1f, targetPx.toFloat() / maxOf(sourceBitmap.width, sourceBitmap.height))
                 val width = (sourceBitmap.width * scale).toInt().coerceAtLeast(1)
                 val height = (sourceBitmap.height * scale).toInt().coerceAtLeast(1)
-                fitted = if (width != sourceBitmap.width || height != sourceBitmap.height) {
+                fitted = (if (width != sourceBitmap.width || height != sourceBitmap.height) {
                     Bitmap.createScaledBitmap(sourceBitmap, width, height, true)
                 } else {
                     sourceBitmap.copy(Bitmap.Config.ARGB_8888, false)
-                } ?: return@withContext null
+                }) ?: return@withContext null
 
                 FileOutputStream(tempFile).use { output ->
                     if (!fitted!!.compress(Bitmap.CompressFormat.WEBP, 90, output)) {
