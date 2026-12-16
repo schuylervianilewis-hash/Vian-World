@@ -302,7 +302,7 @@ class SidebarEditActivity : ComponentActivity() {
         val changes = LinkedHashMap(pendingFolderIconChanges)
         if (includeOwn && folderIconDirty && folderUuid != null) {
             val targetId = "folder:$folderUuid"
-            val stagingId = folderIconStagingId ?: "folder_edit_pending_$folderUuid"
+            val stagingId = folderIconStagingId ?: "folder_edit_pending_${folderUuid}_${System.nanoTime()}".also { folderIconStagingId = it }
             changes[targetId] = PendingFolderIconChange(targetId, stagingId, folderIconReset)
         }
         return JSONArray().apply {
@@ -359,7 +359,7 @@ class SidebarEditActivity : ComponentActivity() {
         changes.putAll(pendingFolderIconChanges)
         if (folderIconDirty && folderUuid != null) {
             val targetId = "folder:$folderUuid"
-            val stagingId = folderIconStagingId ?: "folder_edit_pending_$folderUuid"
+            val stagingId = folderIconStagingId ?: "folder_edit_pending_${folderUuid}_${System.nanoTime()}".also { folderIconStagingId = it }
             changes[targetId] = PendingFolderIconChange(targetId, stagingId, folderIconReset)
         }
 
