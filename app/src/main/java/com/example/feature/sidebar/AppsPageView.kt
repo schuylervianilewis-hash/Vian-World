@@ -532,7 +532,11 @@ class AppsPageView(
         }
     }
 
-    private fun showFolderPopup(anchor: View, folder: SidebarItem.Folder) {
+    private fun showFolderPopup(
+        anchor: View,
+        folder: SidebarItem.Folder,
+        folderPath: List<SidebarItem.Folder> = emptyList()
+    ) {
         val tapAction = folderPopupToggleState.onFolderTapped(folder.id)
         if (tapAction == FolderPopupTapAction.CLOSE) {
             dismissCurrentPopup(clearFolderState = false, notifyDim = false)
@@ -566,7 +570,7 @@ class AppsPageView(
         val validCols = if (columns > 0) columns else 1
         
         recyclerView.layoutManager = GridLayoutManager(context, validCols)
-        val popupAdapter = AppsAdapter(folderItems)
+        val popupAdapter = AppsAdapter(folderItems, folderPath)
         recyclerView.adapter = popupAdapter
         
         val popupOpacity = if (pageConfig?.useCustomSettings == true) pageConfig.transparency else prefs.getFloat("handle_${handleId}_sidebar_transparency", prefs.getFloat("sidebar_transparency", 0.9f))
@@ -674,7 +678,10 @@ class AppsPageView(
         super.onDetachedFromWindow()
     }
 
-    private inner class AppsAdapter(var items: List<SidebarItem>) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+    private inner class AppsAdapter(
+        var items: List<SidebarItem>,
+        private val folderPath: List<SidebarItem.Folder> = emptyList()
+    ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         fun updateItems(newItems: List<SidebarItem>) {
             items = newItems
             notifyDataSetChanged()
@@ -923,6 +930,8 @@ class AppsPageView(
                                 putExtra("CONTAINER_ID", containerId)
                                 putExtra("HANDLE_ID", handleId)
                                 putExtra("PAGE_TYPE", pageConfig?.type ?: "apps")
+                                putExtra("FOLDER_COMMIT_DIRECT", true)
+                                putStringArrayListExtra("FOLDER_PARENT_PATH", ArrayList(folderPath.map { it.id }))
                                 addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             com.example.feature.sidebar.EditNavigation.launch(context, intent)
