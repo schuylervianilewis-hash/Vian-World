@@ -87,10 +87,7 @@ class SidebarEditActivity : ComponentActivity() {
         
         prefs = getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
         folderUuid = intent.getStringExtra("FOLDER_UUID")
-        folderIconStagingId = folderUuid?.let { "folder_edit_pending_$it" }
-        if (savedInstanceState == null) {
-            folderIconStagingId?.let { com.example.core.IconCacheManager.removeCustomIcon(this, it) }
-        }
+        folderIconStagingId = folderUuid?.let { "folder_edit_pending_${it}_${System.currentTimeMillis()}" }
         pageId = intent.getStringExtra("PAGE_ID") ?: "default_apps"
         val containerId = intent.getStringExtra("CONTAINER_ID") ?: intent.getStringExtra("HANDLE_ID") ?: "sidebar"
         val handleId = intent.getStringExtra("HANDLE_ID") ?: "sidebar"
@@ -270,7 +267,7 @@ class SidebarEditActivity : ComponentActivity() {
             finish()
         }
         val btnChangeFolderIcon = if (folderUuid != null) createSmallBtn("Change Icon") {
-            val stagingId = folderIconStagingId ?: "folder_edit_pending_$folderUuid"
+            val stagingId = folderIconStagingId ?: "folder_edit_pending_${folderUuid}_${System.nanoTime()}"
             folderIconStagingId = stagingId
             val pickerIntent = Intent(this, IconPickerActivity::class.java).apply {
                 putExtra("item_id", stagingId)
