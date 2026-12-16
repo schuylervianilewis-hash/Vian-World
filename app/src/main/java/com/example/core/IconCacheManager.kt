@@ -460,6 +460,52 @@ object IconCacheManager {
         evictCustomIcon(targetId)
     }
 
+    suspend fun saveCustomIconFromBitmap(context: Context, targetId: String, sourceBitmap: Bitmap): Bitmap? =
+        withContext(Dispatchers.IO) {
+            var fitted: Bitmap? = null
+            val file = getCustomIconFile(context, targetId)
+            val tempFile = File(file.parentFile, file.name + ".tmp")
+            try {
+                val targetPx = Math.round(TARGET_ICON_SIZE_DP * context.resources.displayMetrics.density).coerceIn(48, 128)
+                val scale = minOf(1f, targetPx.toFloat() / maxOf(sourceBitmap.width, sourceBitmap.height))
+                val width = (sourceBitmap.width * scale).toInt().coerceAtLeast(1)
+                val height = (sourceBitmap.height * scale).toInt().coerceAtLeast(1)
+                fitted = if (width != sourceBitmap.width || height != sourceBitmap.height) {
+                    Bitmap.createScaledBitmap(sourceBitmap, width, height, true)
+                } else {
+                    sourceBitmap.copy(Bitmap.Config.ARGB_8888, false)
+                } ?: return@withContext null
+
+                FileOutputStream(tempFile).use { output ->
+                    if (!fitted!!.compress(Bitmap.CompressFormat.WEBP, 90, output)) {
+                        throw IllegalStateException("Bitmap encoder rejected the selected app icon")
+                    }
+                    output.fd.sync()
+                }
+                if (!tempFile.renameTo(file)) {
+                    tempFile.copyTo(file, overwrite = true)
+                    tempFile.delete()
+                }
+
+                val displayBitmap = SquircleHelper.toSquircleBitmap(fitted!!)
+                fitted!!.recycle()
+                fitted = null
+                evictCustomIcon(targetId)
+                memoryCache.put("custom_$targetId", displayBitmap)
+                memoryCache.put(targetId, displayBitmap)
+                displayBitmap
+            } catch (e: OutOfMemoryError) {
+                LogKeeper.writeLog(TAG, "Out of memory saving selected app icon for $targetId")
+                null
+            } catch (e: Exception) {
+                LogKeeper.writeLog(TAG, "Error saving selected app icon: ${e.message}")
+                null
+            } finally {
+                fitted?.recycle()
+                if (tempFile.exists()) tempFile.delete()
+            }
+        }
+
     suspend fun saveCustomIconFromUri(context: Context, targetId: String, uri: android.net.Uri): Bitmap? =
         withContext(Dispatchers.IO) {
             var sampled: Bitmap? = null
