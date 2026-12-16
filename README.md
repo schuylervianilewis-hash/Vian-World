@@ -35,8 +35,9 @@ Made on a low-end phone using GitHub and ChatGPT, with a little Claude along the
 | `020` | `feature/reader-background-tts-20261213` | Reader TTS starts at visible scroll position and continues as foreground audio while folded, with playback-state reconnection on unfold |
 | `021` | `feature/reader-lightweight-rebuild-20261213` | Lightweight Reader: three-chapter working set, active in-place folding, lazy UI, Lite Reader-style selection, and unified TTS notification |
 | `022` | `feature/reader-apk-corrections-20261216` | Corrective Reader rebuild: TTS IPC/stop lifecycle, word highlighting, selection timing, hide/show folding, toolbar/top-bar progress, and shared one-second hold-before-drag for mini-app top bars/folded triggers |
+| `023` | `feature/sidebar-folder-element-editing` | Transaction-safe Folder editing (name, icon and children), launcher-equivalent icon selection for Sidebar elements, and Edit/Change Icon for floating-window mini-app elements |
 
-Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch `022` is current; the next new branch is `023`. Existing older branches are intentionally left untouched and are not being classified retroactively.
+Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch `023` is current; the next new branch is `024`. Existing older branches are intentionally left untouched and are not being classified retroactively.
 
 ## Features
 
