@@ -726,24 +726,21 @@ class SidebarEditActivity : ComponentActivity() {
     private fun saveIds(): Boolean {
         val arr = JSONArray()
         localIds.forEach { arr.put(it) }
-        
+
         if (folderUuid != null) {
-            val currentFolderUuid = folderUuid ?: return
+            val currentFolderUuid = folderUuid ?: return false
             folderName = folderNameInput?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: folderName
-            if (folderIconDirty) {
-                val stableIconId = "folder:$currentFolderUuid"
-                val iconApplied = if (folderIconReset) {
-                    com.example.core.IconCacheManager.removeCustomIcon(this, stableIconId)
-                    true
-                } else {
-                    val stagingId = folderIconStagingId ?: "folder_edit_pending_$currentFolderUuid"
-                    com.example.core.IconCacheManager.copyCustomIcon(this, stagingId, stableIconId)
-                }
-                if (!iconApplied) {
-                    Toast.makeText(this, "Could not save the selected Folder icon. Your Folder was not saved.", Toast.LENGTH_LONG).show()
-                    return false
-                }
+            val deferIconChanges = intent.getBooleanExtra("FOLDER_ICON_DEFER_TO_PARENT", false)
+            val iconBackups = if (deferIconChanges) {
+                emptyList()
+            } else {
+                applyPendingFolderIconChanges()
             }
+            if (!deferIconChanges && iconBackups == null) {
+                Toast.makeText(this, "Could not save Folder icons. No Folder changes were committed.", Toast.LENGTH_LONG).show()
+                return false
+            }
+
             val transaction = folderEditTransaction ?: FolderEditTransaction(
                 folderUuid = currentFolderUuid,
                 originalFolderJson = null,
@@ -751,15 +748,23 @@ class SidebarEditActivity : ComponentActivity() {
             )
             transaction.replaceChildren(localIds)
             folderEditTransaction = transaction
-            val newItemStr = transaction.commit(
-                name = folderName,
-                colorHex = folderColor,
-                folderStyle = folderStyle,
-                popupColumns = totalCols,
-                popupRows = totalRows
-            )
+            val newItemStr = try {
+                transaction.commit(
+                    name = folderName,
+                    colorHex = folderColor,
+                    folderStyle = folderStyle,
+                    popupColumns = totalCols,
+                    popupRows = totalRows
+                )
+            } catch (error: Exception) {
+                if (!deferIconChanges) rollbackFolderIconChanges(iconBackups.orEmpty())
+                Toast.makeText(this, "Could not prepare the Folder changes.", Toast.LENGTH_LONG).show()
+                return false
+            }
+
             if (intent.getBooleanExtra("FOLDER_COMMIT_DIRECT", false)) {
                 if (!persistStandaloneFolderUpdate(newItemStr)) {
+                    if (!deferIconChanges) rollbackFolderIconChanges(iconBackups.orEmpty())
                     Toast.makeText(this, "Could not update the Folder in its parent. Nothing was committed.", Toast.LENGTH_LONG).show()
                     return false
                 }
@@ -768,34 +773,52 @@ class SidebarEditActivity : ComponentActivity() {
                 val resultIntent = Intent().apply {
                     putExtra("UPDATED_FOLDER", newItemStr)
                     putExtra("FOLDER_UUID", folderUuid)
+                    if (deferIconChanges) {
+                        putExtra("PENDING_FOLDER_ICON_OPS", serializePendingFolderIconChanges())
+                    }
                 }
                 setResult(RESULT_OK, resultIntent)
             }
-            folderIconStagingId?.let { com.example.core.IconCacheManager.removeCustomIcon(this, it) }
-            com.example.core.LogKeeper.writeLog("FolderElement", "explicitly saved child count: ${localIds.size}")
+
+            if (!deferIconChanges) finalizeFolderIconChanges(iconBackups.orEmpty())
+            com.example.core.LogKeeper.writeLog(
+                "FolderElement",
+                "explicitly saved child count: ${localIds.size}; deferredIconChanges=$deferIconChanges"
+            )
         } else {
+            val iconBackups = if (pendingFolderIconChanges.isNotEmpty()) {
+                applyPendingFolderIconChanges()
+            } else {
+                emptyList()
+            }
+            if (iconBackups == null) {
+                Toast.makeText(this, "Could not save nested Folder icons. No Sidebar changes were committed.", Toast.LENGTH_LONG).show()
+                return false
+            }
+
             val containerId = intent.getStringExtra("CONTAINER_ID") ?: intent.getStringExtra("HANDLE_ID") ?: "sidebar"
             val handleId = intent.getStringExtra("HANDLE_ID") ?: "sidebar"
-            val isDefaultContainer = (containerId == "sidebar" || containerId == "handle_1_swipe_left" || containerId == "handle_1")
+            val isDefaultContainer = containerId == "sidebar" ||
+                containerId == "handle_1_swipe_left" || containerId == "handle_1"
             val appsJson = arr.toString()
-            val editor = prefs.edit()
-                .putString(myPrefKey, appsJson)
-            if (isDefaultContainer) {
-                editor.putString("sidebar_apps_$pageId", appsJson)
-            }
+            val editor = prefs.edit().putString(myPrefKey, appsJson)
+            if (isDefaultContainer) editor.putString("sidebar_apps_$pageId", appsJson)
             editor.putInt("handle_${containerId}_page_${pageId}_columns", totalCols)
                 .putInt("handle_${containerId}_page_${pageId}_rows", totalRows)
             if (containerId != handleId) {
                 editor.putInt("handle_${handleId}_page_${pageId}_columns", totalCols)
                 editor.putInt("handle_${handleId}_page_${pageId}_rows", totalRows)
             }
-            val committed = editor.commit()
-            if (!committed) {
+            if (!editor.commit()) {
+                rollbackFolderIconChanges(iconBackups)
                 com.example.core.LogKeeper.writeLog(
                     "SidebarEdit",
                     "PERSISTENCE_FAILURE key=$myPrefKey pageId=$pageId containerId=$containerId count=${localIds.size}"
                 )
+                Toast.makeText(this, "Could not save Sidebar changes.", Toast.LENGTH_LONG).show()
+                return false
             }
+
             com.example.core.OverlaySyncManager.syncString(this, myPrefKey, appsJson)
             if (isDefaultContainer) {
                 com.example.core.OverlaySyncManager.syncString(this, "sidebar_apps_$pageId", appsJson)
@@ -806,13 +829,11 @@ class SidebarEditActivity : ComponentActivity() {
                 com.example.core.OverlaySyncManager.syncInt(this, "handle_${handleId}_page_${pageId}_columns", totalCols)
                 com.example.core.OverlaySyncManager.syncInt(this, "handle_${handleId}_page_${pageId}_rows", totalRows)
             }
+            finalizeFolderIconChanges(iconBackups)
             com.example.util.AppLogger.d("SidebarEdit", "Saved ${localIds.size} items to apps grid.")
         }
 
         try {
-            val handleIntent = Intent(this, com.example.core.HandleService::class.java).apply {
-                action = com.example.core.HandleService.ACTION_RELOAD_HANDLES
-            }
             sendBroadcast(Intent(com.example.core.HandleService.ACTION_RELOAD_HANDLES))
         } catch (e: Exception) {
             e.printStackTrace()
