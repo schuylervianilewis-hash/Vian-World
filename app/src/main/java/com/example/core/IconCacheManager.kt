@@ -487,8 +487,9 @@ object IconCacheManager {
                     tempFile.delete()
                 }
 
-                val displayBitmap = SquircleHelper.toSquircleBitmap(fitted!!)
-                fitted!!.recycle()
+                val sourceForDisplay = fitted!!
+                val displayBitmap = SquircleHelper.toSquircleBitmap(sourceForDisplay)
+                if (displayBitmap !== sourceForDisplay) sourceForDisplay.recycle()
                 fitted = null
                 evictCustomIcon(targetId)
                 memoryCache.put("custom_$targetId", displayBitmap)
