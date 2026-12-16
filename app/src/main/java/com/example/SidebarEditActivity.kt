@@ -669,22 +669,6 @@ class SidebarEditActivity : ComponentActivity() {
         return id.removePrefix("folder:").substringBefore(":").takeIf { it.isNotBlank() }
     }
 
-    private fun replaceFolderInArray(items: JSONArray, targetUuid: String, replacementId: String): Boolean {
-        for (index in 0 until items.length()) {
-            val raw = items.opt(index)
-            val currentId = if (raw is org.json.JSONObject) raw.optString("id") else raw?.toString().orEmpty()
-            if (folderUuidFromSerializedId(currentId) == targetUuid) {
-                if (raw is org.json.JSONObject) {
-                    items.put(index, org.json.JSONObject(raw.toString()).put("id", replacementId))
-                } else {
-                    items.put(index, replacementId)
-                }
-                return true
-            }
-        }
-        return false
-    }
-
     private fun replaceFolderRecursively(items: JSONArray, targetUuid: String, replacementId: String): Boolean {
         for (index in 0 until items.length()) {
             val raw = items.opt(index)
