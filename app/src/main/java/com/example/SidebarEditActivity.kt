@@ -685,32 +685,51 @@ class SidebarEditActivity : ComponentActivity() {
         return false
     }
 
-    private fun persistStandaloneFolderUpdate(updatedFolderId: String): Boolean {
-        val parentPath = intent.getStringArrayListExtra("FOLDER_PARENT_PATH").orEmpty()
-        var replacementId = updatedFolderId
-        var replacementUuid = folderUuidFromSerializedId(replacementId) ?: return false
-
-        for (parentId in parentPath.asReversed()) {
-            val parentUuid = folderUuidFromSerializedId(parentId) ?: return false
-            val parentJson = parentId.split(":", limit = 3).getOrNull(2) ?: return false
-            val parentObject = try {
-                org.json.JSONObject(parentJson)
-            } catch (_: Exception) {
-                return false
+    private fun replaceFolderRecursively(items: JSONArray, targetUuid: String, replacementId: String): Boolean {
+        for (index in 0 until items.length()) {
+            val raw = items.opt(index)
+            val currentId = if (raw is org.json.JSONObject) raw.optString("id") else raw?.toString().orEmpty()
+            val currentUuid = folderUuidFromSerializedId(currentId)
+            if (currentUuid == targetUuid) {
+                if (raw is org.json.JSONObject) {
+                    items.put(index, org.json.JSONObject(raw.toString()).put("id", replacementId))
+                } else {
+                    items.put(index, replacementId)
+                }
+                return true
             }
-            val children = parentObject.optJSONArray("items") ?: JSONArray()
-            if (!replaceFolderInArray(children, replacementUuid, replacementId)) return false
-            parentObject.put("items", children)
-            replacementId = "folder:$parentUuid:$parentObject"
-            replacementUuid = parentUuid
-        }
 
+            if (currentUuid != null) {
+                val parentJson = currentId.split(":", limit = 3).getOrNull(2) ?: continue
+                val parentObject = try {
+                    org.json.JSONObject(parentJson)
+                } catch (_: Exception) {
+                    continue
+                }
+                val children = parentObject.optJSONArray("items") ?: continue
+                if (replaceFolderRecursively(children, targetUuid, replacementId)) {
+                    parentObject.put("items", children)
+                    val updatedParentId = "folder:$currentUuid:$parentObject"
+                    if (raw is org.json.JSONObject) {
+                        items.put(index, org.json.JSONObject(raw.toString()).put("id", updatedParentId))
+                    } else {
+                        items.put(index, updatedParentId)
+                    }
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    private fun persistStandaloneFolderUpdate(updatedFolderId: String): Boolean {
         val rootArray = try {
             JSONArray(prefs.getString(myPrefKey, "[]") ?: "[]")
         } catch (_: Exception) {
             return false
         }
-        if (!replaceFolderInArray(rootArray, replacementUuid, replacementId)) return false
+        val targetUuid = folderUuidFromSerializedId(updatedFolderId) ?: return false
+        if (!replaceFolderRecursively(rootArray, targetUuid, updatedFolderId)) return false
 
         val containerId = intent.getStringExtra("CONTAINER_ID") ?: intent.getStringExtra("HANDLE_ID") ?: "sidebar"
         val isDefaultContainer = containerId == "sidebar" ||
@@ -724,7 +743,6 @@ class SidebarEditActivity : ComponentActivity() {
         if (isDefaultContainer) {
             com.example.core.OverlaySyncManager.syncString(this, "sidebar_apps_$pageId", appsJson)
         }
-        sendBroadcast(Intent(com.example.core.HandleService.ACTION_RELOAD_HANDLES))
         return true
     }
 
