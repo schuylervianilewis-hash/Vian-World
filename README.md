@@ -4,7 +4,7 @@
 **Branch role:** Sidebar Folder and element editing  
 **Based on:** `feature/reader-apk-corrections-20261216` (`022`)  
 **Base commit:** `3d2922aa25bb1e1c4525ccfb3329091a920ed58d`  
-**Implementation scope:** Reader TTS Main/:heavy IPC and lifecycle, visible-line start and word highlighting, LiteReader-style selection timing, Reader hide/show folding, toolbar/top-bar layout correction, and shared one-second hold-before-drag gestures for mini-app top bars and folded triggers  
+**Implementation scope:** Transaction-safe Folder editing (name, icon and children), searchable installed-app icon selection plus storage/reset choices for Sidebar elements, and Edit/Change Icon support for floating-window mini-app elements  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
