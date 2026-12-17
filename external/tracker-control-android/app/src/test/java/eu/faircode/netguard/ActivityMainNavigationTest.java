@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.content.ComponentName;
+import android.content.pm.ActivityInfo;
 import android.content.res.XmlResourceParser;
 import android.view.View;
 import android.view.ViewGroup;
@@ -53,6 +55,16 @@ public class ActivityMainNavigationTest {
         setField("vpnFragmentRequested", true);
         // This test exercises container visibility only, not FragmentManager attachment.
         setField("firewallFragmentRequested", true);
+    }
+
+    @Test
+    public void shieldActivityUsesDedicatedTaskAffinityInsteadOfLauncherTask() throws Exception {
+        ActivityInfo info = activity.getPackageManager().getActivityInfo(
+                new ComponentName(activity, ActivityMain.class), 0);
+
+        assertEquals(activity.getPackageName() + ".shield", info.taskAffinity);
+        assertFalse("Shield must not share Vian Launcher's default task affinity",
+                activity.getPackageName().equals(info.taskAffinity));
     }
 
     @Test
