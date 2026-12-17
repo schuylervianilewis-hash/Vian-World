@@ -1366,7 +1366,7 @@ class HybridGridPageView(
                         )
                     }
                     val customIconFile = java.io.File(context.filesDir, "custom_icons/${itemId.replace(Regex("[^a-zA-Z0-9.-]"), "_")}.webp")
-                    if (customIconFile.exists()) {
+                    if (customIconFile.exists() && parsed !is SidebarItem.Folder && !isFloatingMiniApp) {
                         menuItems.add(
                             SidebarActionMenuHelper.ActionMenuItem(
                                 title = "Reset Icon",
