@@ -37,8 +37,9 @@ Made on a low-end phone using GitHub and ChatGPT, with a little Claude along the
 | `022` | `feature/reader-apk-corrections-20261216` | Corrective Reader rebuild: TTS IPC/stop lifecycle, word highlighting, selection timing, hide/show folding, toolbar/top-bar progress, and shared one-second hold-before-drag for mini-app top bars/folded triggers |
 | `023` | `feature/sidebar-folder-element-editing` | Transaction-safe Folder editing (name, icon and children), launcher-equivalent icon selection for Sidebar elements, and Edit/Change Icon for floating-window mini-app elements |
 | `024` | `feature/024-shield-return-to-caller` | Dedicated Shield task affinity so returning from Shield reveals the calling app instead of Vian World's launcher app drawer; manifest/task-affinity regression coverage |
+| `025` | `feature/025-sidebar-reader-shield-fixes` | Sidebar normal-grid Folder/floating mini-app Edit actions and Hybrid Grid Folder persistence; Reader Book Info/Book Tracker/fold responsiveness/300ms drag; Shield Settings caller return and crash guard |
 
-Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch `024` is current; Branch `023` remains the Sidebar Folder/element editing line; the next new branch is `025`. Existing older branches are intentionally left untouched and are not being classified retroactively.
+Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch `025` is current; Branch `024` remains the Shield ActivityMain task-affinity line; Branch `023` remains the Sidebar Folder/element editing line; the next new branch is `026`. Existing older branches are intentionally left untouched and are not being classified retroactively.
 
 ## Features
 
