@@ -1088,7 +1088,7 @@ class ReaderMiniAppTest {
             val readerEditBtn = readerWin.getTopBarReaderEditButtonForTesting()
             assertNotNull("Reader top bar must have compact Settings ImageButton", readerEditBtn)
             assertEquals("Edit", readerWin.topBarReaderEditContentDescription)
-            assertEquals("Reader Edit is hidden until a book is open", android.view.View.GONE, readerEditBtn.visibility)
+            assertEquals("Reader Edit is hidden until a book is open", android.view.View.GONE, readerEditBtn?.visibility)
             assertEquals(null, readerWin.getTopBarIconViewForTesting())
             assertEquals("Reader", readerWin.getTopBarTitleTextForTesting())
             assertTrue("Reader top bar must be compact (<= Note height)", readerWin.getTopBarHeightPx() < noteWin.getTopBarHeightPx())
