@@ -177,7 +177,7 @@ class SidebarView(
                 }
                 "hybrid_grid", "default_hybrid" -> {
                     val cols = prefs.getInt("handle_${containerId}_hybrid_grid_cols_${initialPage?.id}", prefs.getInt("hybrid_grid_cols_${initialPage?.id}", 3))
-                    if (cols == 3) prefs.getInt("handle_${containerId}_sidebar_width", prefs.getInt("sidebar_width", 219))
+                    if (cols == 3) prefs.getInt("handle_${containerId}_sidebar_width", prefs.getInt("sidebar_width", 210))
                     else if (cols <= 2) prefs.getInt("handle_${containerId}_sidebar_width", prefs.getInt("sidebar_width", 155))
                     else prefs.getInt("handle_${containerId}_sidebar_width", prefs.getInt("sidebar_width", 265))
                 }
@@ -627,7 +627,7 @@ class SidebarView(
                 }
                 "hybrid_grid", "default_hybrid" -> {
                     val cols = prefs.getInt("handle_${containerId}_hybrid_grid_cols_${page.id}", prefs.getInt("hybrid_grid_cols_${page.id}", 3))
-                    if (cols == 3) prefs.getInt("handle_${containerId}_sidebar_width", prefs.getInt("sidebar_width", 219))
+                    if (cols == 3) prefs.getInt("handle_${containerId}_sidebar_width", prefs.getInt("sidebar_width", 210))
                     else if (cols <= 2) prefs.getInt("handle_${containerId}_sidebar_width", prefs.getInt("sidebar_width", 155))
                     else prefs.getInt("handle_${containerId}_sidebar_width", prefs.getInt("sidebar_width", 265))
                 }
