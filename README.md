@@ -1,70 +1,48 @@
-# Vian World — Branch 023
+# Vian World — Branch 024
 
-**Branch number:** `023`  
-**Branch role:** Sidebar Folder and element editing  
-**Based on:** `feature/reader-apk-corrections-20261216` (`022`)  
-**Base commit:** `3d2922aa25bb1e1c4525ccfb3329091a920ed58d`  
-**Implementation scope:** Transaction-safe Folder editing (name, icon and children), searchable installed-app icon selection plus storage/reset choices for Sidebar elements, and Edit/Change Icon support for floating-window mini-app elements  
+**Branch number:** `024`  
+**Branch role:** Shield return-to-caller task isolation  
+**Based on:** `feature/sidebar-folder-element-editing` (`023`)  
+**Base commit:** `5f36366096b1c96ac35749c8d7415aef5a948bcc`  
+**Implementation scope:** Correct Shield ActivityMain task affinity so opening Shield from Vian Settings or another app creates/reuses a Shield task without clearing the caller's or Vian Launcher's task; add manifest/task-affinity regression coverage  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
-**Package:** `shura.el.viabhronicat`
+**Package:** `com.aistudio.applet.aehugr`
 
 Made on a low-end phone using GitHub, ChatGPT and Android tooling.
 
-## Branch 023 purpose
+## Branch 024 purpose
 
-Implement the approved Sidebar Folder and element editing backlog without merging to `main`. GitHub is the source of truth. Branch 022 remains unchanged as the baseline.
+Fix the Shield navigation regression where opening Shield and then returning can land in Vian World's launcher app drawer instead of the app that initiated the navigation.
 
 ### Approved scope
 
-1. **Folder edit transaction safety**
-   - Opening and leaving the Folder editor without an explicit Save must not mutate the parent Folder.
-   - Back and Cancel discard pending child, name and icon changes.
-   - Explicit Save is the only commit path.
-   - Preserve original folder JSON metadata and exact child IDs, including nested folders, Links and PWAs.
-   - Stage a changed Folder icon separately until Save; discard staged icon data on cancellation.
-
-2. **Folder name and icon editing**
-   - Long-press a Folder and choose Edit.
-   - Edit the Folder name.
-   - Change the Folder icon using the Sidebar icon picker (installed-app icon search, image from storage, and reset to default).
-   - Preserve existing Folder style/layout and older serialized Folder records.
-
-3. **Launcher-equivalent icon picker for Sidebar elements**
-   - Match the launcher's searchable installed-app icon selection experience.
-   - Keep image-from-storage and reset-to-default choices.
-   - Apply to Sidebar elements without changing their identity, target, URL, package or runtime settings.
-
-4. **Floating-window mini-app Edit action**
-   - Add an explicit Edit action for floating-window mini-app elements.
-   - At minimum, support Change Icon and reset-to-default through the shared icon picker.
-   - Do not recreate mini-apps or alter element IDs, placement, configuration or lifecycle.
+1. Give the integrated Shield `ActivityMain` a dedicated task affinity distinct from Vian World's launcher task.
+2. Preserve the existing explicit Shield-entry extra and intent flags unless test/source analysis proves a narrowly scoped change is required.
+3. Add regression coverage verifying the merged `ActivityMain` task affinity resolves to the dedicated Shield affinity (`<applicationId>.shield`).
+4. Run the Firewall/Shield unit tests and the complete Android pipeline where possible.
 
 ### Explicit boundaries
 
-- Do not refactor unrelated Sidebar or Launcher systems.
-- Do not alter PWA, Link, nested Folder, or mini-app runtime data while changing icons.
-- Do not commit Folder edits when leaving the editor without Save.
+- Do not change Launcher task affinity or launcher back-stack behavior.
+- Do not change Shield Settings UI, firewall rules, VPN state, or service lifecycle.
+- Do not modify the Reader corrections or Branch 023 Sidebar Folder/element editing.
+- Do not refactor generic task/navigation helpers.
 - Do not merge to `main` without approval.
-- Do not claim CI or device verification until the corresponding checks have actually completed.
 
-### Verification gates
+## Verification gates
 
-- Unit tests for Folder transaction commit/cancel, metadata preservation, and icon staging/promotion/reset.
-- Verify Folder editor open → Back/Cancel leaves original serialized Folder byte-for-byte unchanged.
-- Verify explicit Save updates only the intended Folder and retains nested Folder, Link and PWA children.
-- Verify rotation/recreation does not auto-commit pending Folder edits.
-- Verify Folder name, custom icon, reset-to-default and old Folder compatibility.
-- Verify installed-app icon search, storage image selection, cancellation and reset.
-- Verify icon edits for apps, links, PWAs and supported Sidebar elements refresh without changing IDs or targets.
-- Verify mini-app Edit/Change Icon/Reset preserves placement, launch behaviour and mini-app state.
-- Run the complete GitHub Actions test/build workflow and inspect test reports and APK artifact.
-- Physical-device QA remains required for picker interaction, Folder editor lifecycle, icon refresh and mini-app launch.
+- Verify the merged manifest declares `ActivityMain` with `android:taskAffinity="${applicationId}.shield"`.
+- Unit test that PackageManager resolves the dedicated affinity for `ActivityMain`.
+- Run Firewall/Shield unit tests.
+- Run full Launcher, Firewall and Reader test suites and assemble/upload the debug APK.
+- Physical-device QA: open Shield from Vian Settings and from another app; open Shield Settings; press Back through Shield; confirm the original caller app is revealed and the Vian launcher app drawer is not surfaced unexpectedly.
+- CI does not replace physical-device task/back-stack verification.
 
 ## Branch status
 
-Branch `023` is the current numbered development line. Branch `022` and all earlier branches remain unchanged. The next new numbered branch is `024`.
+Branch `024` is the current numbered development line for the isolated Shield return-navigation fix. Branch `023` remains unchanged as the Sidebar Folder/element editing line. Branch `023`'s CI run is still reported in progress at APK assembly; its 719 unit tests passed.
 
 ## Implementation and verification receipt
 
