@@ -134,6 +134,12 @@
             android:theme="@style/Theme.VianSide.EditReturn" />
         <activity android:name=".HybridGridEditActivity" android:exported="false"  android:process=":heavy"/>
         <activity android:name=".WidgetsGridEditActivity" android:exported="false"  android:process=":heavy"/>
+        <activity
+            android:name=".feature.sidebar.FloatingMiniAppEditActivity"
+            android:exported="false"
+            android:process=":heavy"
+            android:label="Edit Sidebar Item"
+            android:theme="@style/Theme.LiteReader" />
         <activity android:name=".IconPickerActivity" android:exported="false"  android:process=":heavy"/>
         <activity android:name=".WidgetPickerActivity" android:exported="false"  android:process=":heavy"/>
         <activity android:name=".AppTrackerSettingsActivity" android:exported="false"  android:process=":heavy"/>
