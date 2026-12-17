@@ -46,4 +46,9 @@ Branch `024` is the current numbered development line for the isolated Shield re
 
 ## Implementation and verification receipt
 
-Pending implementation and CI.
+- Implemented in `external/tracker-control-android/app/src/main/AndroidManifest.xml`: Shield `ActivityMain` now uses the dedicated `${applicationId}.shield` task affinity. Existing `NEW_TASK | CLEAR_TOP | SINGLE_TOP` Shield entry intent is preserved, so Shield opens/reuses its own task rather than clearing the Vian Launcher task.
+- Added `ActivityMainNavigationTest.shieldActivityUsesDedicatedTaskAffinityInsteadOfLauncherTask` to assert the resolved affinity is distinct from the app/Launcher default affinity.
+- Commits: `25cb21d` (manifest), `14143ae` (regression test), `990b519` (README package correction).
+- Branch 024 workflow #1665 is queued; tests/build are not yet verified.
+- Branch 023 workflow #1659 remains stuck/reported in progress at APK assembly after all 719 unit tests passed. Its logs are not currently available while the job is active.
+- Physical-device back-stack verification remains pending.
