@@ -713,8 +713,10 @@ class SidebarEditActivity : ComponentActivity() {
         if (intent.getBooleanExtra("FOLDER_PARENT_HYBRID_GRID", false)) {
             // Hybrid Grid stores each cell as an object; preserve its span and coordinates.
             val gridKey = "handle_${containerId}_hybrid_grid_${pageId}"
+            val alternateGridKey = "${containerId}_hybrid_grid_${pageId}"
             val legacyGridKey = "hybrid_grid_${pageId}"
             val existingGridJson = prefs.getString(gridKey, null)
+                ?: (if (containerId.startsWith("handle_")) prefs.getString(alternateGridKey, null) else null)
                 ?: (if (isDefaultContainer) prefs.getString(legacyGridKey, null) else null)
                 ?: "[]"
             val gridArray = try {
