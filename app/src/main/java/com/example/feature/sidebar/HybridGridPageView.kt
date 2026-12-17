@@ -914,15 +914,14 @@ class HybridGridPageView(
                                         }
                                     )
                                 }
-                                val isFloatingMiniApp = parsed is SidebarItem.SystemAction &&
-                                    ALL_FLOATING_WINDOWS.any { it.action == parsed.action }
+                                val isFloatingMiniApp = SidebarActionMenuHelper.isFloatingMiniAppElementId(item.id)
                                 if (isFloatingMiniApp) {
                                     menuItems.add(
                                         SidebarActionMenuHelper.ActionMenuItem(
                                             title = "Edit",
                                             iconResId = android.R.drawable.ic_menu_edit
                                         ) {
-                                            val intent = Intent(context, com.example.IconPickerActivity::class.java).apply {
+                                            val intent = Intent(context, com.example.feature.sidebar.FloatingMiniAppEditActivity::class.java).apply {
                                                 putExtra("item_id", item.id)
                                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                             }
@@ -938,7 +937,7 @@ class HybridGridPageView(
                                             title = "Edit",
                                             iconResId = android.R.drawable.ic_menu_edit
                                         ) {
-                                            val intent = Intent(context, com.example.IconPickerActivity::class.java).apply {
+                                            val intent = Intent(context, com.example.feature.sidebar.FloatingMiniAppEditActivity::class.java).apply {
                                                 putExtra("item_id", item.id)
                                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                             }
@@ -947,7 +946,7 @@ class HybridGridPageView(
                                     )
                                 }
                                 val customIconFile = java.io.File(context.filesDir, "custom_icons/${item.id.replace(Regex("[^a-zA-Z0-9.-]"), "_")}.webp")
-                                if (customIconFile.exists()) {
+                                if (customIconFile.exists() && parsed !is SidebarItem.Folder && !isFloatingMiniApp) {
                                     menuItems.add(
                                         SidebarActionMenuHelper.ActionMenuItem(
                                             title = "Reset Icon",
@@ -1333,8 +1332,7 @@ class HybridGridPageView(
                             }
                         )
                     }
-                    val isFloatingMiniApp = parsed is SidebarItem.SystemAction &&
-                        ALL_FLOATING_WINDOWS.any { it.action == parsed.action }
+                    val isFloatingMiniApp = SidebarActionMenuHelper.isFloatingMiniAppElementId(itemId)
                     if (isFloatingMiniApp) {
                         menuItems.add(
                             SidebarActionMenuHelper.ActionMenuItem(
