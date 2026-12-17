@@ -973,7 +973,7 @@ class ReaderReadingView(
         }
         iconRowLayout.addView(bookInfoButton)
         iconRowActionsForTesting.add(bookInfoButton to "Book Info")
-        bookmarkToolbarIcon = createToolbarIcon(R.drawable.ic_bookmark_outline, "Bookmarks")
+        bookmarkToolbarIcon = createToolbarIcon(R.drawable.ic_bookmark_outline, "Bookmarks") {
             toggleBookmarkOverlay()
         }
         iconRowLayout.addView(bookmarkToolbarIcon)
