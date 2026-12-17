@@ -30,6 +30,16 @@ import android.widget.TextView
  */
 object SidebarActionMenuHelper {
 
+    /**
+     * Floating mini-app element IDs may carry a serialized suffix after the canonical action.
+     * Classify by the canonical action so every catalogue item behaves consistently in all grids.
+     */
+    fun isFloatingMiniAppElementId(itemId: String): Boolean {
+        if (!itemId.startsWith("system:")) return false
+        val action = itemId.removePrefix("system:").substringBefore(':')
+        return action.isNotBlank() && ALL_FLOATING_WINDOWS.any { it.action == action }
+    }
+
     data class ActionMenuItem(
         val title: String,
         val iconResId: Int? = null,
