@@ -3039,6 +3039,7 @@ class ReaderReadingView(
      */
     fun saveCurrentProgressForFold() {
         val book = currentBook ?: return
+        val startedAt = android.os.SystemClock.elapsedRealtime()
         scrollSaveJob?.cancel()
         repository.saveSyncResumeCheckpoint(
             bookId = book.id,
@@ -3047,6 +3048,11 @@ class ReaderReadingView(
             commitImmediately = false
         )
         repository.saveReadingProgressAsync(book.id, currentChapterIndex, currentScrollY, updateOpenRecency = true)
+        com.example.core.LogKeeper.log(
+            context,
+            "ReaderPerformance",
+            "FOLD_CHECKPOINT_ENQUEUED bookId=${book.id} durationMs=${android.os.SystemClock.elapsedRealtime() - startedAt}"
+        )
     }
 
     // --- Search Feature ---

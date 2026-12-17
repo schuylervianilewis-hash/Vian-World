@@ -4649,7 +4649,13 @@ class FloatingMiniAppWindow(
         readerFoldEditPopoverWasVisible = editPopoverView?.visibility == View.VISIBLE
 
         readerInstance?.clearEmbeddedImeFocus()
+        val checkpointCallbackStartedAt = android.os.SystemClock.elapsedRealtime()
         readerInstance?.onFoldPresentationChanged(true)
+        LogKeeper.log(
+            context,
+            "ReaderPerformance",
+            "FOLD_READER_CALLBACK_COMPLETE id=$instanceId durationMs=${android.os.SystemClock.elapsedRealtime() - checkpointCallbackStartedAt}"
+        )
         isReaderFocusRequested = false
         if ((layoutParams.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0) {
             layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
@@ -4675,6 +4681,7 @@ class FloatingMiniAppWindow(
         val foldedPosition = readerFoldedPosition ?: (bounds.x to bounds.y).also {
             readerFoldedPosition = it
         }
+        val foldBoundsStartedAt = android.os.SystemClock.elapsedRealtime()
         applyReaderFoldBounds(
             WindowBounds(
                 x = foldedPosition.first.coerceIn(0, maxX.coerceAtLeast(0)),
@@ -4682,6 +4689,11 @@ class FloatingMiniAppWindow(
                 width = size,
                 height = size
             )
+        )
+        LogKeeper.log(
+            context,
+            "ReaderPerformance",
+            "FOLD_BOUNDS_UPDATE_COMPLETE id=$instanceId durationMs=${android.os.SystemClock.elapsedRealtime() - foldBoundsStartedAt}"
         )
         LogKeeper.log(
             context,
@@ -4707,13 +4719,25 @@ class FloatingMiniAppWindow(
 
         val restoreBounds = readerFoldRestoreBounds
         readerFoldRestoreBounds = null
+        val unfoldBoundsStartedAt = android.os.SystemClock.elapsedRealtime()
         if (restoreBounds != null) {
             isImeShifted = false
             imeShiftOffsetY = 0
             applyReaderFoldBounds(restoreBounds)
         }
+        LogKeeper.log(
+            context,
+            "ReaderPerformance",
+            "UNFOLD_BOUNDS_RESTORE_COMPLETE id=$instanceId durationMs=${android.os.SystemClock.elapsedRealtime() - unfoldBoundsStartedAt}"
+        )
 
+        val readerResumeStartedAt = android.os.SystemClock.elapsedRealtime()
         readerInstance?.onFoldPresentationChanged(false)
+        LogKeeper.log(
+            context,
+            "ReaderPerformance",
+            "UNFOLD_READER_CALLBACK_COMPLETE id=$instanceId durationMs=${android.os.SystemClock.elapsedRealtime() - readerResumeStartedAt}"
+        )
         val toolbarVisibleInReading =
             readerInstance?.getCurrentScreenModeForTesting() == com.example.feature.reader.ReaderScreenMode.READING &&
                 readerInstance?.getReadingViewForTesting()?.isBottomToolbarVisibleForTesting() == true
