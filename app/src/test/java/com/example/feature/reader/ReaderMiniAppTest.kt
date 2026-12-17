@@ -1236,8 +1236,9 @@ class ReaderMiniAppTest {
             assertEquals(readView.getNextChapterButtonForTesting(), navSeekChildren[2])
             assertTrue(readView.getPrevChapterContentDescriptionForTesting().isNotBlank())
             assertTrue(readView.getNextChapterContentDescriptionForTesting().isNotBlank())
-            assertEquals(7, readView.getBottomToolbarIconDescriptionsForTesting().size)
+            assertEquals(8, readView.getBottomToolbarIconDescriptionsForTesting().size)
             assertTrue(readView.getBottomToolbarIconDescriptionsForTesting().contains("Chapter List / TOC"))
+            assertTrue(readView.getBottomToolbarIconDescriptionsForTesting().contains("Book Info"))
             assertFalse(readView.isFullBookProgressLabelAttachedForTesting())
         } finally {
             readerWin.onDestroy()
