@@ -933,8 +933,7 @@ class AppsPageView(
                     )
                 }
 
-                val isFloatingMiniApp = item.id.startsWith("system:") &&
-                    ALL_FLOATING_WINDOWS.any { it.action == item.id.removePrefix("system:") }
+                val isFloatingMiniApp = SidebarActionMenuHelper.isFloatingMiniAppElementId(item.id)
                 val supportsCustomIcon = item !is SidebarItem.Folder && item !is SidebarItem.Spacer
                 if (supportsCustomIcon) {
                     menuItems.add(
@@ -942,7 +941,11 @@ class AppsPageView(
                             title = if (isFloatingMiniApp) "Edit" else "Change Icon",
                             iconResId = android.R.drawable.ic_menu_edit
                         ) {
-                            val intent = android.content.Intent(context, com.example.IconPickerActivity::class.java).apply {
+                            val intent = if (isFloatingMiniApp) {
+                                android.content.Intent(context, com.example.feature.sidebar.FloatingMiniAppEditActivity::class.java)
+                            } else {
+                                android.content.Intent(context, com.example.IconPickerActivity::class.java)
+                            }.apply {
                                 putExtra("item_id", item.id)
                                 addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
@@ -955,7 +958,7 @@ class AppsPageView(
 
                 val iconTargetId = if (item is SidebarItem.Folder) "folder:${item.uuid}" else item.id
                 val customIconFile = com.example.core.IconCacheManager.getCustomIconFile(context, iconTargetId)
-                if (customIconFile.isFile && customIconFile.length() > 0L) {
+                if (customIconFile.isFile && customIconFile.length() > 0L && item !is SidebarItem.Folder && !isFloatingMiniApp) {
                     menuItems.add(
                         SidebarActionMenuHelper.ActionMenuItem(
                             title = "Reset Icon",
