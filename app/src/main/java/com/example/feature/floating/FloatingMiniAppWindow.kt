@@ -270,6 +270,9 @@ class FloatingMiniAppWindow(
     private var rootCardView: FrameLayout? = null
     private var mainLayoutView: LinearLayout? = null
     private var foldedReaderButtonView: FrameLayout? = null
+    // Android return-default-values test stubs do not reliably expose View.visibility mutations.
+    // Keep presentation state explicit so fold/unfold idempotence does not depend on the stub.
+    private var readerFoldedPresentationState: Boolean = false
     private var readerFoldRestoreBounds: WindowBounds? = null
     private var readerFoldedPosition: Pair<Int, Int>? = null
     private var readerFoldDragGateForTesting: MiniAppLongPressDragGate? = null
@@ -443,7 +446,7 @@ class FloatingMiniAppWindow(
     fun getFoldedReaderButtonForTesting(): View? = foldedReaderButtonView
     fun triggerFoldedReaderLongPressForTesting() = readerFoldDragGateForTesting?.forceLongPressForTesting()
 
-    fun isReaderFoldedPresentationForTesting(): Boolean = foldedReaderButtonView?.visibility == View.VISIBLE
+    fun isReaderFoldedPresentationForTesting(): Boolean = readerFoldedPresentationState
 
     fun isDictionaryApp(): Boolean = (appType == com.example.feature.language.DictionaryMiniAppInstance.APP_TYPE)
 
@@ -4627,7 +4630,7 @@ class FloatingMiniAppWindow(
     private fun showReaderFoldedPresentation() {
         if (!isReaderApp()) return
         val root = rootCardView ?: return
-        if (foldedReaderButtonView?.visibility == View.VISIBLE) return
+        if (readerFoldedPresentationState) return
 
         readerFoldRestoreBounds = if (isImeShifted && !isMaximized) {
             normalFloatingBounds.copyBounds()
@@ -4654,6 +4657,7 @@ class FloatingMiniAppWindow(
 
         // The bubble was created once with the root. Reuse it rather than rebuilding the view.
         foldedReaderButtonView?.visibility = View.VISIBLE
+        readerFoldedPresentationState = true
 
         val density = context.resources.displayMetrics.density
         val size = (36 * density).toInt().coerceAtLeast(1)
@@ -4676,6 +4680,7 @@ class FloatingMiniAppWindow(
         if (!isReaderApp()) return
         val root = rootCardView ?: return
         foldedReaderButtonView?.visibility = View.GONE
+        readerFoldedPresentationState = false
 
         root.background = rootCardBackground
         root.clipToOutline = !isMaximized
