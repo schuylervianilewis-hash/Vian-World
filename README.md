@@ -8,7 +8,7 @@
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
-**Package:** `com.aistudio.applet.aehugr`
+**Package:** `shura.el.viabhronicat`
 
 Made on a low-end phone using GitHub, ChatGPT and Android tooling.
 
