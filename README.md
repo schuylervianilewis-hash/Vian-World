@@ -4,6 +4,7 @@
 **Branch role:** Sidebar normal-grid long-press repairs, Reader toolbar/navigation and fold responsiveness, shared floating mini-app drag timing, and Shield Settings return/crash repair  
 **Based on:** `feature/024-shield-return-to-caller` (`024`)  
 **Base commit:** `f503e43047ea491c2d3c044f81c3815cc4b9f697`  
+**Implementation receipt:** `receipts/RECEIPTS_127.md`  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
