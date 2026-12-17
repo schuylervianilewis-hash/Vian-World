@@ -950,7 +950,7 @@ class ReaderReadingView(
                     cornerRadius = dpF(7f)
                 }
                 setPadding(dp(7), dp(7), dp(7), dp(7))
-                layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
                     setMargins(dp(1), 0, dp(1), 0)
                 }
                 setOnClickListener { onClick() }
@@ -963,12 +963,12 @@ class ReaderReadingView(
             navigateBackToLibrary()
         })
         // Preserve the original 40dp Chapter List touch target when moving it into the icon row.
-        bookDetailsButton.layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+        bookDetailsButton.layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
             setMargins(dp(1), 0, dp(1), 0)
         }
         iconRowLayout.addView(bookDetailsButton)
         iconRowActionsForTesting.add(bookDetailsButton to "Chapter List / TOC")
-        bookInfoButton.layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f).apply {
+        bookInfoButton.layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
             setMargins(dp(1), 0, dp(1), 0)
         }
         iconRowLayout.addView(bookInfoButton)
@@ -990,7 +990,22 @@ class ReaderReadingView(
             openSettingsFromReadingView()
         })
 
-        bottomToolbarLayout.addView(iconRowLayout)
+        val iconRowScroll = android.widget.HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            isFillViewport = true
+            clipToPadding = false
+            addView(
+                iconRowLayout,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+        bottomToolbarLayout.addView(
+            iconRowScroll,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42))
+        )
         mainLayout.addView(bottomToolbarLayout)
 
         applyReaderPreferences(force = true)

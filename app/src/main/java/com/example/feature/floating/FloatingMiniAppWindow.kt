@@ -2683,7 +2683,7 @@ class FloatingMiniAppWindow(
         }
         bar.addView(titleView)
 
-        // Compact settings icon for Reader (opens Reader Settings); keep "Edit" button for Note formatting popover
+        // Reader top-bar Edit opens Book Tracker for the active EPUB; Reader Settings stays in the bottom toolbar.
         if (readerMode) {
             val iconSettingsBg = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE

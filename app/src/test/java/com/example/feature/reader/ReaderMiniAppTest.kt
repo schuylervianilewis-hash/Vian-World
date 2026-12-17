@@ -1084,7 +1084,7 @@ class ReaderMiniAppTest {
             readerWin.createContentView(testContext)
             noteWin.createContentView(testContext)
 
-            // Phase 2 & 3: Reader top bar omits blue dot, uses compact 32dp height + Settings cog; Note keeps dot + "Edit"
+            // Reader top bar omits the blue dot, exposes compact Edit for an active EPUB; Note keeps its own Edit popover.
             val readerEditBtn = readerWin.getTopBarReaderEditButtonForTesting()
             assertNotNull("Reader top bar must have compact Settings ImageButton", readerEditBtn)
             assertEquals("Edit", readerWin.topBarReaderEditContentDescription)
