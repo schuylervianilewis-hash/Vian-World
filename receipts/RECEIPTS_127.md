@@ -4,7 +4,7 @@
 - **Branch:** `feature/025-sidebar-reader-shield-fixes` (`025`)
 - **Source implementation head:** `b06dbb489b436276a9c9e130d66b588a42019aec`
 - **Base:** Branch 024, `f503e43047ea491c2d3c044f81c3815cc4b9f697`
-- **CI:** workflow #1677, run ID `50150966485`, failed during `:app:compileDebugKotlin` after the three unit-test suites had passed. The compile error was traced to a missing opening brace on the Bookmarks action lambda in `ReaderReadingView.kt`; it caused parser-cascade unresolved references. Fix commit `b06dbb489b436276a9c9e130d66b588a42019aec` restores the lambda. Workflow #1678 is queued against that fix; no APK artifact is claimed yet.
+- **CI:** workflow #1677, run ID `50150966485`, failed during `:app:compileDebugKotlin`: Launcher and Firewall tests passed, but the Reader app unit-test step failed to compile and therefore did not complete its test execution. The compile error was traced to a missing opening brace on the Bookmarks action lambda in `ReaderReadingView.kt`; it caused parser-cascade unresolved references. Fix commit `b06dbb489b436276a9c9e130d66b588a42019aec` restores the lambda. Workflow #1678 is queued against that fix; no APK artifact is claimed yet.
 - **Device QA:** not performed.
 
 ## User-approved scope and implementation
