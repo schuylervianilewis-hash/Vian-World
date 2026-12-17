@@ -985,6 +985,7 @@ class ReaderMiniAppTest {
             assertTrue("Initial showWindow must succeed", fwm.showWindow("reader_wm_fix"))
             assertEquals("Initial showWindow must call addView once", 1, addViewCount)
             assertTrue("Visible window must report isAttached == true", readerWin.isAttached)
+            assertFalse("Reader starts in expanded presentation", readerWin.isReaderFoldedPresentationForTesting())
 
             // Hide Reader for Book Tracker -> keeps view attached, hides visually
             val hiddenId = bridge.hideReaderForExternalActivity("reader_wm_fix")
@@ -1168,6 +1169,19 @@ class ReaderMiniAppTest {
             val readView = instance.getReadingViewForTesting() ?: createReadingViewForTest(instance)
 
             val epubFile = File(testContext.cacheDir, "fallback_named_book.epub").apply { writeText("stub") }
+            // Seed the same on-disk TOC/cache structure that an imported five-chapter book has.
+            // EpubBook.totalChapters alone is not the Reader's chapter metadata source.
+            val bookCacheDir = File(testContext.filesDir, "book_77").apply {
+                deleteRecursively()
+                mkdirs()
+            }
+            val tocEntries = (0 until 5).joinToString(prefix = "[", postfix = "]") { index ->
+                """{"index":$index,"title":"Chapter ${index + 1}","wordCount":100,"sourceRef":"chapter_${index}.xhtml"}"""
+            }
+            File(bookCacheDir, "toc.json").writeText(tocEntries)
+            repeat(5) { index ->
+                File(bookCacheDir, "chapter_${index}.txt").writeText("Chapter ${index + 1} fixture text.")
+            }
             val bookWithTitle = EpubBook(
                 id = 77,
                 title = longTitle,
