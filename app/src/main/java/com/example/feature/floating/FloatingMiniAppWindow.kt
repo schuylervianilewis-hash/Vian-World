@@ -294,6 +294,8 @@ class FloatingMiniAppWindow(
     private var topBarCopyBtn: TextView? = null
     private var topBarCopyBtnBg: GradientDrawable? = null
     private var topBarReaderEditIconBtn: ImageButton? = null
+    // Keep an explicit presentation state because JVM Android stubs do not reliably expose View.visibility.
+    private var readerTopBarEditVisible: Boolean = false
     var topBarReaderEditContentDescription: String? = null
         private set
     private var bottomRightStickerView: View? = null
@@ -533,6 +535,12 @@ class FloatingMiniAppWindow(
     fun isFoldedReaderButtonAttachedForTesting(): Boolean =
         foldedReaderButtonView?.parent === rootCardView
     fun getTopBarReaderEditButtonForTesting(): ImageButton? = topBarReaderEditIconBtn
+    fun isReaderTopBarEditVisibleForTesting(): Boolean = readerTopBarEditVisible
+
+    private fun setReaderTopBarEditVisible(visible: Boolean) {
+        readerTopBarEditVisible = visible
+        topBarReaderEditIconBtn?.visibility = if (visible) View.VISIBLE else View.GONE
+    }
     fun getTopBarNoteEditButtonForTesting(): TextView? = topBarEditBtn
     fun getTopBarNoteCopyButtonForTesting(): TextView? = topBarCopyBtn
 
@@ -1909,7 +1917,7 @@ class FloatingMiniAppWindow(
                 }
             },
             onActiveBookChanged = { activeBook ->
-                topBarReaderEditIconBtn?.visibility = if (activeBook != null) View.VISIBLE else View.GONE
+                setReaderTopBarEditVisible(activeBook != null)
                 if (activeBook == null) {
                     windowTitle = "Reader"
                     titleView?.text = "Reader"
@@ -1932,8 +1940,7 @@ class FloatingMiniAppWindow(
         )
         readerInstance = instance
         instance.onCreate(savedSnapshot)
-        topBarReaderEditIconBtn?.visibility =
-            if (instance.getCurrentBookId() > 0) View.VISIBLE else View.GONE
+        setReaderTopBarEditVisible(instance.getCurrentBookId() > 0)
         val readerView = instance.createContentView(context)
         instance.onStart()
         instance.onResume()
