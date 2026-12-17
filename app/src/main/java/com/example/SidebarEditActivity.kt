@@ -706,6 +706,40 @@ class SidebarEditActivity : ComponentActivity() {
     }
 
     private fun persistStandaloneFolderUpdate(updatedFolderId: String): Boolean {
+        val containerId = intent.getStringExtra("CONTAINER_ID") ?: intent.getStringExtra("HANDLE_ID") ?: "sidebar"
+        val isDefaultContainer = containerId == "sidebar" ||
+            containerId == "handle_1_swipe_left" || containerId == "handle_1"
+
+        if (intent.getBooleanExtra("FOLDER_PARENT_HYBRID_GRID", false)) {
+            // Hybrid Grid stores each cell as an object; preserve its span and coordinates.
+            val gridKey = "handle_${containerId}_hybrid_grid_${pageId}"
+            val legacyGridKey = "hybrid_grid_${pageId}"
+            val existingGridJson = prefs.getString(gridKey, null)
+                ?: (if (isDefaultContainer) prefs.getString(legacyGridKey, null) else null)
+                ?: "[]"
+            val gridArray = try {
+                JSONArray(existingGridJson)
+            } catch (_: Exception) {
+                return false
+            }
+            val targetUuid = folderUuidFromSerializedId(updatedFolderId) ?: return false
+            if (!replaceFolderRecursively(gridArray, targetUuid, updatedFolderId)) return false
+            val gridJson = gridArray.toString()
+            val editor = prefs.edit().putString(gridKey, gridJson)
+            if (isDefaultContainer) editor.putString(legacyGridKey, gridJson)
+            if (!editor.commit()) return false
+            try {
+                sendBroadcast(Intent("ELEMENT_ADDED_TO_HYBRID").apply {
+                    putExtra("PAGE_ID", pageId)
+                    putExtra("CONTAINER_ID", containerId)
+                    setPackage(packageName)
+                })
+            } catch (error: Exception) {
+                com.example.core.LogKeeper.writeLog("FolderElement", "Hybrid Grid folder persisted but refresh broadcast failed: ${error.message}")
+            }
+            return true
+        }
+
         val rootArray = try {
             JSONArray(prefs.getString(myPrefKey, "[]") ?: "[]")
         } catch (_: Exception) {
@@ -714,9 +748,6 @@ class SidebarEditActivity : ComponentActivity() {
         val targetUuid = folderUuidFromSerializedId(updatedFolderId) ?: return false
         if (!replaceFolderRecursively(rootArray, targetUuid, updatedFolderId)) return false
 
-        val containerId = intent.getStringExtra("CONTAINER_ID") ?: intent.getStringExtra("HANDLE_ID") ?: "sidebar"
-        val isDefaultContainer = containerId == "sidebar" ||
-            containerId == "handle_1_swipe_left" || containerId == "handle_1"
         val appsJson = rootArray.toString()
         val editor = prefs.edit().putString(myPrefKey, appsJson)
         if (isDefaultContainer) editor.putString("sidebar_apps_$pageId", appsJson)

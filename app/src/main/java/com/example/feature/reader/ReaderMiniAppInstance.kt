@@ -152,7 +152,7 @@ class ReaderMiniAppInstance(
         if (folded) {
             readingView?.setHostVisualUpdatesSuppressed(true)
             readingView?.pauseAutoScrollForHostPause()
-            readingView?.saveCurrentProgressImmediately()
+            readingView?.saveCurrentProgressForFold()
         } else {
             readingView?.setHostVisualUpdatesSuppressed(false)
             onReadingToolbarVisibilityChanged?.invoke(

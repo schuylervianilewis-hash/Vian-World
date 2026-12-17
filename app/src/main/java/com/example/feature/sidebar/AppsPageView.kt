@@ -933,13 +933,8 @@ class AppsPageView(
                     )
                 }
 
-                val isFloatingMiniApp = item.id in setOf(
-                    "system:dictionary_floating",
-                    "system:translation_floating",
-                    "system:ebook_reader",
-                    "system:pomodoro_floating",
-                    "system:test_notes"
-                )
+                val isFloatingMiniApp = item.id.startsWith("system:") &&
+                    ALL_FLOATING_WINDOWS.any { it.action == item.id.removePrefix("system:") }
                 val supportsCustomIcon = item !is SidebarItem.Folder && item !is SidebarItem.Spacer
                 if (supportsCustomIcon) {
                     menuItems.add(

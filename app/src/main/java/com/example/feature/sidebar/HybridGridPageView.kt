@@ -855,6 +855,28 @@ class HybridGridPageView(
                                         }
                                     )
                                 }
+                                if (parsed is SidebarItem.Folder) {
+                                    menuItems.add(
+                                        SidebarActionMenuHelper.ActionMenuItem(
+                                            title = "Edit",
+                                            iconResId = android.R.drawable.ic_menu_edit
+                                        ) {
+                                            val intent = Intent(context, com.example.SidebarEditActivity::class.java).apply {
+                                                putExtra("FOLDER_UUID", parsed.uuid)
+                                                putExtra("FOLDER_FULL_ID", parsed.id)
+                                                putExtra("PAGE_ID", pageId)
+                                                putExtra("CONTAINER_ID", containerId)
+                                                putExtra("HANDLE_ID", containerId)
+                                                putExtra("PAGE_TYPE", "hybrid_grid")
+                                                putExtra("FOLDER_COMMIT_DIRECT", true)
+                                                putExtra("FOLDER_PARENT_HYBRID_GRID", true)
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                            EditNavigation.launch(context, intent)
+                                            onClose?.invoke() ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
+                                        }
+                                    )
+                                }
                                 val isPwa = parsed is SidebarItem.Pwa || item.id.startsWith("pwa:")
                                 if (isPwa) {
                                     val pwaId = if (parsed is SidebarItem.Pwa) parsed.pwaId else item.id.removePrefix("pwa:")
@@ -884,6 +906,23 @@ class HybridGridPageView(
                                                 putExtra("EDIT_ELEMENT_ID", linkElementId)
                                                 putExtra("CONTAINER_ID", containerId)
                                                 putExtra("PAGE_ID", pageId)
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                            EditNavigation.launch(context, intent)
+                                            onClose?.invoke() ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
+                                        }
+                                    )
+                                }
+                                val isFloatingMiniApp = parsed is SidebarItem.SystemAction &&
+                                    ALL_FLOATING_WINDOWS.any { it.action == parsed.action }
+                                if (isFloatingMiniApp) {
+                                    menuItems.add(
+                                        SidebarActionMenuHelper.ActionMenuItem(
+                                            title = "Edit",
+                                            iconResId = android.R.drawable.ic_menu_edit
+                                        ) {
+                                            val intent = Intent(context, com.example.IconPickerActivity::class.java).apply {
+                                                putExtra("item_id", item.id)
                                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                             }
                                             EditNavigation.launch(context, intent)
@@ -1231,6 +1270,29 @@ class HybridGridPageView(
                             }
                         )
                     }
+                    if (parsed is SidebarItem.Folder) {
+                        menuItems.add(
+                            SidebarActionMenuHelper.ActionMenuItem(
+                                title = "Edit",
+                                iconResId = android.R.drawable.ic_menu_edit
+                            ) {
+                                val intent = Intent(context, com.example.SidebarEditActivity::class.java).apply {
+                                    putExtra("FOLDER_UUID", parsed.uuid)
+                                    putExtra("FOLDER_FULL_ID", parsed.id)
+                                    putExtra("PAGE_ID", pageId)
+                                    putExtra("CONTAINER_ID", containerId)
+                                    putExtra("HANDLE_ID", containerId)
+                                    putExtra("PAGE_TYPE", "hybrid_grid")
+                                    putExtra("FOLDER_COMMIT_DIRECT", true)
+                                    putExtra("FOLDER_PARENT_HYBRID_GRID", true)
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                EditNavigation.launch(context, intent)
+                                popupWindow?.dismiss()
+                                onClose?.invoke() ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
+                            }
+                        )
+                    }
                     val isPwa = parsed is SidebarItem.Pwa || itemId.startsWith("pwa:")
                     if (isPwa) {
                         val pwaId = if (parsed is SidebarItem.Pwa) parsed.pwaId else itemId.removePrefix("pwa:")
@@ -1261,6 +1323,24 @@ class HybridGridPageView(
                                     putExtra("EDIT_ELEMENT_ID", linkElementId)
                                     putExtra("CONTAINER_ID", containerId)
                                     putExtra("PAGE_ID", pageId)
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                EditNavigation.launch(context, intent)
+                                popupWindow?.dismiss()
+                                onClose?.invoke() ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
+                            }
+                        )
+                    }
+                    val isFloatingMiniApp = parsed is SidebarItem.SystemAction &&
+                        ALL_FLOATING_WINDOWS.any { it.action == parsed.action }
+                    if (isFloatingMiniApp) {
+                        menuItems.add(
+                            SidebarActionMenuHelper.ActionMenuItem(
+                                title = "Edit",
+                                iconResId = android.R.drawable.ic_menu_edit
+                            ) {
+                                val intent = Intent(context, com.example.IconPickerActivity::class.java).apply {
+                                    putExtra("item_id", itemId)
                                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 }
                                 EditNavigation.launch(context, intent)

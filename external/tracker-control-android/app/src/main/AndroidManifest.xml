@@ -116,6 +116,7 @@
         <activity
             android:name="eu.faircode.netguard.ActivitySettings"
             android:configChanges="orientation|screenSize"
+            android:taskAffinity="${applicationId}.shield"
             android:exported="true"
             android:label="@string/menu_settings"
             android:theme="@style/AppThemeRed.NoActionBar"

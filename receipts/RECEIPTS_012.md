@@ -1,32 +1,24 @@
-# RECEIPTS_012.md
+# Receipt 012 — Branch 025 Sidebar, Reader and Shield corrections
 
-- **Timestamp:** 2026-08-12T15:11
-- **Requested:** Implement Phase 10 (The Background System Hub).
-- **Files touched:**
-  - `app/src/main/java/com/example/feature/system_hub/VianSideAccessibilityService.kt`
-  - `app/src/main/java/com/example/feature/system_hub/CursorManager.kt`
-  - `app/src/main/java/com/example/feature/system_hub/AutoScrollManager.kt`
-  - `app/src/main/java/com/example/feature/system_hub/LongScreenshotManager.kt`
-  - `app/src/main/java/com/example/feature/system_hub/CallRecorderManager.kt`
-  - `app/src/main/java/com/example/feature/system_hub/FloatingRecordButtonView.kt`
-  - `app/src/main/java/com/example/feature/system_hub/QuickTileHandler.kt`
-  - `app/src/main/java/com/example/feature/system_hub/DisplayHandler.kt`
-  - `app/src/main/java/com/example/feature/system_hub/MediaVolumeHandler.kt`
-  - `app/src/main/java/com/example/feature/system_hub/BlueLightFilterManager.kt`
-  - `app/src/main/java/com/example/feature/system_hub/QRCropActivity.kt`
-  - `app/src/main/java/com/example/feature/system_hub/BarcodeScannerActivity.kt`
-  - `app/src/main/java/com/example/feature/system_hub/RecordingsActivity.kt`
-  - `app/src/main/java/com/example/core/NetSpeedManager.kt`
-  - `app/src/main/java/com/example/core/HandleService.kt`
-  - `app/src/main/java/com/example/core/PinUtils.kt`
-  - `app/src/main/java/com/example/feature/settings/NetSpeedSettingsScreen.kt`
-  - `app/src/main/java/com/example/feature/settings/CallRecorderSettingsScreen.kt`
-  - `app/src/main/java/com/example/feature/settings/SettingsActivity.kt`
-- **What was done:**
-  - Migrated the Accessibility Suite components. Rewrote `VianSideAccessibilityService`'s initialization lifecycle (`onServiceConnected`) to instead use `onStartCommand` as a modular orchestrator, loading `CursorManager`, `AutoScrollManager`, and `LongScreenshotManager` strictly on-demand.
-  - Migrated `NetSpeedManager` to `core/` and integrated it into `HandleService`. Replaced the legacy floating overlay approach with a dynamic foreground notification update (`updateForegroundNotification()`). Hooked it to `ACTION_SCREEN_ON`/`OFF` to halt polling when the screen is locked, completely removing background battery drain.
-  - Migrated `CallRecorderManager` and its dependent files as dormant, decoupled modules.
-  - Migrated hardware handlers (`QuickTileHandler`, `MediaVolumeHandler`, `DisplayHandler`, `BlueLightFilterManager`) as stateless singletons.
-  - Cleaned up stubs in `SettingsActivity`.
-- **Verification:** Local build only (`gradle compileDebugKotlin`). Success.
-- **Deviation:** `LongScreenshotManager` temporarily had `FloatingTriggerService` visibility toggles commented out, as the trigger architecture is now handled by `HandleService`.
+- **Branch:** `feature/025-sidebar-reader-shield-fixes`
+- **Branch number:** `025`
+- **Base:** Branch 024, `f503e43047ea491c2d3c044f81c3815cc4b9f697`
+- **Implementation commit:** recorded after tree/commit creation.
+- **CI:** pending.
+- **APK artifact:** pending.
+- **Device QA:** not performed.
+
+## Implemented source scope
+
+- Hybrid Grid normal parent and folder-popup long-press menus include Folder Edit and floating mini-app Edit.
+- Hybrid Grid Folder direct-save updates the Hybrid Grid JSON storage and preserves cell geometry instead of writing to the Apps Grid storage key.
+- Apps Grid floating mini-app Edit classification follows all IDs in `ALL_FLOATING_WINDOWS`.
+- Reader Book Info is moved into the bottom action row and covered by a row-membership regression assertion.
+- Reader top-bar Edit routes to Book Tracker for the active EPUB; it is hidden when no book is open. Reader Settings remains in the bottom toolbar.
+- Reader fold presentation uses the non-blocking SharedPreferences checkpoint path; durable sleep/save paths remain synchronous. Fold/unfold duration logs are emitted for on-device comparison.
+- Shared mini-app drag hold is set to 300 ms and the existing gesture-cancellation regression test asserts the new value.
+- Shield ActivitySettings receives `${applicationId}.shield` affinity, a direct finish-on-toolbar-Back action and a null-safe Support ActionBar guard; tests cover affinity and finish behaviour.
+
+## Verification
+
+No test or APK result is claimed until GitHub Actions reports the outcome for the final implementation SHA. Physical-device checks remain required for UI behaviour, Back navigation and measured fold/unfold responsiveness.

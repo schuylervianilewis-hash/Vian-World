@@ -576,7 +576,7 @@ class FloatingMiniAppFrameworkTest {
 
     @Test
     fun miniAppTopBarsAndFoldedButtonsRequireTheFullLongPressBeforeDragging() {
-        assertEquals(1_000L, MINI_APP_DRAG_HOLD_DURATION_MS)
+        assertEquals(300L, MINI_APP_DRAG_HOLD_DURATION_MS)
         val gate = MiniAppLongPressDragGate(Handler(Looper.getMainLooper()))
 
         // Movement before the hold threshold cancels the drag and cannot be re-armed mid-gesture.

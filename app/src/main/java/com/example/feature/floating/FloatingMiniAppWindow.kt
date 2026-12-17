@@ -62,7 +62,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 
-internal const val MINI_APP_DRAG_HOLD_DURATION_MS = 1_000L
+internal const val MINI_APP_DRAG_HOLD_DURATION_MS = 300L
 
 /** Shared hold-before-drag gate for mini-app top bars and folded triggers. */
 internal class MiniAppLongPressDragGate(
@@ -1909,6 +1909,7 @@ class FloatingMiniAppWindow(
                 }
             },
             onActiveBookChanged = { activeBook ->
+                topBarReaderEditIconBtn?.visibility = if (activeBook != null) View.VISIBLE else View.GONE
                 if (activeBook == null) {
                     windowTitle = "Reader"
                     titleView?.text = "Reader"
@@ -1931,6 +1932,8 @@ class FloatingMiniAppWindow(
         )
         readerInstance = instance
         instance.onCreate(savedSnapshot)
+        topBarReaderEditIconBtn?.visibility =
+            if (instance.getCurrentBookId() > 0) View.VISIBLE else View.GONE
         val readerView = instance.createContentView(context)
         instance.onStart()
         instance.onResume()
@@ -2689,16 +2692,21 @@ class FloatingMiniAppWindow(
                 setStroke((1 * density).toInt().coerceAtLeast(1), Color.parseColor("#45475A"))
             }
             val readerSettingsBtn = ImageButton(context).apply {
-                setImageResource(com.example.R.drawable.ic_settings_cog)
+                setImageResource(android.R.drawable.ic_menu_edit)
                 setColorFilter(Color.parseColor("#CDD6F4"))
-                contentDescription = "Reader Settings"
-                topBarReaderEditContentDescription = "Reader Settings"
+                contentDescription = "Edit"
+                topBarReaderEditContentDescription = "Edit"
                 scaleType = ImageView.ScaleType.CENTER_INSIDE
                 background = iconSettingsBg
                 setPadding((6 * density).toInt(), (4 * density).toInt(), (6 * density).toInt(), (4 * density).toInt())
                 layoutParams = LinearLayout.LayoutParams((36 * density).toInt(), (26 * density).toInt())
+                visibility = View.GONE
                 setOnClickListener {
-                    FloatingMiniAppBridge.getInstance(context).launchReaderSettingsFromReader(instanceId)
+                    val activeBookId = readerInstance?.getCurrentBookId() ?: -1
+                    if (activeBookId > 0) {
+                        FloatingMiniAppBridge.getInstance(context)
+                            .launchBookTrackerFromReader(instanceId, activeBookId)
+                    }
                 }
             }
             topBarReaderEditIconBtn = readerSettingsBtn
@@ -4631,6 +4639,7 @@ class FloatingMiniAppWindow(
         if (!isReaderApp()) return
         val root = rootCardView ?: return
         if (readerFoldedPresentationState) return
+        val foldStartedAt = android.os.SystemClock.elapsedRealtime()
 
         readerFoldRestoreBounds = if (isImeShifted && !isMaximized) {
             normalFloatingBounds.copyBounds()
@@ -4674,11 +4683,17 @@ class FloatingMiniAppWindow(
                 height = size
             )
         )
+        LogKeeper.log(
+            context,
+            "ReaderPerformance",
+            "FOLD_PRESENTATION_COMPLETE id=$instanceId durationMs=${android.os.SystemClock.elapsedRealtime() - foldStartedAt}"
+        )
     }
 
     private fun restoreReaderExpandedPresentation() {
         if (!isReaderApp()) return
         val root = rootCardView ?: return
+        val unfoldStartedAt = android.os.SystemClock.elapsedRealtime()
         foldedReaderButtonView?.visibility = View.GONE
         readerFoldedPresentationState = false
 
@@ -4703,6 +4718,11 @@ class FloatingMiniAppWindow(
             readerInstance?.getCurrentScreenModeForTesting() == com.example.feature.reader.ReaderScreenMode.READING &&
                 readerInstance?.getReadingViewForTesting()?.isBottomToolbarVisibleForTesting() == true
         setReaderBottomRightStickerHidden(toolbarVisibleInReading)
+        LogKeeper.log(
+            context,
+            "ReaderPerformance",
+            "UNFOLD_PRESENTATION_COMPLETE id=$instanceId durationMs=${android.os.SystemClock.elapsedRealtime() - unfoldStartedAt}"
+        )
     }
 
     override fun onFold(folded: Boolean) {

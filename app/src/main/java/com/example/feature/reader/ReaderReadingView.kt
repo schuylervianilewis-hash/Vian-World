@@ -817,13 +817,8 @@ class ReaderReadingView(
             setPadding(dp(8), dp(2), dp(8), bottomToolbarBottomPaddingPx)
         }
 
-        // Separate Book Info action row; chapter progress is in the floating top bar.
-        val toolbarHeaderRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2), 0, dp(2), dp(2))
-        }
-
+        // Book Info now shares the bottom action row with the other Reader actions.
+        // Chapter progress remains in the floating top bar.
         // Chapter List / TOC is placed in the icon row below, not above the progress SeekBar.
         bookDetailsButton = ImageButton(context).apply {
             setImageResource(R.drawable.ic_chapters_list)
@@ -855,7 +850,6 @@ class ReaderReadingView(
             }
             setOnClickListener { showBookInfoPopup() }
         }
-        toolbarHeaderRow.addView(bookInfoButton)
         // Reassert the accessible label after attachment so the action remains discoverable
         // when the lazy toolbar is first materialized.
         bookInfoButton.contentDescription = bookInfoButtonContentDescriptionState
@@ -870,7 +864,6 @@ class ReaderReadingView(
         }
         // Chapter/total/percentage now lives in the floating window top bar.
         // Keep this label model for seek previews and tests, but do not render it above the SeekBar.
-        bottomToolbarLayout.addView(toolbarHeaderRow)
 
         // Single compact row strictly ordered: Prev chapter -> full-book progress SeekBar -> Next chapter
         navSeekRow = LinearLayout(context).apply {
@@ -940,7 +933,7 @@ class ReaderReadingView(
         navSeekRowChildrenForTesting.add(nextChapterButton)
         bottomToolbarLayout.addView(navSeekRow)
 
-        // 7-Icon Action Row: Library, Chapter List/TOC, Bookmark, TTS, Auto-Scroll, Search, Settings.
+        // Bottom action row: Library, Chapter List/TOC, Book Info, Bookmark, TTS, Auto-Scroll, Search, Settings.
         iconRowLayout = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -975,7 +968,12 @@ class ReaderReadingView(
         }
         iconRowLayout.addView(bookDetailsButton)
         iconRowActionsForTesting.add(bookDetailsButton to "Chapter List / TOC")
-        bookmarkToolbarIcon = createToolbarIcon(R.drawable.ic_bookmark_outline, "Bookmarks") {
+        bookInfoButton.layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f).apply {
+            setMargins(dp(1), 0, dp(1), 0)
+        }
+        iconRowLayout.addView(bookInfoButton)
+        iconRowActionsForTesting.add(bookInfoButton to "Book Info")
+        bookmarkToolbarIcon = createToolbarIcon(R.drawable.ic_bookmark_outline, "Bookmarks")
             toggleBookmarkOverlay()
         }
         iconRowLayout.addView(bookmarkToolbarIcon)
@@ -3019,6 +3017,23 @@ class ReaderReadingView(
         repository.saveReadingProgressAsync(book.id, currentChapterIndex, currentScrollY, updateOpenRecency = true)
     }
 
+    /**
+     * Folding is a presentation change, not a shutdown boundary. Update the in-memory checkpoint
+     * immediately and let SharedPreferences flush on its background writer so disk I/O does not
+     * block the main-thread fold transition. Durable sleep/save paths retain the synchronous method.
+     */
+    fun saveCurrentProgressForFold() {
+        val book = currentBook ?: return
+        scrollSaveJob?.cancel()
+        repository.saveSyncResumeCheckpoint(
+            bookId = book.id,
+            chapterIndex = currentChapterIndex,
+            scrollY = currentScrollY,
+            commitImmediately = false
+        )
+        repository.saveReadingProgressAsync(book.id, currentChapterIndex, currentScrollY, updateOpenRecency = true)
+    }
+
     // --- Search Feature ---
     private fun toggleSearchBar() {
         ensureSearchBar()
@@ -3458,6 +3473,10 @@ class ReaderReadingView(
         // where ViewGroup.addView() does not maintain View.parent. The icon-row registry
         // is populated at the same point as the real iconRowLayout.addView() call above.
         return iconRowActionsForTesting.any { (button, _) -> button === bookDetailsButton }
+    }
+    fun isBookInfoButtonInIconRowForTesting(): Boolean {
+        ensureBottomToolbar()
+        return iconRowActionsForTesting.any { (button, _) -> button === bookInfoButton }
     }
     fun isFullBookProgressLabelAttachedForTesting(): Boolean {
         ensureBottomToolbar()

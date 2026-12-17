@@ -1,54 +1,43 @@
-# Vian World — Branch 024
+# Vian World — Branch 025
 
-**Branch number:** `024`  
-**Branch role:** Shield return-to-caller task isolation  
-**Based on:** `feature/sidebar-folder-element-editing` (`023`)  
-**Base commit:** `5f36366096b1c96ac35749c8d7415aef5a948bcc`  
-**Implementation scope:** Correct Shield ActivityMain task affinity so opening Shield from Vian Settings or another app creates/reuses a Shield task without clearing the caller's or Vian Launcher's task; add manifest/task-affinity regression coverage  
+**Branch number:** `025`  
+**Branch role:** Sidebar normal-grid long-press repairs, Reader toolbar/navigation and fold responsiveness, shared floating mini-app drag timing, and Shield Settings return/crash repair  
+**Based on:** `feature/024-shield-return-to-caller` (`024`)  
+**Base commit:** `f503e43047ea491c2d3c044f81c3815cc4b9f697`  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
 **Package:** `shura.el.viabhronicat`
 
-Made on a low-end phone using GitHub, ChatGPT and Android tooling.
+## Purpose
 
-## Branch 024 purpose
+Carry the agreed immediate corrections forward from Branch 024 without modifying the completed Shield ActivityMain task-affinity change or the earlier Branch 023 Folder transaction work.
 
-Fix the Shield navigation regression where opening Shield and then returning can land in Vian World's launcher app drawer instead of the app that initiated the navigation.
+## Scope
 
-### Approved scope
+1. Normal Sidebar Hybrid Grid parent and folder-popup long-press menus expose Folder **Edit** and floating mini-app **Edit**. Floating mini-app Edit opens the existing icon editor; icon change remains inside Edit, with no separate Change Icon menu entry.
+2. Folder Edit from Hybrid Grid commits back to the Hybrid Grid's actual persisted JSON while preserving cell span/position, including nested Folder replacement.
+3. Apps Grid recognises every current `ALL_FLOATING_WINDOWS` catalogue ID, not only the original five IDs.
+4. Reader Book Info moves into the bottom action row.
+5. Reader top-bar **Edit** opens Book Tracker for the currently open EPUB; it stays hidden when no book is open. Reader Settings remains in the bottom toolbar.
+6. Reader fold checkpoint writes no longer synchronously commit SharedPreferences on the visual fold path. Existing durable sleep/save paths retain their synchronous checkpoint path. Fold/unfold duration logs are added for measurement.
+7. Shared floating mini-app top-bar/folded-trigger hold-before-drag timing matches LiteReader at 300 ms; early movement still cancels the drag.
+8. Shield Settings gets the dedicated `${applicationId}.shield` task affinity, caller-preserving toolbar Back, and a null-safe Support ActionBar guard.
 
-1. Give the integrated Shield `ActivityMain` a dedicated task affinity distinct from Vian World's launcher task.
-2. Preserve the existing explicit Shield-entry extra and intent flags unless test/source analysis proves a narrowly scoped change is required.
-3. Add regression coverage verifying the merged `ActivityMain` task affinity resolves to the dedicated Shield affinity (`<applicationId>.shield`).
-4. Run the Firewall/Shield unit tests and the complete Android pipeline where possible.
+## Boundaries
 
-### Explicit boundaries
-
-- Do not change Launcher task affinity or launcher back-stack behavior.
-- Do not change Shield Settings UI, firewall rules, VPN state, or service lifecycle.
-- Do not modify the Reader corrections or Branch 023 Sidebar Folder/element editing.
-- Do not refactor generic task/navigation helpers.
 - Do not merge to `main` without approval.
+- Do not change floating mini-app IDs, launch configuration, placement or runtime state.
+- Do not change Reader's independent Settings action in the bottom toolbar.
+- Do not weaken durable save ordering for sleep/shutdown.
+- PWA full-state backup, Log Keeper split, general hardening and Reader APK/resource reduction remain separate roadmap work.
 
 ## Verification gates
 
-- Verify the merged manifest declares `ActivityMain` with `android:taskAffinity="${applicationId}.shield"`.
-- Unit test that PackageManager resolves the dedicated affinity for `ActivityMain`.
-- Run Firewall/Shield unit tests.
-- Run full Launcher, Firewall and Reader test suites and assemble/upload the debug APK.
-- Physical-device QA: open Shield from Vian Settings and from another app; open Shield Settings; press Back through Shield; confirm the original caller app is revealed and the Vian launcher app drawer is not surfaced unexpectedly.
-- CI does not replace physical-device task/back-stack verification.
-
-## Branch status
-
-Branch `024` is the current numbered development line for the isolated Shield return-navigation fix. Branch `023` remains unchanged as the Sidebar Folder/element editing line. Branch `023`'s CI run is still reported in progress at APK assembly; its 719 unit tests passed.
-
-## Implementation and verification receipt
-
-- Implemented in `external/tracker-control-android/app/src/main/AndroidManifest.xml`: Shield `ActivityMain` now uses the dedicated `${applicationId}.shield` task affinity. Existing `NEW_TASK | CLEAR_TOP | SINGLE_TOP` Shield entry intent is preserved, so Shield opens/reuses its own task rather than clearing the Vian Launcher task.
-- Added `ActivityMainNavigationTest.shieldActivityUsesDedicatedTaskAffinityInsteadOfLauncherTask` to assert the resolved affinity is distinct from the app/Launcher default affinity.
-- Commits: `25cb21d` (manifest), `14143ae` (regression test), `990b519` (README package correction).
-- Branch 024 workflow #1665 is queued; tests/build are not yet verified.
-- Branch 023 workflow #1659 remains stuck/reported in progress at APK assembly after all 719 unit tests passed. Its logs are not currently available while the job is active.
-- Physical-device back-stack verification remains pending.
+- GitHub Actions full tests and APK assembly/upload.
+- Confirm Reader toolbar order and Book Tracker routing.
+- Confirm fold/unfold timing logs on-device against LiteReader; CI is not a performance benchmark.
+- Confirm Sidebar Edit/Remove menus in Apps Grid, Hybrid Grid parent grid and nested folder popup.
+- Confirm Hybrid Grid Folder name/icon/children persist on Save and roll back on Cancel/Back.
+- Confirm Shield Settings opened from Shield and Android system Settings returns to the actual caller; verify no crash.
+- Physical-device QA remains separate from CI.

@@ -15,9 +15,11 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.util.Xml;
+import android.content.pm.ActivityInfo;
 import android.view.View;
 
 import androidx.preference.EditTextPreference;
@@ -70,6 +72,25 @@ public class ActivitySettingsTest {
         assertNotNull(activity.findViewById(R.id.toolbar));
         assertNotNull(activity.findViewById(R.id.appbar));
         assertNotNull(activity.findViewById(R.id.settings_container));
+    }
+
+    @Test
+    public void settingsActivityUsesDedicatedShieldTaskAffinity() throws Exception {
+        ActivityInfo info = context.getPackageManager().getActivityInfo(
+                new ComponentName(context, ActivitySettings.class), 0);
+
+        assertEquals(context.getPackageName() + ".shield", info.taskAffinity);
+    }
+
+    @Test
+    public void toolbarNavigationFinishesSettingsAndDoesNotCreateAParentTask() {
+        ActivitySettings activity = Robolectric.buildActivity(ActivitySettings.class).create().get();
+
+        MaterialToolbar toolbar = activity.findViewById(R.id.toolbar);
+        assertNotNull(toolbar.getNavigationIcon());
+        activity.finishSettingsFromToolbar();
+
+        assertTrue(activity.isFinishing());
     }
 
     @Test

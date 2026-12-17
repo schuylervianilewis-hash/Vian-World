@@ -35,8 +35,20 @@ public class ActivitySettings extends SettingsHostActivity {
         setContentView(R.layout.activity_settings);
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
-        getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        if (toolbar != null) {
+            setSupportActionBar(toolbar);
+            androidx.appcompat.app.ActionBar actionBar = getSupportActionBar();
+            if (actionBar != null) {
+                actionBar.setDisplayHomeAsUpEnabled(true);
+            } else {
+                Log.w(TAG, "Support ActionBar unavailable; wiring the MaterialToolbar navigation directly");
+            }
+            toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material);
+            toolbar.setNavigationContentDescription("Back");
+            toolbar.setNavigationOnClickListener(v -> finishSettingsFromToolbar());
+        } else {
+            Log.e(TAG, "Settings toolbar is missing; system Back remains available");
+        }
 
         View appBar = findViewById(R.id.appbar);
         View appBarInsetTarget = resolveAppBarInsetTarget(appBar, toolbar);
@@ -63,6 +75,10 @@ public class ActivitySettings extends SettingsHostActivity {
         });
 
         initializeSettingsHost(R.id.settings_container, savedInstanceState);
+    }
+
+    void finishSettingsFromToolbar() {
+        finish();
     }
 
     static View resolveAppBarInsetTarget(View appBar, MaterialToolbar toolbar) {
