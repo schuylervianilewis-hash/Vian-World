@@ -1,24 +1,64 @@
 # Receipt 127 — Branch 025 Sidebar, Reader and Shield corrections
 
-- **Branch:** `feature/025-sidebar-reader-shield-fixes`
-- **Branch number:** `025`
+- **Date:** 18 December 2026
+- **Branch:** `feature/025-sidebar-reader-shield-fixes` (`025`)
+- **Source implementation head:** `6a1020b89df50cf81abe10b61b80dc1d2529e533`
 - **Base:** Branch 024, `f503e43047ea491c2d3c044f81c3815cc4b9f697`
-- **Implementation head:** `3597e60996332dfb22a84e02019f51140b6ac3f4`
-- **CI:** pending at the time of this receipt update; see workflow #1674, run ID `50150302888`.
-- **APK artifact:** pending.
+- **CI:** workflow #1677, run ID `50150966485`.
+- **Verified at receipt update:** Launcher, Firewall and Reader unit-test suites passed; test-report upload passed. APK assembly was still in progress; artifact upload and final workflow conclusion were pending.
 - **Device QA:** not performed.
 
-## Implemented source scope
+## User-approved scope and implementation
 
-- Hybrid Grid normal parent and folder-popup long-press menus include Folder Edit and floating mini-app Edit.
-- Hybrid Grid Folder direct-save updates the Hybrid Grid JSON storage and preserves cell geometry instead of writing to the Apps Grid storage key.
-- Apps Grid floating mini-app Edit classification follows all IDs in `ALL_FLOATING_WINDOWS`.
-- Reader Book Info is moved into the bottom action row. The eight-action row uses fixed 40dp controls in a horizontal scroll container so narrow floating windows do not shrink the touch targets.
-- Reader top-bar Edit routes to Book Tracker for the active EPUB; it is hidden when no book is open. Reader Settings remains in the bottom toolbar.
-- Reader fold presentation uses the non-blocking SharedPreferences checkpoint path; durable sleep/save paths remain synchronous. Checkpoint enqueue, fold/unfold bounds and callback stages, and total fold/unfold duration are logged for on-device comparison.
-- Shared mini-app drag hold is set to 300 ms and the regression test asserts the new value.
-- Shield ActivitySettings receives `${applicationId}.shield` affinity, a direct finish-on-toolbar-Back action and a null-safe Support ActionBar guard; tests cover affinity and finish behaviour.
+### Sidebar normal grids
 
-## Verification
+- Hybrid Grid parent and folder-popup long-press menus now expose Folder **Edit** and floating mini-app **Edit**, alongside Remove.
+- Floating mini-app recognition uses all current `ALL_FLOATING_WINDOWS` catalogue entries, not the previous five-ID hard-coded subset.
+- Edit opens the existing icon editor; icon change remains inside Edit. No separate Change Icon menu item was added.
+- Hybrid Grid Folder Edit passes the correct parent context and commits the updated serialized Folder ID back into the Hybrid Grid JSON. It preserves grid cell coordinates/spans, supports nested folder replacement, checks the isolated/alternate/legacy grid keys, and broadcasts a scoped grid refresh.
+- Existing Apps Grid Folder Edit remains on its existing Apps Grid save path.
 
-No test or APK result is claimed until workflow #1674 completes for the implementation head. Physical-device checks remain required for UI behaviour, Back navigation, gesture feel, and measured fold/unfold responsiveness.
+### Reader and floating mini-app gestures
+
+- Book Info moved into the bottom action row.
+- The eight actions use fixed 40dp controls inside a horizontal scroll container so narrow floating windows do not squeeze the touch targets.
+- Reader top-bar Edit opens Book Tracker for the currently open EPUB and is hidden when no book is open. Reader Settings remains in the bottom toolbar.
+- Folding uses the non-blocking SharedPreferences checkpoint path; synchronous checkpointing remains in the durable sleep/save path.
+- Fold/unfold timing includes checkpoint enqueue, Reader callback, bounds restore/update and total presentation timing.
+- Shared floating mini-app hold-before-drag is 300 ms; existing movement cancellation is retained.
+
+### Shield Settings
+
+- ActivitySettings uses `${applicationId}.shield` task affinity.
+- Toolbar Back finishes the Settings activity to return to the caller.
+- Support ActionBar setup is null-safe, with a direct MaterialToolbar navigation fallback.
+- Tests cover task affinity and the toolbar finish path.
+
+## Exact files changed
+
+- `app/src/main/java/com/example/feature/sidebar/AppsPageView.kt`
+- `app/src/main/java/com/example/feature/sidebar/HybridGridPageView.kt`
+- `app/src/main/java/com/example/SidebarEditActivity.kt`
+- `app/src/main/java/com/example/feature/reader/ReaderReadingView.kt`
+- `app/src/main/java/com/example/feature/reader/ReaderMiniAppInstance.kt`
+- `app/src/main/java/com/example/feature/floating/FloatingMiniAppWindow.kt`
+- `app/src/test/java/com/example/feature/reader/ReaderMiniAppTest.kt`
+- `app/src/test/java/com/example/feature/floating/FloatingMiniAppFrameworkTest.kt`
+- `external/tracker-control-android/app/src/main/AndroidManifest.xml`
+- `external/tracker-control-android/app/src/main/java/eu/faircode/netguard/ActivitySettings.java`
+- `external/tracker-control-android/app/src/test/java/eu/faircode/netguard/ActivitySettingsTest.java`
+- Branch-local `README.md`
+- `receipts/RECEIPTS_127.md`
+
+The inherited `receipts/RECEIPTS_012.md` is preserved unchanged; the repository's previous highest receipt was 126.
+
+## Other project work deliberately kept separate
+
+- Task 29: full PWA backup/restore including safely exportable local data, binary streaming, integrity/staging/rollback and explicit session-data exclusions. Not implemented in Branch 025; Branch 026 is next sequential branch if this remains next in the approved order.
+- Log Keeper UI/catcher split, general hardening/resource work, Reader APK/resource minification and the separate lightweight Reader loading rebuild remain queued. They were not folded into this implementation.
+
+## Remaining verification
+
+- Wait for workflow #1677 to finish APK assembly, upload and final conclusion.
+- Install the resulting APK and complete the device QA checklist in Branch 025 README: Sidebar Apps/Hybrid grids and nested folder persistence; all floating mini-app Edit entries; Reader toolbar/Book Tracker/scrolling; fold/unfold timing and progress recovery; 300 ms drag behaviour; Shield Settings return from both entry points.
+- CI passing does not prove runtime UI or task-stack behaviour on a physical device.
