@@ -4,7 +4,10 @@
 - **Branch:** `feature/025-sidebar-reader-shield-fixes` (`025`)
 - **Source implementation head:** `b06dbb489b436276a9c9e130d66b588a42019aec`
 - **Base:** Branch 024, `f503e43047ea491c2d3c044f81c3815cc4b9f697`
-- **CI:** workflow #1677, run ID `50150966485`, failed during `:app:compileDebugKotlin`: Launcher and Firewall tests passed, but the Reader app unit-test step failed to compile and therefore did not complete its test execution. The compile error was traced to a missing opening brace on the Bookmarks action lambda in `ReaderReadingView.kt`; it caused parser-cascade unresolved references. Fix commit `b06dbb489b436276a9c9e130d66b588a42019aec` restores the lambda. Workflow #1678 is queued against that fix; no APK artifact is claimed yet.
+- **CI:** workflow #1677, run ID `50150966485`, exposed a missing opening brace on the Bookmarks action lambda; fixed in `b06dbb489b436276a9c9e130d66b588a42019aec`.
+- Workflow #1678, run ID `50153260409`, attempt 1: APK assembly and artifact upload succeeded. Launcher and Firewall test tasks passed. Reader app test task could not resolve Robolectric `nativeruntime-dist-compat-1.0.20.jar` because Maven Central returned HTTP 429 Too Many Requests; Reader test execution did not complete, and no assertion failure was reported.
+- Debug APK artifact: `vian-world-debug`, artifact ID `17160959807`, 53,360,023 bytes, expires 31 December 2026. Test-report artifact ID: `17163076486`.
+- Failed job rerun (attempt 2) has been requested; new job ID `154663934452` is queued.
 - **Device QA:** not performed.
 
 ## User-approved scope and implementation
