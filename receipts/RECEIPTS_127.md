@@ -2,10 +2,9 @@
 
 - **Date:** 18 December 2026
 - **Branch:** `feature/025-sidebar-reader-shield-fixes` (`025`)
-- **Source implementation head:** `6a1020b89df50cf81abe10b61b80dc1d2529e533`
+- **Source implementation head:** `b06dbb489b436276a9c9e130d66b588a42019aec`
 - **Base:** Branch 024, `f503e43047ea491c2d3c044f81c3815cc4b9f697`
-- **CI:** workflow #1677, run ID `50150966485`.
-- **Verified at receipt update:** Launcher, Firewall and Reader unit-test suites passed; test-report upload passed. APK assembly was still in progress; artifact upload and final workflow conclusion were pending.
+- **CI:** workflow #1677, run ID `50150966485`, failed during `:app:compileDebugKotlin` after the three unit-test suites had passed. The compile error was traced to a missing opening brace on the Bookmarks action lambda in `ReaderReadingView.kt`; it caused parser-cascade unresolved references. Fix commit `b06dbb489b436276a9c9e130d66b588a42019aec` restores the lambda. Workflow #1678 is queued against that fix; no APK artifact is claimed yet.
 - **Device QA:** not performed.
 
 ## User-approved scope and implementation
