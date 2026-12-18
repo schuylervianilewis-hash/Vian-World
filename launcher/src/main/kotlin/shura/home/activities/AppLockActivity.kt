@@ -132,6 +132,7 @@ class AppLockActivity : SimpleActivity() {
         lockedAppsAdapter = LockedAppsAdapter(this, lockedAppsList) { app ->
             AppLockManager.unlockApp(this, app.packageName) {
                 toast(R.string.app_unlocked)
+                notifyLauncherLockStateChanged()
                 loadLockedApps()
             }
         }
@@ -157,6 +158,7 @@ class AppLockActivity : SimpleActivity() {
                         AddAppDialog(this@AppLockActivity, availableApps) { selected ->
                             AppLockManager.lockApp(this@AppLockActivity, selected.packageName, selected.title) {
                                 toast(R.string.app_locked)
+                                notifyLauncherLockStateChanged()
                                 loadLockedApps()
                             }
                         }
@@ -164,6 +166,15 @@ class AppLockActivity : SimpleActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * Lock changes made from Settings must refresh the Home app presentation when
+     * MainActivity resumes, just like lock changes made from the Home long-press menu.
+     */
+    private fun notifyLauncherLockStateChanged() {
+        MainActivity.needsAppListRefresh = true
+        shura.home.helpers.IconCache.clear()
     }
 
     private fun loadLockedApps() {
