@@ -377,7 +377,8 @@ object ElementActionDispatcher {
         val activeIndex = profiles.indexOfFirst { it.id == manager.activeProfileId }
         val next = profiles[if (activeIndex < 0) 0 else (activeIndex + 1) % profiles.size]
         manager.setActiveProfile(next.id)
-        androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+        // Match androidx.preference.PreferenceManager's default file used by VpnFragment.
+        context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)
             .edit().putString("vpn_mode", "wireguard").apply()
         // Match the VPN tab's profile-selection semantics: reload the selected
         // config, but never change the global Firewall/WireGuard enabled switch.
