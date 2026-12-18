@@ -188,10 +188,10 @@ class MainActivity : SimpleActivity(), FlingListener {
             if (intent?.action != shura.home.helpers.BackupHelper.ACTION_LAUNCHER_BACKUP_RESTORED) return
             if (isFinishing || isDestroyed) return
 
-            val appCatalogueStateChanged = intent.getBooleanExtra(
+            val appCatalogueStateChanged = intent?.getBooleanExtra(
                 shura.home.helpers.BackupHelper.EXTRA_APP_CATALOGUE_STATE_CHANGED,
                 false
-            )
+            ) == true
             LogCatcher.log(
                 "MainActivity",
                 "Launcher backup restored; hidden/locked app state changed=$appCatalogueStateChanged"
