@@ -1095,17 +1095,43 @@ class MainActivity : SimpleActivity(), FlingListener {
                 (abs(mTouchDownX - event.x) > mMoveGestureThreshold || abs(mTouchDownY - event.y) > mMoveGestureThreshold)
     }
 
+    private fun isPackageInstalledOrArchived(packageName: String): Boolean {
+        return try {
+            val archivedFlag = if (Build.VERSION.SDK_INT >= 35) {
+                PackageManager.MATCH_ARCHIVED_PACKAGES
+            } else {
+                0L
+            }
+            if (Build.VERSION.SDK_INT >= 33) {
+                packageManager.getApplicationInfo(
+                    packageName,
+                    PackageManager.ApplicationInfoFlags.of(archivedFlag)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getApplicationInfo(packageName, archivedFlag.toInt())
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun refreshLaunchers() {
         val launchers = getAllAppLaunchers()
         binding.allAppsFragment.root.gotLaunchers(launchers)
         binding.widgetsFragment.root.getAppWidgets()
 
-        val hiddenPackages = hiddenIconsDB.getHiddenIcons().map { it.packageName }.toSet()
+        val hiddenInstalledPackages = hiddenIconsDB.getHiddenIcons()
+            .map { it.packageName }
+            .distinct()
+            .filter(::isPackageInstalledOrArchived)
+            .toSet()
         val refreshedPackages = launchers.map { it.packageName }.toSet()
         IconCache.launchers.map { it.packageName }.distinct().forEach { packageName ->
-            // Hiding removes an app from the drawer catalogue, not from the home screen.
-            // Do not treat a hidden-but-installed package as an uninstall.
-            if (packageName !in refreshedPackages && packageName !in hiddenPackages) {
+            // A hidden app leaves the drawer catalogue but remains installed; preserve
+            // its home-screen placement. A later real uninstall still cleans it up.
+            if (packageName !in refreshedPackages && packageName !in hiddenInstalledPackages) {
                 launchersDB.deleteApp(packageName)
                 homeScreenGridItemsDB.deleteByPackageName(packageName)
                 AppLockManager.unlockApp(this, packageName)
