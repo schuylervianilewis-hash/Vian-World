@@ -833,7 +833,6 @@ class ReaderReadingView(
             layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
                 setMargins(dp(1), 0, dp(1), 0)
             }
-            minWidth = 0
             minimumWidth = 0
             setOnClickListener { toggleTocOverlay() }
         }
@@ -850,7 +849,6 @@ class ReaderReadingView(
             layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
                 setMargins(dp(1), 0, dp(1), 0)
             }
-            minWidth = 0
             minimumWidth = 0
             setOnClickListener { showBookInfoPopup() }
         }
@@ -955,7 +953,6 @@ class ReaderReadingView(
                     cornerRadius = dpF(7f)
                 }
                 setPadding(dp(5), dp(5), dp(5), dp(5))
-                minWidth = 0
                 minimumWidth = 0
                 layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
                     setMargins(dp(1), 0, dp(1), 0)
@@ -973,14 +970,12 @@ class ReaderReadingView(
         bookDetailsButton.layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
             setMargins(dp(1), 0, dp(1), 0)
         }
-        bookDetailsButton.minWidth = 0
         bookDetailsButton.minimumWidth = 0
         iconRowLayout.addView(bookDetailsButton)
         iconRowActionsForTesting.add(bookDetailsButton to "Chapter List / TOC")
         bookInfoButton.layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
             setMargins(dp(1), 0, dp(1), 0)
         }
-        bookInfoButton.minWidth = 0
         bookInfoButton.minimumWidth = 0
         iconRowLayout.addView(bookInfoButton)
         iconRowActionsForTesting.add(bookInfoButton to "Book Info")
