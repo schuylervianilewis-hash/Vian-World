@@ -1,6 +1,7 @@
 package shura.home.dialogs
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
@@ -29,7 +30,9 @@ class PickAppIconDialog(
     init {
         val binding = DialogPickAppIconBinding.inflate(activity.layoutInflater)
         val allLaunchers = IconCache.launchers.ifEmpty {
-            (activity as? shura.home.activities.MainActivity)?.getAllAppLaunchers() ?: emptyList()
+            (activity as? shura.home.activities.MainActivity)?.getAllAppLaunchers()
+                ?.takeIf { it.isNotEmpty() }
+                ?: loadInstalledLaunchers()
         }.sortedBy { it.title.lowercase() }
 
         var displayedList = allLaunchers.toList()
@@ -46,7 +49,8 @@ class PickAppIconDialog(
                 val itemBinding = ItemPickAppIconBinding.bind(holder.itemView)
                 itemBinding.appTitle.text = item.title
 
-                val cachedDrawable = IconCache.getDrawable(item.getLauncherIdentifier())
+                val cachedDrawable = item.drawable
+                    ?: IconCache.getDrawable(item.getLauncherIdentifier())
                     ?: activity.getDrawableForPackageName(item.packageName)
                 itemBinding.appIcon.setImageDrawable(cachedDrawable)
 
@@ -88,6 +92,27 @@ class PickAppIconDialog(
                     alertDialog = dialog
                 }
             }
+    }
+
+    /** The shared picker also works from Sidebar before the Launcher process cache is warm. */
+    private fun loadInstalledLaunchers(): List<AppLauncher> {
+        val packageManager = activity.packageManager
+        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return packageManager.queryIntentActivities(launchIntent, 0).mapNotNull { resolveInfo ->
+            val activityInfo = resolveInfo.activityInfo ?: return@mapNotNull null
+            val title = resolveInfo.loadLabel(packageManager)?.toString()?.trim().orEmpty()
+            if (title.isBlank()) return@mapNotNull null
+            val drawable = runCatching { resolveInfo.loadIcon(packageManager) }.getOrNull()
+            AppLauncher(
+                id = null,
+                title = title,
+                packageName = activityInfo.packageName,
+                activityName = activityInfo.name ?: "",
+                order = 0,
+                thumbnailColor = 0,
+                drawable = drawable
+            )
+        }.distinctBy { it.getLauncherIdentifier() }
     }
 
     private fun drawableToBitmap(drawable: Drawable): Bitmap {

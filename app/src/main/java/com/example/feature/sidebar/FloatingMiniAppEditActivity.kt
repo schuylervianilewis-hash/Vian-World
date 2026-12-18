@@ -1,6 +1,5 @@
 package com.example.feature.sidebar
 
-import android.app.Activity
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -12,27 +11,40 @@ import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
-import com.example.IconPickerActivity
+import androidx.lifecycle.lifecycleScope
 import com.example.core.IconCacheManager
 import com.example.feature.element.ElementIdParser
 import java.io.File
+import kotlinx.coroutines.launch
+import shura.home.dialogs.LauncherIconPickerDialog
 
 /**
  * A real edit surface for a Sidebar floating mini-app.
  *
  * The action itself is fixed; icon selection/reset lives inside this editor rather than
- * being exposed as a separate long-press menu action.
+ * being exposed as a separate long-press menu action. Icon choices use the same Launcher
+ * picker UI while Sidebar continues to persist icons under its own element ID.
  */
 class FloatingMiniAppEditActivity : ComponentActivity() {
     private var itemId: String? = null
     private lateinit var iconPreview: ImageView
 
-    private val iconPickerLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) refreshIconPreview()
+    private val galleryPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val id = itemId
+        if (uri != null && !id.isNullOrBlank()) {
+            lifecycleScope.launch {
+                val saved = IconCacheManager.saveCustomIconFromUri(this@FloatingMiniAppEditActivity, id, uri)
+                if (saved != null) {
+                    notifyIconUpdated(id)
+                    Toast.makeText(this@FloatingMiniAppEditActivity, "Icon updated", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this@FloatingMiniAppEditActivity, "Failed to process image", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,7 +54,7 @@ class FloatingMiniAppEditActivity : ComponentActivity() {
         val parsed = itemId?.let { ElementIdParser.parse(this, it) }
         if (itemId.isNullOrBlank() ||
             !SidebarActionMenuHelper.isFloatingMiniAppElementId(itemId!!) ||
-            parsed !is com.example.feature.sidebar.SidebarItem.SystemAction
+            parsed !is SidebarItem.SystemAction
         ) {
             finish()
             return
@@ -101,9 +113,29 @@ class FloatingMiniAppEditActivity : ComponentActivity() {
             text = "Change Icon"
             setOnClickListener {
                 val id = itemId ?: return@setOnClickListener
-                iconPickerLauncher.launch(
-                    Intent(this@FloatingMiniAppEditActivity, IconPickerActivity::class.java)
-                        .putExtra("item_id", id)
+                LauncherIconPickerDialog.show(
+                    activity = this@FloatingMiniAppEditActivity,
+                    onChooseImage = { galleryPicker.launch("image/*") },
+                    onIconSelected = { bitmap ->
+                        lifecycleScope.launch {
+                            val saved = IconCacheManager.saveCustomIconFromBitmap(
+                                this@FloatingMiniAppEditActivity,
+                                id,
+                                bitmap
+                            )
+                            if (saved != null) {
+                                notifyIconUpdated(id)
+                                Toast.makeText(this@FloatingMiniAppEditActivity, "Icon updated", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(this@FloatingMiniAppEditActivity, "Unable to save that icon", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    onReset = {
+                        IconCacheManager.removeCustomIcon(this@FloatingMiniAppEditActivity, id)
+                        notifyIconUpdated(id)
+                        Toast.makeText(this@FloatingMiniAppEditActivity, "Icon reset to default", Toast.LENGTH_SHORT).show()
+                    }
                 )
             }
         }
@@ -127,6 +159,13 @@ class FloatingMiniAppEditActivity : ComponentActivity() {
         refreshIconPreview()
     }
 
+    private fun notifyIconUpdated(id: String) {
+        sendBroadcast(Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
+            putExtra("item_id", id)
+        })
+        refreshIconPreview()
+    }
+
     private fun refreshIconPreview() {
         val id = itemId ?: return
         val customFile: File = IconCacheManager.getCustomIconFile(this, id)
@@ -137,7 +176,7 @@ class FloatingMiniAppEditActivity : ComponentActivity() {
         if (customBitmap != null) {
             iconPreview.setImageBitmap(customBitmap)
         } else {
-            val parsed = ElementIdParser.parse(this, id) as? com.example.feature.sidebar.SidebarItem.SystemAction
+            val parsed = ElementIdParser.parse(this, id) as? SidebarItem.SystemAction
             if (parsed != null) iconPreview.setImageResource(parsed.iconResId)
             else iconPreview.setImageResource(android.R.drawable.ic_menu_view)
         }

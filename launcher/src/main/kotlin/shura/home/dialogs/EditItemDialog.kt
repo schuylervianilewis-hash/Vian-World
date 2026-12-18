@@ -217,54 +217,33 @@ class EditItemDialog(
     }
 
     private fun showIconPickerOptions(binding: DialogEditItemBinding) {
-        val options = arrayOf(
-            activity.getString(R.string.choose_from_gallery),
-            activity.getString(R.string.choose_from_apps),
-            activity.getString(R.string.choose_from_symbols),
-            activity.getString(R.string.reset_to_default_icon)
-        )
-
-        activity.getAlertDialogBuilder()
-            .setTitle(R.string.change_icon)
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> {
-                        if (activity is MainActivity) {
-                            activity.launchIconPicker { bitmap ->
-                                if (bitmap != null) {
-                                    pendingCustomIcon = bitmap
-                                    isIconReset = false
-                                    binding.editItemIcon.setImageBitmap(bitmap)
-                                }
-                            }
-                        }
-                    }
-                    1 -> {
-                        PickAppIconDialog(activity) { bitmap ->
+        LauncherIconPickerDialog.show(
+            activity = activity,
+            onChooseImage = {
+                if (activity is MainActivity) {
+                    activity.launchIconPicker { bitmap ->
+                        if (bitmap != null) {
                             pendingCustomIcon = bitmap
                             isIconReset = false
                             binding.editItemIcon.setImageBitmap(bitmap)
-                        }
-                    }
-                    2 -> {
-                        PickSymbolDialog(activity) { bitmap ->
-                            pendingCustomIcon = bitmap
-                            isIconReset = false
-                            binding.editItemIcon.setImageBitmap(bitmap)
-                        }
-                    }
-                    3 -> {
-                        isIconReset = true
-                        pendingCustomIcon = null
-                        if (item.drawable != null) {
-                            binding.editItemIcon.setImageDrawable(item.drawable)
-                        } else if (item.packageName.isNotEmpty()) {
-                            binding.editItemIcon.setImageDrawable(activity.getDrawableForPackageName(item.packageName))
                         }
                     }
                 }
+            },
+            onIconSelected = { bitmap ->
+                pendingCustomIcon = bitmap
+                isIconReset = false
+                binding.editItemIcon.setImageBitmap(bitmap)
+            },
+            onReset = {
+                isIconReset = true
+                pendingCustomIcon = null
+                if (item.drawable != null) {
+                    binding.editItemIcon.setImageDrawable(item.drawable)
+                } else if (item.packageName.isNotEmpty()) {
+                    binding.editItemIcon.setImageDrawable(activity.getDrawableForPackageName(item.packageName))
+                }
             }
-            .setNegativeButton(org.fossify.commons.R.string.cancel, null)
-            .show()
+        )
     }
 }
