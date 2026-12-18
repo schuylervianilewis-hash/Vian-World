@@ -96,6 +96,7 @@ import shura.home.helpers.CustomIconManager
 import shura.home.helpers.ItemGestureManager
 import shura.home.helpers.LauncherActionHandler
 import shura.home.helpers.LogCatcher
+import shura.home.helpers.LauncherRefreshPolicy
 import androidx.activity.result.contract.ActivityResultContracts
 import shura.home.extensions.config
 import shura.home.extensions.getDrawableForPackageName
@@ -125,7 +126,6 @@ import shura.home.helpers.WIDGET_ID_BUILTIN_CLOCK
 import shura.home.helpers.REQUEST_CREATE_SHORTCUT
 import shura.home.helpers.REQUEST_SET_DEFAULT
 import shura.home.helpers.SIDEBAR_ELEMENT_CLASS_NAME
-import shura.home.helpers.UNINSTALL_APP_REQUEST_CODE
 import shura.home.interfaces.FlingListener
 import shura.home.interfaces.ItemMenuListener
 import shura.home.models.AppLauncher
@@ -169,12 +169,15 @@ class MainActivity : SimpleActivity(), FlingListener {
 
     private val packageUpdateDebounceHandler = Handler(Looper.getMainLooper())
     private val packageUpdateDebounceRunnable = Runnable {
-        needsAppListRefresh = true
+        if (isFinishing || isDestroyed) return@Runnable
         ensureBackgroundThread {
             refreshLaunchers()
         }
     }
 
+    private val archivedPackagePrefs by lazy {
+        getSharedPreferences(PREFS_PACKAGE_EVENTS, Context.MODE_PRIVATE)
+    }
     private var isPackageUpdateReceiverRegistered = false
     private var isLauncherRestoreReceiverRegistered = false
 
@@ -187,14 +190,12 @@ class MainActivity : SimpleActivity(), FlingListener {
 
             LogCatcher.log("MainActivity", "Launcher backup restored; refreshing live home grid and folder previews")
             // BackupHelper runs in :heavy; its IconCache.clear() cannot invalidate :home's process cache.
-            IconCache.clear()
+            IconCache.clearDrawables()
             binding.homeScreenGrid.root.closeFolder(redraw = true)
             // The live HomeScreenGrid keeps its own in-memory gridItems list. Re-read the
             // restored rows and rebuild folder preview drawables instead of only redrawing
             // the stale list after the cross-process restore notification.
             binding.homeScreenGrid.root.fetchGridItems()
-            needsAppListRefresh = false
-            ensureBackgroundThread { refreshLaunchers() }
         }
     }
 
@@ -202,17 +203,39 @@ class MainActivity : SimpleActivity(), FlingListener {
         override fun onReceive(context: Context?, intent: Intent?) {
             val action = intent?.action ?: return
             val packageName = intent.data?.schemeSpecificPart ?: return
-            logKeeper.log("MainActivity", "Package event: $action for $packageName")
-            if (action == Intent.ACTION_PACKAGE_ADDED) {
-                val replacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
-                if (!replacing) {
-                    config.addNewInstalledPackage(packageName)
-                }
-            } else if (action == Intent.ACTION_PACKAGE_REMOVED) {
-                val replacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
-                if (!replacing) {
+            val replacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
+            val archivedPackages = archivedPackagePrefs
+                .getStringSet(PREF_ARCHIVED_PACKAGES, emptySet())
+                .orEmpty()
+                .toMutableSet()
+            val wasArchived = archivedPackages.contains(packageName)
+            val archivedAfterRemoval = action == Intent.ACTION_PACKAGE_REMOVED &&
+                shura.home.helpers.ArchivedAppsManager.isArchived(this@MainActivity, packageName)
+            val change = LauncherRefreshPolicy.classifyPackageEvent(
+                action = action,
+                replacing = replacing,
+                archivedAfterRemoval = archivedAfterRemoval,
+                wasArchived = wasArchived
+            )
+            if (change == LauncherRefreshPolicy.PackageChange.NONE) return
+
+            logKeeper.log("MainActivity", "App catalogue transition: $change for $packageName")
+            when (change) {
+                LauncherRefreshPolicy.PackageChange.INSTALLED -> config.addNewInstalledPackage(packageName)
+                LauncherRefreshPolicy.PackageChange.UNINSTALLED -> {
+                    archivedPackages.remove(packageName)
+                    archivedPackagePrefs.edit().putStringSet(PREF_ARCHIVED_PACKAGES, archivedPackages).apply()
                     config.removeNewInstalledPackage(packageName)
                 }
+                LauncherRefreshPolicy.PackageChange.ARCHIVED -> {
+                    archivedPackages.add(packageName)
+                    archivedPackagePrefs.edit().putStringSet(PREF_ARCHIVED_PACKAGES, archivedPackages).apply()
+                }
+                LauncherRefreshPolicy.PackageChange.UNARCHIVED -> {
+                    archivedPackages.remove(packageName)
+                    archivedPackagePrefs.edit().putStringSet(PREF_ARCHIVED_PACKAGES, archivedPackages).apply()
+                }
+                LauncherRefreshPolicy.PackageChange.NONE -> return
             }
             packageUpdateDebounceHandler.removeCallbacks(packageUpdateDebounceRunnable)
             packageUpdateDebounceHandler.postDelayed(packageUpdateDebounceRunnable, 500)
@@ -250,6 +273,8 @@ class MainActivity : SimpleActivity(), FlingListener {
         private const val ANIMATION_DURATION = 150L
         private const val APP_DRAWER_CLOSE_DELAY = 300L
         private const val APP_DRAWER_STATE = "app_drawer_state"
+        private const val PREFS_PACKAGE_EVENTS = "LauncherPackageEvents"
+        private const val PREF_ARCHIVED_PACKAGES = "archived_packages"
         private var isCrashHandlerInstalled = false
     }
 
@@ -272,6 +297,20 @@ class MainActivity : SimpleActivity(), FlingListener {
                 ContextCompat.RECEIVER_NOT_EXPORTED
             )
             isLauncherRestoreReceiverRegistered = true
+        }
+        if (!isPackageUpdateReceiverRegistered) {
+            val packageFilter = IntentFilter().apply {
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addAction(Intent.ACTION_PACKAGE_REMOVED)
+                addDataScheme("package")
+            }
+            ContextCompat.registerReceiver(
+                this,
+                packageUpdateReceiver,
+                packageFilter,
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            isPackageUpdateReceiverRegistered = true
         }
         appLaunched(applicationContext.packageName)
         AppLockManager.init(this)
@@ -403,25 +442,7 @@ class MainActivity : SimpleActivity(), FlingListener {
     override fun onStart() {
         super.onStart()
 
-        // Home-only observers exist only while the genuine Home Activity is visible.
-        if (!isPackageUpdateReceiverRegistered) {
-            val packageFilter = IntentFilter().apply {
-                addAction(Intent.ACTION_PACKAGE_ADDED)
-                addAction(Intent.ACTION_PACKAGE_REMOVED)
-                addAction(Intent.ACTION_PACKAGE_CHANGED)
-                addAction(Intent.ACTION_PACKAGE_REPLACED)
-                addDataScheme("package")
-            }
-            ContextCompat.registerReceiver(
-                this,
-                packageUpdateReceiver,
-                packageFilter,
-                ContextCompat.RECEIVER_NOT_EXPORTED
-            )
-            isPackageUpdateReceiverRegistered = true
-        }
-
-        setupWallpaperColorListener()
+remove onStart receiver        setupWallpaperColorListener()
         binding.homeScreenGrid.root.appWidgetHost.startListening()
     }
 
@@ -489,17 +510,7 @@ class MainActivity : SimpleActivity(), FlingListener {
             logKeeper.log("MainActivity", "appWidgetHost.stopListening() failed in onStop", e)
         }
 
-        packageUpdateDebounceHandler.removeCallbacks(packageUpdateDebounceRunnable)
-        if (isPackageUpdateReceiverRegistered) {
-            try {
-                unregisterReceiver(packageUpdateReceiver)
-            } catch (_: Exception) {
-                // Receiver may already have been removed by the platform.
-            } finally {
-                isPackageUpdateReceiverRegistered = false
-            }
-        }
-        wallpaperColorChangeListener?.let { listener ->
+onStop receiver        wallpaperColorChangeListener?.let { listener ->
             try {
                 WallpaperManager.getInstance(this).removeOnColorsChangedListener(listener)
             } catch (_: Exception) {
@@ -619,12 +630,6 @@ class MainActivity : SimpleActivity(), FlingListener {
                             toast("Sidebar did not return a valid element")
                         }
                     }
-                }
-            }
-
-            UNINSTALL_APP_REQUEST_CODE -> {
-                ensureBackgroundThread {
-                    refreshLaunchers()
                 }
             }
 
@@ -1095,8 +1100,12 @@ class MainActivity : SimpleActivity(), FlingListener {
         binding.allAppsFragment.root.gotLaunchers(launchers)
         binding.widgetsFragment.root.getAppWidgets()
 
-        IconCache.launchers.map { it.packageName }.forEach { packageName ->
-            if (!launchers.map { it.packageName }.contains(packageName)) {
+        val hiddenPackages = hiddenIconsDB.getHiddenIcons().map { it.packageName }.toSet()
+        val refreshedPackages = launchers.map { it.packageName }.toSet()
+        IconCache.launchers.map { it.packageName }.distinct().forEach { packageName ->
+            // Hiding removes an app from the drawer catalogue, not from the home screen.
+            // Do not treat a hidden-but-installed package as an uninstall.
+            if (packageName !in refreshedPackages && packageName !in hiddenPackages) {
                 launchersDB.deleteApp(packageName)
                 homeScreenGridItemsDB.deleteByPackageName(packageName)
                 AppLockManager.unlockApp(this, packageName)
@@ -2134,11 +2143,13 @@ class MainActivity : SimpleActivity(), FlingListener {
 
     private fun hideIcon(item: HomeScreenGridItem) {
         ensureBackgroundThread {
-            val hiddenIcon = HiddenIcon(null, item.packageName, item.activityName, item.title, null)
-            hiddenIconsDB.insert(hiddenIcon)
-
-            runOnUiThread {
-                binding.allAppsFragment.root.onIconHidden(item)
+            try {
+                val hiddenIcon = HiddenIcon(null, item.packageName, item.activityName, item.title, null)
+                hiddenIconsDB.insert(hiddenIcon)
+                IconCache.clearDrawables()
+                refreshLaunchers()
+            } catch (e: Exception) {
+                logKeeper.log("MainActivity", "Failed to hide app ${item.packageName}", e)
             }
         }
     }
@@ -2146,9 +2157,6 @@ class MainActivity : SimpleActivity(), FlingListener {
     private fun renameItem(homeScreenGridItem: HomeScreenGridItem) {
         EditItemDialog(this, homeScreenGridItem) {
             binding.homeScreenGrid.root.fetchGridItems()
-            ensureBackgroundThread {
-                refreshLaunchers()
-            }
         }
     }
 
@@ -2169,7 +2177,6 @@ class MainActivity : SimpleActivity(), FlingListener {
     }
 
     private fun launchSettings() {
-        needsAppListRefresh = true
         startActivity(
             Intent(this@MainActivity, SettingsActivity::class.java)
         )

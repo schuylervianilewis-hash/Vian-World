@@ -196,6 +196,12 @@ object ElementActionDispatcher {
                 SidebarActivityLauncher.launch(context, intent)
                 true
             }
+            "next_vpn_profile" -> routeToMainProcess(context, action, containerId)
+                ?: cycleNextVpnProfile(context)
+            "firewall_toggle" -> routeToMainProcess(context, action, containerId)
+                ?: toggleFirewall(context)
+            "shield_settings" -> routeToMainProcess(context, action, containerId)
+                ?: openShieldSettings(context)
             "text_file_splitter" -> {
                 val intent = Intent(context, com.example.feature.utilities.TextFileSplitterActivity::class.java)
                 SidebarActivityLauncher.launch(context, intent)
@@ -340,6 +346,77 @@ object ElementActionDispatcher {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Shield APIs and VPN services are owned by Main. Launcher/Sidebar element
+     * launches execute in :heavy, so route these actions across the existing IPC.
+     */
+    private fun routeToMainProcess(context: Context, action: String, containerId: String): Boolean? {
+        if (!LogKeeper.getProcessName(context).endsWith(":heavy")) return null
+        LogKeeper.log(context, TAG, "Routing $action from :heavy to Main via IPC")
+        return com.example.core.ipc.HeavyProcessHost.getInstance(context)
+            .requestTriggerAction(action, containerId).success
+    }
+
+    private fun cycleNextVpnProfile(context: Context): Boolean {
+        val manager = net.kolln.missioncontrol.wg.WgProfileManager(context)
+        val profiles = manager.profiles
+        if (profiles.isEmpty()) {
+            android.widget.Toast.makeText(context, "No VPN profiles", android.widget.Toast.LENGTH_SHORT).show()
+            return true
+        }
+        if (profiles.size == 1) {
+            android.widget.Toast.makeText(context, "Only one VPN profile", android.widget.Toast.LENGTH_SHORT).show()
+            return true
+        }
+
+        val activeIndex = profiles.indexOfFirst { it.id == manager.activeProfileId }
+        val next = profiles[if (activeIndex < 0) 0 else (activeIndex + 1) % profiles.size]
+        manager.setActiveProfile(next.id)
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+            .edit().putString("vpn_mode", "wireguard").apply()
+        // Match the VPN tab's profile-selection semantics: reload the selected
+        // config, but never change the global Firewall/WireGuard enabled switch.
+        eu.faircode.netguard.ServiceSinkhole.reload("wireguard profile changed", context.applicationContext, false)
+        android.widget.Toast.makeText(context, "VPN profile: ${next.name}", android.widget.Toast.LENGTH_SHORT).show()
+        return true
+    }
+
+    private fun toggleFirewall(context: Context): Boolean {
+        val enabled = eu.faircode.netguard.ShieldControl.isEnabled(context)
+        if (enabled && net.kolln.missioncontrol.data.InternetPauseManager.isActive(context)) {
+            android.widget.Toast.makeText(
+                context,
+                "Firewall cannot be disabled while Internet Pause is active",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            return true
+        }
+
+        eu.faircode.netguard.ShieldControl.setEnabled(
+            context.applicationContext,
+            !enabled,
+            "sidebar_firewall_toggle"
+        )
+        val nowEnabled = eu.faircode.netguard.ShieldControl.isEnabled(context)
+        val message = when {
+            nowEnabled && !enabled -> "Firewall enabled"
+            !nowEnabled && enabled -> "Firewall disabled"
+            else -> "Firewall state could not be changed"
+        }
+        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+        return true
+    }
+
+    private fun openShieldSettings(context: Context): Boolean {
+        return try {
+            context.startActivity(eu.faircode.netguard.ShieldControl.createOpenShieldIntent(context))
+            true
+        } catch (e: Exception) {
+            LogKeeper.logError(context, TAG, "Unable to open Shield settings", e)
+            false
         }
     }
 

@@ -126,6 +126,11 @@ object ElementIdParser {
             // Kept parser-addressable after moving its picker entry out of Utilities.
             return SidebarItem.SystemAction(fullAction, "Internet Pause", android.R.drawable.ic_lock_lock)
         }
+        when (baseAction) {
+            "next_vpn_profile" -> return SidebarItem.SystemAction(fullAction, "Next VPN Profile", android.R.drawable.ic_menu_rotate)
+            "firewall_toggle" -> return SidebarItem.SystemAction(fullAction, "Firewall Toggle", android.R.drawable.ic_lock_lock)
+            "shield_settings" -> return SidebarItem.SystemAction(fullAction, "Shield Settings", android.R.drawable.ic_menu_preferences)
+        }
         val sysAction = ALL_SYSTEM_ACTIONS.find { it.action == baseAction || it.action == fullAction }
             ?: ALL_SCREEN_CAPTURE_ACTIONS.find { it.action == baseAction || it.action == fullAction }
             ?: ALL_UTILITIES_ACTIONS.filterIsInstance<SidebarItem.SystemAction>().find { it.action == baseAction || it.action == fullAction }

@@ -96,6 +96,23 @@ class ElementIdParserTest {
     }
 
     @Test
+    fun privacySecurityShieldActionsRemainParserAddressable() {
+        val nextVpn = ElementIdParser.parse(context, "system:next_vpn_profile") as? SidebarItem.SystemAction
+        val firewall = ElementIdParser.parse(context, "system:firewall_toggle") as? SidebarItem.SystemAction
+        val settings = ElementIdParser.parse(context, "system:shield_settings") as? SidebarItem.SystemAction
+
+        assertNotNull(nextVpn)
+        assertEquals("next_vpn_profile", nextVpn!!.action)
+        assertEquals("Next VPN Profile", nextVpn.label)
+        assertNotNull(firewall)
+        assertEquals("firewall_toggle", firewall!!.action)
+        assertEquals("Firewall Toggle", firewall.label)
+        assertNotNull(settings)
+        assertEquals("shield_settings", settings!!.action)
+        assertEquals("Shield Settings", settings.label)
+    }
+
+    @Test
     fun testParseDisplayAction() {
         val item = ElementIdParser.parse(context, "display:privacy_curtain")
         assertNotNull(item)

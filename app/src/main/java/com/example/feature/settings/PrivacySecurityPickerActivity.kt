@@ -158,6 +158,48 @@ class PrivacySecurityPickerActivity : ComponentActivity() {
             finish()
         }
 
+        addOption(
+            android.R.drawable.ic_menu_rotate,
+            "Next VPN Profile",
+            "Switch to the next saved WireGuard profile in VPN tab order without changing the global VPN switch."
+        ) {
+            setResult(
+                Activity.RESULT_OK,
+                Intent()
+                    .putExtra("ELEMENT_ID", "system:next_vpn_profile")
+                    .putExtra("DISPLAY_NAME", "Next VPN Profile")
+            )
+            finish()
+        }
+
+        addOption(
+            android.R.drawable.ic_lock_lock,
+            "Firewall Toggle",
+            "Turn the integrated Firewall protection on or off. Internet Pause prevents disabling it while active."
+        ) {
+            setResult(
+                Activity.RESULT_OK,
+                Intent()
+                    .putExtra("ELEMENT_ID", "system:firewall_toggle")
+                    .putExtra("DISPLAY_NAME", "Firewall Toggle")
+            )
+            finish()
+        }
+
+        addOption(
+            android.R.drawable.ic_menu_preferences,
+            "Shield Settings",
+            "Open the integrated Firewall and Shield settings."
+        ) {
+            setResult(
+                Activity.RESULT_OK,
+                Intent()
+                    .putExtra("ELEMENT_ID", "system:shield_settings")
+                    .putExtra("DISPLAY_NAME", "Shield Settings")
+            )
+            finish()
+        }
+
         setContentView(root)
     }
 }

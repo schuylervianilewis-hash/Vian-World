@@ -77,7 +77,11 @@ class HiddenIconsAdapter(
 
         ensureBackgroundThread {
             val selectedItems = getSelectedItems()
-            activity.hiddenIconsDB.removeHiddenIcons(selectedItems)
+            if (selectedItems.isEmpty()) return@ensureBackgroundThread
+            val removalSucceeded = runCatching {
+                activity.hiddenIconsDB.removeHiddenIcons(selectedItems)
+            }.isSuccess
+            if (!removalSucceeded) return@ensureBackgroundThread
             hiddenIcons.removeAll(selectedItems)
             shura.home.activities.MainActivity.needsAppListRefresh = true
             shura.home.helpers.IconCache.clear()

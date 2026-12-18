@@ -41,10 +41,15 @@ object IconCache {
         drawableCache.remove(key)
     }
 
-    fun clear() {
-        launchers = emptyList()
+    /** Clears only icon drawables while preserving the app catalogue. */
+    fun clearDrawables() {
         synchronized(drawableCache) {
             drawableCache.evictAll()
         }
+    }
+
+    fun clear() {
+        launchers = emptyList()
+        clearDrawables()
     }
 }
