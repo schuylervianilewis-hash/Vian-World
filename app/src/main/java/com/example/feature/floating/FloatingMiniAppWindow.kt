@@ -4655,7 +4655,16 @@ class FloatingMiniAppWindow(
         }
         readerFoldEditPopoverWasVisible = editPopoverView?.visibility == View.VISIBLE
 
-        readerInstance?.clearEmbeddedImeFocus()
+        val wasReaderFocusable =
+            (layoutParams.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0
+        if (isReaderFocusRequested || wasReaderFocusable) {
+            // Clear any active editor/IME focus without issuing its own layout update. The
+            // folded-bounds update below applies focus flags and bounds together in one pass.
+            readerInstance?.clearEmbeddedImeFocus(notifyWindow = false)
+        }
+        isReaderFocusRequested = false
+        layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+
         val checkpointCallbackStartedAt = android.os.SystemClock.elapsedRealtime()
         readerInstance?.onFoldPresentationChanged(true)
         LogKeeper.log(
@@ -4663,11 +4672,6 @@ class FloatingMiniAppWindow(
             "ReaderPerformance",
             "FOLD_READER_CALLBACK_COMPLETE id=$instanceId durationMs=${android.os.SystemClock.elapsedRealtime() - checkpointCallbackStartedAt}"
         )
-        isReaderFocusRequested = false
-        if ((layoutParams.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0) {
-            layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-            applyLayoutUpdate()
-        }
 
         mainLayoutView?.visibility = View.GONE
         rootBorderOverlay?.visibility = View.GONE

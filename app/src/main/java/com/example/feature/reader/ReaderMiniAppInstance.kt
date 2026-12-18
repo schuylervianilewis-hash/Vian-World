@@ -144,19 +144,21 @@ class ReaderMiniAppInstance(
      * preference refresh for the reading screen; its settings listener remains live while folded.
      */
     fun onFoldPresentationChanged(folded: Boolean) {
-        if (currentScreenMode != ReaderScreenMode.READING) {
-            if (folded) onPause() else onResume()
-            return
-        }
+        // Folding only changes the retained window's presentation. Do not route through normal
+        // pause/resume: those lifecycle callbacks synchronously checkpoint progress and refresh
+        // Library/Folder Browser data, making an otherwise simple hide/show feel slow.
         lifecycleState = if (folded) MiniAppLifecycleState.PAUSED else MiniAppLifecycleState.RESUMED
         if (folded) {
             readingView?.setHostVisualUpdatesSuppressed(true)
-            readingView?.pauseAutoScrollForHostPause()
-            readingView?.saveCurrentProgressForFold()
+            if (currentScreenMode == ReaderScreenMode.READING) {
+                readingView?.pauseAutoScrollForHostPause()
+                readingView?.saveCurrentProgressForFold()
+            }
         } else {
             readingView?.setHostVisualUpdatesSuppressed(false)
             onReadingToolbarVisibilityChanged?.invoke(
-                readingView?.isBottomToolbarVisibleForTesting() == true
+                currentScreenMode == ReaderScreenMode.READING &&
+                    readingView?.isBottomToolbarVisibleForTesting() == true
             )
         }
     }
@@ -546,9 +548,9 @@ class ReaderMiniAppInstance(
         }
     }
 
-    fun clearEmbeddedImeFocus() {
+    fun clearEmbeddedImeFocus(notifyWindow: Boolean = true) {
         com.example.feature.floating.EmbeddedImeBridge.clearFocusRecursive(rootContainer)
-        onRequestWindowFocusable?.invoke(false)
+        if (notifyWindow) onRequestWindowFocusable?.invoke(false)
     }
 
     /**

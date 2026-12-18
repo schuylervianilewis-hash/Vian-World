@@ -830,9 +830,11 @@ class ReaderReadingView(
                 cornerRadius = dpF(7f)
             }
             setPadding(dp(7), dp(7), dp(7), dp(7))
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
-                marginEnd = dp(8)
+            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+                setMargins(dp(1), 0, dp(1), 0)
             }
+            minWidth = 0
+            minimumWidth = 0
             setOnClickListener { toggleTocOverlay() }
         }
         bookInfoButton = ImageButton(context).apply {
@@ -845,9 +847,11 @@ class ReaderReadingView(
                 cornerRadius = dpF(7f)
             }
             setPadding(dp(7), dp(7), dp(7), dp(7))
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
-                marginEnd = dp(4)
+            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+                setMargins(dp(1), 0, dp(1), 0)
             }
+            minWidth = 0
+            minimumWidth = 0
             setOnClickListener { showBookInfoPopup() }
         }
         // Reassert the accessible label after attachment so the action remains discoverable
@@ -937,6 +941,7 @@ class ReaderReadingView(
         iconRowLayout = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            weightSum = 8f
         }
 
         fun createToolbarIcon(resId: Int, desc: String, onClick: () -> Unit): ImageButton {
@@ -949,8 +954,10 @@ class ReaderReadingView(
                     setColor(Color.parseColor("#1B1C27"))
                     cornerRadius = dpF(7f)
                 }
-                setPadding(dp(7), dp(7), dp(7), dp(7))
-                layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
+                setPadding(dp(5), dp(5), dp(5), dp(5))
+                minWidth = 0
+                minimumWidth = 0
+                layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
                     setMargins(dp(1), 0, dp(1), 0)
                 }
                 setOnClickListener { onClick() }
@@ -963,14 +970,18 @@ class ReaderReadingView(
             navigateBackToLibrary()
         })
         // Preserve the original 40dp Chapter List touch target when moving it into the icon row.
-        bookDetailsButton.layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
+        bookDetailsButton.layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
             setMargins(dp(1), 0, dp(1), 0)
         }
+        bookDetailsButton.minWidth = 0
+        bookDetailsButton.minimumWidth = 0
         iconRowLayout.addView(bookDetailsButton)
         iconRowActionsForTesting.add(bookDetailsButton to "Chapter List / TOC")
-        bookInfoButton.layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
+        bookInfoButton.layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
             setMargins(dp(1), 0, dp(1), 0)
         }
+        bookInfoButton.minWidth = 0
+        bookInfoButton.minimumWidth = 0
         iconRowLayout.addView(bookInfoButton)
         iconRowActionsForTesting.add(bookInfoButton to "Book Info")
         bookmarkToolbarIcon = createToolbarIcon(R.drawable.ic_bookmark_outline, "Bookmarks") {
@@ -990,21 +1001,11 @@ class ReaderReadingView(
             openSettingsFromReadingView()
         })
 
-        val iconRowScroll = android.widget.HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            isFillViewport = true
-            clipToPadding = false
-            addView(
-                iconRowLayout,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-            )
-        }
+        // Eight equal-width actions always remain visible. The ImageButton drawable keeps its
+        // intrinsic glyph size (CENTER_INSIDE); only the touch slots flex with the window width.
         bottomToolbarLayout.addView(
-            iconRowScroll,
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42))
+            iconRowLayout,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40))
         )
         mainLayout.addView(bottomToolbarLayout)
 
@@ -3514,6 +3515,13 @@ class ReaderReadingView(
     fun getTopHeaderLayoutForTesting(): LinearLayout = topHeaderLayout
     fun getBottomToolbarIconRowForTesting(): LinearLayout { ensureBottomToolbar(); return iconRowLayout }
     fun getBottomToolbarIconDescriptionsForTesting(): List<String> { ensureBottomToolbar(); return iconRowActionsForTesting.map { it.second } }
+    fun areBottomToolbarActionsEvenlyWeightedForTesting(): Boolean {
+        ensureBottomToolbar()
+        return iconRowActionsForTesting.size == 8 && iconRowActionsForTesting.all { (button, _) ->
+            val params = button.layoutParams as? LinearLayout.LayoutParams
+            params != null && params.width == 0 && params.weight > 0f
+        }
+    }
     fun getCurrentFullBookProgressPermilleForTesting(): Int = currentFullBookProgressPermille
     fun getFullBookProgressLabelForTesting(): String { ensureBottomToolbar(); return fullBookProgressLabelView.text?.toString() ?: "" }
     fun getFullBookSeekBarForTesting(): SeekBar { ensureBottomToolbar(); return fullBookSeekBar }
