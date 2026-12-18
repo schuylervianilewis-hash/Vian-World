@@ -57,7 +57,10 @@ All code changes were committed to Branch 025; no new branch was created.
 - Firewall unit tests: passed.
 - Reader app unit tests: passed.
 - Uploaded test report: **729 tests, 0 failures, 0 errors, 0 skipped** across 102 XML report files.
-- At the time this receipt was written, the `Assemble Vian World debug APK` step was still running; APK upload and final workflow conclusion were pending. This receipt must not be read as an APK-build success until the workflow run reports it.
+- Workflow run #1709 concluded **success**. APK assembly and artifact upload both succeeded.
+- Debug APK artifact: `vian-world-debug` (artifact ID `17274927435`, ZIP size 53,376,025 bytes); contains `app-debug.apk` (60,527,480 bytes).
+- APK SHA-256: `302eca203f493e768ec2a8f3e22bd2179aea1d28b9b751b9aae2fae1582c1382`.
+- The downloaded APK was verified as an Android package; ZIP integrity check passed and it contains `AndroidManifest.xml` and `classes.dex`.
 
 An earlier run exposed one false-negative in the toolbar layout-param test because the plain Android unit-test runtime did not retain the view's weight value as expected. The assertion was removed rather than weakening the actual UI implementation. The final 729-test report is from the corrected source commit above.
 
@@ -82,4 +85,4 @@ On-device checks still required:
 - Existing Log Keeper/ReaderPerformance instrumentation was retained; no new Log Keeper subsystem or notification was added.
 - No credentials, signing keys, or keystores were added.
 
-**Status:** Source changes and all 729 automated tests are verified. APK assembly was still pending when this receipt was written. Device QA remains outstanding.
+**Status:** Source changes, all 729 automated tests, and debug APK assembly/upload are verified. Physical-device QA remains outstanding.
