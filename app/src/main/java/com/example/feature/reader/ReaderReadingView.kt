@@ -956,7 +956,8 @@ class ReaderReadingView(
                 }
                 setPadding(dp(2), dp(2), dp(2), dp(2))
                 minimumWidth = 0
-                layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+                layoutParams = LinearLayout.LayoutParams(0, dp(36)).apply {
+                    weight = 1f
                     setMargins(dp(1), 0, dp(1), 0)
                 }
                 setOnClickListener { onClick() }
