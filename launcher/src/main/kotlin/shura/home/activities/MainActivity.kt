@@ -442,7 +442,7 @@ class MainActivity : SimpleActivity(), FlingListener {
     override fun onStart() {
         super.onStart()
 
-remove onStart receiver        setupWallpaperColorListener()
+        setupWallpaperColorListener()
         binding.homeScreenGrid.root.appWidgetHost.startListening()
     }
 
@@ -510,7 +510,7 @@ remove onStart receiver        setupWallpaperColorListener()
             logKeeper.log("MainActivity", "appWidgetHost.stopListening() failed in onStop", e)
         }
 
-onStop receiver        wallpaperColorChangeListener?.let { listener ->
+        wallpaperColorChangeListener?.let { listener ->
             try {
                 WallpaperManager.getInstance(this).removeOnColorsChangedListener(listener)
             } catch (_: Exception) {
