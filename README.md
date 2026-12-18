@@ -4,7 +4,7 @@
 **Branch role:** Sidebar normal-grid Edit/Remove repairs, dedicated floating mini-app editor, three-column Hybrid Grid visual calibration, Reader toolbar/navigation and fold responsiveness, shared floating mini-app drag timing, and Shield Settings return/crash repair  
 **Based on:** `feature/024-shield-return-to-caller` (`024`)  
 **Base commit:** `f503e43047ea491c2d3c044f81c3815cc4b9f697`  
-**Implementation receipt:** `receipts/RECEIPTS_128.md`  
+**Implementation receipt:** `receipts/RECEIPTS_129.md`  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -44,3 +44,18 @@ Carry the agreed immediate corrections forward from Branch 024 without modifying
 - Confirm Shield Settings opened from Shield and Android system Settings returns to the actual caller; verify no crash.
 - Verify the 210 dp three-column default only applies when no saved width override exists; other column counts remain unchanged.
 - Physical-device QA remains separate from CI.
+
+
+## Scope extension — 19 December 2026
+
+Branch 025 now also carries the following focused reliability and UI work:
+
+10. Reader fold/unfold is presentation-only across Library, Folder Browser, and Reading. The retained Reader instance and screen state stay alive; folded TTS playback remains independent and continues.
+11. Reader's eight bottom actions use a compact equal-weight row without horizontal scrolling. Icon glyph sizing is fixed and independent of window expansion.
+12. Launcher no longer evicts its catalogue and drawable cache for ordinary `TRIM_MEMORY_UI_HIDDEN` app switches. Actual memory-pressure callbacks can evict drawable references without discarding app metadata. Existing package-state refresh filtering remains in place.
+13. Launcher and Sidebar share the full Launcher-style icon choice dialog (image, installed app, symbol, reset). Launcher and Sidebar keep their separate persistence stores and cache invalidation.
+14. The Recordings element is listed under Add Element → Privacy & Security instead of Record. Existing `system:recordings` IDs remain parseable and continue opening the same recordings viewer.
+15. The Privacy & Security picker has a distinct request code from the new-Folder editor, preventing its valid element result from being misrouted to folder-save validation.
+16. Sidebar folder and mini-app icon writes are guarded while asynchronous persistence is in progress so Save/Cancel/Back cannot race an unfinished icon write.
+
+The work is scoped to the explicitly reactivated Branch 025 items. No unrelated backlog items were reactivated, no blueprint was changed, and no merge to main was made.
