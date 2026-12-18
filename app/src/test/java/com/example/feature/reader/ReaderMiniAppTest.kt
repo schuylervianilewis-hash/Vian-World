@@ -16,6 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.After
 import org.junit.Before
@@ -400,6 +401,35 @@ class ReaderMiniAppTest {
             assertEquals(MiniAppLifecycleState.RESUMED, instance.lifecycleState)
             assertFalse(view.isHostVisualUpdatesSuppressedForTesting())
             assertTrue("Unfold must reuse the retained Reader view instance", instance.getReadingViewForTesting() === view)
+        } finally {
+            instance.onDestroy()
+        }
+    }
+
+    @Test
+    fun foldPresentationRetainsLibraryAndFolderBrowserModes() {
+        val instance = ReaderMiniAppInstance("reader_non_reading_fold_test", "reader")
+        instance.onCreate(null)
+        disableAutoOpenForTest(instance)
+        instance.createContentView(testContext)
+        val libraryView = instance.getLibraryViewForTesting()
+        val modeField = instance.javaClass.getDeclaredField("currentScreenMode").apply {
+            isAccessible = true
+        }
+
+        try {
+            listOf(ReaderScreenMode.LIBRARY, ReaderScreenMode.FOLDER_BROWSER).forEach { mode ->
+                modeField.set(instance, mode)
+                instance.onFoldPresentationChanged(true)
+                assertEquals(mode, instance.getCurrentScreenModeForTesting())
+                assertEquals(MiniAppLifecycleState.PAUSED, instance.lifecycleState)
+                assertSame("Folding must not rebuild the retained Library view", libraryView, instance.getLibraryViewForTesting())
+
+                instance.onFoldPresentationChanged(false)
+                assertEquals(mode, instance.getCurrentScreenModeForTesting())
+                assertEquals(MiniAppLifecycleState.RESUMED, instance.lifecycleState)
+                assertSame("Unfolding must not rebuild the retained Library view", libraryView, instance.getLibraryViewForTesting())
+            }
         } finally {
             instance.onDestroy()
         }

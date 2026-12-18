@@ -140,8 +140,8 @@ class ReaderMiniAppInstance(
     }
 
     /**
-     * Fold is a presentation change, not a Reader lifecycle rebuild. Avoid the normal onResume
-     * preference refresh for the reading screen; its settings listener remains live while folded.
+     * Fold/unfold is presentation-only for every Reader screen. Keep Library, Folder Browser,
+     * and Reading state intact without running lifecycle refreshes or synchronous pause saves.
      */
     fun onFoldPresentationChanged(folded: Boolean) {
         // Folding only changes the retained window's presentation. Do not route through normal

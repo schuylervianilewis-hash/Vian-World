@@ -829,7 +829,7 @@ class ReaderReadingView(
                 setColor(Color.parseColor("#1B1C27"))
                 cornerRadius = dpF(7f)
             }
-            setPadding(dp(7), dp(7), dp(7), dp(7))
+            setPadding(dp(2), dp(2), dp(2), dp(2))
             layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
                 setMargins(dp(1), 0, dp(1), 0)
             }
@@ -845,7 +845,7 @@ class ReaderReadingView(
                 setColor(Color.parseColor("#1B1C27"))
                 cornerRadius = dpF(7f)
             }
-            setPadding(dp(7), dp(7), dp(7), dp(7))
+            setPadding(dp(2), dp(2), dp(2), dp(2))
             layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
                 setMargins(dp(1), 0, dp(1), 0)
             }
@@ -952,7 +952,7 @@ class ReaderReadingView(
                     setColor(Color.parseColor("#1B1C27"))
                     cornerRadius = dpF(7f)
                 }
-                setPadding(dp(5), dp(5), dp(5), dp(5))
+                setPadding(dp(2), dp(2), dp(2), dp(2))
                 minimumWidth = 0
                 layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
                     setMargins(dp(1), 0, dp(1), 0)
