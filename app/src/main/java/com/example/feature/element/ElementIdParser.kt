@@ -130,6 +130,8 @@ object ElementIdParser {
             "next_vpn_profile" -> return SidebarItem.SystemAction(fullAction, "Next VPN Profile", android.R.drawable.ic_menu_rotate)
             "firewall_toggle" -> return SidebarItem.SystemAction(fullAction, "Firewall Toggle", android.R.drawable.ic_lock_lock)
             "shield_settings" -> return SidebarItem.SystemAction(fullAction, "Shield Settings", android.R.drawable.ic_menu_preferences)
+            // Existing placed elements remain valid after the picker entry moves to Privacy & Security.
+            "recordings" -> return SidebarItem.SystemAction(fullAction, "Recordings", android.R.drawable.ic_menu_save)
         }
         val sysAction = ALL_SYSTEM_ACTIONS.find { it.action == baseAction || it.action == fullAction }
             ?: ALL_SCREEN_CAPTURE_ACTIONS.find { it.action == baseAction || it.action == fullAction }

@@ -94,6 +94,7 @@ class ElementSystemTest {
         assertTrue(ALL_SYSTEM_ACTIONS.any { it.action == "home" })
         assertTrue(ALL_SCREEN_CAPTURE_ACTIONS.any { it.action == "screenshot" })
         assertTrue(ALL_SCREEN_CAPTURE_ACTIONS.any { it.action == "audio_record" })
+        assertTrue("Recordings is now selected from Privacy & Security", ALL_SCREEN_CAPTURE_ACTIONS.none { it.action == "recordings" })
         assertTrue(ALL_VOLUME_ACTIONS.any { it.stream == "media" && it.action == "vol_up" })
         assertTrue(ALL_MEDIA_ACTIONS.any { it.action == "play_pause" })
         assertTrue(ALL_SETTINGS_SHORTCUTS.any { it.action == "wifi" })

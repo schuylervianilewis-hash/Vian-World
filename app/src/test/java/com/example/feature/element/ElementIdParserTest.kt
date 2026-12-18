@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import com.example.core.FakeSharedPreferences
 import com.example.feature.sidebar.ALL_FLOATING_WINDOWS
+import com.example.feature.sidebar.ALL_SCREEN_CAPTURE_ACTIONS
 import com.example.feature.sidebar.ALL_UTILITIES_ACTIONS
 import com.example.feature.sidebar.SidebarItem
 import org.junit.Assert.*
@@ -110,6 +111,19 @@ class ElementIdParserTest {
         assertNotNull(settings)
         assertEquals("shield_settings", settings!!.action)
         assertEquals("Shield Settings", settings.label)
+    }
+
+    @Test
+    fun recordingsRemainsParserAddressableAfterMovingOutOfRecordPicker() {
+        assertFalse(
+            "Recordings must no longer appear in Add Element > Record",
+            ALL_SCREEN_CAPTURE_ACTIONS.any { it.action == "recordings" }
+        )
+
+        val parsed = ElementIdParser.parse(context, "system:recordings") as? SidebarItem.SystemAction
+        assertNotNull(parsed)
+        assertEquals("recordings", parsed!!.action)
+        assertEquals("Recordings", parsed.label)
     }
 
     @Test

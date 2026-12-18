@@ -200,6 +200,20 @@ class PrivacySecurityPickerActivity : ComponentActivity() {
             finish()
         }
 
+        addOption(
+            android.R.drawable.ic_menu_save,
+            "Recordings",
+            "Browse all saved call and audio recordings."
+        ) {
+            setResult(
+                Activity.RESULT_OK,
+                Intent()
+                    .putExtra("ELEMENT_ID", "system:recordings")
+                    .putExtra("DISPLAY_NAME", "Recordings")
+            )
+            finish()
+        }
+
         setContentView(root)
     }
 }

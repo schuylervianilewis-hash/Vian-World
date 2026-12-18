@@ -247,7 +247,6 @@ val ALL_SCREEN_CAPTURE_ACTIONS = listOf(
     SidebarItem.SystemAction("screen_record", "Screen Record", android.R.drawable.ic_media_play),
     SidebarItem.SystemAction("audio_record", "Audio Record", android.R.drawable.ic_btn_speak_now),
     SidebarItem.SystemAction("call_recorder", "Call Recorder", android.R.drawable.ic_menu_call),
-    SidebarItem.SystemAction("recordings", "Recordings", android.R.drawable.ic_menu_save),
     SidebarItem.SystemAction("redact_screenshot", "Redact Screenshot", android.R.drawable.ic_menu_edit),
     SidebarItem.SystemAction("qr_scan", "Secure Screen Scanner", android.R.drawable.ic_menu_search),
     SidebarItem.SystemAction("barcode_scanner", "Secure Camera Scanner", android.R.drawable.ic_menu_camera)

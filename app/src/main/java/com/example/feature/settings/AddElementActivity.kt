@@ -25,7 +25,7 @@ import kotlinx.coroutines.withContext
 import androidx.room.Room
 
 
-private const val REQUEST_NEW_FOLDER_EDITOR = 800
+private const val REQUEST_NEW_FOLDER_EDITOR = AddElementRequestCodes.NEW_FOLDER_EDITOR
 
 class AddElementActivity : ComponentActivity() {
     private val folderSessionElementIds = arrayListOf<String>()
@@ -290,7 +290,7 @@ class AddElementActivity : ComponentActivity() {
             addItem(android.R.drawable.ic_lock_lock, "Privacy & Security") {
                 launchChildPicker(
                     Intent(this, PrivacySecurityPickerActivity::class.java),
-                    800
+                    AddElementRequestCodes.PRIVACY_SECURITY_PICKER
                 )
             }
         }
