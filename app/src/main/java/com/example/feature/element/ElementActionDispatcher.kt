@@ -362,6 +362,8 @@ object ElementActionDispatcher {
 
     private fun cycleNextVpnProfile(context: Context): Boolean {
         val manager = net.kolln.missioncontrol.wg.WgProfileManager(context)
+        // Migrate a legacy single-config install before reading the ordered profile list.
+        manager.migrateIfNeeded()
         val profiles = manager.profiles
         if (profiles.isEmpty()) {
             android.widget.Toast.makeText(context, "No VPN profiles", android.widget.Toast.LENGTH_SHORT).show()
