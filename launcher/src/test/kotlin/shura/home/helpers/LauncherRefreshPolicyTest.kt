@@ -41,6 +41,34 @@ class LauncherRefreshPolicyTest {
     }
 
     @Test
+    fun ordinaryAppSwitchDoesNotEvictLauncherIconsButMemoryPressureDoes() {
+        assertEquals(
+            false,
+            LauncherRefreshPolicy.shouldClearDrawableCacheOnTrim(
+                android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
+            )
+        )
+        assertEquals(
+            true,
+            LauncherRefreshPolicy.shouldClearDrawableCacheOnTrim(
+                android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+            )
+        )
+        assertEquals(
+            true,
+            LauncherRefreshPolicy.shouldClearDrawableCacheOnTrim(
+                android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+            )
+        )
+        assertEquals(
+            true,
+            LauncherRefreshPolicy.shouldClearDrawableCacheOnTrim(
+                android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
+            )
+        )
+    }
+
+    @Test
     fun ignoresUpdatesComponentChangesAndUnrelatedBroadcasts() {
         assertEquals(
             LauncherRefreshPolicy.PackageChange.NONE,

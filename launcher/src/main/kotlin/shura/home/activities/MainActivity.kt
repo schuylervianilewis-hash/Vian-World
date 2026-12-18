@@ -567,10 +567,10 @@ class MainActivity : SimpleActivity(), FlingListener {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
-            level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
-        ) {
-            IconCache.clear()
+        if (LauncherRefreshPolicy.shouldClearDrawableCacheOnTrim(level)) {
+            // Keep the app catalogue intact. In particular, UI_HIDDEN is an ordinary app switch,
+            // not a reason to make the drawer repopulate its entire icon set on return.
+            IconCache.clearDrawables()
         }
     }
 

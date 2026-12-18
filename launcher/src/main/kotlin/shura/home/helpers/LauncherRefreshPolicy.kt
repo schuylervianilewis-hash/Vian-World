@@ -18,6 +18,14 @@ object LauncherRefreshPolicy {
         lockedAppsChanged: Boolean
     ): Boolean = hiddenAppsChanged || lockedAppsChanged
 
+    /**
+     * UI_HIDDEN is normally delivered when another app is opened; clearing here makes every
+     * return to the drawer reload all icons. Evict drawables only for actual memory pressure.
+     */
+    fun shouldClearDrawableCacheOnTrim(level: Int): Boolean =
+        level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW &&
+            level != android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
+
     fun classifyPackageEvent(
         action: String,
         replacing: Boolean,

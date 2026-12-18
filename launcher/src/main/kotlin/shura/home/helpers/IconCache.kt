@@ -41,15 +41,19 @@ object IconCache {
         drawableCache.remove(key)
     }
 
-    /** Clears only icon drawables while preserving the app catalogue. */
+    /**
+     * Releases drawable references held by both the LRU and cached app models while preserving
+     * the lightweight catalogue. Visible/rebound rows can lazily reload their own icons.
+     */
     fun clearDrawables() {
+        launchers.forEach { it.drawable = null }
         synchronized(drawableCache) {
             drawableCache.evictAll()
         }
     }
 
     fun clear() {
-        launchers = emptyList()
         clearDrawables()
+        launchers = emptyList()
     }
 }
