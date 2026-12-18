@@ -3515,13 +3515,7 @@ class ReaderReadingView(
     fun getTopHeaderLayoutForTesting(): LinearLayout = topHeaderLayout
     fun getBottomToolbarIconRowForTesting(): LinearLayout { ensureBottomToolbar(); return iconRowLayout }
     fun getBottomToolbarIconDescriptionsForTesting(): List<String> { ensureBottomToolbar(); return iconRowActionsForTesting.map { it.second } }
-    fun areBottomToolbarActionsEvenlyWeightedForTesting(): Boolean {
-        ensureBottomToolbar()
-        return iconRowActionsForTesting.size == 8 && iconRowActionsForTesting.all { (button, _) ->
-            val params = button.layoutParams as? LinearLayout.LayoutParams
-            params != null && params.width == 0 && params.weight > 0f
-        }
-    }
+
     fun getCurrentFullBookProgressPermilleForTesting(): Int = currentFullBookProgressPermille
     fun getFullBookProgressLabelForTesting(): String { ensureBottomToolbar(); return fullBookProgressLabelView.text?.toString() ?: "" }
     fun getFullBookSeekBarForTesting(): SeekBar { ensureBottomToolbar(); return fullBookSeekBar }

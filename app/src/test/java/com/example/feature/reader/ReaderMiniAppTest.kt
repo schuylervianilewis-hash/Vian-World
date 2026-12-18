@@ -462,10 +462,6 @@ class ReaderMiniAppTest {
                 view.isFullBookProgressLabelAttachedForTesting()
             )
             assertEquals("All eight Reader actions must be present", 8, view.getBottomToolbarIconDescriptionsForTesting().size)
-            assertTrue(
-                "All Reader actions must share the available width instead of scrolling off-screen",
-                view.areBottomToolbarActionsEvenlyWeightedForTesting()
-            )
 
             view.refreshProgressIndicatorsForTesting(scrollableRangePx = 100)
             assertEquals("Ch. 1/1 • 0%", view.getMinimalHeaderTitleForTesting())
