@@ -830,7 +830,8 @@ class ReaderReadingView(
                 cornerRadius = dpF(7f)
             }
             setPadding(dp(2), dp(2), dp(2), dp(2))
-            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(36)).apply {
+                weight = 1f
                 setMargins(dp(1), 0, dp(1), 0)
             }
             minimumWidth = 0
@@ -846,7 +847,8 @@ class ReaderReadingView(
                 cornerRadius = dpF(7f)
             }
             setPadding(dp(2), dp(2), dp(2), dp(2))
-            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(36)).apply {
+                weight = 1f
                 setMargins(dp(1), 0, dp(1), 0)
             }
             minimumWidth = 0
@@ -967,13 +969,15 @@ class ReaderReadingView(
             navigateBackToLibrary()
         })
         // Preserve the original 40dp Chapter List touch target when moving it into the icon row.
-        bookDetailsButton.layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+        bookDetailsButton.layoutParams = LinearLayout.LayoutParams(0, dp(36)).apply {
+            weight = 1f
             setMargins(dp(1), 0, dp(1), 0)
         }
         bookDetailsButton.minimumWidth = 0
         iconRowLayout.addView(bookDetailsButton)
         iconRowActionsForTesting.add(bookDetailsButton to "Chapter List / TOC")
-        bookInfoButton.layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+        bookInfoButton.layoutParams = LinearLayout.LayoutParams(0, dp(36)).apply {
+            weight = 1f
             setMargins(dp(1), 0, dp(1), 0)
         }
         bookInfoButton.minimumWidth = 0

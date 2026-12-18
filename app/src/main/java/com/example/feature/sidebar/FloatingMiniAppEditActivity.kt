@@ -31,17 +31,23 @@ import shura.home.dialogs.LauncherIconPickerDialog
 class FloatingMiniAppEditActivity : ComponentActivity() {
     private var itemId: String? = null
     private lateinit var iconPreview: ImageView
+    private var iconSaveInProgress = false
 
     private val galleryPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         val id = itemId
-        if (uri != null && !id.isNullOrBlank()) {
+        if (uri != null && !id.isNullOrBlank() && !iconSaveInProgress) {
+            iconSaveInProgress = true
             lifecycleScope.launch {
-                val saved = IconCacheManager.saveCustomIconFromUri(this@FloatingMiniAppEditActivity, id, uri)
-                if (saved != null) {
-                    notifyIconUpdated(id)
-                    Toast.makeText(this@FloatingMiniAppEditActivity, "Icon updated", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(this@FloatingMiniAppEditActivity, "Failed to process image", Toast.LENGTH_SHORT).show()
+                try {
+                    val saved = IconCacheManager.saveCustomIconFromUri(this@FloatingMiniAppEditActivity, id, uri)
+                    if (saved != null) {
+                        notifyIconUpdated(id)
+                        Toast.makeText(this@FloatingMiniAppEditActivity, "Icon updated", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(this@FloatingMiniAppEditActivity, "Failed to process image", Toast.LENGTH_SHORT).show()
+                    }
+                } finally {
+                    iconSaveInProgress = false
                 }
             }
         }
@@ -112,22 +118,35 @@ class FloatingMiniAppEditActivity : ComponentActivity() {
         val changeIcon = Button(this).apply {
             text = "Change Icon"
             setOnClickListener {
+                if (iconSaveInProgress) {
+                    Toast.makeText(this@FloatingMiniAppEditActivity, "Please wait for the icon to finish saving", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
                 val id = itemId ?: return@setOnClickListener
                 LauncherIconPickerDialog.show(
                     activity = this@FloatingMiniAppEditActivity,
                     onChooseImage = { galleryPicker.launch("image/*") },
                     onIconSelected = { bitmap ->
-                        lifecycleScope.launch {
-                            val saved = IconCacheManager.saveCustomIconFromBitmap(
-                                this@FloatingMiniAppEditActivity,
-                                id,
-                                bitmap
-                            )
-                            if (saved != null) {
-                                notifyIconUpdated(id)
-                                Toast.makeText(this@FloatingMiniAppEditActivity, "Icon updated", Toast.LENGTH_SHORT).show()
-                            } else {
-                                Toast.makeText(this@FloatingMiniAppEditActivity, "Unable to save that icon", Toast.LENGTH_SHORT).show()
+                        if (iconSaveInProgress) {
+                            Toast.makeText(this@FloatingMiniAppEditActivity, "Please wait for the icon to finish saving", Toast.LENGTH_SHORT).show()
+                        } else {
+                            iconSaveInProgress = true
+                            lifecycleScope.launch {
+                                try {
+                                    val saved = IconCacheManager.saveCustomIconFromBitmap(
+                                        this@FloatingMiniAppEditActivity,
+                                        id,
+                                        bitmap
+                                    )
+                                    if (saved != null) {
+                                        notifyIconUpdated(id)
+                                        Toast.makeText(this@FloatingMiniAppEditActivity, "Icon updated", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(this@FloatingMiniAppEditActivity, "Unable to save that icon", Toast.LENGTH_SHORT).show()
+                                    }
+                                } finally {
+                                    iconSaveInProgress = false
+                                }
                             }
                         }
                     },
@@ -157,6 +176,14 @@ class FloatingMiniAppEditActivity : ComponentActivity() {
 
         setContentView(root)
         refreshIconPreview()
+    }
+
+    override fun finish() {
+        if (iconSaveInProgress) {
+            Toast.makeText(this, "Please wait for the icon to finish saving", Toast.LENGTH_SHORT).show()
+            return
+        }
+        super.finish()
     }
 
     private fun notifyIconUpdated(id: String) {

@@ -77,6 +77,7 @@ class SidebarEditActivity : ComponentActivity() {
     private var folderIconDirty = false
     private var folderIconReset = false
     private var folderIconStagingId: String? = null
+    private var folderIconSaveInProgress = false
     private var totalCols = 3
     private var totalRows = 3
 
@@ -88,19 +89,24 @@ class SidebarEditActivity : ComponentActivity() {
     private val folderIconGalleryPicker =
         registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             val stagingId = folderIconStagingId
-            if (uri != null && !stagingId.isNullOrBlank() && folderUuid != null) {
+            if (uri != null && !stagingId.isNullOrBlank() && folderUuid != null && !folderIconSaveInProgress) {
+                folderIconSaveInProgress = true
                 lifecycleScope.launch {
-                    val saved = com.example.core.IconCacheManager.saveCustomIconFromUri(
-                        this@SidebarEditActivity,
-                        stagingId,
-                        uri
-                    )
-                    if (saved != null) {
-                        folderIconDirty = true
-                        folderIconReset = false
-                        Toast.makeText(this@SidebarEditActivity, "Folder icon will update when you Save", Toast.LENGTH_SHORT).show()
-                    } else {
-                        Toast.makeText(this@SidebarEditActivity, "Unable to process that image", Toast.LENGTH_SHORT).show()
+                    try {
+                        val saved = com.example.core.IconCacheManager.saveCustomIconFromUri(
+                            this@SidebarEditActivity,
+                            stagingId,
+                            uri
+                        )
+                        if (saved != null) {
+                            folderIconDirty = true
+                            folderIconReset = false
+                            Toast.makeText(this@SidebarEditActivity, "Folder icon will update when you Save", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(this@SidebarEditActivity, "Unable to process that image", Toast.LENGTH_SHORT).show()
+                        }
+                    } finally {
+                        folderIconSaveInProgress = false
                     }
                 }
             }
@@ -152,6 +158,10 @@ class SidebarEditActivity : ComponentActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (folderIconSaveInProgress) {
+                    Toast.makeText(this@SidebarEditActivity, "Please wait for the folder icon to finish saving", Toast.LENGTH_SHORT).show()
+                    return
+                }
                 if (folderUuid != null) {
                     cancelFolderEdit("Back")
                 } else {
@@ -287,38 +297,55 @@ class SidebarEditActivity : ComponentActivity() {
             if (saveIds()) finish()
         }
         val btnCancel = createSmallBtn("Cancel") {
-            if (folderUuid != null) cancelFolderEdit("Cancel")
-            finish()
+            if (folderIconSaveInProgress) {
+                Toast.makeText(this, "Please wait for the folder icon to finish saving", Toast.LENGTH_SHORT).show()
+            } else {
+                if (folderUuid != null) cancelFolderEdit("Cancel")
+                finish()
+            }
         }
         val btnChangeFolderIcon = if (folderUuid != null) createSmallBtn("Change Icon") {
-            val stagingId = folderIconStagingId
-                ?: "folder_edit_pending_${folderUuid}_${System.nanoTime()}".also { folderIconStagingId = it }
-            LauncherIconPickerDialog.show(
-                activity = this@SidebarEditActivity,
-                onChooseImage = { folderIconGalleryPicker.launch("image/*") },
-                onIconSelected = { bitmap ->
-                    lifecycleScope.launch {
-                        val saved = com.example.core.IconCacheManager.saveCustomIconFromBitmap(
-                            this@SidebarEditActivity,
-                            stagingId,
-                            bitmap
-                        )
-                        if (saved != null) {
-                            folderIconDirty = true
-                            folderIconReset = false
-                            Toast.makeText(this@SidebarEditActivity, "Folder icon will update when you Save", Toast.LENGTH_SHORT).show()
+            if (folderIconSaveInProgress) {
+                Toast.makeText(this, "Please wait for the folder icon to finish saving", Toast.LENGTH_SHORT).show()
+            } else {
+                val stagingId = folderIconStagingId
+                    ?: "folder_edit_pending_${folderUuid}_${System.nanoTime()}".also { folderIconStagingId = it }
+                LauncherIconPickerDialog.show(
+                    activity = this@SidebarEditActivity,
+                    onChooseImage = { folderIconGalleryPicker.launch("image/*") },
+                    onIconSelected = { bitmap ->
+                        if (folderIconSaveInProgress) {
+                            Toast.makeText(this@SidebarEditActivity, "Please wait for the folder icon to finish saving", Toast.LENGTH_SHORT).show()
                         } else {
-                            Toast.makeText(this@SidebarEditActivity, "Unable to save that icon", Toast.LENGTH_SHORT).show()
+                            folderIconSaveInProgress = true
+                            lifecycleScope.launch {
+                                try {
+                                    val saved = com.example.core.IconCacheManager.saveCustomIconFromBitmap(
+                                        this@SidebarEditActivity,
+                                        stagingId,
+                                        bitmap
+                                    )
+                                    if (saved != null) {
+                                        folderIconDirty = true
+                                        folderIconReset = false
+                                        Toast.makeText(this@SidebarEditActivity, "Folder icon will update when you Save", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(this@SidebarEditActivity, "Unable to save that icon", Toast.LENGTH_SHORT).show()
+                                    }
+                                } finally {
+                                    folderIconSaveInProgress = false
+                                }
+                            }
                         }
+                    },
+                    onReset = {
+                        com.example.core.IconCacheManager.removeCustomIcon(this@SidebarEditActivity, stagingId)
+                        folderIconDirty = true
+                        folderIconReset = true
+                        Toast.makeText(this@SidebarEditActivity, "Folder icon will reset when you Save", Toast.LENGTH_SHORT).show()
                     }
-                },
-                onReset = {
-                    com.example.core.IconCacheManager.removeCustomIcon(this@SidebarEditActivity, stagingId)
-                    folderIconDirty = true
-                    folderIconReset = true
-                    Toast.makeText(this@SidebarEditActivity, "Folder icon will reset when you Save", Toast.LENGTH_SHORT).show()
-                }
-            )
+                )
+            }
         } else null
 
         buttonsLayout.addView(btnAdd)
@@ -467,6 +494,10 @@ class SidebarEditActivity : ComponentActivity() {
     }
 
     private fun cancelFolderEdit(source: String) {
+        if (folderIconSaveInProgress) {
+            Toast.makeText(this, "Please wait for the folder icon to finish saving", Toast.LENGTH_SHORT).show()
+            return
+        }
         if (folderUuid == null) return
         discardPendingFolderIcon()
         folderEditCancelled = true
@@ -480,6 +511,10 @@ class SidebarEditActivity : ComponentActivity() {
     }
 
     override fun finish() {
+        if (folderIconSaveInProgress) {
+            Toast.makeText(this, "Please wait for the folder icon to finish saving", Toast.LENGTH_SHORT).show()
+            return
+        }
         if (folderUuid != null &&
             !folderSaveSucceeded &&
             !folderEditCancelled
@@ -812,6 +847,10 @@ class SidebarEditActivity : ComponentActivity() {
     }
 
     private fun saveIds(): Boolean {
+        if (folderIconSaveInProgress) {
+            Toast.makeText(this, "Please wait for the folder icon to finish saving", Toast.LENGTH_SHORT).show()
+            return false
+        }
         val arr = JSONArray()
         localIds.forEach { arr.put(it) }
 
