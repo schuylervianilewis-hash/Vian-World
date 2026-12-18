@@ -361,7 +361,7 @@ object ElementActionDispatcher {
     }
 
     private fun cycleNextVpnProfile(context: Context): Boolean {
-        val manager = net.kolln.missioncontrol.wg.WgProfileManager(context)
+        val manager = net.kollnig.missioncontrol.wg.WgProfileManager(context)
         // Migrate a legacy single-config install before reading the ordered profile list.
         manager.migrateIfNeeded()
         val profiles = manager.profiles
@@ -388,7 +388,7 @@ object ElementActionDispatcher {
 
     private fun toggleFirewall(context: Context): Boolean {
         val enabled = eu.faircode.netguard.ShieldControl.isEnabled(context)
-        if (enabled && net.kolln.missioncontrol.data.InternetPauseManager.isActive(context)) {
+        if (enabled && net.kollnig.missioncontrol.data.InternetPauseManager.isActive(context)) {
             android.widget.Toast.makeText(
                 context,
                 "Firewall cannot be disabled while Internet Pause is active",
