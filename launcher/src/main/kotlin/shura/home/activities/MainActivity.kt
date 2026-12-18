@@ -188,14 +188,27 @@ class MainActivity : SimpleActivity(), FlingListener {
             if (intent?.action != shura.home.helpers.BackupHelper.ACTION_LAUNCHER_BACKUP_RESTORED) return
             if (isFinishing || isDestroyed) return
 
-            LogCatcher.log("MainActivity", "Launcher backup restored; refreshing live home grid and folder previews")
+            val appCatalogueStateChanged = intent.getBooleanExtra(
+                shura.home.helpers.BackupHelper.EXTRA_APP_CATALOGUE_STATE_CHANGED,
+                false
+            )
+            LogCatcher.log(
+                "MainActivity",
+                "Launcher backup restored; hidden/locked app state changed=$appCatalogueStateChanged"
+            )
             // BackupHelper runs in :heavy; its IconCache.clear() cannot invalidate :home's process cache.
+            // Grid and folder previews always need their own redraw after restore.
             IconCache.clearDrawables()
             binding.homeScreenGrid.root.closeFolder(redraw = true)
-            // The live HomeScreenGrid keeps its own in-memory gridItems list. Re-read the
-            // restored rows and rebuild folder preview drawables instead of only redrawing
-            // the stale list after the cross-process restore notification.
             binding.homeScreenGrid.root.fetchGridItems()
+
+            // Only hidden/locked app-set changes qualify for a full catalogue refresh.
+            if (appCatalogueStateChanged) {
+                ensureBackgroundThread {
+                    AppLockManager.reload(this@MainActivity)
+                    refreshLaunchers()
+                }
+            }
         }
     }
 

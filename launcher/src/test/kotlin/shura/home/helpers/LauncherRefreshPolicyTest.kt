@@ -33,6 +33,14 @@ class LauncherRefreshPolicyTest {
     }
 
     @Test
+    fun backupRestoreRefreshesOnlyWhenHiddenOrLockedAppSetsChange() {
+        assertEquals(false, LauncherRefreshPolicy.shouldRefreshAfterBackupRestore(false, false))
+        assertEquals(true, LauncherRefreshPolicy.shouldRefreshAfterBackupRestore(true, false))
+        assertEquals(true, LauncherRefreshPolicy.shouldRefreshAfterBackupRestore(false, true))
+        assertEquals(true, LauncherRefreshPolicy.shouldRefreshAfterBackupRestore(true, true))
+    }
+
+    @Test
     fun ignoresUpdatesComponentChangesAndUnrelatedBroadcasts() {
         assertEquals(
             LauncherRefreshPolicy.PackageChange.NONE,

@@ -13,6 +13,11 @@ object LauncherRefreshPolicy {
         NONE
     }
 
+    fun shouldRefreshAfterBackupRestore(
+        hiddenAppsChanged: Boolean,
+        lockedAppsChanged: Boolean
+    ): Boolean = hiddenAppsChanged || lockedAppsChanged
+
     fun classifyPackageEvent(
         action: String,
         replacing: Boolean,

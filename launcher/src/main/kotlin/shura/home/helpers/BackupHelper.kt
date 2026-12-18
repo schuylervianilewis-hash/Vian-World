@@ -30,6 +30,7 @@ import java.io.OutputStream
  */
 object BackupHelper {
     const val ACTION_LAUNCHER_BACKUP_RESTORED = "shura.home.action.LAUNCHER_BACKUP_RESTORED"
+    const val EXTRA_APP_CATALOGUE_STATE_CHANGED = "shura.home.extra.APP_CATALOGUE_STATE_CHANGED"
     private const val TAG = "BackupHelper"
     private const val CURRENT_SCHEMA_VERSION = 2
 
@@ -236,6 +237,12 @@ object BackupHelper {
             val gridArray = root.optJSONArray("grid_items") ?: JSONArray()
 
             val db = AppsDatabase.getInstance(context)
+            val previousHiddenState = db.HiddenIconsDao().getHiddenIcons()
+                .map { it.packageName to it.activityName }
+                .toSet()
+            val previousLockedState = db.LockedAppsDao().getAllLockedApps()
+                .map { it.packageName }
+                .toSet()
 
             // Execute DB operations inside transaction
             db.runInTransaction {
@@ -443,6 +450,17 @@ object BackupHelper {
                 }
             }
 
+            val restoredHiddenState = db.HiddenIconsDao().getHiddenIcons()
+                .map { it.packageName to it.activityName }
+                .toSet()
+            val restoredLockedState = db.LockedAppsDao().getAllLockedApps()
+                .map { it.packageName }
+                .toSet()
+            val appCatalogueStateChanged = LauncherRefreshPolicy.shouldRefreshAfterBackupRestore(
+                hiddenAppsChanged = previousHiddenState != restoredHiddenState,
+                lockedAppsChanged = previousLockedState != restoredLockedState
+            )
+
             // 5. Restore Config preferences
             val configJson = root.optJSONObject("config")
             if (configJson != null) {
@@ -536,7 +554,9 @@ object BackupHelper {
             // only after the database transaction and all launcher restore writes have finished.
             try {
                 context.applicationContext.sendBroadcast(
-                    Intent(ACTION_LAUNCHER_BACKUP_RESTORED).setPackage(context.packageName)
+                    Intent(ACTION_LAUNCHER_BACKUP_RESTORED)
+                        .putExtra(EXTRA_APP_CATALOGUE_STATE_CHANGED, appCatalogueStateChanged)
+                        .setPackage(context.packageName)
                 )
             } catch (refreshError: Exception) {
                 // The restore itself succeeded; a transient refresh signal failure must not
