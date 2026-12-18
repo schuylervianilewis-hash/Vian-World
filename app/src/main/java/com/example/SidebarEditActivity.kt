@@ -19,6 +19,8 @@ import android.widget.TextView
 import android.widget.Toast
 import android.text.InputType
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
@@ -27,6 +29,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import shura.home.dialogs.LauncherIconPickerDialog
 import org.json.JSONArray
 import java.util.Collections
 
@@ -81,6 +84,27 @@ class SidebarEditActivity : ComponentActivity() {
     private lateinit var manager: SidebarAppsManager
     private lateinit var myPrefKey: String
     private val serviceScope = CoroutineScope(Dispatchers.IO)
+
+    private val folderIconGalleryPicker =
+        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            val stagingId = folderIconStagingId
+            if (uri != null && !stagingId.isNullOrBlank() && folderUuid != null) {
+                lifecycleScope.launch {
+                    val saved = com.example.core.IconCacheManager.saveCustomIconFromUri(
+                        this@SidebarEditActivity,
+                        stagingId,
+                        uri
+                    )
+                    if (saved != null) {
+                        folderIconDirty = true
+                        folderIconReset = false
+                        Toast.makeText(this@SidebarEditActivity, "Folder icon will update when you Save", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(this@SidebarEditActivity, "Unable to process that image", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -267,13 +291,34 @@ class SidebarEditActivity : ComponentActivity() {
             finish()
         }
         val btnChangeFolderIcon = if (folderUuid != null) createSmallBtn("Change Icon") {
-            val stagingId = folderIconStagingId ?: "folder_edit_pending_${folderUuid}_${System.nanoTime()}"
-            folderIconStagingId = stagingId
-            val pickerIntent = Intent(this, IconPickerActivity::class.java).apply {
-                putExtra("item_id", stagingId)
-                putExtra("DEFER_ICON_RESET", true)
-            }
-            startActivityForResult(pickerIntent, 300)
+            val stagingId = folderIconStagingId
+                ?: "folder_edit_pending_${folderUuid}_${System.nanoTime()}".also { folderIconStagingId = it }
+            LauncherIconPickerDialog.show(
+                activity = this@SidebarEditActivity,
+                onChooseImage = { folderIconGalleryPicker.launch("image/*") },
+                onIconSelected = { bitmap ->
+                    lifecycleScope.launch {
+                        val saved = com.example.core.IconCacheManager.saveCustomIconFromBitmap(
+                            this@SidebarEditActivity,
+                            stagingId,
+                            bitmap
+                        )
+                        if (saved != null) {
+                            folderIconDirty = true
+                            folderIconReset = false
+                            Toast.makeText(this@SidebarEditActivity, "Folder icon will update when you Save", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(this@SidebarEditActivity, "Unable to save that icon", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                onReset = {
+                    com.example.core.IconCacheManager.removeCustomIcon(this@SidebarEditActivity, stagingId)
+                    folderIconDirty = true
+                    folderIconReset = true
+                    Toast.makeText(this@SidebarEditActivity, "Folder icon will reset when you Save", Toast.LENGTH_SHORT).show()
+                }
+            )
         } else null
 
         buttonsLayout.addView(btnAdd)
