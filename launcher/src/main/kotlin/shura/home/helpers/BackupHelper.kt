@@ -237,18 +237,19 @@ object BackupHelper {
             val gridArray = root.optJSONArray("grid_items") ?: JSONArray()
 
             val db = AppsDatabase.getInstance(context)
-            val previousHiddenState = db.HiddenIconsDao().getHiddenIcons()
-                .map { it.packageName to it.activityName }
-                .toSet()
-            val previousLockedState = db.LockedAppsDao().getAllLockedApps()
-                .map { it.packageName }
-                .toSet()
+            var appCatalogueStateChanged = false
 
             // Execute DB operations inside transaction
             db.runInTransaction {
                 val gridDao = db.HomeScreenGridItemsDao()
                 val hiddenDao = db.HiddenIconsDao()
                 val lockedDao = db.LockedAppsDao()
+                val previousHiddenState = hiddenDao.getHiddenIcons()
+                    .map { it.packageName to it.activityName }
+                    .toSet()
+                val previousLockedState = lockedDao.getAllLockedApps()
+                    .map { it.packageName }
+                    .toSet()
 
                 // Clear existing home items, hidden icons, and locked apps
                 gridDao.deleteAllItems()
@@ -404,6 +405,17 @@ object BackupHelper {
                     lockedDao.insertLockedApp(lockedApp)
                 }
 
+                val restoredHiddenState = hiddenDao.getHiddenIcons()
+                    .map { it.packageName to it.activityName }
+                    .toSet()
+                val restoredLockedState = lockedDao.getAllLockedApps()
+                    .map { it.packageName }
+                    .toSet()
+                appCatalogueStateChanged = LauncherRefreshPolicy.shouldRefreshAfterBackupRestore(
+                    hiddenAppsChanged = previousHiddenState != restoredHiddenState,
+                    lockedAppsChanged = previousLockedState != restoredLockedState
+                )
+
                 // 5. Restore Custom Drawer Renames. Reset existing app rows to
                 // their current system labels first so names absent from the full
                 // backup do not survive from the destination installation.
@@ -449,17 +461,6 @@ object BackupHelper {
                     }
                 }
             }
-
-            val restoredHiddenState = db.HiddenIconsDao().getHiddenIcons()
-                .map { it.packageName to it.activityName }
-                .toSet()
-            val restoredLockedState = db.LockedAppsDao().getAllLockedApps()
-                .map { it.packageName }
-                .toSet()
-            val appCatalogueStateChanged = LauncherRefreshPolicy.shouldRefreshAfterBackupRestore(
-                hiddenAppsChanged = previousHiddenState != restoredHiddenState,
-                lockedAppsChanged = previousLockedState != restoredLockedState
-            )
 
             // 5. Restore Config preferences
             val configJson = root.optJSONObject("config")
