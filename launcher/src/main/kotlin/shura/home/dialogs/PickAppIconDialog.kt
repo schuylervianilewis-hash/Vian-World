@@ -9,12 +9,11 @@ import android.graphics.drawable.Drawable
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.LayoutInflater
+import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.setupDialogStuff
 import shura.home.R
 import shura.home.databinding.DialogPickAppIconBinding
 import shura.home.databinding.ItemPickAppIconBinding
@@ -85,13 +84,17 @@ class PickAppIconDialog(
             override fun afterTextChanged(s: Editable?) {}
         })
 
-        activity.getAlertDialogBuilder()
+        val dialogContext = ContextThemeWrapper(
+            activity,
+            androidx.appcompat.R.style.Theme_AppCompat_DayNight_Dialog_Alert
+        )
+        alertDialog = AlertDialog.Builder(dialogContext)
+            .setTitle(R.string.choose_from_apps)
+            .setView(binding.root)
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
-            .apply {
-                activity.setupDialogStuff(binding.root, this, R.string.choose_from_apps) { dialog ->
-                    alertDialog = dialog
-                }
-            }
+            .create()
+        alertDialog?.setOnDismissListener { alertDialog = null }
+        alertDialog?.show()
     }
 
     /** The shared picker also works from Sidebar before the Launcher process cache is warm. */
