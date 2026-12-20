@@ -361,9 +361,10 @@ public final class InternetPauseManager {
     static boolean isEligiblePackageRule(boolean packageRule, boolean systemRule,
             boolean protectedIdentity) {
         // System classification is not an exclusion: package-backed system
-        // apps are blockable. Only non-package and protected identities are
-        // exempt. Keep the parameter to make the distinction explicit at call
-        // sites and preserve a focused pure-JVM test seam.
+        // apps are blockable. Explicit TrackerControl bypasses are handled by
+        // isPauseExemptRule before this helper. Keep the parameter to make the
+        // distinction explicit at call sites and preserve a focused pure-JVM
+        // test seam.
         return packageRule && !protectedIdentity;
     }
 
