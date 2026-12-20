@@ -294,9 +294,11 @@ public final class InternetPauseManager {
     }
 
     /**
-     * Overlay package-backed app rules, including ordinary system apps, in the
-     * service's fresh inventory. Bypassed apps are temporarily included in the
-     * TUN, then blocked before any direct/WireGuard forwarding occurs.
+     * Overlay eligible package-backed app rules, including ordinary system
+     * apps, in the service's fresh inventory. Apps explicitly bypassed from
+     * TrackerControl remain outside the TUN and are exempt from Internet Pause.
+     * Since the temporary block is UID-based, a bypassed package also exempts
+     * every package sharing its UID.
      */
     public static void applyToRules(Context context, List<Rule> rules) {
         Context appContext = context.getApplicationContext();
@@ -316,8 +318,9 @@ public final class InternetPauseManager {
         for (Rule rule : rules) {
             if (rule == null || rule.uid < 0)
                 continue;
-            if (!rule.pkg || InternetPermissionPolicy.isProtectedIdentity(
-                    appContext, rule.packageName, rule.uid))
+            boolean protectedIdentity = InternetPermissionPolicy.isProtectedIdentity(
+                    appContext, rule.packageName, rule.uid);
+            if (isPauseExemptRule(rule.pkg, rule.apply, protectedIdentity))
                 protectedUids.add(rule.uid);
         }
 
@@ -327,10 +330,12 @@ public final class InternetPauseManager {
                 continue;
             boolean protectedIdentity = InternetPermissionPolicy.isProtectedIdentity(
                     appContext, rule.packageName, rule.uid);
-            if (!rule.pkg || !isEligibleUid(rule.uid, protectedUids) || protectedIdentity) {
-                // Critical identities and synthetic daemon rows are explicitly
-                // kept out of the pause VPN. This is a runtime Rule mutation;
-                // no permanent per-app preference is changed.
+            if (isPauseExemptRule(rule.pkg, rule.apply, protectedIdentity)
+                    || !isEligibleUid(rule.uid, protectedUids)) {
+                // Explicit TrackerControl bypasses, critical identities,
+                // synthetic daemon rows, and all shared-UID siblings of those
+                // apps stay outside the pause VPN. This is a runtime Rule
+                // mutation; no permanent per-app preference is changed.
                 rule.apply = false;
                 continue;
             }
@@ -344,6 +349,13 @@ public final class InternetPauseManager {
             temporaryBlockedUids.add(rule.uid);
         }
         blocklist.setTemporaryBlockedUids(temporaryBlockedUids);
+    }
+
+    static boolean isPauseExemptRule(boolean packageRule, boolean applyPreference,
+            boolean protectedIdentity) {
+        // Rule.apply is loaded from the persistent "apply" preferences before
+        // this overlay runs. False means the user selected Bypass TrackerControl.
+        return !packageRule || !applyPreference || protectedIdentity;
     }
 
     static boolean isEligiblePackageRule(boolean packageRule, boolean systemRule,
