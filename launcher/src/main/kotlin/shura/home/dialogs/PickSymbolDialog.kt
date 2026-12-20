@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.Drawable
 import android.view.LayoutInflater
+import android.view.ContextThemeWrapper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -14,9 +15,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getProperPrimaryColor
-import org.fossify.commons.extensions.setupDialogStuff
 import shura.home.R
 import shura.home.databinding.DialogPickSymbolBinding
 
@@ -72,13 +71,16 @@ class PickSymbolDialog(
         binding.dialogSymbolsGrid.layoutManager = gridLayout
         binding.dialogSymbolsGrid.adapter = SymbolsAdapter()
 
-        activity.getAlertDialogBuilder()
+        val dialogContext = ContextThemeWrapper(
+            activity,
+            androidx.appcompat.R.style.Theme_AppCompat_DayNight_Dialog_Alert
+        )
+        dialog = AlertDialog.Builder(dialogContext)
+            .setTitle(R.string.choose_from_symbols)
+            .setView(binding.root)
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
-            .apply {
-                activity.setupDialogStuff(binding.root, this, R.string.choose_from_symbols) { alertDialog ->
-                    dialog = alertDialog
-                }
-            }
+            .create()
+        dialog?.show()
     }
 
     private inner class SymbolsAdapter : RecyclerView.Adapter<SymbolsAdapter.ViewHolder>() {
@@ -114,7 +116,11 @@ class PickSymbolDialog(
             activity.getString(R.string.symbol_style_clean)
         )
 
-        activity.getAlertDialogBuilder()
+        val dialogContext = ContextThemeWrapper(
+            activity,
+            androidx.appcompat.R.style.Theme_AppCompat_DayNight_Dialog_Alert
+        )
+        AlertDialog.Builder(dialogContext)
             .setTitle(R.string.symbol_style_dialog_title)
             .setItems(options) { _, which ->
                 val withBubble = which == 0
