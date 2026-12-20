@@ -26,7 +26,7 @@ fun CallRecorderSettingsScreen(onBack: () -> Unit) {
 
     var enabled by remember { mutableStateOf(prefs.getBoolean("call_recorder_enabled", false)) }
     var manualEnabled by remember { mutableStateOf(prefs.getBoolean("call_recorder_manual_enabled", false)) }
-    var audioSource by remember { mutableStateOf(prefs.getInt("call_recorder_audio_source", MediaRecorder.AudioSource.VOICE_RECOGNITION)) }
+    var audioSource by remember { mutableStateOf(prefs.getInt("call_recorder_audio_source", MediaRecorder.AudioSource.MIC)) }
     var format by remember { mutableStateOf(prefs.getString("call_recorder_format", "MPEG_4") ?: "MPEG_4") }
     var quality by remember { mutableStateOf(prefs.getInt("call_recorder_quality", 128000)) }
     var saveFolder by remember { mutableStateOf(prefs.getString("call_recorder_save_folder", "") ?: "") }
@@ -179,9 +179,9 @@ fun CallRecorderSettingsScreen(onBack: () -> Unit) {
                 )
 
                 val sources = listOf(
-                    MediaRecorder.AudioSource.VOICE_RECOGNITION to "Voice Recognition (Recommended)",
+                    MediaRecorder.AudioSource.VOICE_RECOGNITION to "Voice Recognition",
                     MediaRecorder.AudioSource.VOICE_COMMUNICATION to "Voice Communication",
-                    MediaRecorder.AudioSource.MIC to "Microphone",
+                    MediaRecorder.AudioSource.MIC to "Microphone (Recommended)",
                     MediaRecorder.AudioSource.VOICE_CALL to "Voice Call (May not work)"
                 )
 
