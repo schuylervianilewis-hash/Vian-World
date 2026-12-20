@@ -76,13 +76,13 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
             when (intent.action) {
                 Intent.ACTION_SCREEN_ON -> {
                     isScreenOn = true
-                    LogKeeper.logLifecycle(context, "HandleService", "SCREEN_ON", "Handles attached, NetSpeed resumed")
+                    LogKeeper.logLifecycle(context, "HandleService", "SCREEN_ON", "Handles attached")
                     netSpeedManager?.setScreenState(true)
                     attachHandles()
                 }
                 Intent.ACTION_SCREEN_OFF -> {
                     isScreenOn = false
-                    LogKeeper.logLifecycle(context, "HandleService", "SCREEN_OFF", "Handles detached, Sidebar closed, NetSpeed suspended, CallSensor active")
+                    LogKeeper.logLifecycle(context, "HandleService", "SCREEN_OFF", "Handles detached, Sidebar closed, CallSensor active")
                     netSpeedManager?.setScreenState(false)
                     SidebarManager.getInstance(this@HandleService).closeContainer()
                     detachHandles()
