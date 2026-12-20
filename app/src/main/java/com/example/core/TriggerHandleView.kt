@@ -32,9 +32,8 @@ internal fun navigationBarInsetForHandleEdge(
     rightInset: Int,
     isLandscape: Boolean = false
 ): Int {
-    // In landscape, side handles intentionally occupy the navigation-bar strip.
-    // Stable insets are still read so portrait placement remains correct after rotation.
-    if (isLandscape) return 0
+    // Reserve the physical navigation edge in every orientation. Use stable insets so
+    // immersive/gesture modes do not let the handle drift into the system navigation area.
     return when (edge) {
         HandleEdge.LEFT -> leftInset.coerceAtLeast(0)
         HandleEdge.RIGHT -> rightInset.coerceAtLeast(0)
