@@ -60,8 +60,6 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
 
     private var isSpeedMonitorEnabled = false
     private var isScreenOn = true
-    private var serviceStartTime: Long = System.currentTimeMillis()
-    private var isFirstSpeedCallback = true
     private var isQueryingTodayData = false
     private var overlaySuppressed = false
 
@@ -69,9 +67,6 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
     private var lastDailyQueryTimestamp: Long = 0L
     private var cachedDayOfYear: Int = -1
 
-    private var lastLiveLoggedVal = ""
-    private var lastLiveLoggedUnit = ""
-    private var lastLiveLogTimestamp = 0L
 
     private val bulkSyncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -182,7 +177,6 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
 
     override fun onCreate() {
         super.onCreate()
-        serviceStartTime = System.currentTimeMillis()
         LogKeeper.logLifecycle(this, "HandleService", "CREATED")
 
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -362,7 +356,6 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
             }
             netSpeedManager?.start()
             refreshNetworkIndicatorState()
-            LogKeeper.logLifecycle(this, "NetSpeedManager", "STARTED", "enabled=true screenOn=" + isScreenOn)
         } else {
             netSpeedManager?.stop()
             netSpeedManager = null
@@ -372,7 +365,6 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
             val handlesIconResId = resolveSafeIconResId(R.drawable.ic_view_sidebar)
             val handlesNotification = buildNotification(handlesIconResId, handlesTitle, "Listening for edge gestures")
             notificationManager.notify(NOTIFICATION_ID, handlesNotification)
-            LogKeeper.logLifecycle(this, "NetSpeedManager", "STOPPED", "enabled=false; static Sidebar notification restored")
         }
     }
 
@@ -412,11 +404,6 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         // Never carry a pre-disconnect rate into a restored connection or leave
         // stale throughput visible while the status icon is stopped.
         lastSpeedData = NetSpeedManager.createSpeedData(0L, 0L)
-        LogKeeper.log(
-            this,
-            "NetSpeedManager",
-            "CONNECTIVITY_STATE state=$resolved defaultNetwork=$networkIndicatorNetworkState internetPause=$internetPauseRequested wireGuardBlocked=$wireGuardBlocked"
-        )
         updateSpeedNotification(lastSpeedData ?: NetSpeedManager.createSpeedData(0L, 0L), fromSpeedSample = false)
     }
 
@@ -426,7 +413,6 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
             netSpeedManager?.stop()
             netSpeedManager = null
             stopNetworkIndicatorSources()
-            LogKeeper.log(this, "HandleService", "Speed monitor stopped because notification permission is unavailable")
             return
         }
         lastSpeedData = speedData
@@ -452,32 +438,8 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
             val notification = buildNotification(selectedResId, titleText, contentText)
             notificationManager.notify(NOTIFICATION_ID, notification)
 
-            val now = System.currentTimeMillis()
-            if (fromSpeedSample && isFirstSpeedCallback) {
-                isFirstSpeedCallback = false
-                val tFirst = now - serviceStartTime
-                LogKeeper.log(
-                    this,
-                    "StartupDiagnostics",
-                    "first speed callback (t=${tFirst}ms): initial notification replaced by live speed notification (val='$speedVal', unit='$speedUnit', resName=$selectedResName)"
-                )
-            }
-
-            // Concise diagnostics:
-            // displayed value, displayed unit, selected resource name, and confirmation that setSmallIcon received the resource ID
-            val valChanged = (speedVal != lastLiveLoggedVal || speedUnit != lastLiveLoggedUnit)
-            val timeElapsed = (now - lastLiveLogTimestamp) > 10000L
-
-            if (fromSpeedSample && (valChanged || timeElapsed)) {
-                lastLiveLoggedVal = speedVal
-                lastLiveLoggedUnit = speedUnit
-                lastLiveLogTimestamp = now
-                LogKeeper.log(
-                    this,
-                    "IconDiagnostics",
-                    "LiveUpdate -> displayedVal='$speedVal', displayedUnit='$speedUnit', mode=RESOURCE, resName=$selectedResName, setSmallIconReceived=true, notifyExecuted=true"
-                )
-            }
+            // Routine speed samples and notification-state changes are intentionally omitted from Log Keeper.
+            // Genuine notification failures remain recorded by the catch block below.
         } catch (e: Exception) {
             LogKeeper.logError(this, "HandleService", "Failed to update notification", e)
         }
