@@ -236,7 +236,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
             } else {
                 startForeground(NOTIFICATION_ID, fallbackNotification)
             }
-            LogKeeper.logLifecycle(this, "HandleService", "FOREGROUND_STARTED", "Fallback startForeground succeeded with R.drawable.ic_speed")
+            LogKeeper.logLifecycle(this, "HandleService", "FOREGROUND_STARTED", "Fallback startForeground succeeded with safe notification icon")
         }
 
         // 3. Validate runtime configuration
