@@ -125,8 +125,8 @@ open class HeavyCallRecorderEngine(
             val quality = prefs?.getInt("call_recorder_quality", 128000) ?: 128000
             val saveFolderStr = prefs?.getString("call_recorder_save_folder", "") ?: ""
             val preferredAudioSource = audioSourceOverride
-                ?: prefs?.getInt("call_recorder_audio_source", MediaRecorder.AudioSource.VOICE_RECOGNITION)
-                ?: MediaRecorder.AudioSource.VOICE_RECOGNITION
+                ?: prefs?.getInt("call_recorder_audio_source", MediaRecorder.AudioSource.MIC)
+                ?: MediaRecorder.AudioSource.MIC
 
             val ext = if (formatStr == "THREE_GPP") "3gp" else "m4a"
             val mime = if (formatStr == "THREE_GPP") "audio/3gpp" else "audio/mp4"
