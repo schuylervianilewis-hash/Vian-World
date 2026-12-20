@@ -3676,8 +3676,8 @@ class FloatingMiniAppWindow(
 
         // 2. Fold / Sleep Button (—)
         val sleepBtn = createStickerButton(context, "—", if (pomodoroMode) Color.parseColor("#27536B") else if (themedMode) palette.textPrimary else Color.parseColor("#CDD6F4")) {
-            LogKeeper.log(context, "FloatingMiniAppWindow", "CONTROL_SLEEP id=$instanceId")
-            FloatingMiniAppBridge.getInstance(context).sleepMiniApp(instanceId)
+            LogKeeper.log(context, "FloatingMiniAppWindow", "CONTROL_FOLD_OR_SLEEP id=$instanceId reader=$isReaderApp")
+            FloatingMiniAppBridge.getInstance(context).foldMiniApp(instanceId)
         }
         stickerSleepButtonView = sleepBtn
         sticker.addView(sleepBtn)
