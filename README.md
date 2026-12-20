@@ -52,7 +52,7 @@ Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch
 
 GitHub is the source of truth for Vian World. ChatGPT edits this repository directly; GitHub Actions builds and tests the APK.
 
-> Branch `016` is the recovery baseline, created from Branch `008` before the warm cached-Sidebar lifecycle changes introduced in Branch `009`. Branch `015` remains a historical behavioural reference; later features are recreated independently on numbered branches based on Branch `016` only after individual review. Branch `018` remains the targeted Firewall Settings AppBar crash repair baseline; Branch `019` is retained as the Reader performance, selection, navigation and backup baseline; Branch `020` is the Reader background-TTS baseline; Branch `021` is the prior lightweight Reader rebuild baseline; Branch `022` is the current corrective Reader line. Do not assume `main` contains the latest app changes.
+> Branch `016` remains the recovery baseline created from Branch `008`; Branch `015` remains a historical behavioural reference. Branches `018`–`022` are retained as historical Firewall and Reader reference lines, not as the current development head. Branches `023`–`028` are the later sequential development lines listed above; Branch `028` is the current development branch and is based on Branch `027`. Do not assume `main` contains the latest app changes.
 
 ## License
 
