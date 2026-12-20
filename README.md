@@ -38,8 +38,9 @@ Made on a low-end phone using GitHub and ChatGPT, with a little Claude along the
 | `023` | `feature/sidebar-folder-element-editing` | Transaction-safe Folder editing (name, icon and children), launcher-equivalent icon selection for Sidebar elements, and Edit/Change Icon for floating-window mini-app elements |
 | `024` | `feature/024-shield-return-to-caller` | Dedicated Shield task affinity so returning from Shield reveals the calling app instead of Vian World's launcher app drawer; manifest/task-affinity regression coverage |
 | `025` | `feature/025-sidebar-reader-shield-fixes` | Sidebar edit menus and Folder persistence; Reader fold/unfold and compact toolbar; Launcher icon-cache retention; shared Launcher-style icon picker for Launcher/Sidebar; Recordings moved to Privacy & Security; Add Element folder/Privacy picker result-routing fix; Shield Settings caller return and crash guard |
+| `026` | `feature/026-log-keeper-net-speed-noise-20261220` | Exclude routine Internet Speed Monitor telemetry from Log Keeper while retaining genuine errors and unrelated service diagnostics |
 
-Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch `025` is current; Branch `024` remains the Shield ActivityMain task-affinity line; Branch `023` remains the Sidebar Folder/element editing line; the next new branch is `026`. Existing older branches are intentionally left untouched and are not being classified retroactively.
+Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch `026` is current; Branch `025` is the immediately preceding Sidebar/Reader/Shield reliability line; Branch `024` remains the Shield ActivityMain task-affinity line; Branch `023` remains the Sidebar Folder/element editing line; the next new branch is `027`. Existing older branches are intentionally left untouched and are not being classified retroactively.
 
 ## Features
 
