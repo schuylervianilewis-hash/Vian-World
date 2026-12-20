@@ -1,10 +1,10 @@
-# Vian World — Branch 026
+# Vian World — Branch 027
 
-**Branch number:** `026`  
-**Branch role:** Remove routine Internet Speed Monitor telemetry from Log Keeper while retaining genuine failures and unrelated service diagnostics  
-**Based on:** `feature/025-sidebar-reader-shield-fixes` (`025`)  
-**Base commit:** `9fdd102a824a85ba1b52f5a97ec921873dce6b7f`  
-**Implementation receipt:** `receipts/RECEIPTS_131.md`  
+**Branch number:** `027`  
+**Branch role:** Make Internet Pause block apps routed directly or through the remote VPN while respecting explicit Bypass TrackerControl selections  
+**Based on:** `feature/026-log-keeper-net-speed-noise-20261220` (`026`)  
+**Base commit:** `83ad3746b34acaee70a5b6cdb541069e00c2754e`  
+**Implementation receipt:** `receipts/RECEIPTS_132.md`  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -12,31 +12,34 @@
 
 ## Purpose
 
-Keep Log Keeper useful for diagnosing app and service failures without filling it with routine Internet Speed Monitor state, sample, and notification-update telemetry.
+Internet Pause should temporarily block all apps that remain inside TrackerControl, regardless of whether their traffic is routed directly through the device network or through the remote VPN. Apps explicitly set to **Bypass TrackerControl** must remain outside the pause VPN and retain internet access.
 
 ## Scope
 
-1. Remove routine Internet Speed Monitor lifecycle records, connectivity-state records, first-sample diagnostics, and live icon-update diagnostics from Log Keeper.
-2. Do not log the normal notification-permission-unavailable stop condition as a HandleService diagnostic.
-3. Keep genuine notification-update failures, unsafe notification-icon errors, and other actual service exceptions in Log Keeper.
-4. Preserve unrelated HandleService lifecycle, handle, gesture, CallSensor, and service-start diagnostics. Remove only the incidental NetSpeed wording from the general screen on/off lifecycle descriptions.
-5. Preserve the service start timestamp used to calculate the notification's elapsed-time display. No sampling, notification, status-icon, or connectivity behaviour is changed.
+1. Preserve each app's persisted TrackerControl inclusion preference when Internet Pause builds its temporary rule overlay.
+2. Treat `rule.apply == false` as an explicit **Bypass TrackerControl** selection and do not force that app into the TUN.
+3. Exempt the entire UID of a bypassed app because the temporary Internet Pause blocklist is UID-based; this also protects any package sharing that UID.
+4. Continue temporarily including eligible package-backed user and system apps that have not been bypassed.
+5. Keep protected Android identities and synthetic daemon rows outside the pause overlay.
+6. Keep temporary blocking before Direct/WireGuard forwarding so both in-TUN routes are blocked consistently.
+7. Add regression tests for bypass eligibility and shared-UID exemption.
 
 ## Boundaries
 
-- Do not filter or hide all `HandleService` records.
-- Do not change Log Keeper's file format, retention, export, or crash logging.
-- Do not delete historical Internet Speed Monitor entries already written to existing log files; this change prevents new routine entries.
-- Do not change the separate bounded in-memory `SpeedIconDiagnostics` report.
+- Do not change permanent per-app TrackerControl preferences.
+- Do not change Direct/remote VPN routing preferences.
+- Do not change tracker-protection settings or permanent Internet Blocklist entries.
+- Do not change the packet-forwarding implementation or the InternetBlocklist overlay.
+- Disabling Internet Pause must continue clearing only the temporary blocked-UID overlay.
 - Do not merge to `main` without approval.
 - No credentials, signing keys, or keystores are to be added.
 
 ## Verification gates
 
-- Confirm no routine Internet Speed Monitor Log Keeper call sites remain in `HandleService`.
-- Confirm actual notification failures still call `LogKeeper.logError`.
-- Run the repository's full test/build workflow and inspect the resulting APK artifact.
-- On device, enable/disable Internet Speed Monitor and exercise screen on/off and connectivity changes; confirm routine activity no longer adds Log Keeper entries.
-- Induce or safely simulate a notification update failure and confirm the error path remains logged.
-- Confirm general HandleService lifecycle, handle, gesture, and CallSensor entries remain available.
+- Verify the persisted `apply` preference is loaded into each Rule before the Internet Pause overlay.
+- Verify bypassed apps and all packages sharing their UID are not added to temporary blocked UIDs.
+- Verify ordinary Direct and remote-routed apps remain eligible for temporary blocking.
+- Run the targeted InternetPauseManager tests and the repository CI build/test workflow.
+- Inspect the APK artifact if CI produces one.
+- On device, confirm Direct and remote-routed apps lose internet during Pause, bypassed apps retain internet, and all return to their original state after Pause is disabled.
 - Physical-device behaviour is not proven by CI.
