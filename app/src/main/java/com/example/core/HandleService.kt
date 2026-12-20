@@ -59,6 +59,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
     }
 
     private var isSpeedMonitorEnabled = false
+    private var serviceStartTime: Long = System.currentTimeMillis()
     private var isScreenOn = true
     private var isQueryingTodayData = false
     private var overlaySuppressed = false
@@ -177,6 +178,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
 
     override fun onCreate() {
         super.onCreate()
+        serviceStartTime = System.currentTimeMillis()
         LogKeeper.logLifecycle(this, "HandleService", "CREATED")
 
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -404,10 +406,10 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         // Never carry a pre-disconnect rate into a restored connection or leave
         // stale throughput visible while the status icon is stopped.
         lastSpeedData = NetSpeedManager.createSpeedData(0L, 0L)
-        updateSpeedNotification(lastSpeedData ?: NetSpeedManager.createSpeedData(0L, 0L), fromSpeedSample = false)
+        updateSpeedNotification(lastSpeedData ?: NetSpeedManager.createSpeedData(0L, 0L))
     }
 
-    private fun updateSpeedNotification(speedData: SpeedData, fromSpeedSample: Boolean = true) {
+    private fun updateSpeedNotification(speedData: SpeedData) {
         if (!FeaturePermissionChecks.hasNotificationPermission(this)) {
             isSpeedMonitorEnabled = false
             netSpeedManager?.stop()
@@ -430,7 +432,6 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                 SpeedIconProvider.resolve(speedVal, speedUnit)
             }
             val selectedResId = iconInfo.resId
-            val selectedResName = iconInfo.resName
 
             val titleText = "Data: ${getTodayDataFormatted()} • ${formatElapsedTime()}"
             val contentText = "Down: ${speedData.downFormatted}   Up: ${speedData.upFormatted}"
