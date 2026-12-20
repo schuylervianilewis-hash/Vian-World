@@ -128,6 +128,10 @@ class ReaderMiniAppTest {
 
         val window = com.example.feature.floating.FloatingMiniAppWindow("test_reader_win", testContext, "reader")
         assertTrue("FloatingMiniAppWindow must recognize 'reader' as Main-only", window.isMainOnlyApp() && window.isReaderApp())
+        assertTrue("Reader must use the retained presentation fold", bridge.shouldUseRetainedFold("reader"))
+        assertTrue("Legacy ebook_reader alias must use the retained presentation fold", bridge.shouldUseRetainedFold("ebook_reader"))
+        assertFalse("Other Main-only mini-apps must retain their sleep lifecycle", bridge.shouldUseRetainedFold("pomodoro"))
+        assertFalse("Heavy mini-apps must retain their sleep lifecycle", bridge.shouldUseRetainedFold("work_notes"))
 
         // Verify ReaderDispatchers.main does not silently fall back to Dispatchers.Default when Main Looper is available
         assertNotNull(ReaderDispatchers.main)
