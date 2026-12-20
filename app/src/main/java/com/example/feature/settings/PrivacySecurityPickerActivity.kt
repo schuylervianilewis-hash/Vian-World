@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.ScrollView
 import androidx.activity.ComponentActivity
 
 /**
@@ -61,6 +62,26 @@ class PrivacySecurityPickerActivity : ComponentActivity() {
         toolbar.addView(title)
         root.addView(toolbar)
 
+        val optionsContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, (24 * density).toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val optionsScroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            addView(optionsContainer)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        }
+        root.addView(optionsScroll)
+
         fun addOption(iconRes: Int, label: String, description: String, action: () -> Unit) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -106,8 +127,8 @@ class PrivacySecurityPickerActivity : ComponentActivity() {
             textColumn.addView(supporting)
             row.addView(icon)
             row.addView(textColumn)
-            root.addView(row)
-            root.addView(View(this).apply {
+            optionsContainer.addView(row)
+            optionsContainer.addView(View(this).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     (1 * density).toInt()
