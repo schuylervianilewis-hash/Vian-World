@@ -39,6 +39,7 @@ The general SCREEN_ON and SCREEN_OFF lifecycle records remain, with their incide
 - `183dbcbd6b33988bacfae3a681b7c05a07f4f9db` — remove routine monitor telemetry call sites.
 - `be4ca0656607c451e86e84b3accf76f9166255b5` — retain the service clock and remove obsolete diagnostic-only state.
 - `081842cbe2b75f6830ebb313bb60103d5a9a89a0` — remove speed-monitor wording from general screen lifecycle descriptions.
+- `5e86a91b55d5fd852da6edf605b876d07c8aebc0` — make the fallback foreground-start lifecycle wording feature-neutral.
 
 ## Verification status
 
