@@ -106,6 +106,27 @@ public class InternetPauseManagerTest {
     }
 
     @Test
+    public void explicitTrackerControlBypassIsExemptFromInternetPause() {
+        assertTrue(InternetPauseManager.isPauseExemptRule(true, false, false));
+        assertFalse(InternetPauseManager.isPauseExemptRule(true, true, false));
+        assertTrue(InternetPauseManager.isPauseExemptRule(true, true, true));
+        assertTrue(InternetPauseManager.isPauseExemptRule(false, true, false));
+    }
+
+    @Test
+    public void bypassedPackageExemptsItsEntireSharedUid() {
+        Set<Integer> bypassedUids = new HashSet<>();
+        // First pass marks the UID of any explicitly bypassed package.
+        if (InternetPauseManager.isPauseExemptRule(true, false, false))
+            bypassedUids.add(12001);
+
+        // A sibling that would otherwise be eligible is also excluded because
+        // InternetBlocklist enforces the temporary overlay by UID.
+        assertFalse(InternetPauseManager.isEligibleUid(12001, bypassedUids));
+        assertTrue(InternetPauseManager.isEligibleUid(12002, bypassedUids));
+    }
+
+    @Test
     public void packageBackedSystemAppsAreEligibleButProtectedIdentitiesAreNot() {
         assertTrue(InternetPauseManager.isEligiblePackageRule(true, false, false));
         // Preinstalled/OEM system packages are package-backed and should be
