@@ -152,7 +152,8 @@ class ReaderMiniAppInstance(
             readingView?.setHostVisualUpdatesSuppressed(true)
             if (currentScreenMode == ReaderScreenMode.READING) {
                 readingView?.pauseAutoScrollForHostPause()
-                readingView?.saveCurrentProgressForFold()
+                // Progress is already persisted by the normal debounced reader save path.
+                // A fold is only a visibility transition, not a durability boundary.
             }
         } else {
             readingView?.setHostVisualUpdatesSuppressed(false)
