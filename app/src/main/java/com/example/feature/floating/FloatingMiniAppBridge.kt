@@ -691,19 +691,6 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
         }
     }
 
-    /**
-     * Puts an active mini-app to sleep via safe transactional ordering:
-     * 1. FOLD_TRANSACTION_BEGIN.
-     * 2. Keep Heavy consumer acquired during snapshot gathering.
-     * 3. Request RECOVERY_SNAPSHOT from Heavy.
-     * 4. If snapshot fails completely, abort transaction and keep runtime active.
-     * 5. Save snapshot durably in Main.
-     * 6. If durable save fails, abort transaction and do NOT destroy runtime.
-     * 7. Only on confirmed save success: release Heavy runtime, detach content, hide window.
-     * 8. Release Heavy consumer, allowing Heavy idle check to stop if no other workloads.
-     * 9. Show compact folded launcher bubble.
-     * 10. FOLD_TRANSACTION_COMPLETE.
-     */
     /** Reader fold is presentation-only: retain the existing attached window and playback.
      * Other mini-apps keep their established transactional sleep behavior.
      */
@@ -716,7 +703,7 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
             LogKeeper.log(
                 context,
                 TAG,
-                "READER_RETAINED_FOLD id=$instanceId success=$folded attached=\u0024{window.isAttached}"
+                "READER_RETAINED_FOLD id=$instanceId success=$folded attached=" + window.isAttached
             )
             onComplete?.invoke(folded)
             return
