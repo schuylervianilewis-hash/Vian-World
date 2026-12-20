@@ -2,7 +2,7 @@ package shura.home.dialogs
 
 import android.app.Activity
 import android.graphics.Bitmap
-import org.fossify.commons.extensions.getAlertDialogBuilder
+import android.app.AlertDialog
 import shura.home.R
 
 /**
@@ -23,7 +23,7 @@ object LauncherIconPickerDialog {
             activity.getString(R.string.reset_to_default_icon)
         )
 
-        activity.getAlertDialogBuilder()
+        AlertDialog.Builder(activity)
             .setTitle(R.string.change_icon)
             .setItems(options) { _, which ->
                 when (which) {
