@@ -500,7 +500,7 @@ class WidgetsGridPageView(
             putExtra("CONTAINER_ID", containerId)
             addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(intent)
+        EditNavigation.launch(context, intent)
         onClose?.invoke()
         context.sendBroadcast(android.content.Intent("com.example.CLOSE_SIDEBAR"))
     }

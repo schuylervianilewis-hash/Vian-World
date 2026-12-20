@@ -5,7 +5,7 @@
 **Base:** `feature/027-internet-pause-respects-trackercontrol-bypass-20261220`  
 **Base commit:** `4a4c9c33fde1f724d97ee56fdd4378b25f7709a1`  
 **Date:** 21 December 2026  
-**Status:** In progress — Phase 0 complete; Phase 1 targeted unit tests pass; Phase 2 implementation in progress.
+**Status:** In progress — Phase 0 complete; Phase 1 unit tests pass; Phase 2 route correction implemented; shared editor-navigation diagnostics follow-up in progress.
 
 ## Phase completion ledger
 
@@ -53,15 +53,16 @@
 
 ## Phase 2 — Sidebar Edit route audit and repair
 
-**Source finding:** Hybrid Grid's ordinary-app Edit action incorrectly launched `FloatingMiniAppEditActivity`, which only accepts floating SystemAction IDs and immediately finished for app IDs. The corrected route now uses `IconPickerActivity` for normal app icon editing; floating mini-apps retain their dedicated editor. The route policy is unit-tested. Other editor routes remain unchanged unless a separate reproducible failure identifies another defect.
+**Source findings:** Hybrid Grid's ordinary-app Edit action incorrectly launched `FloatingMiniAppEditActivity`, which only accepts floating SystemAction IDs and immediately finished for app IDs. The corrected route uses `IconPickerActivity`; floating mini-apps retain their dedicated editor. `WidgetsGridPageView` also bypassed `EditNavigation` and called `context.startActivity` directly; it now uses the shared task-preserving launcher. The shared launch log records only whether expected extras are present. Floating mini-app and PWA early-rejection/load paths now log validation outcomes without raw IDs or private content.
 
 1. Audit every edit route: app, shortcut/link, PWA, folder/nested folder, floating mini-app, and special element.
 2. Trace item identity, editor intent extras, parse/validation, Save/Cancel, and result routing.
 3. Find the shared failure if evidence supports one; otherwise fix only the failing route(s).
 4. Add diagnostic events with editor type, source/container, item ID presence, parse/validation outcome, and result code without logging private content.
 5. Preserve stable IDs, placement, launch configuration, runtime state, and transactional Save/Cancel behavior.
+6. Route overlay-originated editors through `EditNavigation`; do not bypass shared task/back-stack handling.
 
-**Gate:** route-specific tests cover all editor types; Cancel/Back is non-mutating; Save changes only intended fields. Device crash reproduction still needs Logcat/device QA.
+**Gate:** route-policy tests pass; every grid editor uses shared navigation; missing extras and rejected parser results are diagnosable without private data. Cancel/Back and Save semantics still require device QA.
 
 ## Phase 3 — Add Element: Privacy & Security in gesture picker
 
@@ -127,11 +128,20 @@
 
 **Gate:** relevant tests and CI pass; no feature is claimed preserved solely from an unverified checklist.
 
-## Phase 10 — Final CI, APK pipeline, and receipts
+## Phase 10 — Reader APK/resource reduction (last optimization)
+
+The user clarified that “R minify” means reducing APK size and resource consumption, not merely obfuscating code. Keep this pass last, after the correctness work:
+
+1. Measure baseline APK size and identify the largest DEX, native-library, asset, and resource contributors.
+2. Inspect Reader-specific assets/resources and dependency footprint; remove only demonstrably redundant or unused material.
+3. Do not blindly enable R8/resource shrinking or remove Reader capabilities. If code/resource shrinking is justified, review keep rules and test reflective loading, Room, TTS/STT, selection, chapter navigation, fold/unfold, and notifications.
+4. Compare before/after APK size, resource footprint, memory use, and Reader responsiveness; retain the change only if the measured result is positive without regressions.
+
+## Phase 11 — Final CI, APK pipeline, and receipts
 
 1. Run targeted tests after each phase, then full CI build/test workflow.
 2. Inspect workflow logs for compilation failures and test execution, not just workflow conclusion.
-3. Inspect APK artifact metadata/size and confirm the artifact corresponds to branch 028 head.
+3. Inspect APK artifact metadata/size and confirm the artifact corresponds to branch 028 head. The 2 GB `ApkFlinger` heap failure is addressed by the 4 GB Gradle heap setting; verify it in this final run.
 4. Record commit IDs, changed files, tests run, failures, deferred items, and device QA checklist in a numbered receipt.
 5. Do not merge to main. Report exact verification and limitations.
 

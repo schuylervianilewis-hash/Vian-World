@@ -38,10 +38,16 @@ object EditNavigation {
             flags = normalizeTargetFlags(flags)
         }
         val callerActivity = context.findActivity()
+        val routeMetadata = "pageIdPresent=${!target.getStringExtra("PAGE_ID").isNullOrBlank()} " +
+            "containerIdPresent=${!target.getStringExtra("CONTAINER_ID").isNullOrBlank()} " +
+            "folderUuidPresent=${!target.getStringExtra("FOLDER_UUID").isNullOrBlank()} " +
+            "itemIdPresent=${!target.getStringExtra("item_id").isNullOrBlank()} " +
+            "pwaIdPresent=${!target.getStringExtra("PWA_ID").isNullOrBlank()} " +
+            "editElementIdPresent=${!target.getStringExtra("EDIT_ELEMENT_ID").isNullOrBlank()}"
         if (callerActivity != null) {
             LogKeeper.writeLog(
                 "EditNavigation",
-                "Launching ${target.component?.className ?: "editor"} in caller task"
+                "Launching ${target.component?.className ?: "editor"} in caller task; $routeMetadata"
             )
             callerActivity.startActivity(target)
             return
@@ -53,7 +59,7 @@ object EditNavigation {
         }
         LogKeeper.writeLog(
             "EditNavigation",
-            "Launching ${target.component?.className ?: "editor"} through isolated return task"
+            "Launching ${target.component?.className ?: "editor"} through isolated return task; $routeMetadata"
         )
         context.startActivity(returnIntent)
     }

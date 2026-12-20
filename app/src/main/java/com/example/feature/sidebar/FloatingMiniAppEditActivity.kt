@@ -16,6 +16,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import com.example.core.IconCacheManager
+import com.example.core.LogKeeper
 import com.example.feature.element.ElementIdParser
 import java.io.File
 import kotlinx.coroutines.launch
@@ -58,10 +59,14 @@ class FloatingMiniAppEditActivity : ComponentActivity() {
         itemId = intent.getStringExtra(EXTRA_ITEM_ID)
 
         val parsed = itemId?.let { ElementIdParser.parse(this, it) }
-        if (itemId.isNullOrBlank() ||
-            !SidebarActionMenuHelper.isFloatingMiniAppElementId(itemId!!) ||
-            parsed !is SidebarItem.SystemAction
-        ) {
+        val itemIdPresent = !itemId.isNullOrBlank()
+        val isFloatingMiniApp = itemId?.let(SidebarActionMenuHelper::isFloatingMiniAppElementId) == true
+        val parsedSystemAction = parsed is SidebarItem.SystemAction
+        if (!itemIdPresent || !isFloatingMiniApp || !parsedSystemAction) {
+            LogKeeper.writeLog(
+                "EditNavigation",
+                "FloatingMiniAppEdit rejected itemIdPresent=$itemIdPresent floatingMiniApp=$isFloatingMiniApp parsedSystemAction=$parsedSystemAction"
+            )
             finish()
             return
         }

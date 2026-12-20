@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import com.example.core.IconCacheManager
+import com.example.core.LogKeeper
 import com.example.core.OverlaySyncManager
 import com.example.core.SquircleHelper
 import com.example.data.AppDatabase
@@ -66,10 +67,12 @@ class PwaEditActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val pwaId = intent.getStringExtra("PWA_ID") ?: run {
+        val pwaId = intent.getStringExtra("PWA_ID")?.takeIf { it.isNotBlank() } ?: run {
+            LogKeeper.writeLog("EditNavigation", "PwaEdit rejected pwaIdPresent=false")
             finish()
             return
         }
+        LogKeeper.writeLog("EditNavigation", "PwaEdit opened pwaIdPresent=true")
 
         val prefs = getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
 
@@ -91,6 +94,7 @@ class PwaEditActivity : ComponentActivity() {
                         AppDatabase.getDatabase(this@PwaEditActivity).pwaDao().getById(pwaId)
                     }
                     pwa = entity
+                    LogKeeper.writeLog("EditNavigation", "PwaEdit load completed entityFound=${entity != null}")
                 }
 
                 val currentPwa = pwa
