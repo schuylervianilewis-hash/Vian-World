@@ -54,16 +54,16 @@ class HandleBehaviorFixesTest {
             navigationBarInsetForHandleEdge(HandleEdge.BOTTOM, leftInset = 36, rightInset = 42)
         )
 
-        // Landscape intentionally places side handles over the navigation-bar strip,
-        // regardless of which side currently hosts that bar.
+        // In landscape the navigation bar may move to either physical side.
+        // Reserve the matching stable inset there as well.
         assertEquals(
-            0,
+            36,
             navigationBarInsetForHandleEdge(
                 HandleEdge.LEFT, leftInset = 36, rightInset = 0, isLandscape = true
             )
         )
         assertEquals(
-            0,
+            42,
             navigationBarInsetForHandleEdge(
                 HandleEdge.RIGHT, leftInset = 0, rightInset = 42, isLandscape = true
             )
