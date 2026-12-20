@@ -49,7 +49,7 @@
 6. Add focused tests for routing/state transitions and diagnostics where the current tests cannot observe lifecycle behavior.
 7. Preserve the existing 300 ms long-press drag gate: source comparison confirms Lite Reader uses the same 300 ms delay; do not change it to one second.
 
-**Gate:** targeted Launcher, Firewall, and Reader unit-test suites passed on CI run #50677143721. Source review confirms both Reader fold entry points use retained presentation and no TTS-stop/release call is reachable from fold. Debug APK assembly was not awaited before Phase 2; final APK verification is deferred to Phase 10. Device latency/TTS continuity remains pending physical QA.
+**Gate:** targeted Launcher, Firewall, and Reader unit-test suites passed on CI run #50677143721. Source review confirms both Reader fold entry points use retained presentation and no TTS-stop/release call is reachable from fold. CI run #50677143721 passed all unit-test suites but failed during universal debug APK packaging with `OutOfMemoryError: Java heap space` in `ApkFlinger`; this is tracked in Phase 10. The 2 GB Gradle heap is being raised to 4 GB and worker concurrency limited to one. Device latency/TTS continuity remains pending physical QA.
 
 ## Phase 2 — Sidebar Edit route audit and repair
 
