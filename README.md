@@ -4,7 +4,7 @@
 **Branch role:** Sidebar normal-grid Edit/Remove repairs, dedicated floating mini-app editor, three-column Hybrid Grid visual calibration, Reader toolbar/navigation and fold responsiveness, shared floating mini-app drag timing, and Shield Settings return/crash repair  
 **Based on:** `feature/024-shield-return-to-caller` (`024`)  
 **Base commit:** `f503e43047ea491c2d3c044f81c3815cc4b9f697`  
-**Implementation receipt:** `receipts/RECEIPTS_129.md`  
+**Implementation receipt:** `receipts/RECEIPTS_130.md`  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -57,5 +57,11 @@ Branch 025 now also carries the following focused reliability and UI work:
 14. The Recordings element is listed under Add Element → Privacy & Security instead of Record. Existing `system:recordings` IDs remain parseable and continue opening the same recordings viewer.
 15. The Privacy & Security picker has a distinct request code from the new-Folder editor, preventing its valid element result from being misrouted to folder-save validation.
 16. Sidebar folder and mini-app icon writes are guarded while asynchronous persistence is in progress so Save/Cancel/Back cannot race an unfinished icon write.
+17. Shared icon picker and its installed-app/symbol subdialogs now use compatible dialog contexts so Sidebar's platform Activity themes do not trigger AppCompat theme enforcement.
+18. Reader fold no longer performs a progress checkpoint; it keeps the retained view and reading state, while normal debounced progress saves and durable sleep/shutdown saves remain responsible for persistence.
+19. Landscape side handles reserve the stable navigation-bar inset on the corresponding physical edge instead of intentionally occupying that strip.
+20. Call Recorder defaults to MIC when no source preference exists, while preserving an explicitly saved source choice.
+21. The default app-private recordings folder is now narrowly exposed through FileProvider for sharing; custom SAF recording folders continue to share their content URIs.
+22. Privacy & Security picker options are placed in a vertically scrollable content region beneath the fixed toolbar.
 
 The work is scoped to the explicitly reactivated Branch 025 items. No unrelated backlog items were reactivated, no blueprint was changed, and no merge to main was made.
