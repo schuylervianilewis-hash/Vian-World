@@ -1,7 +1,7 @@
 # Vian World — Branch 025
 
 **Branch number:** `025`  
-**Branch role:** Sidebar normal-grid Edit/Remove repairs, dedicated floating mini-app editor, three-column Hybrid Grid visual calibration, Reader toolbar/navigation and fold responsiveness, shared floating mini-app drag timing, and Shield Settings return/crash repair  
+**Branch role:** Sidebar editing and Hybrid Grid calibration, Reader toolbar/fold responsiveness, Launcher icon retention and shared icon picker, Recordings/Privacy routing and reliability, landscape handle insets, and Shield Settings return/crash repair  
 **Based on:** `feature/024-shield-return-to-caller` (`024`)  
 **Base commit:** `f503e43047ea491c2d3c044f81c3815cc4b9f697`  
 **Implementation receipt:** `receipts/RECEIPTS_130.md`  
