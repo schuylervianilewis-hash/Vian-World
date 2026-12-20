@@ -704,6 +704,26 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
      * 9. Show compact folded launcher bubble.
      * 10. FOLD_TRANSACTION_COMPLETE.
      */
+    /** Reader fold is presentation-only: retain the existing attached window and playback.
+     * Other mini-apps keep their established transactional sleep behavior.
+     */
+    internal fun shouldUseRetainedFold(appType: String): Boolean = isReaderMiniApp(appType)
+
+    fun foldMiniApp(instanceId: String, onComplete: ((Boolean) -> Unit)? = null) {
+        val window = windowManager.getWindow(instanceId) as? FloatingMiniAppWindow
+        if (window != null && shouldUseRetainedFold(window.appType) && window.isAttached) {
+            val folded = windowManager.foldWindow(instanceId)
+            LogKeeper.log(
+                context,
+                TAG,
+                "READER_RETAINED_FOLD id=$instanceId success=$folded attached=\u0024{window.isAttached}"
+            )
+            onComplete?.invoke(folded)
+            return
+        }
+        sleepMiniApp(instanceId, onComplete)
+    }
+
     fun sleepMiniApp(instanceId: String, onComplete: ((Boolean) -> Unit)? = null) {
         LogKeeper.log(context, TAG, "FOLD_TRANSACTION_BEGIN id=$instanceId")
         LogKeeper.log(context, TAG, "SLEEP_REQUEST id=$instanceId")
@@ -1062,8 +1082,8 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
         if (activeWindow != null && activeWindow.isVisible) {
             val topWindow = windowManager.getTopVisibleWindow()
             if (activeWindow.isFocused || topWindow?.windowId == instanceId) {
-                // Already focused & on top -> toggle to sleep
-                sleepMiniApp(instanceId)
+                // Reader uses its retained presentation fold; other mini-apps sleep.
+                foldMiniApp(instanceId)
             } else {
                 // Obscured -> bring to front
                 windowManager.bringToFront(instanceId)
