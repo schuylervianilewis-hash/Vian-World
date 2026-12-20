@@ -1,10 +1,35 @@
 package com.example.feature.sidebar
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SidebarActionMenuHelperTest {
+    @Test
+    fun normalAppsUseTheIconPickerRoute() {
+        assertEquals(
+            SidebarIconEditRoute.APP_ICON,
+            SidebarActionMenuHelper.resolveIconEditRoute("app:com.example.reader", isApp = true)
+        )
+    }
+
+    @Test
+    fun floatingMiniAppsKeepTheirDedicatedEditorRoute() {
+        val itemId = "system:${ALL_FLOATING_WINDOWS.first().action}"
+        assertEquals(
+            SidebarIconEditRoute.FLOATING_MINI_APP,
+            SidebarActionMenuHelper.resolveIconEditRoute(itemId, isApp = false)
+        )
+    }
+
+    @Test
+    fun foldersAndLinksDoNotResolveToIconEditorRoutes() {
+        assertNull(SidebarActionMenuHelper.resolveIconEditRoute("folder:sample", isApp = false))
+        assertNull(SidebarActionMenuHelper.resolveIconEditRoute("link:sample", isApp = false))
+    }
+
     @Test
     fun recognizesEveryFloatingMiniAppActionWithOptionalSuffix() {
         ALL_FLOATING_WINDOWS.forEach { miniApp ->

@@ -5,7 +5,14 @@
 **Base:** `feature/027-internet-pause-respects-trackercontrol-bypass-20261220`  
 **Base commit:** `4a4c9c33fde1f724d97ee56fdd4378b25f7709a1`  
 **Date:** 21 December 2026  
-**Status:** In progress — plan committed before implementation.
+**Status:** In progress — Phase 0 complete; Phase 1 targeted unit tests pass; Phase 2 implementation in progress.
+
+## Phase completion ledger
+
+- **Phase 0:** complete — Branch 028, plan, branch README, and main README directory verified.
+- **Phase 1:** retained Reader fold routing implemented; Launcher, Firewall, and Reader unit-test suites passed on CI run `50677143721`. Debug APK assembly was still running when Phase 2 work began; final artifact verification is deferred to Phase 10. Physical-device latency and TTS continuity remain pending.
+- **Phase 2:** in progress — ordinary app icon editor route corrected and route policy tests added.
+- **Phases 3–10:** not started.
 
 ## Operating rules
 
@@ -16,6 +23,12 @@
 - Keep changes minimal and feature-preserving. No unrelated refactors.
 - If a suspected cause is not confirmed by source, add diagnostics or obtain evidence before applying a speculative fix.
 - CI can verify compilation/tests; it cannot prove physical-device behavior. Keep device QA explicitly pending until performed.
+
+## Cross-repository scope boundary
+
+- The on-demand RHVoice TTS/STT, Autofill, Security Vault Favorites, and local bookmark implementation belongs to the separate repository `Vian-board-from-heliboard`, not this Vian-World app.
+- That work is present on `fix/rhvoice-native-build` at documentation/receipt commit `7f7b422243e8d690957195c5f1e75c37b6929859`; GitHub Actions run `50661965659` passed. CHAT-0190 records the selective Autofill reconciliation: retain the newer branch's process isolation and generation-based authorization revocation; do not wholesale merge or blindly cherry-pick the older `feature/security-vault-autofill` branch.
+- Branch 028 must not copy those features into Vian-World or modify the separate repository. Physical-device QA for the Vianboard work remains outstanding as recorded in CHAT-0190.
 
 ## Phase 0 — Baseline and branch hygiene
 
@@ -34,10 +47,13 @@
 4. Preserve TTS while folded. Do not stop playback service, release Reader resources, or restart speech on unfold.
 5. Preserve current spoken position/highlight, chapter navigation, text selection, STT, and Reader recovery behavior.
 6. Add focused tests for routing/state transitions and diagnostics where the current tests cannot observe lifecycle behavior.
+7. Preserve the existing 300 ms long-press drag gate: source comparison confirms Lite Reader uses the same 300 ms delay; do not change it to one second.
 
-**Gate:** targeted tests pass; diff proves all Reader fold triggers use retained presentation; no TTS-stop/release call is reachable from fold. Device latency/TTS continuity remains pending physical QA.
+**Gate:** targeted Launcher, Firewall, and Reader unit-test suites passed on CI run #50677143721. Source review confirms both Reader fold entry points use retained presentation and no TTS-stop/release call is reachable from fold. Debug APK assembly was not awaited before Phase 2; final APK verification is deferred to Phase 10. Device latency/TTS continuity remains pending physical QA.
 
 ## Phase 2 — Sidebar Edit route audit and repair
+
+**Source finding:** Hybrid Grid's ordinary-app Edit action incorrectly launched `FloatingMiniAppEditActivity`, which only accepts floating SystemAction IDs and immediately finished for app IDs. The corrected route now uses `IconPickerActivity` for normal app icon editing; floating mini-apps retain their dedicated editor. The route policy is unit-tested. Other editor routes remain unchanged unless a separate reproducible failure identifies another defect.
 
 1. Audit every edit route: app, shortcut/link, PWA, folder/nested folder, floating mini-app, and special element.
 2. Trace item identity, editor intent extras, parse/validation, Save/Cancel, and result routing.
@@ -104,11 +120,10 @@
 
 ## Phase 9 — Preserve and verify existing feature commitments
 
-1. Preserve on-demand TTS, STT, and Autofill; inspect startup isolation and avoid eager initialization.
-2. Fix the known CI test-compilation failure and TTS startup isolation only after current source/CI evidence identifies the exact failure.
-3. Preserve Security Vault Favorites and local bookmarks; add missing coverage only if source shows a gap.
-4. Preserve text selection/context menu, Reader chapter navigation/recovery, and floating mini-app behavior.
-5. Make only the minimal README feature documentation change after confirming the actual implemented features.
+1. Preserve Vian-World Reader TTS, text selection/context menu, chapter navigation/recovery, floating mini-app behavior, Shield, and Internet Pause.
+2. Treat RHVoice TTS/STT, Autofill, Security Vault Favorites, and local bookmarks as a separate Vianboard repository scope. Verify that its current branch and CI remain intact; do not duplicate or modify that implementation from Vian-World Branch 028.
+3. The Vianboard TTS test-compilation failure, on-demand worker startup isolation, and Autofill branch reconciliation are recorded as completed in CHAT-0190 and verified by Vianboard CI run #50661965659. Physical-device QA remains pending there.
+4. Make only minimal README feature documentation changes for features actually implemented in this repository.
 
 **Gate:** relevant tests and CI pass; no feature is claimed preserved solely from an unverified checklist.
 

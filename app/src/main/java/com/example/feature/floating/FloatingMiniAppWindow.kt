@@ -3522,7 +3522,7 @@ class FloatingMiniAppWindow(
 
             override fun onDown(e: MotionEvent): Boolean = true
         }).apply {
-            // Double-tap remains enabled; drag timing is governed by the shared one-second gate.
+            // Double-tap remains enabled; drag timing is governed by the shared 300ms gate.
             setIsLongpressEnabled(false)
         }
 
@@ -3676,7 +3676,7 @@ class FloatingMiniAppWindow(
 
         // 2. Fold / Sleep Button (—)
         val sleepBtn = createStickerButton(context, "—", if (pomodoroMode) Color.parseColor("#27536B") else if (themedMode) palette.textPrimary else Color.parseColor("#CDD6F4")) {
-            LogKeeper.log(context, "FloatingMiniAppWindow", "CONTROL_FOLD_OR_SLEEP id=$instanceId reader=${isReaderApp()}")
+            LogKeeper.log(context, "FloatingMiniAppWindow", "CONTROL_FOLD_OR_SLEEP reader=${isReaderApp()}")
             FloatingMiniAppBridge.getInstance(context).foldMiniApp(instanceId)
         }
         stickerSleepButtonView = sleepBtn

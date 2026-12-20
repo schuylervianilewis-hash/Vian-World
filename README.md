@@ -12,7 +12,7 @@
 
 ## Purpose
 
-A staged reliability and regression branch. Changes are isolated by phase and checked before the next phase begins. Existing Reader, TTS/STT, Autofill, Security Vault Favorites, bookmarks, text selection, floating mini-app, Shield, and Internet Pause behavior must be preserved.
+A staged reliability and regression branch. Changes are isolated by phase and checked before the next phase begins. Existing Vian-World Reader TTS, text selection, chapter navigation/recovery, floating mini-app, Shield, and Internet Pause behavior must be preserved. RHVoice TTS/STT, Autofill, Security Vault Favorites, and local bookmarks are implemented in the separate Vianboard repository and are not part of this branch.
 
 ## Scope and boundaries
 

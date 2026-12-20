@@ -703,7 +703,7 @@ class FloatingMiniAppBridge private constructor(private val context: Context) {
             LogKeeper.log(
                 context,
                 TAG,
-                "READER_RETAINED_FOLD id=$instanceId success=$folded attached=" + window.isAttached
+                "READER_RETAINED_FOLD success=$folded attached=" + window.isAttached
             )
             onComplete?.invoke(folded)
             return

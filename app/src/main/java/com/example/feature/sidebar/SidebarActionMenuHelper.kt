@@ -28,12 +28,23 @@ import android.widget.TextView
  * - Vertically aligned icon (18dp) + text (14sp)
  * - Consistent vertical margins (6dp)
  */
+internal enum class SidebarIconEditRoute {
+    FLOATING_MINI_APP,
+    APP_ICON
+}
+
 object SidebarActionMenuHelper {
 
     /**
      * Floating mini-app element IDs may carry a serialized suffix after the canonical action.
      * Classify by the canonical action so every catalogue item behaves consistently in all grids.
      */
+    fun resolveIconEditRoute(itemId: String, isApp: Boolean): SidebarIconEditRoute? = when {
+        isFloatingMiniAppElementId(itemId) -> SidebarIconEditRoute.FLOATING_MINI_APP
+        isApp -> SidebarIconEditRoute.APP_ICON
+        else -> null
+    }
+
     fun isFloatingMiniAppElementId(itemId: String): Boolean {
         if (!itemId.startsWith("system:")) return false
         val action = itemId.removePrefix("system:").substringBefore(':')

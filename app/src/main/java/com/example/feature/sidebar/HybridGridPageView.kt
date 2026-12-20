@@ -914,7 +914,9 @@ class HybridGridPageView(
                                         }
                                     )
                                 }
-                                val isFloatingMiniApp = SidebarActionMenuHelper.isFloatingMiniAppElementId(item.id)
+                                val isApp = parsed is SidebarItem.App
+                                val iconEditRoute = SidebarActionMenuHelper.resolveIconEditRoute(item.id, isApp)
+                                val isFloatingMiniApp = iconEditRoute == SidebarIconEditRoute.FLOATING_MINI_APP
                                 if (isFloatingMiniApp) {
                                     menuItems.add(
                                         SidebarActionMenuHelper.ActionMenuItem(
@@ -930,18 +932,18 @@ class HybridGridPageView(
                                         }
                                     )
                                 }
-                                val isApp = parsed is SidebarItem.App
-                                if (isApp) {
+                                if (iconEditRoute == SidebarIconEditRoute.APP_ICON) {
                                     menuItems.add(
                                         SidebarActionMenuHelper.ActionMenuItem(
-                                            title = "Edit",
+                                            title = "Change Icon",
                                             iconResId = android.R.drawable.ic_menu_edit
                                         ) {
-                                            val intent = Intent(context, com.example.feature.sidebar.FloatingMiniAppEditActivity::class.java).apply {
+                                            val intent = Intent(context, com.example.IconPickerActivity::class.java).apply {
                                                 putExtra("item_id", item.id)
                                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                             }
                                             EditNavigation.launch(context, intent)
+                                            onClose?.invoke() ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
                                         }
                                     )
                                 }
