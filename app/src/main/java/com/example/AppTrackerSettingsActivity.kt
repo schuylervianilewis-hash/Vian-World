@@ -1,5 +1,7 @@
 package com.example
 
+import com.example.core.compose.AppIcons
+
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -457,7 +459,7 @@ fun AllAppsTab(context: Context) {
             value = searchQuery,
             onValueChange = { searchQuery = it },
             label = { Text("Search Apps") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))

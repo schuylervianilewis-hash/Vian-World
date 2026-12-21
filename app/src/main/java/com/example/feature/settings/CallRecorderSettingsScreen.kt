@@ -1,5 +1,7 @@
 package com.example.feature.settings
 
+import com.example.core.compose.AppIcons
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -11,8 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -79,7 +79,7 @@ fun CallRecorderSettingsScreen(onBack: () -> Unit) {
             title = { Text("Call Recorder") },
             navigationIcon = {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             }
         )
@@ -337,7 +337,7 @@ fun CallRecorderSettingsScreen(onBack: () -> Unit) {
                                                 prefs.edit().putStringSet("call_recorder_${showNumberDialog}", newSet).apply()
                                                 numbers = newSet.toList()
                                             }) {
-                                                Icon(Icons.Default.Delete, contentDescription = "Remove")
+                                                Icon(AppIcons.Delete, contentDescription = "Remove")
                                             }
                                         }
                                     }
