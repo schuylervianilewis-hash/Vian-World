@@ -1,5 +1,7 @@
 package com.example.feature.settings
 
+import com.example.core.compose.AppIcons
+
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,10 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -283,7 +281,7 @@ fun DictionarySettingsScreen(
                             modifier = Modifier.testTag("dictionary_import_zip_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Add,
+                                imageVector = AppIcons.Add,
                                 contentDescription = null
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -524,7 +522,7 @@ private fun InstalledDictionaryItemRow(
                 modifier = Modifier.testTag("dictionary_priority_up_${dictionary.id}")
             ) {
                 Icon(
-                    imageVector = Icons.Default.KeyboardArrowUp,
+                    imageVector = AppIcons.KeyboardArrowUp,
                     contentDescription = "Increase priority of ${dictionary.name}"
                 )
             }
@@ -534,7 +532,7 @@ private fun InstalledDictionaryItemRow(
                 modifier = Modifier.testTag("dictionary_priority_down_${dictionary.id}")
             ) {
                 Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
+                    imageVector = AppIcons.KeyboardArrowDown,
                     contentDescription = "Decrease priority of ${dictionary.name}"
                 )
             }
@@ -543,7 +541,7 @@ private fun InstalledDictionaryItemRow(
                 modifier = Modifier.testTag("dictionary_delete_${dictionary.id}")
             ) {
                 Icon(
-                    imageVector = Icons.Default.Delete,
+                    imageVector = AppIcons.Delete,
                     contentDescription = "Delete ${dictionary.name}",
                     tint = MaterialTheme.colorScheme.error
                 )

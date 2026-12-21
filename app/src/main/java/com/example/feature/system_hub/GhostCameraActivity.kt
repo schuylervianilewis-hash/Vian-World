@@ -1,5 +1,7 @@
 package com.example.feature.system_hub
 
+import com.example.core.compose.AppIcons
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -38,7 +40,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.ui.res.painterResource
 import com.example.R
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -712,7 +713,7 @@ fun GhostCameraScreen(
                                             .background(Color(0xFF00E676), CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Filled.Check, null, tint = Color.Black, modifier = Modifier.size(12.dp))
+                                        Icon(AppIcons.Check, null, tint = Color.Black, modifier = Modifier.size(12.dp))
                                     }
                                 }
                             }

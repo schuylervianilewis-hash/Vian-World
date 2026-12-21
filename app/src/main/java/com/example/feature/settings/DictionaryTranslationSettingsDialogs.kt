@@ -1,5 +1,7 @@
 package com.example.feature.settings
 
+import com.example.core.compose.AppIcons
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,11 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -79,7 +76,7 @@ internal fun LanguageSelectionDialog(
                     placeholder = { Text("Search ${options.size} languages...") },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Default.Search,
+                            imageVector = AppIcons.Search,
                             contentDescription = "Search languages"
                         )
                     },
@@ -87,7 +84,7 @@ internal fun LanguageSelectionDialog(
                         if (query.isNotEmpty()) {
                             IconButton(onClick = { query = "" }) {
                                 Icon(
-                                    imageVector = Icons.Default.Close,
+                                    imageVector = AppIcons.Close,
                                     contentDescription = "Clear filter"
                                 )
                             }
@@ -145,7 +142,7 @@ internal fun LanguageSelectionDialog(
                                 }
                                 if (isSelected) {
                                     Icon(
-                                        imageVector = Icons.Default.Check,
+                                        imageVector = AppIcons.Check,
                                         contentDescription = "Selected",
                                         tint = MaterialTheme.colorScheme.primary
                                     )
@@ -217,7 +214,7 @@ internal fun TranslationModelsBrowserDialog(
                     placeholder = { Text("Filter ML Kit languages...") },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Default.Search,
+                            imageVector = AppIcons.Search,
                             contentDescription = "Filter models"
                         )
                     },
@@ -225,7 +222,7 @@ internal fun TranslationModelsBrowserDialog(
                         if (query.isNotEmpty()) {
                             IconButton(onClick = { query = "" }) {
                                 Icon(
-                                    imageVector = Icons.Default.Close,
+                                    imageVector = AppIcons.Close,
                                     contentDescription = "Clear filter"
                                 )
                             }
@@ -312,7 +309,7 @@ internal fun TranslationModelsBrowserDialog(
                                                     modifier = Modifier.testTag("delete_model_browser_${option.code}")
                                                 ) {
                                                     Icon(
-                                                        imageVector = Icons.Default.Delete,
+                                                        imageVector = AppIcons.Delete,
                                                         contentDescription = "Delete ${option.displayName} model",
                                                         tint = MaterialTheme.colorScheme.error
                                                     )

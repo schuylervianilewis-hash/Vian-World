@@ -1,5 +1,7 @@
 package com.example.feature.system_hub
 
+import com.example.core.compose.AppIcons
+
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -39,7 +41,6 @@ import androidx.compose.ui.res.painterResource
 import com.example.R
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -471,7 +472,7 @@ fun CameraMeasureScreen(
                                 onClick = { frozenBitmap = null },
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                             ) {
-                                Icon(Icons.Filled.Refresh, contentDescription = "Unfreeze", modifier = Modifier.size(18.dp))
+                                Icon(AppIcons.Refresh, contentDescription = "Unfreeze", modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("Live Camera")
                             }
@@ -777,7 +778,7 @@ fun DistanceHeightOverlay(
                         Icon(painterResource(R.drawable.ic_remove), "-", tint = Color.White, modifier = Modifier.size(16.dp))
                     }
                     IconButton(onClick = { onAdjustHeight(5f) }, modifier = Modifier.size(24.dp)) {
-                        Icon(Icons.Filled.Add, "+", tint = Color.White, modifier = Modifier.size(16.dp))
+                        Icon(AppIcons.Add, "+", tint = Color.White, modifier = Modifier.size(16.dp))
                     }
                 }
             }

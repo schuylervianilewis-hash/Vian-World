@@ -1,5 +1,7 @@
 package com.example.feature.settings
 
+import com.example.core.compose.AppIcons
+
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,8 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -68,7 +69,7 @@ class TagManagementActivity : ComponentActivity() {
                             title = { Text("Short Reminders Settings") },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
-                                    Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                                 }
                             }
                         )
@@ -146,7 +147,7 @@ class TagManagementActivity : ComponentActivity() {
                                         tagsStr = updatedList.joinToString(",")
                                         prefs.edit().putString("scheduler_tags", tagsStr).apply()
                                     }) {
-                                        Icon(Icons.Default.Delete, contentDescription = "Delete Tag", tint = MaterialTheme.colorScheme.error)
+                                        Icon(AppIcons.Delete, contentDescription = "Delete Tag", tint = MaterialTheme.colorScheme.error)
                                     }
                                 }
                             }

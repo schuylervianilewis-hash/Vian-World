@@ -1,5 +1,7 @@
 package com.example.feature.settings.handle
 
+import com.example.core.compose.AppIcons
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -19,8 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -140,7 +140,7 @@ fun ReferenceHandlesListScreen(
                 },
                 modifier = Modifier.testTag("add_handle_button")
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Handle")
+                Icon(AppIcons.Add, contentDescription = "Add Handle")
             }
         }
     ) { padding ->
@@ -300,7 +300,7 @@ private fun ReferenceHandleItem(
                 )
                 Box {
                     IconButton(onClick = { showMenu = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                        Icon(AppIcons.MoreVert, contentDescription = "More options")
                     }
                     DropdownMenu(
                         expanded = showMenu,
@@ -405,7 +405,7 @@ private fun ReferenceHandleItem(
                                     var showGestureItemMenu by remember { mutableStateOf(false) }
                                     Box {
                                         IconButton(onClick = { showGestureItemMenu = true }) {
-                                            Icon(Icons.Default.MoreVert, contentDescription = "More")
+                                            Icon(AppIcons.MoreVert, contentDescription = "More")
                                         }
                                         DropdownMenu(
                                             expanded = showGestureItemMenu,
@@ -459,7 +459,7 @@ private fun ReferenceHandleItem(
                             .fillMaxWidth()
                             .testTag("add_gesture_button")
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = "Add")
+                        Icon(AppIcons.Add, contentDescription = "Add")
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("ADD GESTURE")
                     }
@@ -763,7 +763,7 @@ fun ContainerPageManagementScreen(
                 onClick = { showAddPageDialog = true },
                 modifier = Modifier.testTag("add_page_button")
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Page")
+                Icon(AppIcons.Add, contentDescription = "Add Page")
             }
         }
     ) { padding ->

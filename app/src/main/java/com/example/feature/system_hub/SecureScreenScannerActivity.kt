@@ -1,5 +1,7 @@
 package com.example.feature.system_hub
 
+import com.example.core.compose.AppIcons
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -17,10 +19,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -151,7 +149,7 @@ fun SecureScreenScannerContent(
                         cropBounds = NormalizedCropBounds(0.15f, 0.25f, 0.85f, 0.65f)
                     }
                 }) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Reset Selection", tint = Color.White)
+                    Icon(AppIcons.Refresh, contentDescription = "Reset Selection", tint = Color.White)
                 }
                 Button(
                     onClick = {
@@ -169,7 +167,7 @@ fun SecureScreenScannerContent(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     modifier = Modifier.padding(end = 8.dp)
                 ) {
-                    Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("Inspect Crop")
                 }
@@ -688,7 +686,7 @@ fun SecureScreenScannerContent(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF333333)),
                     modifier = Modifier.testTag("scanner_share_button")
                 ) {
-                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Share")
                 }
@@ -699,7 +697,7 @@ fun SecureScreenScannerContent(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF333333))
                 ) {
-                    Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("QR Code")
                 }
@@ -710,7 +708,7 @@ fun SecureScreenScannerContent(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF333333))
                 ) {
-                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("OCR")
                 }

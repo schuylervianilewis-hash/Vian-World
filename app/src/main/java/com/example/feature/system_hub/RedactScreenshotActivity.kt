@@ -1,5 +1,7 @@
 package com.example.feature.system_hub
 
+import com.example.core.compose.AppIcons
+
 import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Bitmap
@@ -23,8 +25,6 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -229,7 +229,7 @@ fun RedactScreenContent(
                         onClick = { history.clear() },
                         modifier = Modifier.testTag("redact_clear_button")
                     ) {
-                        Icon(Icons.Default.Clear, contentDescription = "Clear All", tint = Color.White)
+                        Icon(AppIcons.Close, contentDescription = "Clear All", tint = Color.White)
                     }
                 }
                 Button(
@@ -242,7 +242,7 @@ fun RedactScreenContent(
                         .padding(end = 8.dp)
                         .testTag("redact_save_share_button")
                 ) {
-                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("Save & Share")
                 }

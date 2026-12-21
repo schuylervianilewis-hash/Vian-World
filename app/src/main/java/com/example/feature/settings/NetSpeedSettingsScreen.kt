@@ -1,5 +1,7 @@
 package com.example.feature.settings
 
+import com.example.core.compose.AppIcons
+
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
@@ -13,7 +15,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -25,13 +27,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import android.graphics.drawable.Drawable
 import androidx.compose.ui.Alignment
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import java.util.Calendar
 import androidx.compose.foundation.Image
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.sp
 
@@ -252,7 +252,7 @@ fun NetSpeedSettingsScreen(onBack: () -> Unit) {
             title = { Text("Internet Speed Monitor") },
             navigationIcon = {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             }
         )
@@ -335,7 +335,7 @@ fun NetSpeedSettingsScreen(onBack: () -> Unit) {
                                 onClick = { timePeriod = period },
                                 label = { Text(period) },
                                 leadingIcon = if (timePeriod == period) {
-                                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+                                    { Icon(AppIcons.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
                                 } else null
                             )
                         }
@@ -346,7 +346,7 @@ fun NetSpeedSettingsScreen(onBack: () -> Unit) {
                         onValueChange = { searchQuery = it },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         placeholder = { Text("Search apps") },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
+                        leadingIcon = { Icon(AppIcons.Search, contentDescription = "Search") },
                         singleLine = true
                     )
                 }

@@ -3519,6 +3519,7 @@ class ReaderReadingView(
 
     fun getCurrentFullBookProgressPermilleForTesting(): Int = currentFullBookProgressPermille
     fun getFullBookProgressLabelForTesting(): String { ensureBottomToolbar(); return fullBookProgressLabelView.text?.toString() ?: "" }
+    fun getDpForTesting(value: Int): Int = dp(value)
     fun getFullBookSeekBarForTesting(): SeekBar { ensureBottomToolbar(); return fullBookSeekBar }
     fun getTopBookProgressBarForTesting(): ProgressBar = topBookProgressBar
     fun getPrevChapterButtonForTesting(): Button { ensureBottomToolbar(); return prevChapterButton }
