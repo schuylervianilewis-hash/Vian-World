@@ -1493,4 +1493,27 @@ class ReaderMiniAppTest {
         assertEquals(-1, direction(scrollY = 0, range = 0, dragY = 24f))
     }
 
+    @Test
+    fun chapterNavigationAndProgressKeepAccessibleTouchTargetsWithCompactSeekGaps() {
+        val view = ReaderReadingView(context = testContext, instanceId = "reader_touch_targets_test", onBackToLibrary = {})
+        try {
+            view.toggleBottomToolbarForTesting()
+            val targetPx = (48f * testContext.resources.displayMetrics.density).toInt()
+            val previous = view.getPrevChapterButtonForTesting()!!
+            val next = view.getNextChapterButtonForTesting()!!
+            val seek = view.getFullBookSeekBarForTesting()!!
+            assertTrue("Previous chapter target must remain at least 48dp wide", previous.minimumWidth >= targetPx)
+            assertTrue("Previous chapter target must remain at least 48dp high", previous.minimumHeight >= targetPx)
+            assertTrue("Next chapter target must remain at least 48dp wide", next.minimumWidth >= targetPx)
+            assertTrue("Next chapter target must remain at least 48dp high", next.minimumHeight >= targetPx)
+            assertTrue("Progress seek target must remain at least 48dp high", seek.minimumHeight >= targetPx)
+            val seekParams = seek.layoutParams as android.widget.LinearLayout.LayoutParams
+            val compactGapPx = (2f * testContext.resources.displayMetrics.density).toInt()
+            assertEquals(compactGapPx, seekParams.marginStart)
+            assertEquals(compactGapPx, seekParams.marginEnd)
+        } finally {
+            view.releaseResources()
+        }
+    }
+
 }

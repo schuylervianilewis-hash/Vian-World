@@ -49,7 +49,7 @@ class LauncherRefreshPolicyTest {
             )
         )
         assertEquals(
-            true,
+            false,
             LauncherRefreshPolicy.shouldClearDrawableCacheOnTrim(
                 android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
             )

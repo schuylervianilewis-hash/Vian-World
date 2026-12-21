@@ -882,11 +882,11 @@ class ReaderReadingView(
             }
         }.apply {
             contentDescription = prevChapterContentDescState
-            minWidth = dp(40)
-            minimumWidth = dp(40)
-            minHeight = dp(30)
-            minimumHeight = dp(30)
-            setPadding(dp(8), dp(1), dp(8), dp(1))
+            minWidth = dp(48)
+            minimumWidth = dp(48)
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            setPadding(dp(6), 0, dp(6), 0)
         }
         navSeekRow.addView(prevChapterButton)
         navSeekRowChildrenForTesting.add(prevChapterButton)
@@ -894,11 +894,11 @@ class ReaderReadingView(
         fullBookSeekBar = SeekBar(context).apply {
             max = PROGRESS_MAX_PERMILLE
             progress = 0
-            minimumHeight = dp(24)
+            minimumHeight = dp(48)
             contentDescription = "Book reading progress"
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginStart = dp(4)
-                marginEnd = dp(4)
+                marginStart = dp(2)
+                marginEnd = dp(2)
             }
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onStartTrackingTouch(seekBar: SeekBar?) {
@@ -927,11 +927,11 @@ class ReaderReadingView(
             advanceToNextChapterByUser()
         }.apply {
             contentDescription = nextChapterContentDescState
-            minWidth = dp(40)
-            minimumWidth = dp(40)
-            minHeight = dp(30)
-            minimumHeight = dp(30)
-            setPadding(dp(8), dp(1), dp(8), dp(1))
+            minWidth = dp(48)
+            minimumWidth = dp(48)
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            setPadding(dp(6), 0, dp(6), 0)
         }
         navSeekRow.addView(nextChapterButton)
         navSeekRowChildrenForTesting.add(nextChapterButton)
