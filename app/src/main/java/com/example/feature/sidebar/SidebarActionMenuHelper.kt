@@ -39,7 +39,7 @@ object SidebarActionMenuHelper {
      * Floating mini-app element IDs may carry a serialized suffix after the canonical action.
      * Classify by the canonical action so every catalogue item behaves consistently in all grids.
      */
-    fun resolveIconEditRoute(itemId: String, isApp: Boolean): SidebarIconEditRoute? = when {
+    internal fun resolveIconEditRoute(itemId: String, isApp: Boolean): SidebarIconEditRoute? = when {
         isFloatingMiniAppElementId(itemId) -> SidebarIconEditRoute.FLOATING_MINI_APP
         isApp -> SidebarIconEditRoute.APP_ICON
         else -> null

@@ -5,14 +5,15 @@
 **Base:** `feature/027-internet-pause-respects-trackercontrol-bypass-20261220`  
 **Base commit:** `4a4c9c33fde1f724d97ee56fdd4378b25f7709a1`  
 **Date:** 21 December 2026  
-**Status:** In progress — Phase 0 complete; Phase 1 unit tests pass; Phase 2 route correction implemented; shared editor-navigation diagnostics follow-up in progress.
+**Status:** In progress — Phase 0 complete; Phase 1 and Phase 2 changes implemented; Phase 2 follow-up build exposed a Kotlin visibility error, now corrected; follow-up CI pending.
 
 ## Phase completion ledger
 
 - **Phase 0:** complete — Branch 028, plan, branch README, and main README directory verified.
 - **Phase 1:** retained Reader fold routing implemented; Launcher, Firewall, and Reader unit-test suites passed on CI run `50677143721`. Debug APK assembly was still running when Phase 2 work began; final artifact verification is deferred to Phase 10. Physical-device latency and TTS continuity remain pending.
-- **Phase 2:** in progress — ordinary app icon editor route corrected and route policy tests added.
-- **Phases 3–10:** not started.
+- **Phase 2:** implementation and route policy tests in place; latest CI compile exposed a public/internal return-type visibility error, corrected in the current commit; follow-up CI pending.
+- **Phase 3:** Privacy & Security gesture-picker capability correction is committed; focused CI verification pending.
+- **Phases 4–10:** not started.
 
 ## Operating rules
 
@@ -65,6 +66,8 @@
 **Gate:** route-policy tests pass; every grid editor uses shared navigation; missing extras and rejected parser results are diagnosable without private data. Cancel/Back and Save semantics still require device QA.
 
 ## Phase 3 — Add Element: Privacy & Security in gesture picker
+
+**Implementation note:** the capability policy now exposes the dedicated Privacy & Security picker for handle-gesture selection while preserving the floating-trigger exclusion. The picker/result contract is unchanged. Focused CI verification is pending.
 
 1. Reconcile capability policy and UI filtering.
 2. Make the dedicated Privacy & Security picker available in handle-gesture selection where allowed.
