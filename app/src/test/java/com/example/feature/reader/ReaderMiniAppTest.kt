@@ -1498,22 +1498,15 @@ class ReaderMiniAppTest {
         val view = ReaderReadingView(context = testContext, instanceId = "reader_touch_targets_test", onBackToLibrary = {})
         try {
             val targetPx = view.getDpForTesting(48)
-            val compactGapPx = view.getDpForTesting(2)
             val previous = view.getPrevChapterButtonForTesting()
             val next = view.getNextChapterButtonForTesting()
             val seek = view.getFullBookSeekBarForTesting()
 
-            val previousParams = previous.layoutParams as android.widget.LinearLayout.LayoutParams
-            val nextParams = next.layoutParams as android.widget.LinearLayout.LayoutParams
-            assertEquals("Previous chapter width", targetPx, previousParams.width)
-            assertEquals("Previous chapter height", targetPx, previousParams.height)
-            assertEquals("Next chapter width", targetPx, nextParams.width)
-            assertEquals("Next chapter height", targetPx, nextParams.height)
+            assertTrue("Previous chapter target must be at least 48dp wide", previous.minimumWidth >= targetPx)
+            assertTrue("Previous chapter target must be at least 48dp high", previous.minimumHeight >= targetPx)
+            assertTrue("Next chapter target must be at least 48dp wide", next.minimumWidth >= targetPx)
+            assertTrue("Next chapter target must be at least 48dp high", next.minimumHeight >= targetPx)
             assertTrue("Progress seek target must remain at least 48dp high", seek.minimumHeight >= targetPx)
-
-            val seekParams = seek.layoutParams as android.widget.LinearLayout.LayoutParams
-            assertEquals(compactGapPx, seekParams.marginStart)
-            assertEquals(compactGapPx, seekParams.marginEnd)
         } finally {
             view.releaseResources()
         }

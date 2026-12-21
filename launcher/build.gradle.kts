@@ -55,7 +55,12 @@ configurations.configureEach {
 }
 
 dependencies {
-    api(libs.fossify.commons)
+    api(libs.fossify.commons) {
+        // Vian-World uses Fossify's View-based helpers, not its Compose UI package.
+        // Keep Material Icons Core for the app's remaining AutoMirrored back arrows,
+        // but avoid bundling the unused 2,000+ icon extended set.
+        exclude(group = "androidx.compose.material", module = "material-icons-extended")
+    }
     implementation(libs.androidx.biometric)
     implementation(libs.room.ktx)
     implementation(libs.room.runtime)
