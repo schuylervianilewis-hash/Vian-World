@@ -2850,6 +2850,18 @@ class FloatingMiniAppFrameworkTest {
         assertTrue(window.isPomodoroApp())
         assertTrue(window.isMainOnlyApp())
 
+        // Pomodoro has no text-entry surface: opening/focusing it must not take input focus
+        // away from another app's keyboard session.
+        assertTrue(
+            "Non-input mini-app must start FLAG_NOT_FOCUSABLE",
+            (window.layoutParams.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0
+        )
+        window.setWindowFocusable(true)
+        assertTrue(
+            "Non-input mini-app must remain FLAG_NOT_FOCUSABLE when focus is requested",
+            (window.layoutParams.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0
+        )
+
         window.setWindowBounds(WindowBounds(30, 40, 700, 900))
         // MockTestContext density is 2f: the fixed 240dp square must be 480px on both axes.
         assertEquals(480, window.bounds.width)
