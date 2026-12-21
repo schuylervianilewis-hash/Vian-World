@@ -105,7 +105,7 @@ class ReaderSettingsBackupModuleTest {
         assertTrue(runCatching { ReaderSettingsBackupModule.validate(validPayload().put("themePreset", "custom")) }.isFailure)
     }
 
-    @Test fun olderArchiveCannotOverwriteNewerTrackerMetadataOrLowerProgress() {
+    @Test fun restoreUsesArchivedProgressAndMetadataForMatchingRecord() {
         val local = TrackerBook(
             id = 12,
             title = "Local title",
@@ -138,22 +138,23 @@ class ReaderSettingsBackupModuleTest {
             lastMetadataEditTimestamp = 200L
         )
 
-        val merged = ReaderSettingsBackupModule.mergeTrackerRecords(local, olderArchive)
-        assertEquals("Local title", merged.title)
-        assertEquals("Local author", merged.author)
-        assertEquals("Local genre", merged.genres)
-        assertEquals(4.8f, merged.rating, 0.001f)
-        assertEquals("Local comment", merged.comment)
-        assertEquals(40, merged.totalChapters)
-        assertEquals(27, merged.readChapters)
-        assertTrue("Finished status must be monotonic across restores", merged.isFinished)
-        assertEquals(77, merged.linkedEpubBookId)
-        assertEquals(500L, merged.lastUpdatedTimestamp)
-        assertEquals(450L, merged.lastReadingActivityTimestamp)
-        assertEquals(400L, merged.lastMetadataEditTimestamp)
+        val restored = ReaderSettingsBackupModule.mergeTrackerRecords(local, olderArchive)
+        assertEquals(12, restored.id)
+        assertEquals("Old title", restored.title)
+        assertEquals("Old author", restored.author)
+        assertEquals("Old genre", restored.genres)
+        assertEquals(3.0f, restored.rating, 0.001f)
+        assertEquals("Old comment", restored.comment)
+        assertEquals(35, restored.totalChapters)
+        assertEquals(18, restored.readChapters)
+        assertTrue(restored.isFinished)
+        assertEquals(77, restored.linkedEpubBookId)
+        assertEquals(300L, restored.lastUpdatedTimestamp)
+        assertEquals(250L, restored.lastReadingActivityTimestamp)
+        assertEquals(200L, restored.lastMetadataEditTimestamp)
     }
 
-    @Test fun newerArchiveUpdatesTrackerMetadataButPreservesLocalEpubLinkAndHighWaterProgress() {
+    @Test fun restorePreservesLocalEpubLinkButUsesArchivedChapterProgress() {
         val local = TrackerBook(
             id = 9,
             title = "Before",
@@ -193,8 +194,8 @@ class ReaderSettingsBackupModuleTest {
         assertEquals(4.5f, merged.rating, 0.001f)
         assertEquals("New comment", merged.comment)
         assertTrue(merged.isWebNovel)
-        assertEquals(20, merged.totalChapters)
-        assertEquals(15, merged.readChapters)
+        assertEquals(18, merged.totalChapters)
+        assertEquals(10, merged.readChapters)
         assertEquals(44, merged.linkedEpubBookId)
         assertEquals("stable-origin", merged.backupOriginKey)
     }

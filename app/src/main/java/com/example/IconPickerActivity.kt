@@ -25,6 +25,7 @@ import androidx.lifecycle.lifecycleScope
 import com.example.core.IconCacheManager
 import com.example.core.LogKeeper
 import kotlinx.coroutines.launch
+import shura.home.dialogs.LauncherIconPickerDialog
 import shura.home.dialogs.PickAppIconDialog
 import shura.home.helpers.IconCache
 
@@ -180,95 +181,43 @@ class IconPickerActivity : ComponentActivity() {
             return
         }
 
-        val density = resources.displayMetrics.density
-        val rootLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#1E1E2E"))
-            val pad = (20 * density).toInt()
-            setPadding(pad, pad, pad, pad)
-            gravity = Gravity.CENTER_HORIZONTAL
-        }
-
-        val titleView = TextView(this).apply {
-            text = "Change Icon"
-            setTextColor(Color.WHITE)
-            textSize = 18f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, (16 * density).toInt())
-        }
-        rootLayout.addView(titleView)
-
-        fun createOptionButton(label: String, iconRes: Int, onClick: () -> Unit): LinearLayout {
-            return LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                val pad = (14 * density).toInt()
-                setPadding(pad, pad, pad, pad)
-                val bg = GradientDrawable().apply {
-                    setColor(Color.parseColor("#2A2A3C"))
-                    cornerRadius = 12 * density
-                    setStroke(1, Color.parseColor("#44445A"))
-                }
-                background = bg
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    setMargins(0, 0, 0, (12 * density).toInt())
-                }
-
-                val iv = ImageView(this@IconPickerActivity).apply {
-                    setImageResource(iconRes)
-                    setColorFilter(Color.WHITE)
-                    layoutParams = LinearLayout.LayoutParams((24 * density).toInt(), (24 * density).toInt()).apply {
-                        marginEnd = (12 * density).toInt()
+        val itemId = targetItemId!!
+        LauncherIconPickerDialog.show(
+            activity = this,
+            onChooseImage = { safImageLauncher.launch("image/*") },
+            onIconSelected = { selectedBitmap ->
+                lifecycleScope.launch {
+                    val savedBitmap = IconCacheManager.saveCustomIconFromBitmap(
+                        this@IconPickerActivity,
+                        itemId,
+                        selectedBitmap
+                    )
+                    if (savedBitmap != null) {
+                        Toast.makeText(this@IconPickerActivity, "Icon updated & compressed successfully", Toast.LENGTH_SHORT).show()
+                        sendBroadcast(Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
+                            putExtra("item_id", itemId)
+                        })
+                        setResult(Activity.RESULT_OK)
+                        finish()
+                    } else {
+                        Toast.makeText(this@IconPickerActivity, "Failed to save icon", Toast.LENGTH_SHORT).show()
                     }
                 }
-                val tv = TextView(this@IconPickerActivity).apply {
-                    text = label
-                    setTextColor(Color.WHITE)
-                    textSize = 15f
-                }
-                addView(iv)
-                addView(tv)
-                setOnClickListener { onClick() }
-            }
-        }
-
-        // Option 1: Gallery / SAF (Storage Access Framework)
-        val galleryBtn = createOptionButton("Select Image from Storage (SAF)", android.R.drawable.ic_menu_gallery) {
-            safImageLauncher.launch("image/*")
-        }
-        rootLayout.addView(galleryBtn)
-
-        // Option 2: Snapshot an installed launcher's icon into this Sidebar element.
-        val installedAppBtn = createOptionButton(
-            "Choose Icon from Installed App",
-            android.R.drawable.ic_menu_view
-        ) {
-            showInstalledAppPicker()
-        }
-        rootLayout.addView(installedAppBtn)
-
-        // Option 3: Reset Icon
-        val resetBtn = createOptionButton("Reset to Default Icon", android.R.drawable.ic_menu_revert) {
-            targetItemId?.let { id ->
-                IconCacheManager.evictIcon(this, id)
+            },
+            onReset = {
+                IconCacheManager.evictIcon(this, itemId)
                 sendBroadcast(Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
-                    putExtra("item_id", id)
+                    putExtra("item_id", itemId)
                 })
-            }
-            Toast.makeText(this, "Icon reset to default", Toast.LENGTH_SHORT).show()
-            if (intent.getBooleanExtra("DEFER_ICON_RESET", false)) {
-                setResult(Activity.RESULT_OK, Intent().putExtra("ICON_RESET", true))
-            } else {
-                setResult(Activity.RESULT_OK)
-            }
-            finish()
-        }
-        rootLayout.addView(resetBtn)
-
-        setContentView(rootLayout)
+                Toast.makeText(this, "Icon reset to default", Toast.LENGTH_SHORT).show()
+                if (intent.getBooleanExtra("DEFER_ICON_RESET", false)) {
+                    setResult(Activity.RESULT_OK, Intent().putExtra("ICON_RESET", true))
+                } else {
+                    setResult(Activity.RESULT_OK)
+                }
+                finish()
+            },
+            onChooseApp = { showInstalledAppPicker() }
+        )
     }
 }

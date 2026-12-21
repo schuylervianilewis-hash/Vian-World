@@ -25,6 +25,9 @@ internal data class AddElementCapabilities(
  * Single source of truth for which Add Element choices can be placed in each destination.
  * Widget Grid has its own picker and Floating Trigger / Launcher Home retain their legacy flows.
  */
+internal fun shouldShowPrivacySecurityPicker(isFloatingTriggerSelection: Boolean): Boolean =
+    !isFloatingTriggerSelection
+
 internal object AddElementCapabilityPolicy {
     fun resolve(
         isLauncherHomePicker: Boolean,

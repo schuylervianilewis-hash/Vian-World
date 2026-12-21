@@ -286,7 +286,7 @@ class AddElementActivity : ComponentActivity() {
         }
 
         addHeader("Special items")
-        if (!isFloatingTrigger && !isHandleGestureSelection) {
+        if (com.example.feature.element.shouldShowPrivacySecurityPicker(isFloatingTrigger)) {
             addItem(android.R.drawable.ic_lock_lock, "Privacy & Security") {
                 launchChildPicker(
                     Intent(this, PrivacySecurityPickerActivity::class.java),

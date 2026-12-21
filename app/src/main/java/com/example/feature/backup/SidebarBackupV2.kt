@@ -152,7 +152,7 @@ object SidebarBackupV2 {
         payload.put("appTrackerWhitelist", JSONArray().apply {
             whitelist.sorted().forEach(::put)
         })
-        payload.put("forceStopWhitelists", exportForceStopWhitelists(prefs, containersJson))
+        payload.put("forceStopWhitelists", exportForceStopWhitelists(prefs, containersJson, primaryContainerId))
 
         require(payload.toString().toByteArray(Charsets.UTF_8).size <= MAX_PAYLOAD_BYTES) {
             "Sidebar backup is too large. Reduce the number or size of custom icons and try again."
@@ -163,7 +163,8 @@ object SidebarBackupV2 {
 
     private fun exportForceStopWhitelists(
         prefs: SharedPreferences,
-        containers: JSONArray
+        containers: JSONArray,
+        primaryContainerId: String
     ): JSONObject {
         val result = JSONObject()
         for (index in 0 until containers.length()) {
@@ -179,8 +180,8 @@ object SidebarBackupV2 {
             } else {
                 "handle_${containerId}_app_tracker_whitelist"
             }
-            val isPrimaryContainer = containerId == "sidebar" ||
-                containerId == "handle_1" || containerId == "handle_1_swipe_left"
+            val isPrimaryContainer = containerId == primaryContainerId ||
+                containerId == "sidebar" || containerId == "handle_1"
             val legacy = if (isPrimaryContainer) {
                 prefs.getStringSet("force_stop_whitelist_current", null)
                     ?: prefs.getStringSet("app_tracker_whitelist_current", null)
@@ -1306,6 +1307,7 @@ object SidebarBackupV2 {
             restoreForceStopWhitelists(
                 prefs,
                 payload.getJSONObject("forceStopWhitelists"),
+                primaryContainerId,
                 exactRollback,
                 bulkValues,
                 bulkRemovals
@@ -1913,15 +1915,17 @@ object SidebarBackupV2 {
         legacy: Set<String>?
     ): Set<String> = (forceStop ?: tracker ?: legacy).orEmpty()
 
+    @Suppress("UNUSED_PARAMETER")
     internal fun mergeForceStopWhitelist(
         existing: Set<String>,
         incoming: Set<String>,
         exactRollback: Boolean
-    ): Set<String> = if (exactRollback) incoming.toSet() else existing + incoming
+    ): Set<String> = incoming.toSet()
 
     private fun restoreForceStopWhitelists(
         prefs: SharedPreferences,
         whitelists: JSONObject,
+        primaryContainerId: String,
         exactRollback: Boolean,
         bulkValues: MutableMap<String, Any>,
         bulkRemovals: MutableSet<String>
@@ -1943,8 +1947,8 @@ object SidebarBackupV2 {
             } else {
                 "handle_${containerId}_app_tracker_whitelist"
             }
-            val isPrimaryContainer = containerId == "sidebar" || containerId == "handle_1" ||
-                containerId == "handle_1_swipe_left"
+            val isPrimaryContainer = containerId == primaryContainerId ||
+                containerId == "sidebar" || containerId == "handle_1"
             val legacy = if (isPrimaryContainer) {
                 prefs.getStringSet("force_stop_whitelist_current", null)
                     ?: prefs.getStringSet("app_tracker_whitelist_current", null)
@@ -1985,7 +1989,7 @@ object SidebarBackupV2 {
             }
 
             val hasPrimaryContainer = savedContainerIds.any {
-                it == "sidebar" || it == "handle_1" || it == "handle_1_swipe_left"
+                it == primaryContainerId || it == "sidebar" || it == "handle_1"
             }
             if (!hasPrimaryContainer) {
                 listOf("force_stop_whitelist_current", "app_tracker_whitelist_current").forEach { key ->

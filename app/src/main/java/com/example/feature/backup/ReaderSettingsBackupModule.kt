@@ -187,34 +187,13 @@ object ReaderSettingsBackupModule {
         }
     }
 
-    internal fun mergeTrackerRecords(existing: TrackerBook, imported: TrackerBook): TrackerBook {
-        val importedMetadataIsNewer =
-            imported.lastMetadataEditTimestamp > existing.lastMetadataEditTimestamp
-        return imported.copy(
-            id = existing.id,
-            linkedEpubBookId = existing.linkedEpubBookId,
-            title = if (importedMetadataIsNewer) imported.title else existing.title,
-            author = if (importedMetadataIsNewer) imported.author else existing.author,
-            isWebNovel = if (importedMetadataIsNewer) imported.isWebNovel else existing.isWebNovel,
-            genres = if (importedMetadataIsNewer) imported.genres else existing.genres,
-            rating = if (importedMetadataIsNewer) imported.rating else existing.rating,
-            comment = if (importedMetadataIsNewer) imported.comment else existing.comment,
-            addedTimestamp = minOf(existing.addedTimestamp, imported.addedTimestamp),
-            totalChapters = maxOf(existing.totalChapters, imported.totalChapters),
-            readChapters = maxOf(existing.readChapters, imported.readChapters),
-            isFinished = existing.isFinished || imported.isFinished,
-            lastUpdatedTimestamp = maxOf(existing.lastUpdatedTimestamp, imported.lastUpdatedTimestamp),
-            lastReadingActivityTimestamp = maxOf(
-                existing.lastReadingActivityTimestamp,
-                imported.lastReadingActivityTimestamp
-            ),
-            lastMetadataEditTimestamp = maxOf(
-                existing.lastMetadataEditTimestamp,
-                imported.lastMetadataEditTimestamp
-            ),
-            backupOriginKey = existing.backupOriginKey.ifBlank { imported.backupOriginKey }
-        )
-    }
+    /**
+     * Applies the backup snapshot to a matching local record. Database-local identity and the
+     * existing EPUB link are retained, but all portable Tracker fields (including readChapters,
+     * totalChapters, finished state and metadata timestamps) come from the selected archive.
+     */
+    internal fun mergeTrackerRecords(existing: TrackerBook, imported: TrackerBook): TrackerBook =
+        imported.copy(id = existing.id, linkedEpubBookId = existing.linkedEpubBookId)
 
     private fun JSONObject.toTrackerBook(
         exactRollback: Boolean,

@@ -83,4 +83,10 @@ class AddElementCapabilityPolicyTest {
         assertFalse(shouldReopenAddElementChildPicker(true, true, 200, isFloatingTriggerSelection = true))
         assertFalse(shouldReopenAddElementChildPicker(true, true, 200, isHandleGestureSelection = true))
     }
+    
+    @Test
+    fun privacySecurityPickerIsAvailableForHandleGesturesButNotFloatingTrigger() {
+        assertTrue(shouldShowPrivacySecurityPicker(isFloatingTriggerSelection = false))
+        assertFalse(shouldShowPrivacySecurityPicker(isFloatingTriggerSelection = true))
+    }
 }

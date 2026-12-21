@@ -14,7 +14,8 @@ object LauncherIconPickerDialog {
         activity: Activity,
         onChooseImage: () -> Unit,
         onIconSelected: (Bitmap) -> Unit,
-        onReset: () -> Unit
+        onReset: () -> Unit,
+        onChooseApp: (() -> Unit)? = null
     ) {
         val options = arrayOf(
             activity.getString(R.string.choose_from_gallery),
@@ -28,7 +29,7 @@ object LauncherIconPickerDialog {
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> onChooseImage()
-                    1 -> PickAppIconDialog(activity, onIconSelected)
+                    1 -> if (onChooseApp != null) onChooseApp() else PickAppIconDialog(activity, onIconSelected)
                     2 -> PickSymbolDialog(activity, onIconSelected)
                     3 -> onReset()
                 }

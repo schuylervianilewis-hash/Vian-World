@@ -247,26 +247,14 @@ class SidebarBackupV2Test {
     }
 
     @Test
-    fun normalForceStopRestoreMergesWhileExactRollbackReplaces() {
+    fun restoreReplacesTheWhitelistForEachContainerRepresentedInBackup() {
         val existing = setOf("com.example.keep", "org.example.old")
         val incoming = setOf("org.example.new")
 
-        assertEquals(
-            setOf("com.example.keep", "org.example.old", "org.example.new"),
-            SidebarBackupV2.mergeForceStopWhitelist(existing, incoming, exactRollback = false)
-        )
-        assertEquals(
-            incoming,
-            SidebarBackupV2.mergeForceStopWhitelist(existing, incoming, exactRollback = true)
-        )
-        assertEquals(
-            existing,
-            SidebarBackupV2.mergeForceStopWhitelist(existing, emptySet(), exactRollback = false)
-        )
-        assertEquals(
-            emptySet<String>(),
-            SidebarBackupV2.mergeForceStopWhitelist(existing, emptySet(), exactRollback = true)
-        )
+        assertEquals(incoming, SidebarBackupV2.mergeForceStopWhitelist(existing, incoming, exactRollback = false))
+        assertEquals(incoming, SidebarBackupV2.mergeForceStopWhitelist(existing, incoming, exactRollback = true))
+        assertEquals(emptySet<String>(), SidebarBackupV2.mergeForceStopWhitelist(existing, emptySet(), exactRollback = false))
+        assertEquals(emptySet<String>(), SidebarBackupV2.mergeForceStopWhitelist(existing, emptySet(), exactRollback = true))
     }
 
     private fun validPayload(): JSONObject {

@@ -66,15 +66,16 @@ class PickSymbolDialog(
     )
 
     init {
-        val binding = DialogPickSymbolBinding.inflate(activity.layoutInflater)
-        val gridLayout = GridLayoutManager(activity, 4)
-        binding.dialogSymbolsGrid.layoutManager = gridLayout
-        binding.dialogSymbolsGrid.adapter = SymbolsAdapter()
-
         val dialogContext = ContextThemeWrapper(
             activity,
             androidx.appcompat.R.style.Theme_AppCompat_DayNight_Dialog_Alert
         )
+        val themedInflater = LayoutInflater.from(dialogContext)
+        val binding = DialogPickSymbolBinding.inflate(themedInflater)
+        val gridLayout = GridLayoutManager(dialogContext, 4)
+        binding.dialogSymbolsGrid.layoutManager = gridLayout
+        binding.dialogSymbolsGrid.adapter = SymbolsAdapter()
+
         dialog = AlertDialog.Builder(dialogContext)
             .setTitle(R.string.choose_from_symbols)
             .setView(binding.root)
