@@ -1,5 +1,7 @@
 package com.example
 
+import com.example.core.compose.AppIcons
+
 import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -17,10 +19,6 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -262,7 +260,7 @@ fun WidgetGridEditor(
         }
         
         Button(onClick = onAddWidget, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-            Icon(Icons.Default.Add, contentDescription = "Add Widget")
+            Icon(AppIcons.Add, contentDescription = "Add Widget")
             Spacer(modifier = Modifier.width(8.dp))
             Text("Add Widget")
         }
@@ -440,7 +438,7 @@ fun GridEditorCanvas(
                                 )
                             }
                     ) {
-                        Icon(Icons.Default.DragHandle, contentDescription = "Drag to move", tint = Color.White)
+                        Icon(AppIcons.DragHandle, contentDescription = "Drag to move", tint = Color.White)
                     }
 
                     // Delete button
@@ -459,7 +457,7 @@ fun GridEditorCanvas(
                             .padding(2.dp)
                             .background(Color(0xFFE53935), shape = androidx.compose.foundation.shape.CircleShape)
                     ) {
-                        Icon(Icons.Default.Close, contentDescription = "Delete", tint = Color.White, modifier = Modifier.size(14.dp))
+                        Icon(AppIcons.Close, contentDescription = "Delete", tint = Color.White, modifier = Modifier.size(14.dp))
                     }
 
                     // Label

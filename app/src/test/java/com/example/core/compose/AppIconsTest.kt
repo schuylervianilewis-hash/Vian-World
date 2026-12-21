@@ -17,7 +17,8 @@ class AppIconsTest {
             AppIcons.MoreVert,
             AppIcons.Refresh,
             AppIcons.Edit,
-            AppIcons.Share
+            AppIcons.Share,
+            AppIcons.DragHandle
         )
 
         icons.forEach { icon ->

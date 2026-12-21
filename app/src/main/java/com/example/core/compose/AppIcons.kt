@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
-import androidx.compose.ui.graphics.vector.PathFillType
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.unit.dp
 
 /**
@@ -17,7 +17,7 @@ object AppIcons {
     private fun build(
         name: String,
         pathFillType: PathFillType = PathFillType.NonZero,
-        path: PathBuilder.() -> Unit
+        pathBlock: PathBuilder.() -> Unit
     ): ImageVector = ImageVector.Builder(
         name = name,
         defaultWidth = 24.dp,
@@ -28,23 +28,23 @@ object AppIcons {
         path(
             fill = SolidColor(Color.Black),
             pathFillType = pathFillType,
-            pathBuilder = path
+            pathBuilder = pathBlock
         )
     }.build()
 
     val Search: ImageVector by lazy {
         build("Search", PathFillType.EvenOdd) {
             moveTo(10f, 3f)
-            cubicTo(6.134f, 3f, 3f, 6.134f, 3f, 10f)
-            cubicTo(3f, 13.866f, 6.134f, 17f, 10f, 17f)
-            cubicTo(13.866f, 17f, 17f, 13.866f, 17f, 10f)
-            cubicTo(17f, 6.134f, 13.866f, 3f, 10f, 3f)
+            curveTo(6.134f, 3f, 3f, 6.134f, 3f, 10f)
+            curveTo(3f, 13.866f, 6.134f, 17f, 10f, 17f)
+            curveTo(13.866f, 17f, 17f, 13.866f, 17f, 10f)
+            curveTo(17f, 6.134f, 13.866f, 3f, 10f, 3f)
             close()
             moveTo(10f, 5f)
-            cubicTo(12.761f, 5f, 15f, 7.239f, 15f, 10f)
-            cubicTo(15f, 12.761f, 12.761f, 15f, 10f, 15f)
-            cubicTo(7.239f, 15f, 5f, 12.761f, 5f, 10f)
-            cubicTo(5f, 7.239f, 7.239f, 5f, 10f, 5f)
+            curveTo(12.761f, 5f, 15f, 7.239f, 15f, 10f)
+            curveTo(15f, 12.761f, 12.761f, 15f, 10f, 15f)
+            curveTo(7.239f, 15f, 5f, 12.761f, 5f, 10f)
+            curveTo(5f, 7.239f, 7.239f, 5f, 10f, 5f)
             close()
             moveTo(16.707f, 15.293f)
             lineTo(21f, 19.586f)
@@ -77,9 +77,9 @@ object AppIcons {
             moveTo(6f, 7f)
             horizontalLineTo(18f)
             verticalLineTo(19f)
-            cubicTo(18f, 20.105f, 17.105f, 21f, 16f, 21f)
+            curveTo(18f, 20.105f, 17.105f, 21f, 16f, 21f)
             horizontalLineTo(8f)
-            cubicTo(6.895f, 21f, 6f, 20.105f, 6f, 19f)
+            curveTo(6.895f, 21f, 6f, 20.105f, 6f, 19f)
             close()
             moveTo(8f, 9f)
             verticalLineTo(18f)
@@ -165,22 +165,22 @@ object AppIcons {
     val MoreVert: ImageVector by lazy {
         build("MoreVert") {
             moveTo(12f, 8f)
-            cubicTo(13.105f, 8f, 14f, 7.105f, 14f, 6f)
-            cubicTo(14f, 4.895f, 13.105f, 4f, 12f, 4f)
-            cubicTo(10.895f, 4f, 10f, 4.895f, 10f, 6f)
-            cubicTo(10f, 7.105f, 10.895f, 8f, 12f, 8f)
+            curveTo(13.105f, 8f, 14f, 7.105f, 14f, 6f)
+            curveTo(14f, 4.895f, 13.105f, 4f, 12f, 4f)
+            curveTo(10.895f, 4f, 10f, 4.895f, 10f, 6f)
+            curveTo(10f, 7.105f, 10.895f, 8f, 12f, 8f)
             close()
             moveTo(12f, 10f)
-            cubicTo(10.895f, 10f, 10f, 10.895f, 10f, 12f)
-            cubicTo(10f, 13.105f, 10.895f, 14f, 12f, 14f)
-            cubicTo(13.105f, 14f, 14f, 13.105f, 14f, 12f)
-            cubicTo(14f, 10.895f, 13.105f, 10f, 12f, 10f)
+            curveTo(10.895f, 10f, 10f, 10.895f, 10f, 12f)
+            curveTo(10f, 13.105f, 10.895f, 14f, 12f, 14f)
+            curveTo(13.105f, 14f, 14f, 13.105f, 14f, 12f)
+            curveTo(14f, 10.895f, 13.105f, 10f, 12f, 10f)
             close()
             moveTo(12f, 16f)
-            cubicTo(10.895f, 16f, 10f, 16.895f, 10f, 18f)
-            cubicTo(10f, 19.105f, 10.895f, 20f, 12f, 20f)
-            cubicTo(13.105f, 20f, 14f, 19.105f, 14f, 18f)
-            cubicTo(14f, 16.895f, 13.105f, 16f, 12f, 16f)
+            curveTo(10.895f, 16f, 10f, 16.895f, 10f, 18f)
+            curveTo(10f, 19.105f, 10.895f, 20f, 12f, 20f)
+            curveTo(13.105f, 20f, 14f, 19.105f, 14f, 18f)
+            curveTo(14f, 16.895f, 13.105f, 16f, 12f, 16f)
             close()
         }
     }
@@ -188,24 +188,24 @@ object AppIcons {
     val Refresh: ImageVector by lazy {
         build("Refresh") {
             moveTo(17.65f, 6.35f)
-            cubicTo(16.2f, 4.9f, 14.21f, 4f, 12f, 4f)
-            cubicTo(7.58f, 4f, 4f, 7.58f, 4f, 12f)
+            curveTo(16.2f, 4.9f, 14.21f, 4f, 12f, 4f)
+            curveTo(7.58f, 4f, 4f, 7.58f, 4f, 12f)
             horizontalLineTo(6f)
-            cubicTo(6f, 8.69f, 8.69f, 6f, 12f, 6f)
-            cubicTo(13.66f, 6f, 15.14f, 6.69f, 16.22f, 7.78f)
+            curveTo(6f, 8.69f, 8.69f, 6f, 12f, 6f)
+            curveTo(13.66f, 6f, 15.14f, 6.69f, 16.22f, 7.78f)
             lineTo(13f, 11f)
             horizontalLineTo(20f)
             verticalLineTo(4f)
             close()
             moveTo(18f, 12f)
-            cubicTo(18f, 15.31f, 15.31f, 18f, 12f, 18f)
-            cubicTo(10.34f, 18f, 8.86f, 17.31f, 7.78f, 16.22f)
+            curveTo(18f, 15.31f, 15.31f, 18f, 12f, 18f)
+            curveTo(10.34f, 18f, 8.86f, 17.31f, 7.78f, 16.22f)
             lineTo(11f, 13f)
             horizontalLineTo(4f)
             verticalLineTo(20f)
             lineTo(6.35f, 17.65f)
-            cubicTo(7.8f, 19.1f, 9.79f, 20f, 12f, 20f)
-            cubicTo(16.42f, 20f, 20f, 16.42f, 20f, 12f)
+            curveTo(7.8f, 19.1f, 9.79f, 20f, 12f, 20f)
+            curveTo(16.42f, 20f, 20f, 16.42f, 20f, 12f)
             close()
         }
     }
@@ -219,9 +219,9 @@ object AppIcons {
             lineTo(14.06f, 6.19f)
             close()
             moveTo(20.71f, 7.04f)
-            cubicTo(21.1f, 6.65f, 21.1f, 6.02f, 20.71f, 5.63f)
+            curveTo(21.1f, 6.65f, 21.1f, 6.02f, 20.71f, 5.63f)
             lineTo(18.37f, 3.29f)
-            cubicTo(17.98f, 2.9f, 17.35f, 2.9f, 16.96f, 3.29f)
+            curveTo(17.98f, 2.9f, 17.35f, 2.9f, 16.96f, 3.29f)
             lineTo(15.13f, 5.12f)
             lineTo(18.88f, 8.87f)
             close()
@@ -241,22 +241,64 @@ object AppIcons {
             lineTo(16.5f, 17.5f)
             close()
             moveTo(18f, 8f)
-            cubicTo(19.657f, 8f, 21f, 6.657f, 21f, 5f)
-            cubicTo(21f, 3.343f, 19.657f, 2f, 18f, 2f)
-            cubicTo(16.343f, 2f, 15f, 3.343f, 15f, 5f)
-            cubicTo(15f, 6.657f, 16.343f, 8f, 18f, 8f)
+            curveTo(19.657f, 8f, 21f, 6.657f, 21f, 5f)
+            curveTo(21f, 3.343f, 19.657f, 2f, 18f, 2f)
+            curveTo(16.343f, 2f, 15f, 3.343f, 15f, 5f)
+            curveTo(15f, 6.657f, 16.343f, 8f, 18f, 8f)
             close()
             moveTo(6f, 15f)
-            cubicTo(7.657f, 15f, 9f, 13.657f, 9f, 12f)
-            cubicTo(9f, 10.343f, 7.657f, 9f, 6f, 9f)
-            cubicTo(4.343f, 9f, 3f, 10.343f, 3f, 12f)
-            cubicTo(3f, 13.657f, 4.343f, 15f, 6f, 15f)
+            curveTo(7.657f, 15f, 9f, 13.657f, 9f, 12f)
+            curveTo(9f, 10.343f, 7.657f, 9f, 6f, 9f)
+            curveTo(4.343f, 9f, 3f, 10.343f, 3f, 12f)
+            curveTo(3f, 13.657f, 4.343f, 15f, 6f, 15f)
             close()
             moveTo(18f, 22f)
-            cubicTo(19.657f, 22f, 21f, 20.657f, 21f, 19f)
-            cubicTo(21f, 17.343f, 19.657f, 16f, 18f, 16f)
-            cubicTo(16.343f, 16f, 15f, 17.343f, 15f, 19f)
-            cubicTo(15f, 20.657f, 16.343f, 22f, 18f, 22f)
+            curveTo(19.657f, 22f, 21f, 20.657f, 21f, 19f)
+            curveTo(21f, 17.343f, 19.657f, 16f, 18f, 16f)
+            curveTo(16.343f, 16f, 15f, 17.343f, 15f, 19f)
+            curveTo(15f, 20.657f, 16.343f, 22f, 18f, 22f)
+            close()
+        }
+    }
+
+
+    val DragHandle: ImageVector by lazy {
+        build("DragHandle") {
+            moveTo(11f, 6f)
+            curveTo(11f, 7.105f, 10.105f, 8f, 9f, 8f)
+            curveTo(7.895f, 8f, 7f, 7.105f, 7f, 6f)
+            curveTo(7f, 4.895f, 7.895f, 4f, 9f, 4f)
+            curveTo(10.105f, 4f, 11f, 4.895f, 11f, 6f)
+            close()
+            moveTo(17f, 6f)
+            curveTo(17f, 7.105f, 16.105f, 8f, 15f, 8f)
+            curveTo(13.895f, 8f, 13f, 7.105f, 13f, 6f)
+            curveTo(13f, 4.895f, 13.895f, 4f, 15f, 4f)
+            curveTo(16.105f, 4f, 17f, 4.895f, 17f, 6f)
+            close()
+            moveTo(11f, 12f)
+            curveTo(11f, 13.105f, 10.105f, 14f, 9f, 14f)
+            curveTo(7.895f, 14f, 7f, 13.105f, 7f, 12f)
+            curveTo(7f, 10.895f, 7.895f, 10f, 9f, 10f)
+            curveTo(10.105f, 10f, 11f, 10.895f, 11f, 12f)
+            close()
+            moveTo(17f, 12f)
+            curveTo(17f, 13.105f, 16.105f, 14f, 15f, 14f)
+            curveTo(13.895f, 14f, 13f, 13.105f, 13f, 12f)
+            curveTo(13f, 10.895f, 13.895f, 10f, 15f, 10f)
+            curveTo(16.105f, 10f, 17f, 10.895f, 17f, 12f)
+            close()
+            moveTo(11f, 18f)
+            curveTo(11f, 19.105f, 10.105f, 20f, 9f, 20f)
+            curveTo(7.895f, 20f, 7f, 19.105f, 7f, 18f)
+            curveTo(7f, 16.895f, 7.895f, 16f, 9f, 16f)
+            curveTo(10.105f, 16f, 11f, 16.895f, 11f, 18f)
+            close()
+            moveTo(17f, 18f)
+            curveTo(17f, 19.105f, 16.105f, 20f, 15f, 20f)
+            curveTo(13.895f, 20f, 13f, 19.105f, 13f, 18f)
+            curveTo(13f, 16.895f, 13.895f, 16f, 15f, 16f)
+            curveTo(16.105f, 16f, 17f, 16.895f, 17f, 18f)
             close()
         }
     }
