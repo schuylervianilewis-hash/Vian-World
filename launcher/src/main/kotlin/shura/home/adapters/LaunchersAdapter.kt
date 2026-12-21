@@ -28,6 +28,13 @@ import shura.home.helpers.IconCache
 import shura.home.interfaces.AllAppsListener
 import shura.home.models.AppLauncher
 
+internal fun areAppLauncherContentsSame(oldItem: AppLauncher, newItem: AppLauncher): Boolean =
+    oldItem.title == newItem.title &&
+        oldItem.order == newItem.order &&
+        oldItem.thumbnailColor == newItem.thumbnailColor &&
+        oldItem.isArchived == newItem.isArchived &&
+        oldItem.drawable === newItem.drawable
+
 class LaunchersAdapter(
     val activity: SimpleActivity,
     val allAppsListener: AllAppsListener,
@@ -227,11 +234,6 @@ private class AppLauncherDiffCallback : DiffUtil.ItemCallback<AppLauncher>() {
                 newItem.getLauncherIdentifier().hashCode().toLong()
     }
 
-    override fun areContentsTheSame(oldItem: AppLauncher, newItem: AppLauncher): Boolean {
-        return oldItem.title == newItem.title &&
-                oldItem.order == newItem.order &&
-                oldItem.thumbnailColor == newItem.thumbnailColor &&
-                oldItem.drawable != null &&
-                newItem.drawable != null
-    }
+    override fun areContentsTheSame(oldItem: AppLauncher, newItem: AppLauncher): Boolean =
+        areAppLauncherContentsSame(oldItem, newItem)
 }

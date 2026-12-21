@@ -13,6 +13,7 @@ import android.view.View
 import android.text.Editable
 import android.text.TextWatcher
 import android.widget.ArrayAdapter
+import android.widget.Button
 import android.widget.EditText
 import android.widget.ListView
 import android.widget.ImageView
@@ -181,7 +182,56 @@ class IconPickerActivity : ComponentActivity() {
             return
         }
 
-        val itemId = targetItemId!!
+        val density = resources.displayMetrics.density
+        val rootLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#101318"))
+            val padding = (24f * density).toInt()
+            setPadding(padding, padding, padding, padding)
+        }
+        val titleView = TextView(this).apply {
+            text = "Change Icon"
+            textSize = 20f
+            setTextColor(Color.WHITE)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }
+        val chooseButton = Button(this).apply {
+            text = "Choose Icon"
+            setOnClickListener { showIconPicker() }
+        }
+        val cancelButton = Button(this).apply {
+            text = "Cancel"
+            setOnClickListener { finish() }
+        }
+        rootLayout.addView(
+            titleView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+        rootLayout.addView(
+            chooseButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = (12f * density).toInt() }
+        )
+        rootLayout.addView(
+            cancelButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = (8f * density).toInt() }
+        )
+        setContentView(rootLayout)
+        showIconPicker()
+    }
+
+    private fun showIconPicker() {
+        val itemId = targetItemId ?: return
         LauncherIconPickerDialog.show(
             activity = this,
             onChooseImage = { safImageLauncher.launch("image/*") },

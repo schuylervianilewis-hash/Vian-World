@@ -1498,7 +1498,7 @@ class ReaderMiniAppTest {
         val view = ReaderReadingView(context = testContext, instanceId = "reader_touch_targets_test", onBackToLibrary = {})
         try {
             view.toggleBottomToolbarForTesting()
-            val targetPx = (48f * testContext.resources.displayMetrics.density).toInt()
+            val targetPx = (48f * view.resources.displayMetrics.density).toInt()
             val previous = view.getPrevChapterButtonForTesting()!!
             val next = view.getNextChapterButtonForTesting()!!
             val seek = view.getFullBookSeekBarForTesting()!!
@@ -1508,7 +1508,7 @@ class ReaderMiniAppTest {
             assertTrue("Next chapter target must remain at least 48dp high", next.minimumHeight >= targetPx)
             assertTrue("Progress seek target must remain at least 48dp high", seek.minimumHeight >= targetPx)
             val seekParams = seek.layoutParams as android.widget.LinearLayout.LayoutParams
-            val compactGapPx = (2f * testContext.resources.displayMetrics.density).toInt()
+            val compactGapPx = (2f * view.resources.displayMetrics.density).toInt()
             assertEquals(compactGapPx, seekParams.marginStart)
             assertEquals(compactGapPx, seekParams.marginEnd)
         } finally {

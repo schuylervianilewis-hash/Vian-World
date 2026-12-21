@@ -1334,15 +1334,17 @@ class HybridGridPageView(
                             }
                         )
                     }
-                    val isFloatingMiniApp = SidebarActionMenuHelper.isFloatingMiniAppElementId(itemId)
+                    val isApp = parsed is SidebarItem.App
+                    val iconEditRoute = SidebarActionMenuHelper.resolveIconEditRoute(itemId, isApp)
+                    val isFloatingMiniApp = iconEditRoute == SidebarIconEditRoute.FLOATING_MINI_APP
                     if (isFloatingMiniApp) {
                         menuItems.add(
                             SidebarActionMenuHelper.ActionMenuItem(
                                 title = "Edit",
                                 iconResId = android.R.drawable.ic_menu_edit
                             ) {
-                                val intent = Intent(context, com.example.IconPickerActivity::class.java).apply {
-                                    putExtra("item_id", itemId)
+                                val intent = Intent(context, FloatingMiniAppEditActivity::class.java).apply {
+                                    putExtra(FloatingMiniAppEditActivity.EXTRA_ITEM_ID, itemId)
                                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 }
                                 EditNavigation.launch(context, intent)
@@ -1351,8 +1353,7 @@ class HybridGridPageView(
                             }
                         )
                     }
-                    val isApp = parsed is SidebarItem.App
-                    if (isApp) {
+                    if (iconEditRoute == SidebarIconEditRoute.APP_ICON) {
                         menuItems.add(
                             SidebarActionMenuHelper.ActionMenuItem(
                                 title = "Edit",

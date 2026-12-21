@@ -335,6 +335,7 @@ object LiteReaderBackupManager {
      * Imports a Full or NoBooks LiteReader ZIP backup safely into Room without overwriting `litereader_db`.
      */
     suspend fun importZipBackup(context: Context, zipFile: File): BackupImportReport {
+        currentCoroutineContext().ensureActive()
         if (!zipFile.exists() || !zipFile.isFile || zipFile.length() == 0L) {
             return BackupImportReport(false, "ZIP", errorMessage = "Backup archive does not exist or is empty.")
         }
@@ -872,6 +873,7 @@ object LiteReaderBackupManager {
      * Imports a LiteReader Tracker `.tsv` file idempotently into `tracker_books`.
      */
     suspend fun importTrackerTsv(context: Context, tsvFile: File): BackupImportReport {
+        currentCoroutineContext().ensureActive()
         if (!tsvFile.exists() || !tsvFile.isFile || tsvFile.length() == 0L) {
             return BackupImportReport(false, "TSV", errorMessage = "TSV file is missing or empty.")
         }
@@ -885,7 +887,12 @@ object LiteReaderBackupManager {
             val hasHeader = firstCols.firstOrNull()?.trim()?.equals("title", ignoreCase = true) == true
             val dataLines = if (hasHeader) lines.drop(1) else lines
             if (dataLines.isEmpty()) {
-                return BackupImportReport(false, "TSV", errorMessage = "TSV file contains no data rows.")
+                return BackupImportReport(
+                    false,
+                    "TSV",
+                    errorMessage = "TSV file contains no data rows.",
+                    canTryAlternateFormat = true
+                )
             }
 
             val trackerDao = AppDatabase.getDatabase(context).trackerDao()
@@ -987,6 +994,7 @@ object LiteReaderBackupManager {
      * Supports both ZIP-packaged `.mrstd` archives and plain-text/properties `.mrstd` records.
      */
     suspend fun importMoonPlusMrstd(context: Context, mrstdFile: File): BackupImportReport {
+        currentCoroutineContext().ensureActive()
         if (!mrstdFile.exists() || !mrstdFile.isFile || mrstdFile.length() == 0L) {
             return BackupImportReport(false, "MRSTD", errorMessage = "Moon+ backup file is missing or empty.")
         }

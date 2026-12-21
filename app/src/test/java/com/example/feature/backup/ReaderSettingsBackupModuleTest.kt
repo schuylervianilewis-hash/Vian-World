@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -161,6 +162,7 @@ class ReaderSettingsBackupModuleTest {
             author = "Old author",
             totalChapters = 20,
             readChapters = 15,
+            isFinished = true,
             genres = "Old genre",
             rating = 2.0f,
             comment = "Old comment",
@@ -177,6 +179,7 @@ class ReaderSettingsBackupModuleTest {
             author = "New author",
             totalChapters = 18,
             readChapters = 10,
+            isFinished = false,
             genres = "New genre",
             rating = 4.5f,
             comment = "New comment",
@@ -196,6 +199,7 @@ class ReaderSettingsBackupModuleTest {
         assertTrue(merged.isWebNovel)
         assertEquals(18, merged.totalChapters)
         assertEquals(10, merged.readChapters)
+        assertFalse(merged.isFinished)
         assertEquals(44, merged.linkedEpubBookId)
         assertEquals("stable-origin", merged.backupOriginKey)
     }
