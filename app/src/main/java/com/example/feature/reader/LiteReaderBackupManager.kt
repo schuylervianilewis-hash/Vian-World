@@ -16,6 +16,9 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -50,8 +53,12 @@ object LiteReaderBackupManager {
         val updatedEpubs: Int = 0,
         val importedTrackers: Int = 0,
         val updatedTrackers: Int = 0,
-        val errorMessage: String? = null
+        val errorMessage: String? = null,
+        val canTryAlternateFormat: Boolean = false
     )
+
+    internal fun shouldTryAlternateFormat(report: BackupImportReport): Boolean =
+        !report.success && report.canTryAlternateFormat
 
     private data class BackupEpubRow(
         val oldId: Int,
@@ -346,6 +353,7 @@ object LiteReaderBackupManager {
             ZipInputStream(BufferedInputStream(FileInputStream(zipFile))).use { zis ->
                 var entry: ZipEntry? = zis.nextEntry
                 while (entry != null) {
+                    currentCoroutineContext().ensureActive()
                     val rawName = entry.name ?: ""
                     if (rawName.contains("..")) {
                         return BackupImportReport(false, "ZIP", errorMessage = "Rejected unsafe ZIP entry path: $rawName")
@@ -356,11 +364,20 @@ object LiteReaderBackupManager {
                         return BackupImportReport(false, "ZIP", errorMessage = "Zip-slip path traversal detected: $rawName")
                     }
 
+                    currentCoroutineContext().ensureActive()
                     if (entry.isDirectory) {
                         outFile.mkdirs()
                     } else {
                         outFile.parentFile?.mkdirs()
-                        FileOutputStream(outFile).use { fos -> zis.copyTo(fos) }
+                        FileOutputStream(outFile).use { fos ->
+                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                            while (true) {
+                                currentCoroutineContext().ensureActive()
+                                val read = zis.read(buffer)
+                                if (read < 0) break
+                                fos.write(buffer, 0, read)
+                            }
+                        }
                         entryCount++
                         val lower = outFile.name.lowercase()
                         if (lower.endsWith(".db") || lower == "litereader_db" || lower == BACKUP_DB_NAME) {
@@ -375,7 +392,12 @@ object LiteReaderBackupManager {
             }
 
             if (entryCount == 0 || extractedDbFile == null || !extractedDbFile!!.exists()) {
-                return BackupImportReport(false, "ZIP", errorMessage = "No valid SQLite database found inside ZIP backup.")
+                return BackupImportReport(
+                    false,
+                    "ZIP",
+                    errorMessage = "No LiteReader database found inside ZIP backup.",
+                    canTryAlternateFormat = manifestFile == null
+                )
             }
 
             // Parse optional manifest
@@ -438,6 +460,7 @@ object LiteReaderBackupManager {
                     val tables = HashSet<String>()
                     backupDb.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null)?.use { c ->
                         while (c.moveToNext()) {
+                                currentCoroutineContext().ensureActive()
                             tables.add(c.getString(0))
                         }
                     }
@@ -451,6 +474,7 @@ object LiteReaderBackupManager {
                         val epubCols = getTableColumns(backupDb, "epubs")
                         backupDb.rawQuery("SELECT * FROM epubs", null)?.use { c ->
                             while (c.moveToNext()) {
+                                currentCoroutineContext().ensureActive()
                                 val addedTs = getLongCol(
                                     c,
                                     epubCols,
@@ -480,6 +504,7 @@ object LiteReaderBackupManager {
                         val trCols = getTableColumns(backupDb, "tracker_books")
                         backupDb.rawQuery("SELECT * FROM tracker_books", null)?.use { c ->
                             while (c.moveToNext()) {
+                                currentCoroutineContext().ensureActive()
                                 val addedTs = getLongCol(
                                     c,
                                     trCols,
@@ -512,6 +537,7 @@ object LiteReaderBackupManager {
                     val eArr = manifestJson.optJSONArray("epubsSnapshot")
                     if (eArr != null) {
                         for (i in 0 until eArr.length()) {
+                            currentCoroutineContext().ensureActive()
                             val o = eArr.optJSONObject(i) ?: continue
                             val addedTs = o.optLong("addedTimestamp", o.optLong("dateAddedTimestamp", System.currentTimeMillis()))
                             val lastOpened = o.optLong("lastOpenedTimestamp", 0L)
@@ -534,6 +560,7 @@ object LiteReaderBackupManager {
                     val tArr = manifestJson.optJSONArray("trackersSnapshot")
                     if (tArr != null) {
                         for (i in 0 until tArr.length()) {
+                            currentCoroutineContext().ensureActive()
                             val o = tArr.optJSONObject(i) ?: continue
                             val addedTs = o.optLong("addedTimestamp", o.optLong("dateAddedTimestamp", System.currentTimeMillis()))
                             val linkedId = if (o.isNull("linkedEpubBookId")) null else o.optInt("linkedEpubBookId", -1).takeIf { it > 0 }
@@ -576,6 +603,7 @@ object LiteReaderBackupManager {
 
                 // 1. Merge `epubs`
                 for (row in backupEpubs) {
+                    currentCoroutineContext().ensureActive()
                     val oldId = row.oldId
                     val title = row.title
                     val author = row.author
@@ -658,6 +686,7 @@ object LiteReaderBackupManager {
 
                 // 2. Merge `tracker_books`
                 for (tr in backupTrackers) {
+                    currentCoroutineContext().ensureActive()
                     val mappedNewEpubId = if (tr.oldLinkedEpubId != null) {
                         oldEpubIdToNewEpubId[tr.oldLinkedEpubId]
                     } else {
@@ -719,6 +748,7 @@ object LiteReaderBackupManager {
 
                 // 3. Ensure every imported EpubBook from this backup also has a linked TrackerBook
                 for ((oldId, newEpubId) in oldEpubIdToNewEpubId) {
+                    currentCoroutineContext().ensureActive()
                     val linked = trackerDao.getByLinkedEpubId(newEpubId)
                     if (linked == null) {
                         val epub = epubDao.getBookById(newEpubId) ?: continue
@@ -763,6 +793,8 @@ object LiteReaderBackupManager {
             } finally {
                 try { backupDb?.close() } catch (_: Throwable) {}
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (t: Throwable) {
             LogKeeper.logError(context, TAG, "importZipBackup failed", t)
             return BackupImportReport(false, "ZIP", errorMessage = t.message ?: "ZIP import failed")
@@ -861,6 +893,7 @@ object LiteReaderBackupManager {
             var updated = 0
 
             for ((rowIndex, line) in dataLines.withIndex()) {
+                currentCoroutineContext().ensureActive()
                 val cols = line.split('\t')
                 if (cols.size < 3) continue
                 val title = unescapeTsv(cols.getOrNull(0) ?: "").trim()
@@ -926,7 +959,12 @@ object LiteReaderBackupManager {
             }
 
             if (imported == 0 && updated == 0) {
-                return BackupImportReport(false, "TSV", errorMessage = "No valid Tracker records found in TSV.")
+                return BackupImportReport(
+                    false,
+                    "TSV",
+                    errorMessage = "No valid Tracker records found in TSV.",
+                    canTryAlternateFormat = true
+                )
             }
 
             ReaderEventManager.notifyLibraryChanged(context)
@@ -936,6 +974,8 @@ object LiteReaderBackupManager {
                 importedTrackers = imported,
                 updatedTrackers = updated
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (t: Throwable) {
             LogKeeper.logError(context, TAG, "importTrackerTsv failed", t)
             BackupImportReport(false, "TSV", errorMessage = t.message ?: "TSV import failed")
@@ -962,6 +1002,7 @@ object LiteReaderBackupManager {
                 ZipInputStream(BufferedInputStream(FileInputStream(mrstdFile))).use { zis ->
                     var entry = zis.nextEntry
                     while (entry != null) {
+                        currentCoroutineContext().ensureActive()
                         val name = entry.name ?: ""
                         if (name.contains("..")) {
                             return BackupImportReport(false, "MRSTD", errorMessage = "Unsafe path in .mrstd archive: $name")
@@ -988,6 +1029,7 @@ object LiteReaderBackupManager {
             var updated = 0
 
             for (rec in parsedRecords) {
+                currentCoroutineContext().ensureActive()
                 val existing = trackerDao.getByBackupOriginKey(rec.originKey)
                 if (existing != null) {
                     trackerDao.updateBook(
@@ -1031,6 +1073,8 @@ object LiteReaderBackupManager {
                 importedTrackers = imported,
                 updatedTrackers = updated
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (t: Throwable) {
             LogKeeper.logError(context, TAG, "importMoonPlusMrstd failed", t)
             return BackupImportReport(false, "MRSTD", errorMessage = t.message ?: "Moon+ import failed")

@@ -3,6 +3,7 @@ package com.example.feature.reader
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import kotlinx.coroutines.CancellationException
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -404,9 +405,15 @@ fun BookTrackerScreen(
                             pathHint.endsWith(".mrstd") -> LiteReaderBackupManager.importMoonPlusMrstd(context, tempIn)
                             else -> {
                                 val zipRes = LiteReaderBackupManager.importZipBackup(context, tempIn)
-                                if (zipRes.success) zipRes else {
+                                if (zipRes.success || !LiteReaderBackupManager.shouldTryAlternateFormat(zipRes)) {
+                                    zipRes
+                                } else {
                                     val tsvRes = LiteReaderBackupManager.importTrackerTsv(context, tempIn)
-                                    if (tsvRes.success) tsvRes else LiteReaderBackupManager.importMoonPlusMrstd(context, tempIn)
+                                    if (tsvRes.success || !LiteReaderBackupManager.shouldTryAlternateFormat(tsvRes)) {
+                                        tsvRes
+                                    } else {
+                                        LiteReaderBackupManager.importMoonPlusMrstd(context, tempIn)
+                                    }
                                 }
                             }
                         }
@@ -417,6 +424,8 @@ fun BookTrackerScreen(
                     } else {
                         statusBannerText = "Import failed: ${report.errorMessage}"
                     }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (t: Throwable) {
                     statusBannerText = "Import error: ${t.message}"
                 } finally {

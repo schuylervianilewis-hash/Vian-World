@@ -176,7 +176,7 @@ object ModularBackupManager {
                     details = listOf(
                         "Reader settings restored",
                         if (payload.optInt("schemaVersion", 1) >= 2) {
-                            "Book Tracker records merged by backup origin key; existing local EPUB links preserved"
+                            "Book Tracker backup snapshots applied by backup origin key; existing local EPUB links preserved"
                         } else {
                             "Legacy Reader Settings archive: Book Tracker records left unchanged"
                         },
