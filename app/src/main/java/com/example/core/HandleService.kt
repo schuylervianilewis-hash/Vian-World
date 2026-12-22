@@ -50,7 +50,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
     private var wireGuardStateListenerRegistered = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private val wireGuardStateListener = Runnable {
-        mainHandler.post { refreshNetworkIndicatorState() }
+        mainHandler.post { refreshNetworkIndicatorState(forceNotification = true) }
     }
     private val activeHandleViews = mutableListOf<TriggerHandleView>()
 
@@ -96,7 +96,9 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                 }
                 InternetPauseManager.ACTION_STATE_CHANGED -> {
                     networkConnectivityMonitor?.refresh()
-                    refreshNetworkIndicatorState()
+                    // Pause toggles can leave the underlying network state unchanged.
+                    // Still republish the notification so a stale stop glyph cannot linger.
+                    refreshNetworkIndicatorState(forceNotification = true)
                 }
                 ACTION_RELOAD_HANDLES -> {
                     LogKeeper.logLifecycle(context, "HandleService", "RELOAD_HANDLES", "Reloading handles on configuration change")
@@ -357,7 +359,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                 }
             }
             netSpeedManager?.start()
-            refreshNetworkIndicatorState()
+            refreshNetworkIndicatorState(forceNotification = true)
         } else {
             netSpeedManager?.stop()
             netSpeedManager = null
@@ -382,7 +384,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         lastSpeedData = null
     }
 
-    private fun refreshNetworkIndicatorState() {
+    private fun refreshNetworkIndicatorState(forceNotification: Boolean = false) {
         if (!isSpeedMonitorEnabled) return
 
         val internetPauseRequested = try {
@@ -400,7 +402,12 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
             internetPauseRequested,
             wireGuardBlocked
         )
-        if (resolved == currentIndicatorState) return
+        if (!NetworkIndicatorStatePolicy.shouldDispatchStateChange(
+                currentIndicatorState,
+                resolved,
+                forceNotification
+            )
+        ) return
 
         currentIndicatorState = resolved
         // Never carry a pre-disconnect rate into a restored connection or leave
