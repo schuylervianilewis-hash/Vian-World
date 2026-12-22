@@ -947,6 +947,12 @@ class PwaPlayerActivity : ComponentActivity() {
                 siteDataFlowStage = "capture_old"
                 wv.loadUrl(launchUrl)
             } else {
+                if (pending.exists()) {
+                    val failed = PwaSiteDataSnapshot.failedFile(this, entity.id)
+                    failed.parentFile?.mkdirs()
+                    pending.renameTo(failed)
+                    Toast.makeText(this, "Saved PWA data was invalid or too large. Re-import the Full App Backup to retry.", Toast.LENGTH_LONG).show()
+                }
                 wv.loadUrl(launchUrl)
             }
         }
