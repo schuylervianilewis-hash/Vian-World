@@ -66,6 +66,7 @@ object PwaBackupModule {
         require(selectedIds.size <= MAX_PWAS_PER_BACKUP) {
             "A Full App Backup can contain at most $MAX_PWAS_PER_BACKUP selected PWAs"
         }
+        require(siteDataFiles.keys == selectedIds) { "Captured PWA data does not match the selected PWA list" }
 
         val installed = AppDatabase.getDatabase(context).pwaDao().getAllSync().associateBy { it.id }
         require(selectedIds.all { installed.containsKey(it) }) { "One or more selected PWAs are no longer installed" }
@@ -362,6 +363,7 @@ object PwaBackupModule {
                 }) { "Unable to queue restored site data for ${item.finalEntity.name}" }
                 item.pendingMoved = true
 
+                IconCacheManager.evictPwaIcon(item.id)
                 if (item.customIconStage != null) {
                     item.customIconWritten = true
                     IconCacheManager.removeCustomIcon(context, "pwa_${item.id}")
@@ -431,6 +433,7 @@ object PwaBackupModule {
                     if (item.pendingMoved) item.pendingTarget.delete()
                     if (item.oldPendingBackup.isFile) item.oldPendingBackup.copyTo(item.pendingTarget, overwrite = true)
                     if (item.customIconWritten) {
+                        IconCacheManager.evictPwaIcon(item.id)
                         IconCacheManager.removeCustomIcon(context, "pwa_${item.id}")
                         if (item.oldCustomIconBackup.isFile) item.oldCustomIconBackup.copyTo(item.customIconTarget, overwrite = true)
                     }
@@ -440,6 +443,7 @@ object PwaBackupModule {
                     }
                     restorePreferences(prefs, item.id, item.oldPreferences)
                     PwaPermissionManager.savePolicy(context, item.id, policyFromPreferences(item.id, item.oldPreferences))
+                    IconCacheManager.evictPwaIcon(item.id)
                     if (item.oldEntity != null) {
                         com.example.feature.sidebar.ElementMetadataStore.savePwaElement(
                             context, item.id, item.oldEntity.name, item.oldEntity.iconPath
