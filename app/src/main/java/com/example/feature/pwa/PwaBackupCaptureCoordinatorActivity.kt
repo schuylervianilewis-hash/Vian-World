@@ -22,6 +22,7 @@ class PwaBackupCaptureCoordinatorActivity : ComponentActivity() {
     private val capturedPaths = arrayListOf<String>()
     private var currentIndex = 0
     private var captureCompleted = false
+    private var totalCapturedBytes = 0L
     private lateinit var statusText: TextView
 
     private val playerLauncher = registerForActivityResult(
@@ -103,6 +104,20 @@ class PwaBackupCaptureCoordinatorActivity : ComponentActivity() {
             finish()
             return
         }
+        val nextTotal = totalCapturedBytes + file.length()
+        if (nextTotal > 128L * 1024L * 1024L) {
+            file.delete()
+            capturedPaths.forEach { File(it).delete() }
+            capturedPaths.clear()
+            capturedIds.clear()
+            setResult(
+                Activity.RESULT_CANCELED,
+                Intent().putExtra(EXTRA_ERROR, "Selected PWAs exceed the combined 128 MiB site-data backup limit")
+            )
+            finish()
+            return
+        }
+        totalCapturedBytes = nextTotal
         capturedIds.add(actualId)
         capturedPaths.add(file.absolutePath)
         currentIndex++
