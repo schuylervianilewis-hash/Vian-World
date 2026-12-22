@@ -122,7 +122,11 @@ internal class DefaultNetworkConnectivityMonitor(
     /** Re-check after app-owned blocking state changes without polling. */
     fun refresh() {
         handler.post {
-            if (started) refreshFromActiveNetwork()
+            // A network may remain CONNECTED while an app-owned blocker changes.
+            // Re-emit the current network state so the service recomputes the
+            // combined Pause/WireGuard policy even when Android reports no
+            // underlying connectivity transition.
+            if (started) refreshFromActiveNetwork(forceNotifyIfUnchanged = true)
         }
     }
 
@@ -139,25 +143,25 @@ internal class DefaultNetworkConnectivityMonitor(
         }
     }
 
-    private fun refreshFromActiveNetwork() {
+    private fun refreshFromActiveNetwork(forceNotifyIfUnchanged: Boolean = false) {
         val network = connectivityManager.activeNetwork
         if (network == null) {
             activeNetwork = null
-            scheduleState(NetworkIndicatorState.DISCONNECTED, HANDOVER_GRACE_MS)
+            scheduleState(NetworkIndicatorState.DISCONNECTED, HANDOVER_GRACE_MS, forceNotifyIfUnchanged)
             return
         }
 
         activeNetwork = network
         val capabilities = connectivityManager.getNetworkCapabilities(network)
         if (isValidated(capabilities)) {
-            setState(NetworkIndicatorState.CONNECTED)
+            setState(NetworkIndicatorState.CONNECTED, forceNotifyIfUnchanged)
         } else {
             val next = if (capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true) {
                 NetworkIndicatorState.DISCONNECTED
             } else {
                 NetworkIndicatorState.CHECKING
             }
-            scheduleState(next, HANDOVER_GRACE_MS)
+            scheduleState(next, HANDOVER_GRACE_MS, forceNotifyIfUnchanged)
         }
     }
 
@@ -168,7 +172,11 @@ internal class DefaultNetworkConnectivityMonitor(
             !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
     }
 
-    private fun scheduleState(next: NetworkIndicatorState, delayMs: Long) {
+    private fun scheduleState(
+        next: NetworkIndicatorState,
+        delayMs: Long,
+        notifyIfUnchanged: Boolean = false
+    ) {
         pendingTransition?.let(handler::removeCallbacks)
         pendingTransition = null
         if (delayMs <= 0L) {
@@ -178,17 +186,17 @@ internal class DefaultNetworkConnectivityMonitor(
         val transition = Runnable {
             if (started) {
                 pendingTransition = null
-                setState(next)
+                setState(next, notifyIfUnchanged)
             }
         }
         pendingTransition = transition
         handler.postDelayed(transition, delayMs)
     }
 
-    private fun setState(next: NetworkIndicatorState) {
+    private fun setState(next: NetworkIndicatorState, notifyIfUnchanged: Boolean = false) {
         pendingTransition?.let(handler::removeCallbacks)
         pendingTransition = null
-        if (state == next) return
+        if (state == next && !notifyIfUnchanged) return
         state = next
         onStateChanged(next)
     }
