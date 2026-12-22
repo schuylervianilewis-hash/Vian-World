@@ -121,7 +121,7 @@ object PwaZipImporter {
                 innerPackageZip.copyTo(tempZip, overwrite = true)
                 rawUnpackDir.deleteRecursively()
                 rawUnpackDir.mkdirs()
-                unzip(tempZip, rawUnpackDir)
+                unzip(tempZip, rawUnpackDir, MAX_TOTAL_EXPANDED_BYTES)
                 tempZip.copyTo(retainedZipFile, overwrite = true)
                 tempZip.delete()
             } catch (e: Exception) {
