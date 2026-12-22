@@ -888,7 +888,14 @@ class PwaPlayerActivity : ComponentActivity() {
                 onRestoreComplete = { _, _ -> }
             )
             wv.addJavascriptInterface(siteDataBridge!!, "VianPwaBackupBridge")
-            wv.loadUrl(launchUrl)
+            val originBase = "https://$virtualHost/"
+            wv.loadDataWithBaseURL(
+                originBase,
+                PwaSiteDataSnapshot.blankPageHtml(),
+                "text/html",
+                "UTF-8",
+                originBase
+            )
         } else {
             val pending = PwaSiteDataSnapshot.pendingFile(this, entity.id)
             if (pending.isFile && pending.length() in 1..PwaSiteDataSnapshot.MAX_BYTES) {
@@ -945,7 +952,14 @@ class PwaPlayerActivity : ComponentActivity() {
                 )
                 wv.addJavascriptInterface(siteDataBridge!!, "VianPwaBackupBridge")
                 siteDataFlowStage = "capture_old"
-                wv.loadUrl(launchUrl)
+                val originBase = "https://$virtualHost/"
+                wv.loadDataWithBaseURL(
+                    originBase,
+                    PwaSiteDataSnapshot.blankPageHtml(),
+                    "text/html",
+                    "UTF-8",
+                    originBase
+                )
             } else {
                 if (pending.exists()) {
                     val failed = PwaSiteDataSnapshot.failedFile(this, entity.id)
@@ -959,12 +973,7 @@ class PwaPlayerActivity : ComponentActivity() {
     }
 
     private fun runSiteDataRestoreScript() {
-        val target = webView ?: return
-        target.evaluateJavascript(PwaSiteDataSnapshot.blankDocumentScript()) {
-            target.postDelayed({
-                target.evaluateJavascript(PwaSiteDataSnapshot.restoreScript(), null)
-            }, 100L)
-        }
+        webView?.evaluateJavascript(PwaSiteDataSnapshot.restoreScript(), null)
     }
 
     private fun loadPwaNormally() {
