@@ -34,6 +34,13 @@ class PwaBackupCaptureCoordinatorActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pwaIds = intent.getStringArrayListExtra(EXTRA_PWA_IDS) ?: arrayListOf()
+        val captureRoot = File(filesDir, "pwa_backup_staging")
+        if (captureRoot.exists()) captureRoot.deleteRecursively()
+        if (!captureRoot.mkdirs() && !captureRoot.isDirectory) {
+            setResult(Activity.RESULT_CANCELED, Intent().putExtra(EXTRA_ERROR, "Unable to create temporary PWA backup storage"))
+            finish()
+            return
+        }
         if (pwaIds.isEmpty() || pwaIds.size > 16) {
             setResult(Activity.RESULT_CANCELED, Intent().putExtra(EXTRA_ERROR, "Invalid PWA backup selection"))
             finish()
