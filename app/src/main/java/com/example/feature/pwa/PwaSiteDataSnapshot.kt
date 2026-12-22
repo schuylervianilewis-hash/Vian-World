@@ -306,12 +306,17 @@ object PwaSiteDataSnapshot {
                   if (response.type === "opaque" || response.status === 0) {
                     throw new Error("PWA Cache Storage contains an opaque response that cannot be restored portably");
                   }
+                  if (response.status === 206) {
+                    throw new Error("PWA Cache Storage contains a partial response that cannot be restored safely");
+                  }
                   rows.push({
                     url:request.url,
                     requestHeaders:Array.from(request.headers.entries()),
                     status:response.status,
                     statusText:response.statusText,
-                    headers:Array.from(response.headers.entries()),
+                    headers:Array.from(response.headers.entries()).filter(function (pair) {
+                      return pair[0].toLowerCase() !== "content-encoding" && pair[0].toLowerCase() !== "content-length";
+                    }),
                     body:[204, 205, 304].includes(response.status) ? null : bytesToBase64(await response.arrayBuffer())
                   });
                 }
@@ -417,7 +422,7 @@ object PwaSiteDataSnapshot {
                 }
                 case "Array": return value.items.map(decode);
                 case "Object": {
-                  const out = {};
+                  const out = Object.create(null);
                   for (const key of Object.keys(value.fields)) out[key] = decode(value.fields[key]);
                   return out;
                 }
