@@ -40,7 +40,7 @@ class PwaBackupModuleTest {
         val icon = File.createTempFile("pwa-icon", ".webp")
         try {
             createDistZip(dist)
-            siteData.writeText("""{"schemaVersion":1}""")
+            siteData.writeText("""{"schemaVersion":1,"origin":"https://pwa-test-id.local"}""")
             icon.writeBytes(byteArrayOf(4, 5, 6))
             val payload = metadata(customIcon = true)
             PwaBackupModule.validateBinaryEntries(
