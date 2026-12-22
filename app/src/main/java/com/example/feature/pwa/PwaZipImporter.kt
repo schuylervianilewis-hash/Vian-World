@@ -28,7 +28,7 @@ object PwaZipImporter {
     private const val MAX_ZIP_ENTRY_BYTES = 64L * 1024L * 1024L
     private const val MAX_TOTAL_EXPANDED_BYTES = 512L * 1024L * 1024L
     private const val MAX_ZIP_ENTRIES = 5000
-    private const val MAX_COMPRESSION_RATIO = 200L
+    private const val MAX_COMPRESSION_RATIO = 2000L
     private const val COMPRESSION_RATIO_SLACK_BYTES = 1024L * 1024L
 
     fun importZipUri(context: Context, zipUri: Uri, originalFileName: String?): PwaEntity {
