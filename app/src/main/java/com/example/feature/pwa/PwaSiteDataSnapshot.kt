@@ -45,14 +45,10 @@ object PwaSiteDataSnapshot {
 
     /**
      * Replace the running PWA document without a network navigation. This unloads the
-     * app's own JS/IndexedDB connections while retaining the exact virtual origin and
-     * avoiding interception of the internal restore page by an installed service worker.
+     * app's JS/IndexedDB connections while retaining the exact virtual origin.
      */
-    fun replaceDocumentWithRestoreScript(): String {
-        val scriptLiteral = JSONObject.quote(RESTORE_SCRIPT)
-        return "document.open();document.write('<!doctype html><html><head><meta charset=\"utf-8\"></head><body><script>eval(' + " +
-            scriptLiteral + " + ');<\\/script></body></html>');document.close();"
-    }
+    fun blankDocumentScript(): String =
+        "document.open();document.write('<!doctype html><html><head><meta charset=\\"utf-8\\"></head><body></body></html>');document.close();"
 
     class Bridge(
         private val outputFile: File,
