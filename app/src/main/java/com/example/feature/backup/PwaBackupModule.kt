@@ -228,12 +228,15 @@ object PwaBackupModule {
         val prefs = context.getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
         val staged = mutableListOf<StagedPwa>()
         val committed = mutableListOf<StagedPwa>()
+        var preparingStageDirectory: File? = null
+        require(stagingRoot.mkdirs() || stagingRoot.isDirectory) { "Unable to create PWA restore staging directory" }
 
         try {
             // Prepare every selected package and icon before replacing any installed PWA.
             selectedIds.sorted().forEach { id ->
                 val item = metadataById.getValue(id)
                 val stagingId = "restore_${UUID.randomUUID().toString().replace("-", "").take(16)}"
+                preparingStageDirectory = File(context.filesDir, "pwa/$stagingId")
                 val packageFile = binaryEntries.getValue(item.getString("packagePath"))
                 val stagedEntity = packageFile.inputStream().use { input ->
                     PwaZipImporter.unpackAndBuildEntity(
@@ -244,7 +247,7 @@ object PwaBackupModule {
                         persistElementMetadata = false
                     )
                 }
-                val stageDirectory = File(context.filesDir, "pwa/$stagingId")
+                val stageDirectory = preparingStageDirectory!!
                 require(stageDirectory.isDirectory) { "PWA package staging failed for ${item.optString("name")}" }
 
                 val stageCanonical = stageDirectory.canonicalFile
@@ -329,6 +332,7 @@ object PwaBackupModule {
                         oldPreferences = oldPreferences
                     )
                 )
+                preparingStageDirectory = null
             }
 
             // Commit each staged PWA. Any failure restores all previously committed PWA records.
@@ -359,12 +363,13 @@ object PwaBackupModule {
                 item.pendingMoved = true
 
                 if (item.customIconStage != null) {
+                    item.customIconWritten = true
                     IconCacheManager.removeCustomIcon(context, "pwa_${item.id}")
                     item.customIconStage.copyTo(item.customIconTarget, overwrite = true)
                     item.customIconWritten = true
                 } else {
-                    IconCacheManager.removeCustomIcon(context, "pwa_${item.id}")
                     item.customIconWritten = true
+                    IconCacheManager.removeCustomIcon(context, "pwa_${item.id}")
                 }
 
                 dao.insert(item.finalEntity)
@@ -417,6 +422,7 @@ object PwaBackupModule {
             )
         } catch (failure: Throwable) {
             val rollbackErrors = mutableListOf<String>()
+            preparingStageDirectory?.deleteRecursively()
             committed.asReversed().forEach { item ->
                 try {
                     if (item.databaseWritten) {
@@ -433,9 +439,14 @@ object PwaBackupModule {
                         check(item.backupDirectory.renameTo(item.finalDirectory)) { "Unable to restore previous PWA files" }
                     }
                     restorePreferences(prefs, item.id, item.oldPreferences)
+                    PwaPermissionManager.savePolicy(context, item.id, policyFromPreferences(item.id, item.oldPreferences))
                     if (item.oldEntity != null) {
-                        PwaPermissionManager.savePolicy(context, item.id, policyFromPreferences(item.id, item.oldPreferences))
+                        com.example.feature.sidebar.ElementMetadataStore.savePwaElement(
+                            context, item.id, item.oldEntity.name, item.oldEntity.iconPath
+                        )
                         IconCacheManager.getPwaIcon(context, item.id, item.oldEntity.iconPath)
+                    } else {
+                        com.example.feature.sidebar.ElementMetadataStore.remove(context, "pwa:${item.id}")
                     }
                 } catch (rollbackFailure: Throwable) {
                     rollbackErrors.add("${item.id}: ${rollbackFailure.message ?: rollbackFailure.javaClass.simpleName}")
