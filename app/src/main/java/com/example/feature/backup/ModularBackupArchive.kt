@@ -55,6 +55,8 @@ object ModularBackupArchive {
         MODULE_PWAS to 1
     )
 
+    private data class FileDigest(val sha256: String, val crc32: Long)
+
     data class Parsed(
         val applicationId: String,
         val appVersion: String,
@@ -112,8 +114,8 @@ object ModularBackupArchive {
 
         val checksums = JSONObject()
         encodedPayloads.forEach { (path, bytes) -> checksums.put(path, sha256(bytes)) }
-        val binaryHashes = safeBinaryEntries.mapValues { (_, file) -> sha256(file) }
-        binaryHashes.forEach { (path, hash) -> checksums.put(path, hash) }
+        val binaryDigests = safeBinaryEntries.mapValues { (_, file) -> digestFile(file) }
+        binaryDigests.forEach { (path, digest) -> checksums.put(path, digest.sha256) }
 
         val modulesJson = JSONArray()
         payloads.keys.sorted().forEach { moduleId ->
@@ -144,7 +146,7 @@ object ModularBackupArchive {
             putEntry(zip, MANIFEST_PATH, manifest.toString().toByteArray(Charsets.UTF_8))
             encodedPayloads.forEach { (path, bytes) -> putEntry(zip, path, bytes) }
             safeBinaryEntries.forEach { (path, file) ->
-                putFileEntry(zip, path, file, binaryHashes.getValue(path))
+                putFileEntry(zip, path, file, binaryDigests.getValue(path))
             }
             putEntry(zip, CHECKSUMS_PATH, checksums.toString().toByteArray(Charsets.UTF_8))
             zip.finish()
@@ -364,31 +366,22 @@ object ModularBackupArchive {
         zip.closeEntry()
     }
 
-    private fun putFileEntry(zip: ZipOutputStream, path: String, file: File, expectedHash: String) {
+    private fun putFileEntry(zip: ZipOutputStream, path: String, file: File, expected: FileDigest) {
         val digest = MessageDigest.getInstance("SHA-256")
-        val crc = java.util.zip.CRC32()
+        val writtenCrc = java.util.zip.CRC32()
         val storeWithoutDeflate = path.endsWith("/package.zip")
         if (storeWithoutDeflate) {
-            FileInputStream(file).buffered().use { input ->
-                val buffer = ByteArray(64 * 1024)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    crc.update(buffer, 0, read)
-                }
-            }
             zip.putNextEntry(
                 ZipEntry(path).apply {
                     method = ZipEntry.STORED
                     size = file.length()
                     compressedSize = file.length()
-                    this.crc = crc.value
+                    crc = expected.crc32
                 }
             )
         } else {
             zip.putNextEntry(ZipEntry(path))
         }
-        val writtenCrc = java.util.zip.CRC32()
         FileInputStream(file).buffered().use { input ->
             val buffer = ByteArray(64 * 1024)
             while (true) {
@@ -400,28 +393,30 @@ object ModularBackupArchive {
             }
         }
         zip.closeEntry()
-        require(constantTimeEquals(expectedHash, digest.digest().toHex())) {
+        require(constantTimeEquals(expected.sha256, digest.digest().toHex())) {
             "PWA backup file changed while the archive was being written: $path"
         }
         if (storeWithoutDeflate) {
-            require(crc.value == writtenCrc.value) { "PWA dist ZIP changed while the archive was being written: $path" }
+            require(expected.crc32 == writtenCrc.value) { "PWA dist ZIP changed while the archive was being written: $path" }
         }
     }
 
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).toHex()
 
-    private fun sha256(file: File): String {
+    private fun digestFile(file: File): FileDigest {
         val digest = MessageDigest.getInstance("SHA-256")
+        val crc = java.util.zip.CRC32()
         FileInputStream(file).buffered().use { input ->
             val buffer = ByteArray(64 * 1024)
             while (true) {
                 val read = input.read(buffer)
                 if (read < 0) break
                 digest.update(buffer, 0, read)
+                crc.update(buffer, 0, read)
             }
         }
-        return digest.digest().toHex()
+        return FileDigest(digest.digest().toHex(), crc.value)
     }
 
     private fun ByteArray.toHex(): String =
