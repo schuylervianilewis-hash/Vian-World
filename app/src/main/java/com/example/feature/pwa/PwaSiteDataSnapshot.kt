@@ -3,6 +3,7 @@ package com.example.feature.pwa
 import android.content.Context
 import android.util.Base64
 import android.webkit.JavascriptInterface
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
@@ -41,6 +42,17 @@ object PwaSiteDataSnapshot {
     fun captureScript(): String = CAPTURE_SCRIPT
 
     fun restoreScript(): String = RESTORE_SCRIPT
+
+    /**
+     * Replace the running PWA document without a network navigation. This unloads the
+     * app's own JS/IndexedDB connections while retaining the exact virtual origin and
+     * avoiding interception of the internal restore page by an installed service worker.
+     */
+    fun replaceDocumentWithRestoreScript(): String {
+        val scriptLiteral = JSONObject.quote(RESTORE_SCRIPT)
+        return "document.open();document.write('<!doctype html><html><head><meta charset=\\"utf-8\\"></head><body><script>eval(' + " +
+            scriptLiteral + " + ');<\\\\/script></body></html>');document.close();"
+    }
 
     class Bridge(
         private val outputFile: File,
