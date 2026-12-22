@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -203,33 +202,6 @@ fun PwaListScreen(
         }
     }
 
-    // SAF document creation launcher for PWA backup export
-    val exportBackupLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/zip")
-    ) { uri: Uri? ->
-        val exportId = selectedIds.firstOrNull()
-        if (uri != null && exportId != null) {
-            scope.launch {
-                val success = withContext(Dispatchers.IO) {
-                    try {
-                        context.contentResolver.openOutputStream(uri)?.use { stream ->
-                            PwaStorageManager.exportPwaBackup(context, exportId, stream)
-                        } ?: false
-                    } catch (e: Exception) {
-                        false
-                    }
-                }
-                if (success) {
-                    Toast.makeText(context, "PWA backup exported successfully", Toast.LENGTH_SHORT).show()
-                    isMultiSelectMode = false
-                    selectedIds.clear()
-                } else {
-                    Toast.makeText(context, "Failed to export backup", Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
-
     // Process search & sort
     val displayedPwas = remember(allPwas, searchQuery, sortOption) {
         var list = if (searchQuery.isBlank()) {
@@ -261,15 +233,6 @@ fun PwaListScreen(
                         }
                     },
                     actions = {
-                        if (selectedIds.size == 1) {
-                            IconButton(onClick = {
-                                val pwa = allPwas.firstOrNull { it.id == selectedIds.first() }
-                                val safeName = (pwa?.name ?: "pwa").replace(Regex("[^a-zA-Z0-9._-]"), "_").take(30)
-                                exportBackupLauncher.launch("${safeName}_backup.zip")
-                            }) {
-                                Icon(Icons.Default.Share, contentDescription = "Export Backup", tint = MaterialTheme.colorScheme.primary)
-                            }
-                        }
                         if (selectedIds.isNotEmpty()) {
                             IconButton(onClick = { showDeleteConfirmDialog = true }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Delete selected", tint = Color(0xFFFF5252))
