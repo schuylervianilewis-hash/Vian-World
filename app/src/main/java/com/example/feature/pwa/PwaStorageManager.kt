@@ -35,13 +35,13 @@ object PwaStorageManager {
                 pwaDir.deleteRecursively()
             }
 
-            // 2. Delete isolated WebView data/storage directory
+            // 2. Delete legacy per-PWA WebSQL data directory (not Chromium origin storage)
             val dataDir = File(context.filesDir, "pwa_data/$pwaId")
             if (dataDir.exists()) {
                 dataDir.deleteRecursively()
             }
 
-            // 3. Delete isolated WebView cache directory
+            // 3. Delete legacy per-PWA cache directory (not Chromium Cache Storage)
             val cacheDir = File(context.cacheDir, "pwa_cache/$pwaId")
             if (cacheDir.exists()) {
                 cacheDir.deleteRecursively()
