@@ -887,6 +887,8 @@ class ReaderReadingView(
             minHeight = dp(48)
             minimumHeight = dp(48)
             layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+            setMinimumWidth(dp(48))
+            setMinimumHeight(dp(48))
             setPadding(dp(6), 0, dp(6), 0)
         }
         navSeekRow.addView(prevChapterButton)
@@ -932,6 +934,9 @@ class ReaderReadingView(
             minimumWidth = dp(48)
             minHeight = dp(48)
             minimumHeight = dp(48)
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+            setMinimumWidth(dp(48))
+            setMinimumHeight(dp(48))
             setPadding(dp(6), 0, dp(6), 0)
         }
         navSeekRow.addView(nextChapterButton)
