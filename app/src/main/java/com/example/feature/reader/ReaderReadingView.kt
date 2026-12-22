@@ -159,6 +159,7 @@ class ReaderReadingView(
 
     companion object {
         const val PROGRESS_MAX_PERMILLE = 1000
+        internal const val CHAPTER_NAV_TOUCH_TARGET_DP = 48
         internal const val UNDO_CHAPTER_JUMP_THRESHOLD = 4
         internal const val CHAPTER_EDGE_HOLD_MS = 1000L
 
@@ -320,6 +321,7 @@ class ReaderReadingView(
     private val appContext: Context = context
     private val density: Float = (context.resources.displayMetrics.density).takeIf { it > 0f } ?: 2f
     private fun dp(v: Int): Int = (v * density).toInt()
+    private val chapterNavTouchTargetPx = dp(CHAPTER_NAV_TOUCH_TARGET_DP)
     private fun dpF(v: Float): Float = v * density
 
     private val viewScope = CoroutineScope(SupervisorJob() + ReaderDispatchers.main)
@@ -882,13 +884,13 @@ class ReaderReadingView(
             }
         }.apply {
             contentDescription = prevChapterContentDescState
-            minWidth = dp(48)
-            minimumWidth = dp(48)
-            minHeight = dp(48)
-            minimumHeight = dp(48)
-            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
-            setMinimumWidth(dp(48))
-            setMinimumHeight(dp(48))
+            minWidth = chapterNavTouchTargetPx
+            minimumWidth = chapterNavTouchTargetPx
+            minHeight = chapterNavTouchTargetPx
+            minimumHeight = chapterNavTouchTargetPx
+            layoutParams = LinearLayout.LayoutParams(chapterNavTouchTargetPx, chapterNavTouchTargetPx)
+            setMinimumWidth(chapterNavTouchTargetPx)
+            setMinimumHeight(chapterNavTouchTargetPx)
             setPadding(dp(6), 0, dp(6), 0)
         }
         navSeekRow.addView(prevChapterButton)
@@ -897,7 +899,7 @@ class ReaderReadingView(
         fullBookSeekBar = SeekBar(context).apply {
             max = PROGRESS_MAX_PERMILLE
             progress = 0
-            minimumHeight = dp(48)
+            minimumHeight = chapterNavTouchTargetPx
             contentDescription = "Book reading progress"
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = dp(2)
@@ -930,13 +932,13 @@ class ReaderReadingView(
             advanceToNextChapterByUser()
         }.apply {
             contentDescription = nextChapterContentDescState
-            minWidth = dp(48)
-            minimumWidth = dp(48)
-            minHeight = dp(48)
-            minimumHeight = dp(48)
-            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
-            setMinimumWidth(dp(48))
-            setMinimumHeight(dp(48))
+            minWidth = chapterNavTouchTargetPx
+            minimumWidth = chapterNavTouchTargetPx
+            minHeight = chapterNavTouchTargetPx
+            minimumHeight = chapterNavTouchTargetPx
+            layoutParams = LinearLayout.LayoutParams(chapterNavTouchTargetPx, chapterNavTouchTargetPx)
+            setMinimumWidth(chapterNavTouchTargetPx)
+            setMinimumHeight(chapterNavTouchTargetPx)
             setPadding(dp(6), 0, dp(6), 0)
         }
         navSeekRow.addView(nextChapterButton)
@@ -3525,6 +3527,7 @@ class ReaderReadingView(
     fun getCurrentFullBookProgressPermilleForTesting(): Int = currentFullBookProgressPermille
     fun getFullBookProgressLabelForTesting(): String { ensureBottomToolbar(); return fullBookProgressLabelView.text?.toString() ?: "" }
     fun getDpForTesting(value: Int): Int = dp(value)
+    fun getChapterNavTouchTargetPxForTesting(): Int = chapterNavTouchTargetPx
     fun getFullBookSeekBarForTesting(): SeekBar { ensureBottomToolbar(); return fullBookSeekBar }
     fun getTopBookProgressBarForTesting(): ProgressBar = topBookProgressBar
     fun getPrevChapterButtonForTesting(): Button { ensureBottomToolbar(); return prevChapterButton }
