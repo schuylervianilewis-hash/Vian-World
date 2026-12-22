@@ -44,7 +44,7 @@ Made on a low-end phone using GitHub and ChatGPT, with a little Claude along the
 | `029` | `feature/029-full-app-pwa-backup-restore-20261223` | Optional PWA Apps module in Full App Backup: per-PWA selection, original dist ZIPs, metadata, permissions, preferences, compact custom icons, and bounded streaming restore |
 | `029` | `feature/029-full-app-pwa-backup-restore-20261223` | Full App Backup optional PWA selection, retained original dist packages, portable per-origin site data, safe icon normalization, and transactional restore |
 
-Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch `029` is the current development branch, based on Branch `028`; Branch `027` is the Internet Pause bypass-preservation line; Branch `026` is the Log Keeper diagnostics line; Branch `025` is the Sidebar/Reader/Shield reliability line; Branch `024` remains the Shield ActivityMain task-affinity line; Branch `023` remains the Sidebar Folder/element editing line. The next new branch number is `030`. Existing older branches are intentionally left untouched and are not being classified retroactively.
+Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch `029` is the current development branch, based on Branch `028`; Branch `028` is the Reader/Sidebar reliability line; Branch `027` is the Internet Pause bypass-preservation line; Branch `026` is the Log Keeper diagnostics line; Branch `025` is the Sidebar/Reader/Shield reliability line; Branch `024` remains the Shield ActivityMain task-affinity line; Branch `023` remains the Sidebar Folder/element editing line. The next new branch number is `030`. Existing older branches are intentionally left untouched and are not being classified retroactively.
 
 ## Features
 
