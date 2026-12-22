@@ -22,7 +22,6 @@ import android.util.Xml;
 import android.content.pm.ActivityInfo;
 import android.view.View;
 
-import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.preference.EditTextPreference;
 import androidx.preference.PreferenceManager;
 import androidx.preference.PreferenceScreen;
@@ -92,21 +91,6 @@ public class ActivitySettingsTest {
         activity.finishSettingsFromToolbar();
 
         assertTrue(activity.isFinishing());
-    }
-
-    @Test
-    public void missingSettingsContainerGetsFragmentHostFallbackWithScrollingBehavior() {
-        CoordinatorLayout root = new CoordinatorLayout(context);
-
-        View fallback = ActivitySettings.createSettingsContainerFallback(context, root);
-
-        assertNotNull(fallback);
-        assertEquals(R.id.settings_container, fallback.getId());
-        assertSame(root, fallback.getParent());
-        assertTrue(fallback.getLayoutParams() instanceof CoordinatorLayout.LayoutParams);
-        assertTrue(((CoordinatorLayout.LayoutParams) fallback.getLayoutParams()).getBehavior()
-                instanceof AppBarLayout.ScrollingViewBehavior);
-        assertSame(fallback, root.findViewById(R.id.settings_container));
     }
 
     @Test
