@@ -3,7 +3,6 @@ package com.example.feature.pwa
 import android.content.Context
 import android.util.Base64
 import android.webkit.JavascriptInterface
-import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
