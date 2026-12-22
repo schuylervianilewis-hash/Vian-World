@@ -24,6 +24,13 @@ import java.util.zip.ZipInputStream
  */
 object PwaZipImporter {
 
+    private const val MAX_PACKAGE_BYTES = 256L * 1024L * 1024L
+    private const val MAX_ZIP_ENTRY_BYTES = 64L * 1024L * 1024L
+    private const val MAX_TOTAL_EXPANDED_BYTES = 512L * 1024L * 1024L
+    private const val MAX_ZIP_ENTRIES = 5000
+    private const val MAX_COMPRESSION_RATIO = 200L
+    private const val COMPRESSION_RATIO_SLACK_BYTES = 1024L * 1024L
+
     fun importZipUri(context: Context, zipUri: Uri, originalFileName: String?): PwaEntity {
         val resolver = context.contentResolver
         val inputStream = resolver.openInputStream(zipUri)
@@ -38,7 +45,8 @@ object PwaZipImporter {
         context: Context,
         inputStream: InputStream,
         originalFileName: String,
-        targetPwaId: String? = null
+        targetPwaId: String? = null,
+        persistElementMetadata: Boolean = true
     ): PwaEntity {
         val startTime = System.currentTimeMillis()
         LogKeeper.log(context, "PWA", "PWA import started for file: $originalFileName")
@@ -49,14 +57,14 @@ object PwaZipImporter {
 
         // 1. Permanently retain original source dist.zip
         val retainedZipFile = File(pwaDir, "package.zip")
-        val packageSize = copyStreamToFile(inputStream, retainedZipFile)
-
-        // 2. Unpack to assets directory
+        val packageSize: Long
         val rawUnpackDir = File(pwaDir, "unpacked")
-        if (!rawUnpackDir.exists()) rawUnpackDir.mkdirs()
         try {
+            packageSize = copyStreamToFile(inputStream, retainedZipFile)
+            require(rawUnpackDir.mkdirs() || rawUnpackDir.isDirectory) { "Unable to create PWA extraction directory" }
             unzip(retainedZipFile, rawUnpackDir)
         } catch (e: Exception) {
+            pwaDir.deleteRecursively()
             LogKeeper.logError(context, "PWA", "ZIP unpack failed for $originalFileName", e)
             throw e
         }
@@ -72,7 +80,9 @@ object PwaZipImporter {
                 val backupIcon = File(rawUnpackDir, "custom_icon.webp")
                 if (backupIcon.exists() && backupIcon.length() > 0) {
                     val destCustomIcon = com.example.core.IconCacheManager.getCustomIconFile(context, "pwa_$pwaId")
-                    backupIcon.copyTo(destCustomIcon, overwrite = true)
+                    check(PwaIconNormalizer.normalize(backupIcon, destCustomIcon)) {
+                        "Custom PWA icon is invalid or exceeds safe image bounds"
+                    }
                     backupCustomIconFile = destCustomIcon
                 }
 
@@ -109,6 +119,7 @@ object PwaZipImporter {
                 tempZip.delete()
             } catch (e: Exception) {
                 LogKeeper.logError(context, "PWA", "Error parsing backup archive bundle: ${e.message}", e)
+                throw IllegalArgumentException("Invalid portable PWA package backup", e)
             }
         }
 
@@ -139,7 +150,9 @@ object PwaZipImporter {
         val resolvedStartUrl = verifyStartUrl(effectiveWebRoot, manifestData.startUrl)
 
         // Cache metadata into ElementMetadataStore for fast zero-database grid resolution
-        ElementMetadataStore.savePwaElement(context, pwaId, manifestData.name, iconFile?.absolutePath)
+        if (persistElementMetadata) {
+            ElementMetadataStore.savePwaElement(context, pwaId, manifestData.name, iconFile?.absolutePath)
+        }
 
         val duration = System.currentTimeMillis() - startTime
         LogKeeper.log(context, "PWA", "PWA import finished: pwaId=$pwaId, name='${manifestData.name}', size=${packageSize}B, duration=${duration}ms")
@@ -171,7 +184,11 @@ object PwaZipImporter {
         val entity = unpackAndBuildEntity(context, inputStream, originalFileName)
         try {
             AppDatabase.getDatabase(context).pwaDao().insert(entity)
-        } catch (_: Throwable) {}
+        } catch (failure: Throwable) {
+            PwaStorageManager.deletePwaFiles(context, entity.id)
+            com.example.core.IconCacheManager.removeCustomIcon(context, "pwa_${entity.id}")
+            throw IllegalStateException("PWA database record could not be saved", failure)
+        }
         com.example.feature.sidebar.ElementMetadataStore.savePwaElement(
             context,
             entity.id,
@@ -186,44 +203,82 @@ object PwaZipImporter {
 
     private fun copyStreamToFile(input: InputStream, output: File): Long {
         var totalBytes = 0L
-        FileOutputStream(output).use { out ->
-            val buffer = ByteArray(8192)
-            var read: Int
-            while (input.read(buffer).also { read = it } != -1) {
-                out.write(buffer, 0, read)
-                totalBytes += read
+        try {
+            FileOutputStream(output).use { out ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    totalBytes += read
+                    require(totalBytes <= MAX_PACKAGE_BYTES) { "PWA dist ZIP exceeds the 256 MiB package limit" }
+                    out.write(buffer, 0, read)
+                }
+                out.flush()
+                out.fd.sync()
             }
-            out.flush()
+            return totalBytes
+        } catch (failure: Throwable) {
+            output.delete()
+            throw failure
         }
-        return totalBytes
     }
 
     private fun unzip(zipFile: File, destinationDir: File) {
-        val destCanonicalPath = destinationDir.canonicalPath
+        val root = destinationDir.canonicalFile
+        val rootPrefix = root.path + File.separator
+        val seen = HashSet<String>()
+        var totalExpanded = 0L
+        var entryCount = 0
         ZipInputStream(zipFile.inputStream().buffered()).use { zis ->
-            var entry: ZipEntry?
-            while (zis.nextEntry.also { entry = it } != null) {
-                val currentEntry = entry ?: continue
-                val outputFile = File(destinationDir, currentEntry.name)
-                // Zip Slip vulnerability protection
-                if (!outputFile.canonicalPath.startsWith(destCanonicalPath)) {
-                    throw SecurityException("Zip entry is outside of destination directory: ${currentEntry.name}")
+            while (true) {
+                val entry = zis.nextEntry ?: break
+                entryCount++
+                require(entryCount <= MAX_ZIP_ENTRIES) { "PWA package contains too many ZIP entries" }
+                require(isSafeZipEntryName(entry.name)) { "PWA package contains an unsafe ZIP path" }
+                require(seen.add(entry.name)) { "PWA package contains a duplicate ZIP path: ${entry.name}" }
+                val outputFile = File(root, entry.name).canonicalFile
+                require(outputFile.path.startsWith(rootPrefix)) {
+                    "ZIP entry is outside of destination directory: ${entry.name}"
                 }
-                if (currentEntry.isDirectory) {
-                    outputFile.mkdirs()
+                if (entry.isDirectory) {
+                    require(outputFile.mkdirs() || outputFile.isDirectory) { "Unable to create PWA asset directory" }
                 } else {
+                    if (entry.size >= 0L) require(entry.size <= MAX_ZIP_ENTRY_BYTES) {
+                        "PWA asset exceeds the per-file extraction limit"
+                    }
                     outputFile.parentFile?.mkdirs()
+                    var entryBytes = 0L
                     FileOutputStream(outputFile).use { fos ->
-                        val buffer = ByteArray(8192)
-                        var count: Int
-                        while (zis.read(buffer).also { count = it } != -1) {
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = zis.read(buffer)
+                            if (count < 0) break
+                            entryBytes += count
+                            totalExpanded += count
+                            require(entryBytes <= MAX_ZIP_ENTRY_BYTES) { "PWA asset exceeds the per-file extraction limit" }
+                            require(totalExpanded <= MAX_TOTAL_EXPANDED_BYTES) {
+                                "PWA package expands beyond the 512 MiB safety limit"
+                            }
                             fos.write(buffer, 0, count)
                         }
+                        fos.flush()
                     }
                 }
                 zis.closeEntry()
+                if (entry.compressedSize > 0L && !entry.isDirectory) {
+                    require((if (entry.isDirectory) 0L else outputFile.length()) <=
+                        entry.compressedSize * MAX_COMPRESSION_RATIO + COMPRESSION_RATIO_SLACK_BYTES) {
+                        "PWA package contains an excessive compression ratio"
+                    }
+                }
             }
         }
+    }
+
+    private fun isSafeZipEntryName(name: String): Boolean {
+        if (name.isBlank() || name.startsWith("/") || name.startsWith("\\") || name.contains('\\')) return false
+        if (name.contains(':')) return false
+        return name.split('/').none { it.isBlank() || it == "." || it == ".." }
     }
 
     private fun locateWebRoot(unpackedDir: File): File {
@@ -257,44 +312,25 @@ object PwaZipImporter {
     }
 
     private fun resolveAndCopyIcon(webRoot: File, pwaDir: File, manifestIconRelPath: String?): File? {
-        val targetIconFile = File(pwaDir, "app_icon.png")
-
+        val targetIconFile = File(pwaDir, "app_icon.webp")
+        val candidates = ArrayList<File>()
         if (!manifestIconRelPath.isNullOrBlank()) {
-            val candidate = File(webRoot, manifestIconRelPath)
-            if (candidate.exists() && candidate.isFile) {
-                try {
-                    candidate.copyTo(targetIconFile, overwrite = true)
-                    return targetIconFile
-                } catch (_: Throwable) {}
-            }
+            val candidate = File(webRoot, manifestIconRelPath).canonicalFile
+            if (candidate.path.startsWith(webRoot.canonicalPath + File.separator)) candidates.add(candidate)
         }
-
-        // Fallback checks for common icon names
         val commonNames = listOf(
-            "icon.png", "icon-512.png", "icon-192.png", "logo.png",
-            "apple-touch-icon.png", "favicon.png", "favicon.ico"
+            "icon.png", "icon-512.png", "icon-192.png", "icon.webp", "logo.png",
+            "apple-touch-icon.png", "favicon.png"
         )
-        for (name in commonNames) {
-            val candidate = File(webRoot, name)
-            if (candidate.exists() && candidate.isFile) {
-                try {
-                    candidate.copyTo(targetIconFile, overwrite = true)
-                    return targetIconFile
-                } catch (_: Throwable) {}
-            }
+        commonNames.forEach { candidates.add(File(webRoot, it)) }
+        webRoot.walkTopDown().maxDepth(3)
+            .filter { it.isFile && it.extension.lowercase() in setOf("png", "webp", "jpg", "jpeg") }
+            .take(20)
+            .forEach { candidates.add(it) }
+        for (candidate in candidates.distinct()) {
+            if (candidate.isFile && PwaIconNormalizer.normalize(candidate, targetIconFile)) return targetIconFile
         }
-
-        // Search for any PNG image in webRoot as fallback
-        val anyPng = webRoot.walkTopDown().maxDepth(3).firstOrNull {
-            it.isFile && (it.name.endsWith(".png", ignoreCase = true) || it.name.endsWith(".webp", ignoreCase = true))
-        }
-        if (anyPng != null) {
-            try {
-                anyPng.copyTo(targetIconFile, overwrite = true)
-                return targetIconFile
-            } catch (_: Throwable) {}
-        }
-
+        targetIconFile.delete()
         return null
     }
 
