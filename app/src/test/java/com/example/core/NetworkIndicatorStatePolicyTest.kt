@@ -49,6 +49,24 @@ class NetworkIndicatorStatePolicyTest {
     }
 
     @Test
+    fun explicitRefreshReemitsUnchangedNetworkStateToRecomputeBlockingPolicy() {
+        assertTrue(
+            NetworkIndicatorStatePolicy.shouldDispatchStateChange(
+                NetworkIndicatorState.CONNECTED,
+                NetworkIndicatorState.CONNECTED,
+                forceRefresh = true
+            )
+        )
+        assertFalse(
+            NetworkIndicatorStatePolicy.shouldDispatchStateChange(
+                NetworkIndicatorState.CONNECTED,
+                NetworkIndicatorState.CONNECTED,
+                forceRefresh = false
+            )
+        )
+    }
+
+    @Test
     fun validatedNetworkReturnsToNumberAfterBlockingStateClears() {
         val state = NetworkIndicatorStatePolicy.resolve(
             NetworkIndicatorState.CONNECTED,
