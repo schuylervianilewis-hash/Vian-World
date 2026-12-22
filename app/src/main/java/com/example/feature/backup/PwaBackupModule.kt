@@ -459,11 +459,14 @@ object PwaBackupModule {
                 }
             }
             staged.forEach { it.stageDirectory.deleteRecursively() }
-            stagingRoot.deleteRecursively()
+            if (rollbackErrors.isEmpty()) stagingRoot.deleteRecursively()
             val message = buildString {
                 append("PWA restore failed: ")
                 append(failure.message ?: failure.javaClass.simpleName)
-                if (rollbackErrors.isNotEmpty()) append(". PWA rollback was incomplete: ").append(rollbackErrors.joinToString("; "))
+                if (rollbackErrors.isNotEmpty()) {
+                    append(". PWA rollback was incomplete: ").append(rollbackErrors.joinToString("; "))
+                    append(". Recovery files were retained at ").append(stagingRoot.absolutePath)
+                }
             }
             throw IllegalStateException(message, failure)
         }
