@@ -27,6 +27,7 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ProgressBar
 import android.widget.Toast
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
@@ -115,10 +116,19 @@ class PwaPlayerActivity : ComponentActivity() {
     private var lastError = "None"
     private var watchdogJob: Job? = null
     private var hasClearedInitialHistory = false
+    private var isBackupCapture = false
+    private var backupCaptureStarted = false
+    private var siteDataFlowStage = "none"
+    private var pendingSiteDataFile: File? = null
+    private var rollbackSiteDataFile: File? = null
+    private var siteDataBridge: PwaSiteDataSnapshot.Bridge? = null
+    private var normalLaunchUrl: String? = null
+    private var clearHistoryAfterNormalLaunch = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        isBackupCapture = intent.getBooleanExtra("PWA_BACKUP_CAPTURE", false)
         val pwaId = intent.getStringExtra("PWA_ID") ?: run {
             LogKeeper.log(this, TAG, "PwaPlayerActivity started without PWA_ID, finishing")
             finish()
@@ -196,7 +206,23 @@ class PwaPlayerActivity : ComponentActivity() {
             closeButton.visibility = View.GONE
             LogKeeper.log(this@PwaPlayerActivity, TAG, "PWA close button hidden per preference for $pwaId")
         }
+        if (isBackupCapture) closeButton.visibility = View.GONE
         rootLayout.addView(closeButton)
+
+        if (isBackupCapture) {
+            val captureOverlay = TextView(this).apply {
+                text = "Preparing PWA backup…"
+                textSize = 16f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                setBackgroundColor(Color.BLACK)
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            }
+            rootLayout.addView(captureOverlay)
+        }
 
         setContentView(rootLayout)
 
@@ -704,15 +730,42 @@ class PwaPlayerActivity : ComponentActivity() {
                 progressBar?.visibility = View.GONE
                 watchdogJob?.cancel()
 
-                if (!hasClearedInitialHistory) {
+                val finishedUrl = url.orEmpty()
+                when {
+                    isBackupCapture && !backupCaptureStarted && !finishedUrl.contains("/__vian_") -> {
+                        backupCaptureStarted = true
+                        view?.postDelayed({
+                            view.evaluateJavascript(PwaSiteDataSnapshot.captureScript(), null)
+                        }, 500L)
+                        return
+                    }
+                    siteDataFlowStage == "capture_old" && finishedUrl.contains("/__vian_capture__") -> {
+                        siteDataFlowStage = "capture_old_running"
+                        view?.evaluateJavascript(PwaSiteDataSnapshot.captureScript(), null)
+                        return
+                    }
+                    siteDataFlowStage == "restore_new" && finishedUrl.contains("/__vian_restore__") -> {
+                        siteDataFlowStage = "restore_new_running"
+                        view?.evaluateJavascript(PwaSiteDataSnapshot.restoreScript(), null)
+                        return
+                    }
+                    siteDataFlowStage == "restore_rollback" && finishedUrl.contains("/__vian_restore__") -> {
+                        siteDataFlowStage = "restore_rollback_running"
+                        view?.evaluateJavascript(PwaSiteDataSnapshot.restoreScript(), null)
+                        return
+                    }
+                }
+
+                if (clearHistoryAfterNormalLaunch) {
+                    clearHistoryAfterNormalLaunch = false
+                    hasClearedInitialHistory = true
+                    wv.clearHistory()
+                } else if (!hasClearedInitialHistory && !finishedUrl.contains("/__vian_")) {
                     hasClearedInitialHistory = true
                     wv.clearHistory()
                 }
 
-                // Enforce sound mute script on finished page as well
-                if (!permissionPolicy.soundAllowed) {
-                    injectAudioSuppressionScript(view)
-                }
+                if (!permissionPolicy.soundAllowed) injectAudioSuppressionScript(view)
 
                 LogKeeper.log(
                     this@PwaPlayerActivity,
@@ -720,7 +773,6 @@ class PwaPlayerActivity : ComponentActivity() {
                     "WebView page finished: $url (assets requested=${assetsRequestedCount.get()}, failed=${assetsFailedCount.get()})"
                 )
             }
-
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val url = request?.url ?: return false
                 val host = url.host?.lowercase() ?: ""
@@ -785,7 +837,18 @@ class PwaPlayerActivity : ComponentActivity() {
                 val host = url.host?.lowercase() ?: ""
 
                 // 1. Intercept virtual domain requests or fallback file scheme requests (local package assets)
-                if ((scheme == "https" || scheme == "http") && (host == virtualHost || host.endsWith(".local") || host == "localhost")) {
+                if ((scheme == "https" || scheme == "http") && host == virtualHost) {
+                    val path = url.path ?: "/"
+                    if (path == "/__vian_capture__" || path == "/__vian_restore__") {
+                        return WebResourceResponse(
+                            "text/html",
+                            "UTF-8",
+                            ByteArrayInputStream(PwaSiteDataSnapshot.blankPageHtml().toByteArray(Charsets.UTF_8))
+                        )
+                    }
+                    assetsRequestedCount.incrementAndGet()
+                    return handleLocalAssetRequest(unpackedDir, path)
+                } else if ((scheme == "https" || scheme == "http") && (host.endsWith(".local") || host == "localhost")) {
                     assetsRequestedCount.incrementAndGet()
                     val path = url.path ?: "/"
                     return handleLocalAssetRequest(unpackedDir, path)
@@ -807,11 +870,101 @@ class PwaPlayerActivity : ComponentActivity() {
 
         container.addView(wv, 0)
 
-        // Launch via virtual domain origin https://pwa-${id}.local/
+        // Launch via a stable per-PWA virtual origin. This origin is also the scope
+        // used for portable localStorage / IndexedDB / Cache Storage snapshots.
         val cleanStart = entity.startUrl.removePrefix("/").removePrefix("./")
         val launchUrl = "https://$virtualHost/$cleanStart"
+        normalLaunchUrl = launchUrl
         LogKeeper.log(this, TAG, "Loading PWA entrypoint via virtual origin: $launchUrl")
-        wv.loadUrl(launchUrl)
+
+        if (isBackupCapture) {
+            val outputFile = PwaSiteDataSnapshot.captureFile(this, entity.id)
+            siteDataBridge = PwaSiteDataSnapshot.Bridge(
+                outputFile = outputFile,
+                onCaptureComplete = { success, message ->
+                    runOnUiThread {
+                        if (success) {
+                            setResult(RESULT_OK, Intent()
+                                .putExtra("PWA_ID", entity.id)
+                                .putExtra("SITE_DATA_PATH", outputFile.absolutePath))
+                        } else {
+                            setResult(RESULT_CANCELED, Intent().putExtra("ERROR", message))
+                        }
+                        finish()
+                    }
+                },
+                onRestoreComplete = { _, _ -> }
+            )
+            wv.addJavascriptInterface(siteDataBridge!!, "VianPwaBackupBridge")
+            wv.loadUrl(launchUrl)
+        } else {
+            val pending = PwaSiteDataSnapshot.pendingFile(this, entity.id)
+            if (pending.isFile && pending.length() in 1..PwaSiteDataSnapshot.MAX_BYTES) {
+                pendingSiteDataFile = pending
+                rollbackSiteDataFile = PwaSiteDataSnapshot.rollbackFile(this, entity.id)
+                siteDataBridge = PwaSiteDataSnapshot.Bridge(
+                    outputFile = rollbackSiteDataFile!!,
+                    sourceFile = pending,
+                    onCaptureComplete = { success, message ->
+                        runOnUiThread {
+                            if (success) {
+                                siteDataBridge?.setSourceFile(pendingSiteDataFile)
+                                siteDataFlowStage = "restore_new"
+                                webView?.loadUrl("https://$virtualHost/__vian_restore__")
+                            } else {
+                                LogKeeper.log(this, TAG, "PWA_RESTORE_ROLLBACK_CAPTURE_FAILED id=${entity.id} reason=$message")
+                                Toast.makeText(this, "PWA data restore could not safely start; existing data was left unchanged.", Toast.LENGTH_LONG).show()
+                                loadPwaNormally()
+                            }
+                        }
+                    },
+                    onRestoreComplete = { success, message ->
+                        runOnUiThread {
+                            when (siteDataFlowStage) {
+                                "restore_new_running" -> {
+                                    if (success) {
+                                        pendingSiteDataFile?.delete()
+                                        rollbackSiteDataFile?.delete()
+                                        Toast.makeText(this, "PWA data restored.", Toast.LENGTH_SHORT).show()
+                                        loadPwaNormally()
+                                    } else {
+                                        LogKeeper.log(this, TAG, "PWA_RESTORE_APPLY_FAILED id=${entity.id} reason=$message")
+                                        siteDataBridge?.setSourceFile(rollbackSiteDataFile)
+                                        siteDataFlowStage = "restore_rollback"
+                                        webView?.loadUrl("https://$virtualHost/__vian_restore__")
+                                    }
+                                }
+                                "restore_rollback_running" -> {
+                                    if (success) {
+                                        val failed = PwaSiteDataSnapshot.failedFile(this, entity.id)
+                                        failed.parentFile?.mkdirs()
+                                        pendingSiteDataFile?.renameTo(failed)
+                                        rollbackSiteDataFile?.delete()
+                                        Toast.makeText(this, "PWA package restored, but its saved site data could not be applied. Re-import the backup to retry.", Toast.LENGTH_LONG).show()
+                                    } else {
+                                        LogKeeper.logError(this, TAG, "PWA_RESTORE_ROLLBACK_FAILED id=${entity.id} reason=$message")
+                                        Toast.makeText(this, "PWA data restore and rollback both failed. Do not use this PWA until its backup is re-imported.", Toast.LENGTH_LONG).show()
+                                    }
+                                    loadPwaNormally()
+                                }
+                            }
+                        }
+                    }
+                )
+                wv.addJavascriptInterface(siteDataBridge!!, "VianPwaBackupBridge")
+                siteDataFlowStage = "capture_old"
+                wv.loadUrl("https://$virtualHost/__vian_capture__")
+            } else {
+                wv.loadUrl(launchUrl)
+            }
+        }
+    }
+
+    private fun loadPwaNormally() {
+        val url = normalLaunchUrl ?: return
+        siteDataFlowStage = "none"
+        clearHistoryAfterNormalLaunch = true
+        webView?.loadUrl(url)
     }
 
     private fun canResolveIntent(intent: Intent): Boolean {
@@ -1046,6 +1199,8 @@ class PwaPlayerActivity : ComponentActivity() {
             wv.destroy()
         }
         webView = null
+        siteDataBridge?.close()
+        siteDataBridge = null
         super.onDestroy()
     }
 }
