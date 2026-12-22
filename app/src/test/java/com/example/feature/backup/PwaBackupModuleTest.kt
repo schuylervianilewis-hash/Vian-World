@@ -5,8 +5,19 @@ import org.json.JSONObject
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.File
+import java.io.FileOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class PwaBackupModuleTest {
+    private fun createDistZip(file: File) {
+        ZipOutputStream(FileOutputStream(file)).use { zip ->
+            zip.putNextEntry(ZipEntry("index.html"))
+            zip.write("<html></html>".toByteArray())
+            zip.closeEntry()
+        }
+    }
+
     private fun metadata(id: String = "test-id", customIcon: Boolean = false): JSONObject {
         val item = JSONObject()
             .put("id", id)
@@ -28,7 +39,7 @@ class PwaBackupModuleTest {
         val siteData = File.createTempFile("pwa-data", ".json")
         val icon = File.createTempFile("pwa-icon", ".webp")
         try {
-            dist.writeBytes(byteArrayOf(1, 2, 3))
+            createDistZip(dist)
             siteData.writeText("""{"schemaVersion":1}""")
             icon.writeBytes(byteArrayOf(4, 5, 6))
             val payload = metadata(customIcon = true)
@@ -51,7 +62,7 @@ class PwaBackupModuleTest {
     fun rejectsMissingSiteDataEvenWhenDistPackageExists() {
         val dist = File.createTempFile("pwa-dist", ".zip")
         try {
-            dist.writeBytes(byteArrayOf(1))
+            createDistZip(dist)
             assertThrows(IllegalArgumentException::class.java) {
                 PwaBackupModule.validateBinaryEntries(
                     metadata(),
