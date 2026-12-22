@@ -740,19 +740,9 @@ class PwaPlayerActivity : ComponentActivity() {
                         }, 500L)
                         return
                     }
-                    siteDataFlowStage == "capture_old" && finishedUrl.contains("/__vian_capture__") -> {
+                    siteDataFlowStage == "capture_old" && !finishedUrl.contains("/__vian_") -> {
                         siteDataFlowStage = "capture_old_running"
                         view?.evaluateJavascript(PwaSiteDataSnapshot.captureScript(), null)
-                        return
-                    }
-                    siteDataFlowStage == "restore_new" && finishedUrl.contains("/__vian_restore__") -> {
-                        siteDataFlowStage = "restore_new_running"
-                        view?.evaluateJavascript(PwaSiteDataSnapshot.restoreScript(), null)
-                        return
-                    }
-                    siteDataFlowStage == "restore_rollback" && finishedUrl.contains("/__vian_restore__") -> {
-                        siteDataFlowStage = "restore_rollback_running"
-                        view?.evaluateJavascript(PwaSiteDataSnapshot.restoreScript(), null)
                         return
                     }
                 }
@@ -911,8 +901,8 @@ class PwaPlayerActivity : ComponentActivity() {
                         runOnUiThread {
                             if (success) {
                                 siteDataBridge?.setSourceFile(pendingSiteDataFile)
-                                siteDataFlowStage = "restore_new"
-                                webView?.loadUrl("https://$virtualHost/__vian_restore__")
+                                siteDataFlowStage = "restore_new_running"
+                                webView?.evaluateJavascript(PwaSiteDataSnapshot.replaceDocumentWithRestoreScript(), null)
                             } else {
                                 LogKeeper.log(this, TAG, "PWA_RESTORE_ROLLBACK_CAPTURE_FAILED id=${entity.id} reason=$message")
                                 Toast.makeText(this, "PWA data restore could not safely start; existing data was left unchanged.", Toast.LENGTH_LONG).show()
@@ -932,8 +922,8 @@ class PwaPlayerActivity : ComponentActivity() {
                                     } else {
                                         LogKeeper.log(this, TAG, "PWA_RESTORE_APPLY_FAILED id=${entity.id} reason=$message")
                                         siteDataBridge?.setSourceFile(rollbackSiteDataFile)
-                                        siteDataFlowStage = "restore_rollback"
-                                        webView?.loadUrl("https://$virtualHost/__vian_restore__")
+                                        siteDataFlowStage = "restore_rollback_running"
+                                        webView?.evaluateJavascript(PwaSiteDataSnapshot.replaceDocumentWithRestoreScript(), null)
                                     }
                                 }
                                 "restore_rollback_running" -> {
@@ -955,7 +945,7 @@ class PwaPlayerActivity : ComponentActivity() {
                 )
                 wv.addJavascriptInterface(siteDataBridge!!, "VianPwaBackupBridge")
                 siteDataFlowStage = "capture_old"
-                wv.loadUrl("https://$virtualHost/__vian_capture__")
+                wv.loadUrl(launchUrl)
             } else {
                 wv.loadUrl(launchUrl)
             }
