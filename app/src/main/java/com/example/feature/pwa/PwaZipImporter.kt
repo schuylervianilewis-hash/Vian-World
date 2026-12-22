@@ -11,6 +11,7 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import java.util.UUID
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
 /**
@@ -46,7 +47,8 @@ object PwaZipImporter {
         inputStream: InputStream,
         originalFileName: String,
         targetPwaId: String? = null,
-        persistElementMetadata: Boolean = true
+        persistElementMetadata: Boolean = true,
+        maxTotalExpandedBytes: Long = MAX_TOTAL_EXPANDED_BYTES
     ): PwaEntity {
         val startTime = System.currentTimeMillis()
         LogKeeper.log(context, "PWA", "PWA import started for file: $originalFileName")
@@ -62,8 +64,12 @@ object PwaZipImporter {
         val rawUnpackDir = File(pwaDir, "unpacked")
         try {
             packageSize = copyStreamToFile(inputStream, retainedZipFile)
+            val archiveStats = inspectArchive(retainedZipFile)
+            require(archiveStats.totalExpandedBytes <= maxTotalExpandedBytes) {
+                "Selected PWA packages exceed the remaining safe extraction budget"
+            }
             require(rawUnpackDir.mkdirs() || rawUnpackDir.isDirectory) { "Unable to create PWA extraction directory" }
-            unzip(retainedZipFile, rawUnpackDir)
+            unzip(retainedZipFile, rawUnpackDir, maxTotalExpandedBytes)
         } catch (e: Exception) {
             pwaDir.deleteRecursively()
             LogKeeper.logError(context, "PWA", "ZIP unpack failed for $originalFileName", e)
@@ -224,7 +230,56 @@ object PwaZipImporter {
         }
     }
 
-    private fun unzip(zipFile: File, destinationDir: File) {
+    data class PackageArchiveStats(
+        val entryCount: Int,
+        val totalExpandedBytes: Long,
+        val largestEntryBytes: Long
+    )
+
+    /**
+     * Reads only the ZIP central directory. This lets Full App Restore preflight aggregate
+     * extraction size and free-space requirements before creating any PWA directories.
+     */
+    fun inspectArchive(zipFile: File): PackageArchiveStats {
+        require(zipFile.isFile && zipFile.length() in 1..MAX_PACKAGE_BYTES) {
+            "PWA dist ZIP is missing or exceeds the 256 MiB limit"
+        }
+        val seen = HashSet<String>()
+        var count = 0
+        var total = 0L
+        var largest = 0L
+        ZipFile(zipFile).use { archive ->
+            val entries = archive.entries()
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement()
+                count++
+                require(count <= MAX_ZIP_ENTRIES) { "PWA package contains too many ZIP entries" }
+                require(isSafeZipEntryName(entry.name)) { "PWA package contains an unsafe ZIP path" }
+                require(seen.add(entry.name)) { "PWA package contains a duplicate ZIP path: \${entry.name}" }
+                if (entry.isDirectory) continue
+                require(entry.size >= 0L && entry.size <= MAX_ZIP_ENTRY_BYTES) {
+                    "PWA asset has an unknown or excessive uncompressed size"
+                }
+                require(entry.compressedSize >= 0L) { "PWA asset has an invalid compressed size" }
+                if (entry.compressedSize == 0L) {
+                    require(entry.size == 0L) { "PWA asset has an invalid compression size" }
+                } else {
+                    require(entry.size <= entry.compressedSize * MAX_COMPRESSION_RATIO + COMPRESSION_RATIO_SLACK_BYTES) {
+                        "PWA package contains an excessive compression ratio"
+                    }
+                }
+                total += entry.size
+                require(total <= MAX_TOTAL_EXPANDED_BYTES) {
+                    "PWA package expands beyond the 512 MiB safety limit"
+                }
+                largest = maxOf(largest, entry.size)
+            }
+        }
+        require(count > 0) { "PWA distribution ZIP is empty" }
+        return PackageArchiveStats(count, total, largest)
+    }
+
+    private fun unzip(zipFile: File, destinationDir: File, maxTotalExpandedBytes: Long) {
         val root = destinationDir.canonicalFile
         val rootPrefix = root.path + File.separator
         val seen = HashSet<String>()
@@ -257,7 +312,7 @@ object PwaZipImporter {
                             entryBytes += count
                             totalExpanded += count
                             require(entryBytes <= MAX_ZIP_ENTRY_BYTES) { "PWA asset exceeds the per-file extraction limit" }
-                            require(totalExpanded <= MAX_TOTAL_EXPANDED_BYTES) {
+                            require(totalExpanded <= maxTotalExpandedBytes) {
                                 "PWA package expands beyond the 512 MiB safety limit"
                             }
                             fos.write(buffer, 0, count)
