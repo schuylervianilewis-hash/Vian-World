@@ -38,7 +38,7 @@ class PwaBackupCaptureCoordinatorActivity : ComponentActivity() {
             return
         }
         try {
-            pwaIds.forEach(PwaSiteDataSnapshot::safeId)
+            pwaIds.forEach { PwaSiteDataSnapshot.safeId(it) }
         } catch (failure: Throwable) {
             setResult(Activity.RESULT_CANCELED, Intent().putExtra(EXTRA_ERROR, failure.message))
             finish()
@@ -93,6 +93,7 @@ class PwaBackupCaptureCoordinatorActivity : ComponentActivity() {
         val file = path?.let(::File)
         if (expectedId == null || actualId != expectedId || file == null || !file.isFile ||
             file.length() !in 1..PwaSiteDataSnapshot.MAX_BYTES) {
+            capturedPaths.forEach { File(it).delete() }
             setResult(
                 Activity.RESULT_CANCELED,
                 Intent().putExtra(EXTRA_ERROR, "PWA site-data capture returned an invalid file")
