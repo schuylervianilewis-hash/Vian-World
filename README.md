@@ -1,10 +1,10 @@
-# Vian World — Branch 028
+# Vian World — Branch 029
 
-**Branch number:** `028`  
-**Branch role:** Reader retained folding/TTS continuity, Sidebar editor reliability, Add Element capability correction, launcher cache stability, Shield/backup/symbol-picker crash fixes, and preservation/regression verification.  
-**Based on:** `feature/027-internet-pause-respects-trackercontrol-bypass-20261220` (`027`)  
-**Base commit:** `4a4c9c33fde1f724d97ee56fdd4378b25f7709a1`  
-**Implementation plan:** `docs/implementation/BRANCH_028_PLAN.md`  
+**Branch number:** `029`  
+**Branch role:** Full App Backup optional PWA backup and restore, including retained original distribution packages, portable per-origin site data, bounded streaming archive entries, and safe icon normalization.  
+**Based on:** `feature/028-reader-sidebar-reliability-crash-fixes-20261221` (`028`)  
+**Base commit:** `9f29d2d54678acdd125f21d451dc34d5ffc917b6`  
+**Implementation plan:** `docs/implementation/BRANCH_029_PLAN.md`  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
@@ -12,12 +12,18 @@
 
 ## Purpose
 
-A staged reliability and regression branch. Changes are isolated by phase and checked before the next phase begins. Existing Vian-World Reader TTS, text selection, chapter navigation/recovery, floating mini-app, Shield, and Internet Pause behavior must be preserved. RHVoice TTS/STT, Autofill, Security Vault Favorites, and local bookmarks are implemented in the separate Vianboard repository and are not part of this branch.
+Add optional, per-PWA selection to the existing Full App Backup. The PWA selector is off by default and opens a compact checklist of installed PWAs when enabled. A selected PWA contributes its original retained dist ZIP, manifest/runtime metadata, supported preferences and permissions, normalized custom icon, and portable origin-scoped persistent web data.
+
+PWA backup creation remains exclusively inside Full App Backup. Remove the standalone per-PWA export action; importing an ordinary PWA dist ZIP remains supported.
 
 ## Scope and boundaries
 
-See [the phase plan](docs/implementation/BRANCH_028_PLAN.md) for exact implementation gates. No merge to `main`, no historical branch renumbering, and no credentials/signing material.
+See [the phase plan](docs/implementation/BRANCH_029_PLAN.md). Preserve the stable PWA ID so its `https://pwa-{id}.local` origin remains identical on restore. Export localStorage, IndexedDB, and Cache Storage through the PWA's own WebView origin; re-register bundled service workers after restore. Do not copy the shared WebView profile or claim the legacy `pwa_data/{id}` directory contains Chromium's complete site storage.
+
+Cookies, active login/session credentials, sessionStorage, and device-specific SAF grants are not portable and must be disclosed. If a storage value cannot be represented safely, fail that PWA capture rather than silently omit it. Keep archive parsing and extraction streamed, bounded, checksummed, and staged before mutation. Normalize icons before caching to prevent oversized bitmap import failures.
+
+No unrelated Reader, Launcher, Firewall, Sidebar, or Shield refactors. No merge to `main`, no historical branch renumbering, and no credentials/signing material.
 
 ## Verification
 
-Verification status is maintained in the phase plan and a numbered receipt. CI results do not substitute for physical-device QA.
+Run all Android unit suites and assemble the debug APK through GitHub Actions. Add archive compatibility, binary streaming, malicious ZIP, icon normalization, and PWA metadata/restore tests. CI does not replace device QA for a real WebView storage round trip on the Redmi A5.
