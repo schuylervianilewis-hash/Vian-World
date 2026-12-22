@@ -52,6 +52,7 @@ object PwaSiteDataSnapshot {
     ) {
         @Volatile private var source: File? = sourceFile
         private var output: FileOutputStream? = null
+        private var sourceReader: RandomAccessFile? = null
         private var expectedChunks = -1
         private var nextChunk = 0
         private var totalBytes = 0L
@@ -94,7 +95,7 @@ object PwaSiteDataSnapshot {
             closeOutput()
             val failure = captureFailure
             val valid = success && failure == null && expectedChunks == nextChunk &&
-                outputFile.isFile && outputFile.length() <= MAX_BYTES
+                outputFile.isFile && outputFile.length() in 1..MAX_BYTES
             if (!valid) outputFile.delete()
             onCaptureComplete(
                 valid,
@@ -109,20 +110,20 @@ object PwaSiteDataSnapshot {
         }
 
         @JavascriptInterface
+        @Synchronized
         fun getChunk(index: Int): String {
             if (index < 0) return ""
             val file = source ?: return ""
             if (!file.isFile || file.length() > MAX_BYTES) return ""
             return try {
-                RandomAccessFile(file, "r").use { input ->
-                    val offset = index.toLong() * CHUNK_BYTES
-                    if (offset >= input.length()) return ""
-                    input.seek(offset)
-                    val remaining = (input.length() - offset).coerceAtMost(CHUNK_BYTES.toLong()).toInt()
-                    val bytes = ByteArray(remaining)
-                    input.readFully(bytes)
-                    Base64.encodeToString(bytes, Base64.NO_WRAP)
-                }
+                val input = sourceReader ?: RandomAccessFile(file, "r").also { sourceReader = it }
+                val offset = index.toLong() * CHUNK_BYTES
+                if (offset >= input.length()) return ""
+                input.seek(offset)
+                val remaining = (input.length() - offset).coerceAtMost(CHUNK_BYTES.toLong()).toInt()
+                val bytes = ByteArray(remaining)
+                input.readFully(bytes)
+                Base64.encodeToString(bytes, Base64.NO_WRAP)
             } catch (_: Throwable) {
                 ""
             }
@@ -136,12 +137,16 @@ object PwaSiteDataSnapshot {
 
         @Synchronized
         fun setSourceFile(file: File?) {
+            try { sourceReader?.close() } catch (_: Throwable) {}
+            sourceReader = null
             source = file
         }
 
         @Synchronized
         fun close() {
             closeOutput()
+            try { sourceReader?.close() } catch (_: Throwable) {}
+            sourceReader = null
         }
 
         private fun closeOutput() {
