@@ -231,7 +231,7 @@ object PwaSiteDataSnapshot {
                 if (prototype !== Object.prototype && prototype !== null) {
                   throw new Error("PWA data contains unsupported object type: " + Object.prototype.toString.call(value));
                 }
-                const fields = {};
+                const fields = Object.create(null);
                 for (const key of Object.keys(value)) fields[key] = await encode(value[key]);
                 result = {__vianType:"Object", fields:fields};
               }
