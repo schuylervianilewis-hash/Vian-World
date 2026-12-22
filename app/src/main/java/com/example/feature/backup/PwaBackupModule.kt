@@ -24,6 +24,10 @@ object PwaBackupModule {
     const val MAX_PWAS_PER_BACKUP = 16
     const val MAX_PACKAGE_BYTES = 256L * 1024L * 1024L
     const val MAX_SITE_DATA_BYTES = 32L * 1024L * 1024L
+    const val MAX_TOTAL_SITE_DATA_BYTES = 128L * 1024L * 1024L
+    const val MAX_TOTAL_PACKAGE_BYTES = 256L * 1024L * 1024L
+    const val MAX_TOTAL_EXPANDED_BYTES = 256L * 1024L * 1024L
+    private const val RESTORE_DISK_RESERVE_BYTES = 32L * 1024L * 1024L
 
     data class ExportResult(
         val metadata: JSONObject,
@@ -77,6 +81,9 @@ object PwaBackupModule {
         val temporary = mutableListOf<File>()
         val pwaArray = JSONArray()
         var totalBytes = 0L
+        var totalPackageBytes = 0L
+        var totalSiteDataBytes = 0L
+        var totalExpandedBytes = 0L
 
         try {
             selectedIds.sorted().forEach { id ->
@@ -85,6 +92,13 @@ object PwaBackupModule {
                 val packageFile = File(pwa.zipPath)
                 require(packageFile.isFile && packageFile.length() in 1..MAX_PACKAGE_BYTES) {
                     "The retained dist ZIP is missing or too large for ${pwa.name}"
+                }
+                val packageStats = PwaZipImporter.inspectArchive(packageFile)
+                totalExpandedBytes += packageStats.totalExpandedBytes
+                totalPackageBytes += packageFile.length()
+                require(totalExpandedBytes <= MAX_TOTAL_EXPANDED_BYTES &&
+                    totalPackageBytes <= MAX_TOTAL_PACKAGE_BYTES) {
+                    "Selected PWA packages exceed the safe combined package/extraction budget"
                 }
                 val siteDataFile = siteDataFiles[id]
                     ?: error("No site-data snapshot was captured for ${pwa.name}")
@@ -100,6 +114,10 @@ object PwaBackupModule {
                 binary[packagePath] = packageFile
                 binary[dataPath] = siteDataFile
                 totalBytes += packageFile.length() + siteDataFile.length()
+                totalSiteDataBytes += siteDataFile.length()
+                require(totalSiteDataBytes <= MAX_TOTAL_SITE_DATA_BYTES) {
+                    "Selected PWA site data exceeds the combined 128 MiB backup limit"
+                }
 
                 val customSource = IconCacheManager.getCustomIconFile(context, "pwa_$id")
                 val customPath = "pwas/$id/custom_icon.webp"
@@ -188,6 +206,9 @@ object PwaBackupModule {
     fun validateBinaryEntries(payload: JSONObject, binaryEntries: Map<String, File>) {
         validateMetadata(payload)
         val expected = linkedSetOf<String>()
+        var totalPackageBytes = 0L
+        var totalSiteDataBytes = 0L
+        var totalExpandedBytes = 0L
         val pwas = payload.getJSONArray("pwas")
         for (index in 0 until pwas.length()) {
             val item = pwas.getJSONObject(index)
@@ -199,14 +220,22 @@ object PwaBackupModule {
         expected.forEach { path ->
             val file = binaryEntries[path] ?: error("PWA backup file is missing: $path")
             when {
-                path.endsWith("/package.zip") ->
+                path.endsWith("/package.zip") -> {
                     require(file.isFile && file.length() in 1..MAX_PACKAGE_BYTES) { "PWA dist ZIP is missing or oversized" }
-                path.endsWith("/site-data.json") ->
+                    totalPackageBytes += file.length()
+                    totalExpandedBytes += PwaZipImporter.inspectArchive(file).totalExpandedBytes
+                }
+                path.endsWith("/site-data.json") -> {
                     require(file.isFile && file.length() in 1..MAX_SITE_DATA_BYTES) { "PWA site-data file is missing or oversized" }
+                    totalSiteDataBytes += file.length()
+                }
                 path.endsWith("/custom_icon.webp") ->
                     require(file.isFile && file.length() in 1..PwaIconNormalizer.MAX_OUTPUT_BYTES) { "PWA custom icon is invalid or oversized" }
             }
         }
+        require(totalPackageBytes <= MAX_TOTAL_PACKAGE_BYTES) { "PWA dist ZIPs exceed the combined 256 MiB limit" }
+        require(totalSiteDataBytes <= MAX_TOTAL_SITE_DATA_BYTES) { "PWA site data exceeds the combined 128 MiB limit" }
+        require(totalExpandedBytes <= MAX_TOTAL_EXPANDED_BYTES) { "PWA packages exceed the combined 256 MiB extraction limit" }
     }
 
     fun restore(
