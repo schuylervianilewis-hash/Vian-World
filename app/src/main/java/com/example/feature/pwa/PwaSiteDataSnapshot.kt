@@ -50,8 +50,8 @@ object PwaSiteDataSnapshot {
      */
     fun replaceDocumentWithRestoreScript(): String {
         val scriptLiteral = JSONObject.quote(RESTORE_SCRIPT)
-        return "document.open();document.write('<!doctype html><html><head><meta charset=\\"utf-8\\"></head><body><script>eval(' + " +
-            scriptLiteral + " + ');<\\\\/script></body></html>');document.close();"
+        return "document.open();document.write('<!doctype html><html><head><meta charset=\"utf-8\"></head><body><script>eval(' + " +
+            scriptLiteral + " + ');<\\/script></body></html>');document.close();"
     }
 
     class Bridge(
