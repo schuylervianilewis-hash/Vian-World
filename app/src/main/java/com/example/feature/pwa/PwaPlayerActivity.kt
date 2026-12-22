@@ -942,7 +942,7 @@ class PwaPlayerActivity : ComponentActivity() {
                                         LogKeeper.log(this, TAG, "PWA_RESTORE_APPLY_FAILED id=${entity.id} reason=$message")
                                         siteDataBridge?.setSourceFile(rollbackSiteDataFile)
                                         siteDataFlowStage = "restore_rollback_running"
-                                        webView?.evaluateJavascript(PwaSiteDataSnapshot.replaceDocumentWithRestoreScript(), null)
+                                        runSiteDataRestoreScript()
                                     }
                                 }
                                 "restore_rollback_running" -> {
