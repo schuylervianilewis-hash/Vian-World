@@ -15,7 +15,10 @@ package eu.faircode.netguard;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 
+import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -67,6 +70,20 @@ public class ActivitySettings extends SettingsHostActivity {
         }
 
         View settingsContainer = findViewById(R.id.settings_container);
+        if (settingsContainer == null) {
+            View content = findViewById(android.R.id.content);
+            ViewGroup layoutRoot = content instanceof ViewGroup ? (ViewGroup) content : null;
+            if (layoutRoot != null && layoutRoot.getChildCount() == 1 &&
+                    layoutRoot.getChildAt(0) instanceof ViewGroup) {
+                layoutRoot = (ViewGroup) layoutRoot.getChildAt(0);
+            }
+            if (layoutRoot != null) {
+                settingsContainer = createSettingsContainerFallback(this, layoutRoot);
+                Log.e(TAG, "activity_settings is missing settings_container; installed a compatible fragment host fallback");
+            } else {
+                throw new IllegalStateException("Shield Settings layout has no usable content root for settings_container");
+            }
+        }
         final int containerInitialBottom = settingsContainer.getPaddingBottom();
         ViewCompat.setOnApplyWindowInsetsListener(settingsContainer, (v, insets) -> {
             Insets sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
@@ -79,6 +96,23 @@ public class ActivitySettings extends SettingsHostActivity {
 
     void finishSettingsFromToolbar() {
         finish();
+    }
+
+    static View createSettingsContainerFallback(android.content.Context context, ViewGroup parent) {
+        FrameLayout container = new FrameLayout(context);
+        container.setId(R.id.settings_container);
+        if (parent instanceof CoordinatorLayout) {
+            CoordinatorLayout.LayoutParams params = new CoordinatorLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT);
+            params.setBehavior(new AppBarLayout.ScrollingViewBehavior());
+            parent.addView(container, params);
+        } else {
+            parent.addView(container, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        return container;
     }
 
     static View resolveAppBarInsetTarget(View appBar, MaterialToolbar toolbar) {
