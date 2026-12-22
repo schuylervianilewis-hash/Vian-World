@@ -52,6 +52,7 @@ object PwaZipImporter {
         LogKeeper.log(context, "PWA", "PWA import started for file: $originalFileName")
 
         val pwaId = targetPwaId ?: ("pwa_" + UUID.randomUUID().toString().replace("-", "").take(16))
+        require(pwaId.matches(Regex("^[A-Za-z0-9_-]{1,64}$"))) { "Invalid PWA identifier" }
         val pwaDir = File(context.filesDir, "pwa/$pwaId")
         if (!pwaDir.exists()) pwaDir.mkdirs()
 
@@ -273,12 +274,14 @@ object PwaZipImporter {
                 }
             }
         }
+        require(entryCount > 0) { "PWA distribution ZIP is empty" }
     }
 
     private fun isSafeZipEntryName(name: String): Boolean {
         if (name.isBlank() || name.startsWith("/") || name.startsWith("\\") || name.contains('\\')) return false
         if (name.contains(':')) return false
-        return name.split('/').none { it.isBlank() || it == "." || it == ".." }
+        val normalized = name.removeSuffix("/")
+        return normalized.isNotBlank() && normalized.split('/').none { it.isBlank() || it == "." || it == ".." }
     }
 
     private fun locateWebRoot(unpackedDir: File): File {
