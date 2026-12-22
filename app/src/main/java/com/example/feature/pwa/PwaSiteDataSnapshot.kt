@@ -48,7 +48,7 @@ object PwaSiteDataSnapshot {
      * app's JS/IndexedDB connections while retaining the exact virtual origin.
      */
     fun blankDocumentScript(): String =
-        "document.open();document.write('<!doctype html><html><head><meta charset=\\"utf-8\\"></head><body></body></html>');document.close();"
+        "document.open();document.write('<!doctype html><html><head><meta charset=\"utf-8\"></head><body></body></html>');document.close();"
 
     class Bridge(
         private val outputFile: File,
