@@ -96,12 +96,22 @@ object ModularBackupManager {
         }
     }
 
-    fun inspect(context: Context, input: InputStream): ModularBackupArchive.Parsed =
-        ModularBackupArchive.read(
+    fun inspect(context: Context, input: InputStream): ModularBackupArchive.Parsed {
+        val archive = ModularBackupArchive.read(
             input,
             context.packageName,
             File(context.cacheDir, "vian-backup-staging")
         )
+        try {
+            archive.modules[ModularBackupArchive.MODULE_PWAS]?.let { pwaPayload ->
+                PwaBackupModule.validateBinaryEntries(pwaPayload, archive.binaryEntries)
+            }
+            return archive
+        } catch (failure: Throwable) {
+            archive.close()
+            throw failure
+        }
+    }
 
     fun restore(
         context: Context,
