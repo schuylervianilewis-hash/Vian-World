@@ -246,30 +246,6 @@ fun MiniAppInfoScreen(
         }
     }
 
-    // SAF document creation launcher for PWA backup export
-    val exportBackupLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/zip")
-    ) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch {
-                val success = withContext(Dispatchers.IO) {
-                    try {
-                        context.contentResolver.openOutputStream(uri)?.use { stream ->
-                            PwaStorageManager.exportPwaBackup(context, pwa.id, stream)
-                        } ?: false
-                    } catch (e: Exception) {
-                        false
-                    }
-                }
-                if (success) {
-                    Toast.makeText(context, "Mini App backup exported successfully", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(context, "Failed to export backup", Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
-
     // SAF file grant picker launcher
     val addFileGrantLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -727,36 +703,6 @@ fun MiniAppInfoScreen(
             // ==========================================
             // 4. BACKUP & EXPORT SECTION
             // ==========================================
-            Text(
-                text = "Backup & Export",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold
-            )
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E2E)),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        "Export a portable backup archive (.zip) containing the source package, manifest metadata, custom icons, and capability policies. Ready for safe migration and re-import.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.Gray
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            val safeName = pwa.name.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(30)
-                            exportBackupLauncher.launch("${safeName}_backup.zip")
-                        },
-                        modifier = Modifier.fillMaxWidth().testTag("pwa_export_backup_button")
-                    ) {
-                        Text("Export Backup (.zip)")
-                    }
-                }
-            }
-
             // ==========================================
             // 5. DANGER ZONE SECTION
             // ==========================================
