@@ -229,7 +229,7 @@ object PwaBackupModule {
                 path.endsWith("/site-data.json") -> {
                     require(file.isFile && file.length() in 1..MAX_SITE_DATA_BYTES) { "PWA site-data file is missing or oversized" }
                     totalSiteDataBytes += file.length()
-                    validateSiteDataSnapshot(file, item.getString("id"))
+                    validateSiteDataSnapshot(file, path.substringAfter("pwas/").substringBefore("/"))
                 }
                 path.endsWith("/custom_icon.webp") ->
                     require(file.isFile && file.length() in 1..PwaIconNormalizer.MAX_OUTPUT_BYTES) { "PWA custom icon is invalid or oversized" }
