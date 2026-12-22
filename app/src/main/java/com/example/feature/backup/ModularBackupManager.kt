@@ -9,8 +9,10 @@ import shura.home.helpers.BackupHelper
 import shura.home.helpers.ITEM_TYPE_SHORTCUT
 import shura.home.helpers.ITEM_TYPE_WIDGET
 import shura.home.helpers.SIDEBAR_ELEMENT_CLASS_NAME
+import java.io.InputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.OutputStream
 
 data class BackupRestoreReport(
@@ -34,92 +36,151 @@ object ModularBackupManager {
         ModularBackupArchive.MODULE_LAUNCHER,
         ModularBackupArchive.MODULE_FIREWALL,
         ModularBackupArchive.MODULE_SIDEBAR,
-        ModularBackupArchive.MODULE_READER_SETTINGS
+        ModularBackupArchive.MODULE_READER_SETTINGS,
+        ModularBackupArchive.MODULE_PWAS
     )
 
-    fun export(context: Context, selectedModules: Set<String>, output: OutputStream) {
+    fun export(
+        context: Context,
+        selectedModules: Set<String>,
+        output: OutputStream,
+        selectedPwaIds: Set<String> = emptySet(),
+        siteDataFiles: Map<String, File> = emptyMap()
+    ) {
         require(selectedModules.isNotEmpty()) { "Select at least one module" }
         require(selectedModules.all { it in supportedModules }) { "Unknown backup module selected" }
+        require((ModularBackupArchive.MODULE_PWAS in selectedModules) == selectedPwaIds.isNotEmpty()) {
+            "Select one or more PWAs when the PWA backup option is enabled"
+        }
 
-        val payloads = linkedMapOf<String, JSONObject>()
-        selectedModules.sorted().forEach { module ->
-            val payload = exportModule(context, module)
-            validateModule(module, payload)
-            payloads[module] = payload
+        var pwaExport: PwaBackupModule.ExportResult? = null
+        try {
+            val payloads = linkedMapOf<String, JSONObject>()
+            val binaryEntries = linkedMapOf<String, File>()
+            selectedModules.filter { it != ModularBackupArchive.MODULE_PWAS }.sorted().forEach { module ->
+                val payload = exportModule(context, module)
+                validateModule(module, payload)
+                payloads[module] = payload
+            }
+            if (ModularBackupArchive.MODULE_PWAS in selectedModules) {
+                pwaExport = PwaBackupModule.export(context, selectedPwaIds, siteDataFiles)
+                validateModule(ModularBackupArchive.MODULE_PWAS, pwaExport!!.metadata)
+                PwaBackupModule.validateBinaryEntries(pwaExport!!.metadata, pwaExport!!.binaryEntries)
+                payloads[ModularBackupArchive.MODULE_PWAS] = pwaExport!!.metadata
+                binaryEntries.putAll(pwaExport!!.binaryEntries)
+            }
+
+            val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+            val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                packageInfo.longVersionCode
+            } else {
+                packageInfo.versionCode.toLong()
+            }
+            val buildType = if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+                "debug"
+            } else {
+                "release"
+            }
+            ModularBackupArchive.write(
+                output,
+                context.packageName,
+                packageInfo.versionName ?: "unknown",
+                versionCode,
+                buildType,
+                payloads,
+                binaryEntries
+            )
+        } finally {
+            pwaExport?.temporaryFiles?.forEach { it.delete() }
+            if (pwaExport == null) siteDataFiles.values.forEach { it.delete() }
         }
-        val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-        val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            packageInfo.longVersionCode
-        } else {
-            packageInfo.versionCode.toLong()
-        }
-        val buildType = if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
-            "debug"
-        } else {
-            "release"
-        }
-        ModularBackupArchive.write(
-            output,
-            context.packageName,
-            packageInfo.versionName ?: "unknown",
-            versionCode,
-            buildType,
-            payloads
-        )
     }
 
-    fun inspect(context: Context, input: ByteArrayInputStream): ModularBackupArchive.Parsed =
-        ModularBackupArchive.read(input, context.packageName)
+    fun inspect(context: Context, input: InputStream): ModularBackupArchive.Parsed =
+        ModularBackupArchive.read(
+            input,
+            context.packageName,
+            File(context.cacheDir, "vian-backup-staging")
+        )
 
     fun restore(
         context: Context,
         archive: ModularBackupArchive.Parsed,
-        selectedModules: Set<String>
+        selectedModules: Set<String>,
+        selectedPwaIds: Set<String> = emptySet()
     ): BackupRestoreReport {
         require(selectedModules.isNotEmpty()) { "Select at least one module to restore" }
         require(selectedModules.all { it in supportedModules && archive.modules.containsKey(it) }) {
             "A selected module is not present in this backup"
         }
-
-        // Validate every selected module before taking snapshots or applying any writes.
-        selectedModules.forEach { module ->
-            validateModule(module, archive.modules.getValue(module))
+        val includesPwas = ModularBackupArchive.MODULE_PWAS in selectedModules
+        require(includesPwas == selectedPwaIds.isNotEmpty()) {
+            "Choose one or more PWAs in the restore preview when restoring the PWA module"
         }
 
+        selectedModules.filter { it != ModularBackupArchive.MODULE_PWAS }.forEach { module ->
+            validateModule(module, archive.modules.getValue(module))
+        }
+        if (includesPwas) {
+            PwaBackupModule.validateBinaryEntries(
+                archive.modules.getValue(ModularBackupArchive.MODULE_PWAS),
+                archive.binaryEntries
+            )
+            val allowedIds = PwaBackupModule.pwaSummaries(
+                archive.modules.getValue(ModularBackupArchive.MODULE_PWAS)
+            ).map { it.first }.toSet()
+            require(selectedPwaIds.all { it in allowedIds }) { "A selected PWA is not present in this backup" }
+        }
+
+        // PWA restore is internally transactional and runs last. Its WebView storage is
+        // applied on first launch after package staging; other modules retain snapshot rollback.
+        val nonPwaModules = selectedModules - ModularBackupArchive.MODULE_PWAS
         val snapshots = linkedMapOf<String, JSONObject>()
-        selectedModules.sorted().forEach { module ->
+        nonPwaModules.sorted().forEach { module ->
             snapshots[module] = exportModule(context, module)
         }
 
         val attempted = mutableListOf<String>()
         val warnings = mutableListOf<String>()
         val details = mutableListOf<String>()
+        val orderedModules = nonPwaModules.sorted() +
+            if (includesPwas) listOf(ModularBackupArchive.MODULE_PWAS) else emptyList()
         try {
-            // Stable ordering makes restore and rollback behavior deterministic.
-            selectedModules.sorted().forEach { module ->
+            orderedModules.forEach { module ->
                 attempted.add(module)
-                val outcome = applyModule(context, module, archive.modules.getValue(module))
-                warnings.addAll(outcome.warnings)
-                details.addAll(outcome.details)
+                if (module == ModularBackupArchive.MODULE_PWAS) {
+                    val result = PwaBackupModule.restore(
+                        context,
+                        archive.modules.getValue(module),
+                        archive.binaryEntries,
+                        selectedPwaIds
+                    )
+                    warnings.addAll(result.warnings)
+                    details.addAll(result.details)
+                } else {
+                    val outcome = applyModule(context, module, archive.modules.getValue(module))
+                    warnings.addAll(outcome.warnings)
+                    details.addAll(outcome.details)
+                }
             }
             return BackupRestoreReport(restoredModules = attempted, warnings = warnings, details = details)
         } catch (failure: Throwable) {
             val rollbackErrors = mutableListOf<String>()
-            attempted.asReversed().forEach { module ->
+            attempted.asReversed().filter { it != ModularBackupArchive.MODULE_PWAS }.forEach { module ->
                 try {
                     applyModule(context, module, snapshots.getValue(module), exactRollback = true)
                 } catch (rollbackFailure: Throwable) {
-                    rollbackErrors.add("$module: ${rollbackFailure.message ?: rollbackFailure.javaClass.simpleName}")
+                    rollbackErrors.add("${module}: ${rollbackFailure.message ?: rollbackFailure.javaClass.simpleName}")
                 }
             }
             val detail = buildString {
                 append("Backup restore failed: ")
                 append(failure.message ?: failure.javaClass.simpleName)
                 if (rollbackErrors.isNotEmpty()) {
-                    append(". Rollback was incomplete: ")
+                    append(". Non-PWA rollback was incomplete: ")
                     append(rollbackErrors.joinToString("; "))
                 } else {
-                    append(". Selected modules were rolled back to their pre-restore snapshots.")
+                    append(". Previously selected non-PWA modules were rolled back to their pre-restore snapshots.")
                 }
             }
             throw IllegalStateException(detail, failure)
@@ -132,6 +193,7 @@ object ModularBackupManager {
             ModularBackupArchive.MODULE_FIREWALL -> ModularFirewallBackup.validate(payload)
             ModularBackupArchive.MODULE_SIDEBAR -> SidebarBackupModule.validate(payload)
             ModularBackupArchive.MODULE_READER_SETTINGS -> ReaderSettingsBackupModule.validate(payload)
+            ModularBackupArchive.MODULE_PWAS -> PwaBackupModule.validateMetadata(payload)
             else -> error("Unsupported backup module: $module")
         }
     }
