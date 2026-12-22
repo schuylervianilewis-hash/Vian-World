@@ -340,11 +340,7 @@ object PwaBackupModule {
 
                 val siteDataStage = File(stagingRoot, "$id.site-data.json").also { target ->
                     binaryEntries.getValue(item.getString("siteDataPath")).copyTo(target, overwrite = true)
-                    val snapshot = JSONObject(target.readText(Charsets.UTF_8))
-                    require(snapshot.optInt("schemaVersion", -1) == 1) { "Unsupported site-data snapshot for ${item.optString("name")}" }
-                    require(snapshot.optString("origin") == "https://pwa-$id.local") {
-                        "Site-data origin does not match the original PWA ID for ${item.optString("name")}"
-                    }
+                    validateSiteDataSnapshot(target, id)
                 }
 
                 val customTarget = IconCacheManager.getCustomIconFile(context, "pwa_$id")
