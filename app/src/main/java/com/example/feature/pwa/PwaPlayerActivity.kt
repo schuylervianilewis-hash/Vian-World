@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -18,6 +19,8 @@ import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.ServiceWorkerClient
+import android.webkit.ServiceWorkerController
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -450,11 +453,37 @@ class PwaPlayerActivity : ComponentActivity() {
         LogKeeper.log(
             this,
             TAG,
-            "WebView initialized: isolatedDir=${PwaStorageManager.getIsolatedDataDir(this, entity.id).name} soundAllowed=${permissionPolicy.soundAllowed}"
+            "WebView initialized: legacyDbDir=${PwaStorageManager.getIsolatedDataDir(this, entity.id).name} soundAllowed=${permissionPolicy.soundAllowed}"
         )
 
         val unpackedDir = File(entity.unpackedPath)
         val virtualHost = "pwa-${entity.id}.local"
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            ServiceWorkerController.getInstance().setServiceWorkerClient(object : ServiceWorkerClient() {
+                override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? {
+                    val uri = request.url
+                    val scheme = uri.scheme?.lowercase().orEmpty()
+                    val host = uri.host?.lowercase().orEmpty()
+                    if ((scheme == "https" || scheme == "http") && host == virtualHost) {
+                        assetsRequestedCount.incrementAndGet()
+                        return handleLocalAssetRequest(unpackedDir, uri.path ?: "/")
+                    }
+                    if ((scheme == "https" || scheme == "http") && !permissionPolicy.internetAllowed) {
+                        assetsFailedCount.incrementAndGet()
+                        return WebResourceResponse(
+                            "text/plain",
+                            "UTF-8",
+                            403,
+                            "Blocked by PWA internet permission",
+                            mapOf("Cache-Control" to "no-store"),
+                            ByteArrayInputStream(ByteArray(0))
+                        )
+                    }
+                    return null
+                }
+            })
+        }
 
         wv.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
@@ -1233,6 +1262,9 @@ class PwaPlayerActivity : ComponentActivity() {
         }
         siteDataBridge?.close()
         siteDataBridge = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            ServiceWorkerController.getInstance().setServiceWorkerClient(null)
+        }
         super.onDestroy()
     }
 }
