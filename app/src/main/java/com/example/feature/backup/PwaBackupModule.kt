@@ -254,6 +254,35 @@ object PwaBackupModule {
         }
         require(selectedIds.all { metadataById.containsKey(it) }) { "A selected PWA is not present in this backup" }
 
+        // Preflight the selected packages before extracting or replacing anything. This
+        // keeps aggregate disk use bounded on low-memory / low-storage devices.
+        val packageStats = linkedMapOf<String, PwaZipImporter.PackageArchiveStats>()
+        var selectedPackageBytes = 0L
+        var selectedSiteDataBytes = 0L
+        var selectedExpandedBytes = 0L
+        var selectedIconBytes = 0L
+        selectedIds.forEach { id ->
+            val item = metadataById.getValue(id)
+            val packageFile = binaryEntries.getValue(item.getString("packagePath"))
+            val siteDataFile = binaryEntries.getValue(item.getString("siteDataPath"))
+            val stats = PwaZipImporter.inspectArchive(packageFile)
+            packageStats[id] = stats
+            selectedPackageBytes += packageFile.length()
+            selectedSiteDataBytes += siteDataFile.length()
+            selectedExpandedBytes += stats.totalExpandedBytes
+            if (item.optBoolean("hasCustomIcon", false)) {
+                selectedIconBytes += binaryEntries.getValue(item.getString("customIconPath")).length()
+            }
+        }
+        require(selectedPackageBytes <= MAX_TOTAL_PACKAGE_BYTES) { "Selected PWA packages exceed the 256 MiB combined limit" }
+        require(selectedSiteDataBytes <= MAX_TOTAL_SITE_DATA_BYTES) { "Selected PWA site data exceeds the 128 MiB combined limit" }
+        require(selectedExpandedBytes <= MAX_TOTAL_EXPANDED_BYTES) { "Selected PWA packages expand beyond the 256 MiB combined limit" }
+        val requiredStorage = selectedPackageBytes + selectedSiteDataBytes + selectedExpandedBytes +
+            selectedIconBytes + RESTORE_DISK_RESERVE_BYTES
+        require(context.filesDir.usableSpace >= requiredStorage) {
+            "Not enough free device storage for a safe PWA restore. Free space and try again."
+        }
+
         val stagingRoot = File(context.filesDir, "pwa_restore_staging/${UUID.randomUUID()}").apply { mkdirs() }
         val dao = AppDatabase.getDatabase(context).pwaDao()
         val prefs = context.getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
@@ -275,7 +304,8 @@ object PwaBackupModule {
                         inputStream = input,
                         originalFileName = item.optString("name", "Offline PWA") + ".zip",
                         targetPwaId = stagingId,
-                        persistElementMetadata = false
+                        persistElementMetadata = false,
+                        maxTotalExpandedBytes = packageStats.getValue(id).totalExpandedBytes
                     )
                 }
                 val stageDirectory = preparingStageDirectory!!
