@@ -13,6 +13,7 @@ import com.example.feature.pwa.PwaZipImporter
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileInputStream
 import java.util.UUID
 
 /**
@@ -543,10 +544,13 @@ object PwaBackupModule {
     }
 
     private fun validateSiteDataSnapshot(file: File, id: String) {
-        val snapshot = JSONObject(file.readText(Charsets.UTF_8))
-        require(snapshot.optInt("schemaVersion", -1) == 1) { "Unsupported PWA site-data snapshot schema" }
-        require(snapshot.optString("origin") == "https://pwa-$id.local") {
-            "PWA site-data snapshot origin does not match its package identifier"
+        val prefix = ByteArray(512)
+        val count = FileInputStream(file).use { it.read(prefix) }
+        require(count > 0) { "PWA site-data snapshot is empty" }
+        val header = String(prefix, 0, count, Charsets.UTF_8)
+        val expected = """{"schemaVersion":1,"origin":"https://pwa-$id.local","""
+        require(header.startsWith(expected)) {
+            "PWA site-data snapshot schema or origin does not match its package identifier"
         }
     }
 
