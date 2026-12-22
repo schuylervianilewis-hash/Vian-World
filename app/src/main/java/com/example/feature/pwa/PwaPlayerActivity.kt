@@ -1122,6 +1122,7 @@ class PwaPlayerActivity : ComponentActivity() {
             "Access-Control-Allow-Origin" to "*",
             "Access-Control-Allow-Methods" to "GET, POST, OPTIONS",
             "Access-Control-Allow-Headers" to "*",
+            "Service-Worker-Allowed" to "/",
             "Cache-Control" to "no-cache"
         )
         return response
