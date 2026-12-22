@@ -33,6 +33,12 @@ internal object NetworkIndicatorStatePolicy {
 
     fun shouldShowStopIcon(state: NetworkIndicatorState): Boolean =
         state != NetworkIndicatorState.CONNECTED
+
+    fun shouldDispatchStateChange(
+        current: NetworkIndicatorState,
+        next: NetworkIndicatorState,
+        forceRefresh: Boolean
+    ): Boolean = current != next || forceRefresh
 }
 
 /**
@@ -196,7 +202,7 @@ internal class DefaultNetworkConnectivityMonitor(
     private fun setState(next: NetworkIndicatorState, notifyIfUnchanged: Boolean = false) {
         pendingTransition?.let(handler::removeCallbacks)
         pendingTransition = null
-        if (state == next && !notifyIfUnchanged) return
+        if (!NetworkIndicatorStatePolicy.shouldDispatchStateChange(state, next, notifyIfUnchanged)) return
         state = next
         onStateChanged(next)
     }
