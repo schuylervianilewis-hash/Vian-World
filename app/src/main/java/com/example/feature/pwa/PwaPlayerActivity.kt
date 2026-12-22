@@ -118,6 +118,7 @@ class PwaPlayerActivity : ComponentActivity() {
     private var hasClearedInitialHistory = false
     private var isBackupCapture = false
     private var backupCaptureStarted = false
+    private var backupCaptureSucceeded = false
     private var siteDataFlowStage = "none"
     private var pendingSiteDataFile: File? = null
     private var rollbackSiteDataFile: File? = null
@@ -884,6 +885,7 @@ class PwaPlayerActivity : ComponentActivity() {
                 onCaptureComplete = { success, message ->
                     runOnUiThread {
                         if (success) {
+                            backupCaptureSucceeded = true
                             setResult(RESULT_OK, Intent()
                                 .putExtra("PWA_ID", entity.id)
                                 .putExtra("SITE_DATA_PATH", outputFile.absolutePath))
@@ -1199,6 +1201,9 @@ class PwaPlayerActivity : ComponentActivity() {
             wv.destroy()
         }
         webView = null
+        if (isBackupCapture && !backupCaptureSucceeded) {
+            intent.getStringExtra("PWA_ID")?.let { PwaSiteDataSnapshot.captureFile(this, it).delete() }
+        }
         siteDataBridge?.close()
         siteDataBridge = null
         super.onDestroy()
