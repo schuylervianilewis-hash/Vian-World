@@ -34,7 +34,11 @@ object PwaIconNormalizer {
             inPreferredConfig = Bitmap.Config.ARGB_8888
             inDither = true
         }
-        val decoded = BitmapFactory.decodeFile(source.absolutePath, options) ?: return false
+        val decoded = try {
+            BitmapFactory.decodeFile(source.absolutePath, options)
+        } catch (_: Throwable) {
+            null
+        } ?: return false
         var fitted: Bitmap? = null
         val temp = File(destination.parentFile ?: destination.absoluteFile.parentFile, destination.name + ".tmp")
         return try {
