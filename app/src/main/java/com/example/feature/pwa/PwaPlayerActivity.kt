@@ -869,6 +869,18 @@ class PwaPlayerActivity : ComponentActivity() {
         LogKeeper.log(this, TAG, "Loading PWA entrypoint via virtual origin: $launchUrl")
 
         if (isBackupCapture) {
+            val pendingRestore = PwaSiteDataSnapshot.pendingFile(this, entity.id)
+            if (pendingRestore.isFile) {
+                setResult(
+                    RESULT_CANCELED,
+                    Intent().putExtra(
+                        "ERROR",
+                        "This PWA has restored site data waiting for its first launch. Open it once, then retry the Full App Backup."
+                    )
+                )
+                finish()
+                return
+            }
             val outputFile = PwaSiteDataSnapshot.captureFile(this, entity.id)
             siteDataBridge = PwaSiteDataSnapshot.Bridge(
                 outputFile = outputFile,
