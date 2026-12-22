@@ -41,8 +41,9 @@ Made on a low-end phone using GitHub and ChatGPT, with a little Claude along the
 | `026` | `feature/026-log-keeper-net-speed-noise-20261220` | Exclude routine Internet Speed Monitor telemetry from Log Keeper while retaining genuine errors and unrelated service diagnostics |
 | `027` | `feature/027-internet-pause-respects-trackercontrol-bypass-20261220` | Make Internet Pause block Direct and remote-routed apps consistently while respecting Bypass TrackerControl and shared-UID exemptions |
 | `028` | `feature/028-reader-sidebar-reliability-crash-fixes-20261221` | Reader retained fold/TTS continuity, Sidebar edit and picker reliability, launcher cache, Shield/backup/symbol-picker crash fixes, and regression verification |
+| `029` | `feature/029-full-app-pwa-backup-restore-20261223` | Full App Backup optional PWA selection, retained original dist packages, portable per-origin site data, safe icon normalization, and transactional restore |
 
-Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch `028` is the current development branch, based on Branch `027`; Branch `027` is the Internet Pause bypass-preservation line; Branch `026` is the Log Keeper diagnostics line; Branch `025` is the Sidebar/Reader/Shield reliability line; Branch `024` remains the Shield ActivityMain task-affinity line; Branch `023` remains the Sidebar Folder/element editing line. The next new branch number is `029`. Existing older branches are intentionally left untouched and are not being classified retroactively.
+Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch `029` is the current development branch, based on Branch `028`; Branch `027` is the Internet Pause bypass-preservation line; Branch `026` is the Log Keeper diagnostics line; Branch `025` is the Sidebar/Reader/Shield reliability line; Branch `024` remains the Shield ActivityMain task-affinity line; Branch `023` remains the Sidebar Folder/element editing line. The next new branch number is `030`. Existing older branches are intentionally left untouched and are not being classified retroactively.
 
 ## Features
 
@@ -52,7 +53,7 @@ Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch
 
 GitHub is the source of truth for Vian World. ChatGPT edits this repository directly; GitHub Actions builds and tests the APK.
 
-> Branch `016` remains the recovery baseline created from Branch `008`; Branch `015` remains a historical behavioural reference. Branches `018`–`022` are retained as historical Firewall and Reader reference lines, not as the current development head. Branches `023`–`028` are the later sequential development lines listed above; Branch `028` is the current development branch and is based on Branch `027`. Do not assume `main` contains the latest app changes.
+> Branch `016` remains the recovery baseline created from Branch `008`; Branch `015` remains a historical behavioural reference. Branches `018`–`022` are retained as historical Firewall and Reader reference lines, not as the current development head. Branches `023`–`029` are the later sequential development lines listed above; Branch `029` is the current development branch and is based on Branch `028`. Do not assume `main` contains the latest app changes.
 
 ## License
 
