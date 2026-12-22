@@ -170,8 +170,10 @@ object PwaSiteDataSnapshot {
           };
           try {
             if (!bridge) throw new Error("PWA backup bridge is unavailable");
-            if (!window.indexedDB || typeof indexedDB.databases !== "function") {
-              throw new Error("This WebView cannot enumerate IndexedDB databases; no partial PWA backup was created");
+            if (!window.localStorage || !window.indexedDB ||
+                typeof indexedDB.databases !== "function" || !window.caches ||
+                !navigator.serviceWorker || !navigator.serviceWorker.getRegistrations) {
+              throw new Error("This WebView cannot expose all required persistent PWA storage APIs; backup stopped rather than creating an incomplete snapshot");
             }
             const active = new WeakSet();
             const bytesToBase64 = function (buffer) {
@@ -359,6 +361,11 @@ object PwaSiteDataSnapshot {
           };
           try {
             if (!bridge) throw new Error("PWA restore bridge is unavailable");
+            if (!window.localStorage || !window.indexedDB ||
+                typeof indexedDB.databases !== "function" || !window.caches ||
+                !navigator.serviceWorker || !navigator.serviceWorker.getRegistrations) {
+              throw new Error("This WebView cannot restore all required persistent PWA storage APIs");
+            }
             let encoded = "";
             for (let index = 0; index < 4096; index++) {
               const part = bridge.getChunk(index);
