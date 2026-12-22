@@ -249,6 +249,11 @@ object PwaSiteDataSnapshot {
                     const index = store.index(name);
                     return {name:index.name, keyPath:index.keyPath, unique:index.unique, multiEntry:index.multiEntry};
                   });
+                  const transactionDone = new Promise(function (resolve, reject) {
+                    tx.oncomplete = resolve;
+                    tx.onerror = function () { reject(tx.error || new Error("IndexedDB read transaction failed")); };
+                    tx.onabort = function () { reject(tx.error || new Error("IndexedDB read transaction aborted")); };
+                  });
                   const rawRecords = await new Promise(function (resolve, reject) {
                     const rows = [];
                     const request = store.openCursor();
@@ -260,11 +265,7 @@ object PwaSiteDataSnapshot {
                       cursor.continue();
                     };
                   });
-                  await new Promise(function (resolve, reject) {
-                    tx.oncomplete = resolve;
-                    tx.onerror = function () { reject(tx.error || new Error("IndexedDB read transaction failed")); };
-                    tx.onabort = function () { reject(tx.error || new Error("IndexedDB read transaction aborted")); };
-                  });
+                  await transactionDone;
                   const records = [];
                   for (const row of rawRecords) records.push({key:await encode(row.key), value:await encode(row.value)});
                   stores.push({name:store.name, keyPath:store.keyPath, autoIncrement:store.autoIncrement, indexes:indexes, records:records});
