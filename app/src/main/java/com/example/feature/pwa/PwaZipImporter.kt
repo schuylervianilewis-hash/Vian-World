@@ -246,6 +246,7 @@ object PwaZipImporter {
         }
         val seen = HashSet<String>()
         var count = 0
+        var fileCount = 0
         var total = 0L
         var largest = 0L
         ZipFile(zipFile).use { archive ->
@@ -257,6 +258,7 @@ object PwaZipImporter {
                 require(isSafeZipEntryName(entry.name)) { "PWA package contains an unsafe ZIP path" }
                 require(seen.add(entry.name)) { "PWA package contains a duplicate ZIP path: \${entry.name}" }
                 if (entry.isDirectory) continue
+                fileCount++
                 require(entry.size >= 0L && entry.size <= MAX_ZIP_ENTRY_BYTES) {
                     "PWA asset has an unknown or excessive uncompressed size"
                 }
@@ -275,7 +277,7 @@ object PwaZipImporter {
                 largest = maxOf(largest, entry.size)
             }
         }
-        require(count > 0) { "PWA distribution ZIP is empty" }
+        require(count > 0 && fileCount > 0) { "PWA distribution ZIP contains no files" }
         return PackageArchiveStats(count, total, largest)
     }
 
