@@ -1021,6 +1021,9 @@ class PwaPlayerActivity : ComponentActivity() {
         val url = normalLaunchUrl ?: return
         siteDataFlowStage = "none"
         clearHistoryAfterNormalLaunch = true
+        webView?.removeJavascriptInterface("VianPwaBackupBridge")
+        siteDataBridge?.close()
+        siteDataBridge = null
         webView?.loadUrl(url)
     }
 
