@@ -21,7 +21,6 @@ import android.content.SharedPreferences;
 import android.util.Xml;
 import android.content.pm.ActivityInfo;
 import android.view.View;
-import android.view.ViewGroup;
 
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.preference.EditTextPreference;
