@@ -57,7 +57,6 @@ import java.util.Locale
  * 2. Permissions / Access: Real enforceable toggles (Internet, Files SAF, Camera, Microphone, Location, Sound).
  *    All permissions default strictly to OFF for zero-trust sandbox execution.
  * 3. Storage / Package: Manifest details, package size, entrypoint, isolated paths.
- * 4. Backup & Export: Portable archive creation (.zip) with manifest, packages, icons, and permissions.
  * 5. Danger Zone: Permanent deletion with confirmation dialog.
  *
  * Top-bar ✓ is the ONLY save/confirm action.
