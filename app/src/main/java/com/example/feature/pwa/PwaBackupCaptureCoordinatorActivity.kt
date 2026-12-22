@@ -21,6 +21,7 @@ class PwaBackupCaptureCoordinatorActivity : ComponentActivity() {
     private val capturedIds = arrayListOf<String>()
     private val capturedPaths = arrayListOf<String>()
     private var currentIndex = 0
+    private var captureCompleted = false
     private lateinit var statusText: TextView
 
     private val playerLauncher = registerForActivityResult(
@@ -62,6 +63,7 @@ class PwaBackupCaptureCoordinatorActivity : ComponentActivity() {
 
     private fun launchNext() {
         if (currentIndex >= pwaIds.size) {
+            captureCompleted = true
             setResult(
                 Activity.RESULT_OK,
                 Intent()
@@ -105,6 +107,11 @@ class PwaBackupCaptureCoordinatorActivity : ComponentActivity() {
         capturedPaths.add(file.absolutePath)
         currentIndex++
         launchNext()
+    }
+
+    override fun onDestroy() {
+        if (!captureCompleted) capturedPaths.forEach { File(it).delete() }
+        super.onDestroy()
     }
 
     companion object {
