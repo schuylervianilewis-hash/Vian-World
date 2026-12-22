@@ -902,7 +902,7 @@ class PwaPlayerActivity : ComponentActivity() {
                             if (success) {
                                 siteDataBridge?.setSourceFile(pendingSiteDataFile)
                                 siteDataFlowStage = "restore_new_running"
-                                webView?.evaluateJavascript(PwaSiteDataSnapshot.replaceDocumentWithRestoreScript(), null)
+                                runSiteDataRestoreScript()
                             } else {
                                 LogKeeper.log(this, TAG, "PWA_RESTORE_ROLLBACK_CAPTURE_FAILED id=${entity.id} reason=$message")
                                 Toast.makeText(this, "PWA data restore could not safely start; existing data was left unchanged.", Toast.LENGTH_LONG).show()
@@ -949,6 +949,15 @@ class PwaPlayerActivity : ComponentActivity() {
             } else {
                 wv.loadUrl(launchUrl)
             }
+        }
+    }
+
+    private fun runSiteDataRestoreScript() {
+        val target = webView ?: return
+        target.evaluateJavascript(PwaSiteDataSnapshot.blankDocumentScript()) {
+            target.postDelayed({
+                target.evaluateJavascript(PwaSiteDataSnapshot.restoreScript(), null)
+            }, 100L)
         }
     }
 
