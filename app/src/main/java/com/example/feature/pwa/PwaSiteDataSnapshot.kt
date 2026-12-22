@@ -312,7 +312,7 @@ object PwaSiteDataSnapshot {
                     status:response.status,
                     statusText:response.statusText,
                     headers:Array.from(response.headers.entries()),
-                    body:bytesToBase64(await response.arrayBuffer())
+                    body:[204, 205, 304].includes(response.status) ? null : bytesToBase64(await response.arrayBuffer())
                   });
                 }
                 cacheEntries.push({name:cacheName, entries:rows});
@@ -485,9 +485,12 @@ object PwaSiteDataSnapshot {
               for (const cacheInfo of snapshot.caches || []) {
                 const cache = await caches.open(cacheInfo.name);
                 for (const entry of cacheInfo.entries || []) {
-                  const raw = atob(entry.body || "");
-                  const body = new Uint8Array(raw.length);
-                  for (let i = 0; i < raw.length; i++) body[i] = raw.charCodeAt(i);
+                  let body = null;
+                  if (entry.body !== null) {
+                    const raw = atob(entry.body || "");
+                    body = new Uint8Array(raw.length);
+                    for (let i = 0; i < raw.length; i++) body[i] = raw.charCodeAt(i);
+                  }
                   const request = new Request(entry.url, {method:"GET", headers:entry.requestHeaders || []});
                   const response = new Response(body, {
                     status:entry.status,
