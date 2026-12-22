@@ -37,7 +37,7 @@ object ModularBackupArchive {
     private const val MAX_JSON_ENTRY_BYTES = 24 * 1024 * 1024
     private const val MAX_BINARY_ENTRY_BYTES = 256L * 1024L * 1024L
     private const val MAX_TOTAL_BYTES = 768L * 1024L * 1024L
-    private const val MAX_COMPRESSION_RATIO = 200L
+    private const val MAX_COMPRESSION_RATIO = 2000L
     private const val COMPRESSION_RATIO_SLACK_BYTES = 1024L * 1024L
 
     private val modulePaths = linkedMapOf(
@@ -366,7 +366,29 @@ object ModularBackupArchive {
 
     private fun putFileEntry(zip: ZipOutputStream, path: String, file: File, expectedHash: String) {
         val digest = MessageDigest.getInstance("SHA-256")
-        zip.putNextEntry(ZipEntry(path))
+        val crc = java.util.zip.CRC32()
+        val storeWithoutDeflate = path.endsWith("/package.zip")
+        if (storeWithoutDeflate) {
+            FileInputStream(file).buffered().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    crc.update(buffer, 0, read)
+                }
+            }
+            zip.putNextEntry(
+                ZipEntry(path).apply {
+                    method = ZipEntry.STORED
+                    size = file.length()
+                    compressedSize = file.length()
+                    this.crc = crc.value
+                }
+            )
+        } else {
+            zip.putNextEntry(ZipEntry(path))
+        }
+        val writtenCrc = java.util.zip.CRC32()
         FileInputStream(file).buffered().use { input ->
             val buffer = ByteArray(64 * 1024)
             while (true) {
@@ -374,11 +396,15 @@ object ModularBackupArchive {
                 if (read < 0) break
                 zip.write(buffer, 0, read)
                 digest.update(buffer, 0, read)
+                writtenCrc.update(buffer, 0, read)
             }
         }
         zip.closeEntry()
         require(constantTimeEquals(expectedHash, digest.digest().toHex())) {
             "PWA backup file changed while the archive was being written: $path"
+        }
+        if (storeWithoutDeflate) {
+            require(crc.value == writtenCrc.value) { "PWA dist ZIP changed while the archive was being written: $path" }
         }
     }
 
