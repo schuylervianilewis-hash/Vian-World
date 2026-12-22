@@ -108,6 +108,7 @@ object PwaBackupModule {
                     siteDataFile.length() in 1..MAX_SITE_DATA_BYTES) {
                     "The site-data snapshot for ${pwa.name} is missing or outside the backup staging area"
                 }
+                validateSiteDataSnapshot(siteDataFile, pwa.id)
 
                 val packagePath = "pwas/$id/package.zip"
                 val dataPath = "pwas/$id/site-data.json"
@@ -228,6 +229,7 @@ object PwaBackupModule {
                 path.endsWith("/site-data.json") -> {
                     require(file.isFile && file.length() in 1..MAX_SITE_DATA_BYTES) { "PWA site-data file is missing or oversized" }
                     totalSiteDataBytes += file.length()
+                    validateSiteDataSnapshot(file, item.getString("id"))
                 }
                 path.endsWith("/custom_icon.webp") ->
                     require(file.isFile && file.length() in 1..PwaIconNormalizer.MAX_OUTPUT_BYTES) { "PWA custom icon is invalid or oversized" }
@@ -537,6 +539,14 @@ object PwaBackupModule {
         return (0 until pwas.length()).map { index ->
             val item = pwas.getJSONObject(index)
             item.getString("id") to item.optString("name", "Offline PWA")
+        }
+    }
+
+    private fun validateSiteDataSnapshot(file: File, id: String) {
+        val snapshot = JSONObject(file.readText(Charsets.UTF_8))
+        require(snapshot.optInt("schemaVersion", -1) == 1) { "Unsupported PWA site-data snapshot schema" }
+        require(snapshot.optString("origin") == "https://pwa-$id.local") {
+            "PWA site-data snapshot origin does not match its package identifier"
         }
     }
 
