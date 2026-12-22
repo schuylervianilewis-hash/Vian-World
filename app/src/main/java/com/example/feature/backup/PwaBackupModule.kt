@@ -52,6 +52,7 @@ object PwaBackupModule {
         val oldCustomIconBackup: File,
         val oldPreferences: Map<String, *>,
         var directoryMoved: Boolean = false,
+        var newDirectoryInstalled: Boolean = false,
         var pendingMoved: Boolean = false,
         var customIconWritten: Boolean = false,
         var databaseWritten: Boolean = false
@@ -355,13 +356,14 @@ object PwaBackupModule {
                 require(item.stageDirectory.renameTo(item.finalDirectory)) {
                     "Unable to install the restored PWA package for ${item.finalEntity.name}"
                 }
+                item.newDirectoryInstalled = true
                 item.pendingTarget.parentFile?.mkdirs()
+                item.pendingMoved = true
                 require(item.pendingStage.renameTo(item.pendingTarget) || run {
                     item.pendingStage.copyTo(item.pendingTarget, overwrite = true)
                     item.pendingStage.delete()
                     item.pendingTarget.isFile
                 }) { "Unable to queue restored site data for ${item.finalEntity.name}" }
-                item.pendingMoved = true
 
                 IconCacheManager.evictPwaIcon(item.id)
                 if (item.customIconStage != null) {
@@ -437,7 +439,7 @@ object PwaBackupModule {
                         IconCacheManager.removeCustomIcon(context, "pwa_${item.id}")
                         if (item.oldCustomIconBackup.isFile) item.oldCustomIconBackup.copyTo(item.customIconTarget, overwrite = true)
                     }
-                    if (item.finalDirectory.exists()) item.finalDirectory.deleteRecursively()
+                    if (item.newDirectoryInstalled && item.finalDirectory.exists()) item.finalDirectory.deleteRecursively()
                     if (item.directoryMoved && item.backupDirectory.exists()) {
                         check(item.backupDirectory.renameTo(item.finalDirectory)) { "Unable to restore previous PWA files" }
                     }
