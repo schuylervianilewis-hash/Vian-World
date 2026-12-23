@@ -47,11 +47,13 @@ The APK pipeline had failed again. The user also reported that if one selected i
 - `801b85eb862968e98c904da6328e40375d8482d6` — preserve non-PWA modules after PWA capture failure.
 - `5f8915287d8663c5691a51675621052cccb0fff1` — best-effort export and partial PWA selection tests.
 - `8a0cf9af68696b0b4c6ae14f646d2475620d4ac5` — constrain temporary PWA cleanup to staging files.
+- `6de0e1bf09141e3fea4134aa7245d96b8e901ad4` — validate returned PWA snapshot paths before accepting or deleting them.
 
 ## Verification status
 
-- Unit tests: pending GitHub Actions run `51423460492`.
+- Unit tests: pending latest GitHub Actions run `51423864058`.
 - APK assembly/upload: pending same run.
+- Earlier Branch 032 run `51423651058` was superseded by the newer commit/run.
 - Branch 031 CI retry: pending run `51387476337`.
 - No local Gradle build was run.
 - No physical-device QA was run.
