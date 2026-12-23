@@ -37,6 +37,7 @@ object ModularBackupManager {
         ModularBackupArchive.MODULE_FIREWALL,
         ModularBackupArchive.MODULE_SIDEBAR,
         ModularBackupArchive.MODULE_READER_SETTINGS,
+        ModularBackupArchive.MODULE_SCREEN_CAP,
         ModularBackupArchive.MODULE_PWAS
     )
 
@@ -203,6 +204,7 @@ object ModularBackupManager {
             ModularBackupArchive.MODULE_FIREWALL -> ModularFirewallBackup.validate(payload)
             ModularBackupArchive.MODULE_SIDEBAR -> SidebarBackupModule.validate(payload)
             ModularBackupArchive.MODULE_READER_SETTINGS -> ReaderSettingsBackupModule.validate(payload)
+            ModularBackupArchive.MODULE_SCREEN_CAP -> ScreenCapBackupModule.validate(payload)
             ModularBackupArchive.MODULE_PWAS -> PwaBackupModule.validateMetadata(payload)
             else -> error("Unsupported backup module: $module")
         }
@@ -218,6 +220,7 @@ object ModularBackupManager {
             ModularBackupArchive.MODULE_FIREWALL -> ModularFirewallBackup.export(context)
             ModularBackupArchive.MODULE_SIDEBAR -> SidebarBackupModule.export(context)
             ModularBackupArchive.MODULE_READER_SETTINGS -> ReaderSettingsBackupModule.export(context)
+            ModularBackupArchive.MODULE_SCREEN_CAP -> ScreenCapBackupModule.export(context)
             else -> error("Unsupported backup module: $module")
         }
 
@@ -253,6 +256,15 @@ object ModularBackupManager {
                             "Legacy Reader Settings archive: Book Tracker records left unchanged"
                         },
                         "EPUB binaries, Reader library and reading resume state were not restored"
+                    )
+                )
+            }
+            ModularBackupArchive.MODULE_SCREEN_CAP -> {
+                ScreenCapBackupModule.restore(context, payload)
+                ModuleRestoreOutcome(
+                    details = listOf(
+                        "Screenshot and recording preferences restored",
+                        "A custom SAF save-folder permission may need to be granted again on another device"
                     )
                 )
             }

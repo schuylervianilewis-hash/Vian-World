@@ -29,6 +29,7 @@ object ModularBackupArchive {
     const val MODULE_FIREWALL = "firewall"
     const val MODULE_SIDEBAR = "sidebar"
     const val MODULE_READER_SETTINGS = "reader_settings"
+    const val MODULE_SCREEN_CAP = "screen_cap"
     const val MODULE_PWAS = "pwas"
 
     private const val MANIFEST_PATH = "manifest.json"
@@ -45,6 +46,7 @@ object ModularBackupArchive {
         MODULE_FIREWALL to "firewall/firewall.json",
         MODULE_SIDEBAR to "sidebar/sidebar.json",
         MODULE_READER_SETTINGS to "reader/reader-settings.json",
+        MODULE_SCREEN_CAP to "screen-cap/screen-cap-settings.json",
         MODULE_PWAS to "pwa/pwa-index.json"
     )
     private val currentModuleSchemas = mapOf(
@@ -52,6 +54,7 @@ object ModularBackupArchive {
         MODULE_FIREWALL to 1,
         MODULE_SIDEBAR to 3,
         MODULE_READER_SETTINGS to 2,
+        MODULE_SCREEN_CAP to 1,
         MODULE_PWAS to 1
     )
 
