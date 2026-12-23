@@ -33,6 +33,23 @@ internal data class ModuleExportCollection<T>(
     val failures: Map<String, String>
 )
 
+internal data class BackupExportSelection(
+    val modules: Set<String>,
+    val pwaIds: Set<String>
+)
+
+/** Keeps non-PWA modules selected even when PWA capture yields only a partial or empty result. */
+internal fun resolveBackupExportSelection(
+    requestedModules: Set<String>,
+    requestedPwaIds: Set<String>,
+    capturedPwaIds: Set<String>
+): BackupExportSelection {
+    val includedPwaIds = capturedPwaIds.intersect(requestedPwaIds)
+    val modules = requestedModules - ModularBackupArchive.MODULE_PWAS +
+        if (includedPwaIds.isNotEmpty()) setOf(ModularBackupArchive.MODULE_PWAS) else emptySet()
+    return BackupExportSelection(modules, includedPwaIds)
+}
+
 /** Attempts every selected module independently; one adapter failure never skips later modules. */
 internal fun <T> exportModulesIndependently(
     moduleIds: Collection<String>,
