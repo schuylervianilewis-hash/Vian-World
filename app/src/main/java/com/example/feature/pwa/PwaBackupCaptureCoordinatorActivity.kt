@@ -21,6 +21,7 @@ class PwaBackupCaptureCoordinatorActivity : ComponentActivity() {
     private var pwaIds: ArrayList<String> = arrayListOf()
     private val capturedIds = arrayListOf<String>()
     private val capturedPaths = arrayListOf<String>()
+    private val captureFailures = arrayListOf<String>()
     private var currentIndex = 0
     private var captureCompleted = false
     private var totalCapturedBytes = 0L
@@ -82,6 +83,7 @@ class PwaBackupCaptureCoordinatorActivity : ComponentActivity() {
                 Intent()
                     .putStringArrayListExtra(EXTRA_CAPTURED_IDS, capturedIds)
                     .putStringArrayListExtra(EXTRA_CAPTURED_PATHS, capturedPaths)
+                    .putStringArrayListExtra(EXTRA_CAPTURE_FAILURES, captureFailures)
             )
             finish()
             return
@@ -97,10 +99,12 @@ class PwaBackupCaptureCoordinatorActivity : ComponentActivity() {
 
     private fun handlePlayerResult(result: ActivityResult) {
         if (result.resultCode != Activity.RESULT_OK) {
+            val id = pwaIds.getOrNull(currentIndex) ?: "unknown"
             val message = result.data?.getStringExtra("ERROR") ?: "PWA site-data capture was cancelled"
-            LogKeeper.logError(this, "PwaBackupCapture", "PWA_BACKUP_CAPTURE_FAILED stage=webview_result reason=$message")
-            setResult(Activity.RESULT_CANCELED, Intent().putExtra(EXTRA_ERROR, message))
-            finish()
+            captureFailures.add("$id: $message")
+            LogKeeper.logError(this, "PwaBackupCapture", "PWA_BACKUP_CAPTURE_FAILED pwa=$id stage=webview_result reason=$message")
+            currentIndex++
+            launchNext()
             return
         }
         val expectedId = pwaIds.getOrNull(currentIndex)
@@ -109,25 +113,23 @@ class PwaBackupCaptureCoordinatorActivity : ComponentActivity() {
         val file = path?.let(::File)
         if (expectedId == null || actualId != expectedId || file == null || !file.isFile ||
             file.length() !in 1..PwaSiteDataSnapshot.MAX_BYTES) {
-            capturedPaths.forEach { File(it).delete() }
-            setResult(
-                Activity.RESULT_CANCELED,
-                Intent().putExtra(EXTRA_ERROR, "PWA site-data capture returned an invalid file")
-            )
-            finish()
+            val id = expectedId ?: "unknown"
+            file?.takeIf { it.isFile }?.delete()
+            val message = "PWA site-data capture returned an invalid file"
+            captureFailures.add("$id: $message")
+            LogKeeper.logError(this, "PwaBackupCapture", "PWA_BACKUP_CAPTURE_FAILED pwa=$id stage=file_validation reason=$message")
+            currentIndex++
+            launchNext()
             return
         }
         val nextTotal = totalCapturedBytes + file.length()
         if (nextTotal > 128L * 1024L * 1024L) {
             file.delete()
-            capturedPaths.forEach { File(it).delete() }
-            capturedPaths.clear()
-            capturedIds.clear()
-            setResult(
-                Activity.RESULT_CANCELED,
-                Intent().putExtra(EXTRA_ERROR, "Selected PWAs exceed the combined 128 MiB site-data backup limit")
-            )
-            finish()
+            val message = "Combined PWA site data would exceed the 128 MiB limit"
+            captureFailures.add("$expectedId: $message")
+            LogKeeper.logError(this, "PwaBackupCapture", "PWA_BACKUP_CAPTURE_FAILED pwa=$expectedId stage=size_limit reason=$message")
+            currentIndex++
+            launchNext()
             return
         }
         totalCapturedBytes = nextTotal
@@ -147,6 +149,7 @@ class PwaBackupCaptureCoordinatorActivity : ComponentActivity() {
         const val EXTRA_PWA_IDS = "vian.pwa.backup.ids"
         const val EXTRA_CAPTURED_IDS = "vian.pwa.backup.captured.ids"
         const val EXTRA_CAPTURED_PATHS = "vian.pwa.backup.captured.paths"
+        const val EXTRA_CAPTURE_FAILURES = "vian.pwa.backup.capture.failures"
         const val EXTRA_ERROR = "vian.pwa.backup.error"
     }
 }

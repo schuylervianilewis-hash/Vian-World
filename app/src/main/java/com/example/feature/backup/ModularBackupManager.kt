@@ -22,6 +22,39 @@ data class BackupRestoreReport(
     val details: List<String> = emptyList()
 )
 
+data class BackupExportReport(
+    val includedModules: List<String>,
+    val failures: Map<String, String> = emptyMap()
+)
+
+internal data class ModuleExportCollection<T>(
+    val exported: Map<String, T>,
+    val failures: Map<String, String>
+)
+
+/** Attempts every selected module independently; one adapter failure never skips later modules. */
+internal fun <T> exportModulesIndependently(
+    moduleIds: Collection<String>,
+    exporter: (String) -> T
+): ModuleExportCollection<T> {
+    val exported = linkedMapOf<String, T>()
+    val failures = linkedMapOf<String, String>()
+    moduleIds.distinct().sorted().forEach { module ->
+        try {
+            exported[module] = exporter(module)
+        } catch (failure: Exception) {
+            failures[module] = failure.message?.take(1200)
+                ?: failure.javaClass.simpleName
+        }
+    }
+    return ModuleExportCollection(exported, failures)
+}
+
+private data class ModuleExportPayload(
+    val metadata: JSONObject,
+    val binaryEntries: Map<String, File> = emptyMap()
+)
+
 private data class ModuleRestoreOutcome(
     val warnings: List<String> = emptyList(),
     val details: List<String> = emptyList()
@@ -47,29 +80,39 @@ object ModularBackupManager {
         output: OutputStream,
         selectedPwaIds: Set<String> = emptySet(),
         siteDataFiles: Map<String, File> = emptyMap()
-    ) {
+    ): BackupExportReport {
         require(selectedModules.isNotEmpty()) { "Select at least one module" }
         require(selectedModules.all { it in supportedModules }) { "Unknown backup module selected" }
         require((ModularBackupArchive.MODULE_PWAS in selectedModules) == selectedPwaIds.isNotEmpty()) {
             "Select one or more PWAs when the PWA backup option is enabled"
         }
 
-        var pwaExport: PwaBackupModule.ExportResult? = null
+        val temporaryFiles = linkedSetOf<File>()
         try {
-            val payloads = linkedMapOf<String, JSONObject>()
+            val collected = exportModulesIndependently(selectedModules) { module ->
+                if (module == ModularBackupArchive.MODULE_PWAS) {
+                    val pwaExport = PwaBackupModule.export(context, selectedPwaIds, siteDataFiles)
+                    temporaryFiles.addAll(pwaExport.temporaryFiles)
+                    validateModule(module, pwaExport.metadata)
+                    PwaBackupModule.validateBinaryEntries(pwaExport.metadata, pwaExport.binaryEntries)
+                    ModuleExportPayload(pwaExport.metadata, pwaExport.binaryEntries)
+                } else {
+                    val payload = exportModule(context, module)
+                    validateModule(module, payload)
+                    ModuleExportPayload(payload)
+                }
+            }
+
+            require(collected.exported.isNotEmpty()) {
+                val reasons = collected.failures.entries.joinToString("; ") { (module, reason) ->
+                    "$module: $reason"
+                }
+                "No backup modules could be exported. $reasons"
+            }
+
+            val payloads = collected.exported.mapValuesTo(linkedMapOf()) { it.value.metadata }
             val binaryEntries = linkedMapOf<String, File>()
-            selectedModules.filter { it != ModularBackupArchive.MODULE_PWAS }.sorted().forEach { module ->
-                val payload = exportModule(context, module)
-                validateModule(module, payload)
-                payloads[module] = payload
-            }
-            if (ModularBackupArchive.MODULE_PWAS in selectedModules) {
-                pwaExport = PwaBackupModule.export(context, selectedPwaIds, siteDataFiles)
-                validateModule(ModularBackupArchive.MODULE_PWAS, pwaExport!!.metadata)
-                PwaBackupModule.validateBinaryEntries(pwaExport!!.metadata, pwaExport!!.binaryEntries)
-                payloads[ModularBackupArchive.MODULE_PWAS] = pwaExport!!.metadata
-                binaryEntries.putAll(pwaExport!!.binaryEntries)
-            }
+            collected.exported.values.forEach { binaryEntries.putAll(it.binaryEntries) }
 
             val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
             val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -91,9 +134,13 @@ object ModularBackupManager {
                 payloads,
                 binaryEntries
             )
+            return BackupExportReport(
+                includedModules = payloads.keys.toList(),
+                failures = collected.failures
+            )
         } finally {
-            pwaExport?.temporaryFiles?.forEach { it.delete() }
-            if (pwaExport == null) siteDataFiles.values.forEach { it.delete() }
+            temporaryFiles.forEach { it.delete() }
+            siteDataFiles.values.forEach { it.delete() }
         }
     }
 

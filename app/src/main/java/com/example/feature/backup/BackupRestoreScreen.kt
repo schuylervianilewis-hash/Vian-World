@@ -110,6 +110,8 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
     var selectedPwaBackupIds by remember { mutableStateOf(emptySet<String>()) }
     var pendingExportModules by remember { mutableStateOf(emptySet<String>()) }
     var pendingPwaSiteDataFiles by remember { mutableStateOf(emptyMap<String, File>()) }
+    var pendingPwaCapturedIds by remember { mutableStateOf(emptySet<String>()) }
+    var pendingPwaCaptureFailures by remember { mutableStateOf(emptyList<String>()) }
     var restorePwaItems by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     var restorePwaSelection by remember { mutableStateOf(emptySet<String>()) }
     var activeReportId by remember { mutableStateOf("") }
@@ -150,7 +152,7 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
             updateReport("DESTINATION_SELECTION", "Cancelled")
         } else {
             val selected = pendingExportModules
-            val selectedPwaIds = if (ModularBackupArchive.MODULE_PWAS in selected) selectedPwaBackupIds else emptySet()
+            val selectedPwaIds = if (ModularBackupArchive.MODULE_PWAS in selected) pendingPwaCapturedIds else emptySet()
             val siteDataFiles = pendingPwaSiteDataFiles
             busy = true
             status = "Creating backup…"
@@ -171,12 +173,38 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
                 busy = false
                 val failure = result.exceptionOrNull()
                 if (failure == null) {
-                    status = "Backup created with ${selected.size} module(s)${if (selectedPwaIds.isNotEmpty()) " and ${selectedPwaIds.size} PWA(s)" else ""}."
-                    updateReport("ARCHIVE_EXPORT", "Completed")
+                    val exportReport = result.getOrThrow()
+                    val allFailures = buildList {
+                        addAll(pendingPwaCaptureFailures.map { "PWA capture: $it" })
+                        exportReport.failures.forEach { (module, reason) -> add("$module: $reason") }
+                    }
+                    allFailures.forEach { detail ->
+                        updateReport("MODULE_EXPORT", "Failed", detail)
+                    }
+                    status = buildString {
+                        append("Backup created with ${exportReport.includedModules.size} module(s)")
+                        if (selectedPwaIds.isNotEmpty()) append(" and ${selectedPwaIds.size} PWA(s)")
+                        append('.')
+                        if (allFailures.isNotEmpty()) {
+                            append(" Some selected data was skipped: ")
+                            append(allFailures.joinToString("; "))
+                        }
+                    }
+                    updateReport(
+                        "ARCHIVE_EXPORT",
+                        if (allFailures.isEmpty()) "Completed" else "CompletedWithWarnings",
+                        allFailures.takeIf { it.isNotEmpty() }?.joinToString("; ")
+                    )
                 } else {
-                    status = "Backup failed: ${failure.message ?: "unknown error"}"
-                    updateReport("ARCHIVE_EXPORT", "Failed", failure.message, failure)
+                    val detail = buildList {
+                        addAll(pendingPwaCaptureFailures.map { "PWA capture: $it" })
+                        add(failure.message ?: "unknown error")
+                    }.joinToString("; ")
+                    status = "Backup failed: $detail"
+                    updateReport("ARCHIVE_EXPORT", "Failed", detail, failure)
                 }
+                pendingPwaCapturedIds = emptySet()
+                pendingPwaCaptureFailures = emptyList()
             }
         }
     }
@@ -184,25 +212,64 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
     val capturePwas = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
+        val nonPwaModules = pendingExportModules - ModularBackupArchive.MODULE_PWAS
+        fun continueWithRemainingModules() {
+            if (pendingExportModules.isEmpty()) {
+                busy = false
+                status = "No backup created: PWA capture failed and no other modules were selected."
+                updateReport("ARCHIVE_EXPORT", "Failed", status)
+            } else {
+                createDocument.launch("vian-world-backup.zip")
+            }
+        }
+
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             val ids = result.data?.getStringArrayListExtra(PwaBackupCaptureCoordinatorActivity.EXTRA_CAPTURED_IDS)
             val paths = result.data?.getStringArrayListExtra(PwaBackupCaptureCoordinatorActivity.EXTRA_CAPTURED_PATHS)
-            if (ids != null && paths != null && ids.size == selectedPwaBackupIds.size && ids.size == paths.size) {
-                pendingPwaSiteDataFiles = ids.zip(paths).associate { it.first to File(it.second) }
-                updateReport("PWA_CAPTURE", "Completed")
-                createDocument.launch("vian-world-backup.zip")
+            val failures = result.data?.getStringArrayListExtra(PwaBackupCaptureCoordinatorActivity.EXTRA_CAPTURE_FAILURES).orEmpty()
+            val validResult = ids != null && paths != null &&
+                ids.size == paths.size &&
+                ids.distinct().size == ids.size &&
+                ids.all { it in selectedPwaBackupIds }
+            if (validResult) {
+                val capturedIds = ids.orEmpty().toSet()
+                pendingPwaCapturedIds = capturedIds
+                pendingPwaSiteDataFiles = ids.orEmpty().zip(paths.orEmpty()).associate { it.first to File(it.second) }
+                pendingPwaCaptureFailures = failures
+                pendingExportModules = if (capturedIds.isNotEmpty()) {
+                    nonPwaModules + ModularBackupArchive.MODULE_PWAS
+                } else {
+                    nonPwaModules
+                }
+                failures.forEach { detail -> updateReport("PWA_CAPTURE_ITEM", "Failed", detail) }
+                if (capturedIds.size < selectedPwaBackupIds.size) {
+                    updateReport(
+                        "PWA_CAPTURE",
+                        if (capturedIds.isEmpty()) "Failed" else "CompletedWithWarnings",
+                        failures.joinToString("; ").ifBlank { "Some selected PWAs were not captured" }
+                    )
+                } else {
+                    updateReport("PWA_CAPTURE", "Completed")
+                }
+                continueWithRemainingModules()
             } else {
-                paths?.forEach { File(it).delete() }
+                paths?.forEach { path -> File(path).takeIf { it.isFile }?.delete() }
                 pendingPwaSiteDataFiles = emptyMap()
-                busy = false
-                status = "PWA site-data capture returned an incomplete result. No backup was created."
-                updateReport("PWA_CAPTURE", "Failed", "Capture returned an incomplete result")
+                pendingPwaCapturedIds = emptySet()
+                pendingPwaCaptureFailures = listOf("PWA capture returned an incomplete or mismatched result")
+                pendingExportModules = nonPwaModules
+                updateReport("PWA_CAPTURE", "Failed", pendingPwaCaptureFailures.single())
+                continueWithRemainingModules()
             }
         } else {
-            busy = false
-            val message = result.data?.getStringExtra(PwaBackupCaptureCoordinatorActivity.EXTRA_ERROR) ?: "capture cancelled"
-            status = "PWA backup preparation failed: " + message
+            val message = result.data?.getStringExtra(PwaBackupCaptureCoordinatorActivity.EXTRA_ERROR)
+                ?: "capture cancelled or could not start"
+            pendingPwaSiteDataFiles = emptyMap()
+            pendingPwaCapturedIds = emptySet()
+            pendingPwaCaptureFailures = listOf(message)
+            pendingExportModules = nonPwaModules
             updateReport("PWA_CAPTURE", "Failed", message)
+            continueWithRemainingModules()
         }
     }
 
@@ -340,6 +407,8 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
                              pendingExportModules = exportSelection +
                                 if (pwaBackupEnabled) setOf(ModularBackupArchive.MODULE_PWAS) else emptySet()
                             pendingPwaSiteDataFiles = emptyMap()
+                            pendingPwaCapturedIds = emptySet()
+                            pendingPwaCaptureFailures = emptyList()
                             if (pwaBackupEnabled) {
                                 busy = true
                                 status = "Preparing selected PWA data…"
