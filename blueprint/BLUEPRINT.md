@@ -942,3 +942,20 @@ This batch selectively restores independent features from Branch 015 onto the Br
 - [x] **Backup boundaries and compatibility:** retain schema-v1 settings-only archive compatibility. Tracker progress, finished state, metadata, ratings, comments and timestamps remain included; EPUB binaries, library rows, Reader resume positions and SAF grants remain excluded from this module.
 - [ ] **Physical-device QA:** verify cold/repeat Reader startup, embedded/full File Browser permission flow, text selection handles and popup actions, chapter-edge gestures at both boundaries, TTS pause/resume/fold/unfold/highlighting, process death/recovery, and modular backup/restore against real EPUB library rows.
 - [ ] **CI confirmation:** record the Branch 019 workflow outcome and distinguish any pre-existing Branch 018 failures from Reader-specific failures in the branch receipt.
+
+
+## Branch 030 — Reliability, Backup Coverage & Diagnostics (23 December 2026)
+
+- [x] Resolve the merged Firewall/Launcher `activity_settings.xml` collision by giving Shield Settings a unique layout resource and updating its Activity to inflate it.
+- [x] Make Launcher app-drawer catalogue binding idempotent for an identical cached app list; retain rebinds for actual catalogue changes.
+- [x] Re-read Android's active network before publishing Internet Pause state changes and refresh the network indicator after screen-on/user-present.
+- [x] Add an explicit primary Force Stop whitelist snapshot while preserving per-container lists; normal restore merges and exact rollback replaces.
+- [x] Add the Screen Cap preferences (`save_location`, `screenshot_delay`, `record_quality`, `record_audio`) as an optional Full App Backup module. Persisted SAF grants remain device-bound.
+- [x] Load PWA capture/restore scripts from same-origin intercepted top-level WebView documents rather than `loadDataWithBaseURL`; add route/host validation tests.
+- [x] Add a permanent Backup & Restore Copy Report action and Log Keeper operation-stage diagnostics with sensitive URI/query/token redaction.
+- [x] Reduce the Reader chapter navigation control height to 40dp; this is a deliberate compactness trade-off below the usual 48dp touch-target recommendation.
+- [x] Rename the remaining app long-press icon action to Edit without changing the existing icon picker.
+- [ ] GitHub Actions test suites and merged debug APK verification.
+- [ ] Device QA for Shield Settings, repeated Launcher icon refresh, Stop-to-dynamic status icon transitions, Force Stop backup/restore, Screen Cap backup/restore, PWA WebView site-data round trip, Copy Report/Log Keeper correlation, Reader row and Edit action.
+- [ ] Decide PWA backup encryption/protection before treating localStorage/IndexedDB archives as safe for portable sensitive data. The current ZIP format is not encrypted.
+- [ ] Do not mark PWA backup complete based on CI alone; verify real Service Worker, localStorage, IndexedDB and Cache Storage capture/restore on device.
