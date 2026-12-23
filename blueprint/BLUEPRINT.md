@@ -959,3 +959,25 @@ This batch selectively restores independent features from Branch 015 onto the Br
 - [ ] Device QA for Shield Settings, repeated Launcher icon refresh, Stop-to-dynamic status icon transitions, Force Stop backup/restore, Screen Cap backup/restore, PWA WebView site-data round trip, Copy Report/Log Keeper correlation, Reader row and Edit action.
 - [ ] Decide PWA backup encryption/protection before treating localStorage/IndexedDB archives as safe for portable sensitive data. The current ZIP format is not encrypted.
 - [ ] Do not mark PWA backup complete based on CI alone; verify real Service Worker, localStorage, IndexedDB and Cache Storage capture/restore on device.
+
+
+## Branch 031 — Reader compact navigation test contract (24 December 2026)
+
+- [x] Align the Reader compact navigation test with the existing 40dp production sizing contract; rename the test to avoid claiming 48dp accessibility compliance.
+- [ ] Confirm Branch 031 CI retry after the Maven Central HTTP 429 dependency-download failure.
+- [ ] Device QA: verify actual rendered touch bounds and that adjacent Previous/Seek/Next controls remain usable without overlap.
+
+## Branch 032 — Best-effort Full App Backup (24 December 2026)
+
+- [x] Export selected backup modules independently. A failed adapter/serializer/validation step is recorded and skipped; later modules continue.
+- [x] Return an export report listing included modules and module failures; display included module names and skipped reasons.
+- [x] Continue the backup flow when PWA preparation fails, provided at least one non-PWA module remains selected.
+- [x] Continue sequential PWA capture after an individual PWA failure; return successful IDs/files and failure details.
+- [x] Omit the PWA module when no selected PWA capture succeeded; retain all successful non-PWA modules.
+- [x] Do not create an empty ZIP when every selected module fails.
+- [x] Prevalidate per-module JSON payload size before archive writing; preserve cancellation semantics.
+- [x] Add focused unit tests for independent module failures and partial PWA selection.
+- [ ] GitHub Actions verification and APK artifact inspection.
+- [ ] Device QA: simulate one module failure and one PWA capture failure; confirm remaining selected data is present and listed in the archive manifest.
+- [ ] Device QA: test all-module failure, PWA-only failure, user cancellation, destination permission loss and low-storage/output-stream failure.
+- [ ] Verify Copy Report and Log Keeper show skipped module/PWA reasons without sensitive data.

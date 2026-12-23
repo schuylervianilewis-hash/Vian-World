@@ -1,16 +1,16 @@
-# Vian World — Branch 031
+# Vian World — Branch 032
 
-**Branch number:** `031`  
-**Branch role:** Shield resource-collision repair, launcher/status-icon refresh reliability, Force Stop and Screen Cap backup coverage, PWA capture/restore diagnostics, and compact Reader navigation.  
-**Based on:** `feature/030-reliability-backup-diagnostics-20261223` (`030`)  
-**Base commit:** `ef5090e6c4c11d7bde5f3d4dcc4ca21f06a1b82e`  
-**Implementation plan:** `docs/implementation/BRANCH_031_PLAN.md`  
+**Branch number:** `032`  
+**Branch role:** Best-effort Full App Backup: isolate module failures, preserve successful modules, continue after individual PWA capture failures, and report skipped data.  
+**Based on:** `feature/031-reader-compact-test-contract-20261223` (`031`)  
+**Base commit:** `1b874e29bf33ad9ef81d28600c93bff5884502bd`  
+**Implementation plan:** `docs/implementation/BRANCH_032_PLAN.md`  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
 **Package:** `shura.el.viabhronicat`
 
-**Branch 031 scope:** Align the Reader compact navigation test with the 40dp production contract. Physical touch usability and CI verification remain pending.
+**Branch 032 scope:** Selected backup modules export independently. A failed module is recorded and skipped while successful modules continue. PWA site-data capture attempts each selected PWA independently; successful PWA captures and all successful non-PWA modules remain eligible for the ZIP. The result identifies included modules and skipped data. Restore transaction semantics are unchanged.
 
 ## Purpose (inherited from Branch 030)
 
@@ -20,7 +20,7 @@ PWA backup creation remains exclusively inside Full App Backup. Remove the stand
 
 ## Scope and boundaries
 
-See [the phase plan](docs/implementation/BRANCH_030_PLAN.md). Preserve the stable PWA ID so its `https://pwa-{id}.local` origin remains identical on restore. Export localStorage, IndexedDB, and Cache Storage through the PWA's own WebView origin; re-register bundled service workers after restore. Do not copy the shared WebView profile or claim the legacy `pwa_data/{id}` directory contains Chromium's complete site storage.
+See [the phase plan](docs/implementation/BRANCH_032_PLAN.md). Preserve the stable PWA ID so its `https://pwa-{id}.local` origin remains identical on restore. Export localStorage, IndexedDB, and Cache Storage through the PWA's own WebView origin; re-register bundled service workers after restore. Do not copy the shared WebView profile or claim the legacy `pwa_data/{id}` directory contains Chromium's complete site storage.
 
 Cookies and sessionStorage remain excluded. localStorage and IndexedDB may still contain authentication tokens; the archive is not encrypted. Do not treat PWA backup as safe portable storage for sensitive data until an encryption model is chosen. Screen Cap preserves the save-location string, but Android's persisted SAF permission is device-bound and may need to be granted again.
 
