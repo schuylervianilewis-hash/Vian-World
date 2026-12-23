@@ -1325,7 +1325,14 @@ object SidebarBackupV2 {
             )
         }
         payload.optJSONArray("forceStopWhitelistCurrent")?.let {
-            restoreForceStopWhitelistCurrent(it, bulkValues, bulkRemovals)
+            restoreForceStopWhitelistCurrent(
+                it,
+                prefs.getStringSet("force_stop_whitelist_current", null),
+                prefs.getStringSet("app_tracker_whitelist_current", null),
+                exactRollback,
+                bulkValues,
+                bulkRemovals
+            )
         }
         val notificationFilterCount = payload.optJSONObject("notificationFilters")?.let {
             restoreNotificationFilters(context, it, exactRollback)
@@ -1939,10 +1946,18 @@ object SidebarBackupV2 {
 
     internal fun restoreForceStopWhitelistCurrent(
         whitelist: JSONArray,
+        currentForceStop: Set<String>?,
+        currentTracker: Set<String>?,
+        exactRollback: Boolean,
         bulkValues: MutableMap<String, Any>,
         bulkRemovals: MutableSet<String>
     ) {
-        val values = (0 until whitelist.length()).map { whitelist.getString(it) }.toSet()
+        val incoming = (0 until whitelist.length()).map { whitelist.getString(it) }.toSet()
+        val values = if (exactRollback) {
+            incoming
+        } else {
+            currentForceStop.orEmpty() + currentTracker.orEmpty() + incoming
+        }
         listOf("force_stop_whitelist_current", "app_tracker_whitelist_current").forEach { key ->
             bulkValues[key] = values
             bulkRemovals.remove(key)

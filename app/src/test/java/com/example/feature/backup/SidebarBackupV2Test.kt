@@ -248,7 +248,7 @@ class SidebarBackupV2Test {
 
 
     @Test
-    fun primaryForceStopWhitelistIsExportedAndRestoredToBothLegacyPreferenceKeys() {
+    fun primaryForceStopWhitelistPreservesNormalMergeAndExactRollbackSemantics() {
         val exported = SidebarBackupV2.exportForceStopWhitelistCurrent(
             setOf("com.example.force"),
             setOf("com.example.tracker"),
@@ -259,11 +259,32 @@ class SidebarBackupV2Test {
 
         val bulkValues = linkedMapOf<String, Any>()
         val removals = linkedSetOf("force_stop_whitelist_current", "app_tracker_whitelist_current")
-        SidebarBackupV2.restoreForceStopWhitelistCurrent(exported, bulkValues, removals)
+        SidebarBackupV2.restoreForceStopWhitelistCurrent(
+            exported,
+            setOf("com.example.destination"),
+            setOf("com.example.old-tracker"),
+            false,
+            bulkValues,
+            removals
+        )
+        val merged = setOf("com.example.force", "com.example.destination", "com.example.old-tracker")
+        assertEquals(merged, bulkValues["force_stop_whitelist_current"])
+        assertEquals(merged, bulkValues["app_tracker_whitelist_current"])
+        assertTrue(removals.isEmpty())
 
-        val expected = setOf("com.example.force")
-        assertEquals(expected, bulkValues["force_stop_whitelist_current"])
-        assertEquals(expected, bulkValues["app_tracker_whitelist_current"])
+        bulkValues.clear()
+        removals.addAll(setOf("force_stop_whitelist_current", "app_tracker_whitelist_current"))
+        SidebarBackupV2.restoreForceStopWhitelistCurrent(
+            exported,
+            setOf("com.example.destination"),
+            setOf("com.example.old-tracker"),
+            true,
+            bulkValues,
+            removals
+        )
+        val exact = setOf("com.example.force")
+        assertEquals(exact, bulkValues["force_stop_whitelist_current"])
+        assertEquals(exact, bulkValues["app_tracker_whitelist_current"])
         assertTrue(removals.isEmpty())
     }
 
