@@ -219,7 +219,7 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
     val capturePwas = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        val nonPwaModules = pendingExportModules - ModularBackupArchive.MODULE_PWAS
+        val requestedModules = pendingExportModules
         fun continueWithRemainingModules() {
             if (pendingExportModules.isEmpty()) {
                 busy = false
@@ -240,14 +240,11 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
                 ids.all { it in selectedPwaBackupIds }
             if (validResult) {
                 val capturedIds = ids.orEmpty().toSet()
-                pendingPwaCapturedIds = capturedIds
+                val selection = resolveBackupExportSelection(requestedModules, selectedPwaBackupIds, capturedIds)
+                pendingPwaCapturedIds = selection.pwaIds
                 pendingPwaSiteDataFiles = ids.orEmpty().zip(paths.orEmpty()).associate { it.first to File(it.second) }
                 pendingPwaCaptureFailures = failures
-                pendingExportModules = if (capturedIds.isNotEmpty()) {
-                    nonPwaModules + ModularBackupArchive.MODULE_PWAS
-                } else {
-                    nonPwaModules
-                }
+                pendingExportModules = selection.modules
                 failures.forEach { detail -> updateReport("PWA_CAPTURE_ITEM", "Failed", detail) }
                 if (capturedIds.size < selectedPwaBackupIds.size) {
                     updateReport(
@@ -262,9 +259,10 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
             } else {
                 paths?.forEach { path -> File(path).takeIf { it.isFile }?.delete() }
                 pendingPwaSiteDataFiles = emptyMap()
-                pendingPwaCapturedIds = emptySet()
+                val selection = resolveBackupExportSelection(requestedModules, selectedPwaBackupIds, emptySet())
+                pendingPwaCapturedIds = selection.pwaIds
                 pendingPwaCaptureFailures = listOf("PWA capture returned an incomplete or mismatched result")
-                pendingExportModules = nonPwaModules
+                pendingExportModules = selection.modules
                 updateReport("PWA_CAPTURE", "Failed", pendingPwaCaptureFailures.single())
                 continueWithRemainingModules()
             }
@@ -272,9 +270,10 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
             val message = result.data?.getStringExtra(PwaBackupCaptureCoordinatorActivity.EXTRA_ERROR)
                 ?: "capture cancelled or could not start"
             pendingPwaSiteDataFiles = emptyMap()
-            pendingPwaCapturedIds = emptySet()
+            val selection = resolveBackupExportSelection(requestedModules, selectedPwaBackupIds, emptySet())
+            pendingPwaCapturedIds = selection.pwaIds
             pendingPwaCaptureFailures = listOf(message)
-            pendingExportModules = nonPwaModules
+            pendingExportModules = selection.modules
             updateReport("PWA_CAPTURE", "Failed", message)
             continueWithRemainingModules()
         }
