@@ -25,7 +25,13 @@ class ModularBackupArchiveTest {
             mapOf(
                 ModularBackupArchive.MODULE_LAUNCHER to JSONObject().put("schema_version", 2),
                 ModularBackupArchive.MODULE_SIDEBAR to JSONObject().put("schemaVersion", 3),
-                ModularBackupArchive.MODULE_READER_SETTINGS to JSONObject().put("schemaVersion", 2).put("trackerBooks", org.json.JSONArray())
+                ModularBackupArchive.MODULE_READER_SETTINGS to JSONObject().put("schemaVersion", 2).put("trackerBooks", org.json.JSONArray()),
+                ModularBackupArchive.MODULE_SCREEN_CAP to JSONObject()
+                    .put("schemaVersion", 1)
+                    .put("saveLocation", "Default (Pictures/Screenshots)")
+                    .put("screenshotDelaySeconds", 2)
+                    .put("recordQuality", 720)
+                    .put("recordAudio", false)
             )
         )
 
@@ -35,10 +41,11 @@ class ModularBackupArchiveTest {
         assertEquals("test-version", parsed.appVersion)
         assertEquals(42L, parsed.versionCode)
         assertEquals("debug", parsed.buildType)
-        assertEquals(setOf("launcher", "sidebar", "reader_settings"), parsed.modules.keys)
+        assertEquals(setOf("launcher", "sidebar", "reader_settings", "screen_cap"), parsed.modules.keys)
         assertEquals(2, parsed.modules.getValue("launcher").getInt("schema_version"))
         assertEquals(3, parsed.moduleSchemaVersions.getValue("sidebar"))
         assertEquals(2, parsed.moduleSchemaVersions.getValue("reader_settings"))
+        assertEquals(1, parsed.moduleSchemaVersions.getValue("screen_cap"))
     }
 
 

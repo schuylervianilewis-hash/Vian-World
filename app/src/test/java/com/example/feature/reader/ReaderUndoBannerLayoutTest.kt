@@ -2,6 +2,7 @@ package com.example.feature.reader
 
 import android.content.Context
 import com.example.feature.reader.ReaderReadingView
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -12,6 +13,17 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ReaderUndoBannerLayoutTest {
+
+    @Test
+    fun chapterNavigationControlsUseTheReducedFortyDpRowHeight() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val view = ReaderReadingView(context, onBackToLibrary = {})
+        try {
+            assertEquals(view.getDpForTesting(40), view.getChapterNavTouchTargetPxForTesting())
+        } finally {
+            view.releaseResources()
+        }
+    }
 
     @Test
     fun undoBannerIsPlacedInOverlayFrameInsteadOfReflowingReadingContent() {
