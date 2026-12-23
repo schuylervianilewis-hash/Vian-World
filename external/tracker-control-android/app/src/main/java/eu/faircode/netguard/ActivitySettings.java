@@ -32,7 +32,7 @@ public class ActivitySettings extends SettingsHostActivity {
     protected void onCreate(Bundle savedInstanceState) {
         setTheme(R.style.AppThemeRed_NoActionBar);
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_settings);
+        setContentView(R.layout.activity_shield_settings);
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         if (toolbar != null) {

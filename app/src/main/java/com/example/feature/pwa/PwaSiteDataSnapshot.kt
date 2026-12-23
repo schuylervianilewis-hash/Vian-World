@@ -17,6 +17,19 @@ import java.io.RandomAccessFile
 object PwaSiteDataSnapshot {
     const val MAX_BYTES = 32L * 1024L * 1024L
     const val CHUNK_BYTES = 24 * 1024
+    const val CAPTURE_PAGE_PATH = "/__vian_capture__"
+    const val RESTORE_PAGE_PATH = "/__vian_restore__"
+
+    fun capturePageUrl(virtualHost: String): String = pageUrl(virtualHost, CAPTURE_PAGE_PATH)
+    fun restorePageUrl(virtualHost: String): String = pageUrl(virtualHost, RESTORE_PAGE_PATH)
+
+    private fun pageUrl(virtualHost: String, path: String): String {
+        require(virtualHost.matches(Regex("^pwa-[A-Za-z0-9_-]{1,64}\\.local$"))) {
+            "Invalid PWA backup virtual host"
+        }
+        require(path == CAPTURE_PAGE_PATH || path == RESTORE_PAGE_PATH) { "Invalid PWA backup page path" }
+        return "https://$virtualHost$path"
+    }
 
     fun captureFile(context: Context, pwaId: String): File =
         File(File(context.filesDir, "pwa_backup_staging"), safeId(pwaId) + ".site-data.json")

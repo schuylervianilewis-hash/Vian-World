@@ -10,6 +10,7 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import com.example.core.LogKeeper
 import java.io.File
 
 /**
@@ -97,6 +98,7 @@ class PwaBackupCaptureCoordinatorActivity : ComponentActivity() {
     private fun handlePlayerResult(result: ActivityResult) {
         if (result.resultCode != Activity.RESULT_OK) {
             val message = result.data?.getStringExtra("ERROR") ?: "PWA site-data capture was cancelled"
+            LogKeeper.logError(this, "PwaBackupCapture", "PWA_BACKUP_CAPTURE_FAILED stage=webview_result reason=$message")
             setResult(Activity.RESULT_CANCELED, Intent().putExtra(EXTRA_ERROR, message))
             finish()
             return
@@ -129,6 +131,7 @@ class PwaBackupCaptureCoordinatorActivity : ComponentActivity() {
             return
         }
         totalCapturedBytes = nextTotal
+        LogKeeper.log(this, "PwaBackupCapture", "PWA_BACKUP_CAPTURE_COMPLETE bytes=${file.length()}")
         capturedIds.add(actualId)
         capturedPaths.add(file.absolutePath)
         currentIndex++

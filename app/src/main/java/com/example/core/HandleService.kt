@@ -78,6 +78,11 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                     isScreenOn = true
                     LogKeeper.logLifecycle(context, "HandleService", "SCREEN_ON", "Handles attached")
                     netSpeedManager?.setScreenState(true)
+                    if (networkConnectivityMonitor != null) {
+                        networkConnectivityMonitor?.refresh()
+                    } else {
+                        refreshNetworkIndicatorState(forceNotification = true)
+                    }
                     attachHandles()
                 }
                 Intent.ACTION_SCREEN_OFF -> {
@@ -90,15 +95,25 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                 Intent.ACTION_USER_PRESENT -> {
                     isScreenOn = true
                     LogKeeper.logLifecycle(context, "HandleService", "USER_PRESENT", "Keyguard unlocked - ensuring handles attached")
+                    netSpeedManager?.setScreenState(true)
+                    if (networkConnectivityMonitor != null) {
+                        networkConnectivityMonitor?.refresh()
+                    } else {
+                        refreshNetworkIndicatorState(forceNotification = true)
+                    }
                     if (activeHandleViews.isEmpty()) {
                         attachHandles()
                     }
                 }
                 InternetPauseManager.ACTION_STATE_CHANGED -> {
-                    networkConnectivityMonitor?.refresh()
-                    // Pause toggles can leave the underlying network state unchanged.
-                    // Still republish the notification so a stale stop glyph cannot linger.
-                    refreshNetworkIndicatorState(forceNotification = true)
+                    // Let the monitor re-read Android's active network before recomputing the
+                    // combined Pause/WireGuard state. A synchronous refresh here used the old
+                    // cached network state and could republish a stale stop glyph.
+                    if (networkConnectivityMonitor != null) {
+                        networkConnectivityMonitor?.refresh()
+                    } else {
+                        refreshNetworkIndicatorState(forceNotification = true)
+                    }
                 }
                 ACTION_RELOAD_HANDLES -> {
                     LogKeeper.logLifecycle(context, "HandleService", "RELOAD_HANDLES", "Reloading handles on configuration change")

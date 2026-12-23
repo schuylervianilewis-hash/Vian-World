@@ -762,14 +762,14 @@ class PwaPlayerActivity : ComponentActivity() {
 
                 val finishedUrl = url.orEmpty()
                 when {
-                    isBackupCapture && !backupCaptureStarted && !finishedUrl.contains("/__vian_") -> {
+                    isBackupCapture && !backupCaptureStarted && finishedUrl == PwaSiteDataSnapshot.capturePageUrl(virtualHost) -> {
                         backupCaptureStarted = true
                         view?.postDelayed({
                             view.evaluateJavascript(PwaSiteDataSnapshot.captureScript(), null)
                         }, 500L)
                         return
                     }
-                    siteDataFlowStage == "capture_old" && !finishedUrl.contains("/__vian_") -> {
+                    siteDataFlowStage == "capture_old" && finishedUrl == PwaSiteDataSnapshot.restorePageUrl(virtualHost) -> {
                         siteDataFlowStage = "capture_old_running"
                         view?.evaluateJavascript(PwaSiteDataSnapshot.captureScript(), null)
                         return
@@ -859,7 +859,7 @@ class PwaPlayerActivity : ComponentActivity() {
                 // 1. Intercept virtual domain requests or fallback file scheme requests (local package assets)
                 if ((scheme == "https" || scheme == "http") && host == virtualHost) {
                     val path = url.path ?: "/"
-                    if (path == "/__vian_capture__" || path == "/__vian_restore__") {
+                    if (path == PwaSiteDataSnapshot.CAPTURE_PAGE_PATH || path == PwaSiteDataSnapshot.RESTORE_PAGE_PATH) {
                         return WebResourceResponse(
                             "text/html",
                             "UTF-8",
@@ -929,14 +929,7 @@ class PwaPlayerActivity : ComponentActivity() {
                 onRestoreComplete = { _, _ -> }
             )
             wv.addJavascriptInterface(siteDataBridge!!, "VianPwaBackupBridge")
-            val originBase = "https://$virtualHost/"
-            wv.loadDataWithBaseURL(
-                originBase,
-                PwaSiteDataSnapshot.blankPageHtml(),
-                "text/html",
-                "UTF-8",
-                originBase
-            )
+            wv.loadUrl(PwaSiteDataSnapshot.capturePageUrl(virtualHost))
         } else {
             val pending = PwaSiteDataSnapshot.pendingFile(this, entity.id)
             if (pending.isFile && pending.length() in 1..PwaSiteDataSnapshot.MAX_BYTES) {
@@ -993,14 +986,7 @@ class PwaPlayerActivity : ComponentActivity() {
                 )
                 wv.addJavascriptInterface(siteDataBridge!!, "VianPwaBackupBridge")
                 siteDataFlowStage = "capture_old"
-                val originBase = "https://$virtualHost/"
-                wv.loadDataWithBaseURL(
-                    originBase,
-                    PwaSiteDataSnapshot.blankPageHtml(),
-                    "text/html",
-                    "UTF-8",
-                    originBase
-                )
+                wv.loadUrl(PwaSiteDataSnapshot.restorePageUrl(virtualHost))
             } else {
                 if (pending.exists()) {
                     val failed = PwaSiteDataSnapshot.failedFile(this, entity.id)
