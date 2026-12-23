@@ -41,4 +41,28 @@ class ModularBackupManagerTest {
         assertTrue(result.exported.isEmpty())
         assertEquals(setOf("launcher", "sidebar"), result.failures.keys)
     }
+
+    @Test
+    fun pwaCaptureFailureDoesNotRemoveOtherSelectedBackupModules() {
+        val result = resolveBackupExportSelection(
+            requestedModules = setOf("launcher", "firewall", ModularBackupArchive.MODULE_PWAS),
+            requestedPwaIds = setOf("pwa-a", "pwa-b"),
+            capturedPwaIds = emptySet()
+        )
+
+        assertEquals(setOf("launcher", "firewall"), result.modules)
+        assertTrue(result.pwaIds.isEmpty())
+    }
+
+    @Test
+    fun partialPwaCaptureIncludesOnlySuccessfulPwasAndKeepsOtherModules() {
+        val result = resolveBackupExportSelection(
+            requestedModules = setOf("launcher", ModularBackupArchive.MODULE_PWAS),
+            requestedPwaIds = setOf("pwa-a", "pwa-b"),
+            capturedPwaIds = setOf("pwa-b", "not-selected")
+        )
+
+        assertEquals(setOf("launcher", ModularBackupArchive.MODULE_PWAS), result.modules)
+        assertEquals(setOf("pwa-b"), result.pwaIds)
+    }
 }
