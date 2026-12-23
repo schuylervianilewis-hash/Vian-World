@@ -114,7 +114,7 @@ class PwaBackupCaptureCoordinatorActivity : ComponentActivity() {
         if (expectedId == null || actualId != expectedId || file == null || !file.isFile ||
             file.length() !in 1..PwaSiteDataSnapshot.MAX_BYTES) {
             val id = expectedId ?: "unknown"
-            file?.takeIf { it.isFile }?.delete()
+            file?.let { deleteStagedFile(it) }
             val message = "PWA site-data capture returned an invalid file"
             captureFailures.add("$id: $message")
             LogKeeper.logError(this, "PwaBackupCapture", "PWA_BACKUP_CAPTURE_FAILED pwa=$id stage=file_validation reason=$message")
@@ -141,8 +141,18 @@ class PwaBackupCaptureCoordinatorActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        if (!captureCompleted) capturedPaths.forEach { File(it).delete() }
+        if (!captureCompleted) capturedPaths.forEach { path -> deleteStagedFile(File(path)) }
         super.onDestroy()
+    }
+
+    private fun deleteStagedFile(file: File) {
+        runCatching {
+            val root = File(filesDir, "pwa_backup_staging").canonicalFile
+            val candidate = file.canonicalFile
+            if (candidate.isFile && candidate.path.startsWith(root.path + File.separator)) {
+                candidate.delete()
+            }
+        }
     }
 
     companion object {
