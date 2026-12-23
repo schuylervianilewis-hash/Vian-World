@@ -153,6 +153,14 @@ object SidebarBackupV2 {
             whitelist.sorted().forEach(::put)
         })
         payload.put("forceStopWhitelists", exportForceStopWhitelists(prefs, containersJson, primaryContainerId))
+        payload.put(
+            "forceStopWhitelistCurrent",
+            exportForceStopWhitelistCurrent(
+                prefs.getStringSet("force_stop_whitelist_current", null),
+                prefs.getStringSet("app_tracker_whitelist_current", null),
+                prefs.getStringSet("app_tracker_whitelist_cache", null)
+            )
+        )
 
         require(payload.toString().toByteArray(Charsets.UTF_8).size <= MAX_PAYLOAD_BYTES) {
             "Sidebar backup is too large. Reduce the number or size of custom icons and try again."
@@ -161,7 +169,7 @@ object SidebarBackupV2 {
         return payload
     }
 
-    private fun exportForceStopWhitelists(
+    internal fun exportForceStopWhitelists(
         prefs: SharedPreferences,
         containers: JSONArray,
         primaryContainerId: String
@@ -736,6 +744,9 @@ object SidebarBackupV2 {
         if (payload.has("scheduler")) validateScheduler(payload.getJSONObject("scheduler"))
         if (payload.has("appTrackerWhitelist")) {
             validateStringArray(payload.getJSONArray("appTrackerWhitelist"), 1000, 256, "App Tracker package")
+        }
+        if (payload.has("forceStopWhitelistCurrent")) {
+            validateForceStopPackages(payload.getJSONArray("forceStopWhitelistCurrent"))
         }
         if (payload.has("forceStopWhitelists")) {
             val whitelists = payload.getJSONObject("forceStopWhitelists")
@@ -1312,6 +1323,9 @@ object SidebarBackupV2 {
                 bulkValues,
                 bulkRemovals
             )
+        }
+        payload.optJSONArray("forceStopWhitelistCurrent")?.let {
+            restoreForceStopWhitelistCurrent(it, bulkValues, bulkRemovals)
         }
         val notificationFilterCount = payload.optJSONObject("notificationFilters")?.let {
             restoreNotificationFilters(context, it, exactRollback)
@@ -1915,6 +1929,36 @@ object SidebarBackupV2 {
         legacy: Set<String>?
     ): Set<String> = (forceStop ?: tracker ?: legacy).orEmpty()
 
+    internal fun exportForceStopWhitelistCurrent(
+        forceStop: Set<String>?,
+        tracker: Set<String>?,
+        legacy: Set<String>?
+    ): JSONArray = JSONArray().apply {
+        selectForceStopWhitelistSource(forceStop, tracker, legacy).sorted().forEach(::put)
+    }
+
+    internal fun restoreForceStopWhitelistCurrent(
+        whitelist: JSONArray,
+        bulkValues: MutableMap<String, Any>,
+        bulkRemovals: MutableSet<String>
+    ) {
+        val values = (0 until whitelist.length()).map { whitelist.getString(it) }.toSet()
+        listOf("force_stop_whitelist_current", "app_tracker_whitelist_current").forEach { key ->
+            bulkValues[key] = values
+            bulkRemovals.remove(key)
+        }
+    }
+
+    private fun validateForceStopPackages(packages: JSONArray) {
+        validateStringArray(packages, 1000, 256, "Force Stop package")
+        val packagePattern = Regex("^[A-Za-z0-9_]+(\\\\.[A-Za-z0-9_]+)+$")
+        for (index in 0 until packages.length()) {
+            require(packagePattern.matches(packages.getString(index))) {
+                "Invalid Force Stop package name"
+            }
+        }
+    }
+
     @Suppress("UNUSED_PARAMETER")
     internal fun mergeForceStopWhitelist(
         existing: Set<String>,
@@ -1922,7 +1966,7 @@ object SidebarBackupV2 {
         exactRollback: Boolean
     ): Set<String> = incoming.toSet()
 
-    private fun restoreForceStopWhitelists(
+    internal fun restoreForceStopWhitelists(
         prefs: SharedPreferences,
         whitelists: JSONObject,
         primaryContainerId: String,

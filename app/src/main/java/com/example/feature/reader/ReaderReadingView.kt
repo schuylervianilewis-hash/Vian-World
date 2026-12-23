@@ -159,7 +159,7 @@ class ReaderReadingView(
 
     companion object {
         const val PROGRESS_MAX_PERMILLE = 1000
-        internal const val CHAPTER_NAV_TOUCH_TARGET_DP = 48
+        internal const val CHAPTER_NAV_TOUCH_TARGET_DP = 40
         internal const val UNDO_CHAPTER_JUMP_THRESHOLD = 4
         internal const val CHAPTER_EDGE_HOLD_MS = 1000L
 

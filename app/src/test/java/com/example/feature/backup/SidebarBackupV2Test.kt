@@ -246,6 +246,27 @@ class SidebarBackupV2Test {
         )
     }
 
+
+    @Test
+    fun primaryForceStopWhitelistIsExportedAndRestoredToBothLegacyPreferenceKeys() {
+        val exported = SidebarBackupV2.exportForceStopWhitelistCurrent(
+            setOf("com.example.force"),
+            setOf("com.example.tracker"),
+            setOf("com.example.legacy")
+        )
+        assertEquals(1, exported.length())
+        assertEquals("com.example.force", exported.getString(0))
+
+        val bulkValues = linkedMapOf<String, Any>()
+        val removals = linkedSetOf("force_stop_whitelist_current", "app_tracker_whitelist_current")
+        SidebarBackupV2.restoreForceStopWhitelistCurrent(exported, bulkValues, removals)
+
+        val expected = setOf("com.example.force")
+        assertEquals(expected, bulkValues["force_stop_whitelist_current"])
+        assertEquals(expected, bulkValues["app_tracker_whitelist_current"])
+        assertTrue(removals.isEmpty())
+    }
+
     @Test
     fun restoreReplacesTheWhitelistForEachContainerRepresentedInBackup() {
         val existing = setOf("com.example.keep", "org.example.old")

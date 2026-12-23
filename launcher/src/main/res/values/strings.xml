@@ -74,7 +74,7 @@
     <string name="folder_created">Folder created</string>
     <string name="app_added_to_home">\"%1$s\" added to home screen</string>
     <string name="no_shortcuts_available">No shortcut providers available</string>
-    <string name="change_icon">Change icon</string>
+    <string name="change_icon">Edit</string>
     <string name="choose_from_gallery">Choose from gallery</string>
     <string name="choose_from_apps">Choose from installed apps</string>
     <string name="reset_to_default_icon">Reset to default icon</string>

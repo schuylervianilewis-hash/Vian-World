@@ -162,7 +162,11 @@ class AllAppsFragment(
     }
 
     fun gotLaunchers(appLaunchers: List<AppLauncher>) {
-        launchers = sortAppLaunchers(appLaunchers)
+        val sorted = sortAppLaunchers(appLaunchers)
+        // MainActivity offers the cached catalogue again on every resume. Re-submitting
+        // an identical list forces RecyclerView rows to rebind and reload their icons.
+        if (getAdapter() != null && launchers == sorted) return
+        launchers = sorted
         setupAdapter(launchers)
     }
 
