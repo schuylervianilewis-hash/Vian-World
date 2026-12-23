@@ -43,8 +43,9 @@ Made on a low-end phone using GitHub and ChatGPT, with a little Claude along the
 | `028` | `feature/028-reader-sidebar-reliability-crash-fixes-20261221` | Reader retained fold/TTS continuity, Sidebar edit and picker reliability, launcher cache, Shield/backup/symbol-picker crash fixes, and regression verification |
 | `029` | `feature/029-full-app-pwa-backup-restore-20261223` | Full App Backup optional PWA selection, original dist ZIPs, per-origin persistent site data, metadata/permissions/preferences, normalized icons, bounded streaming and transactional restore |
 | `030` | `feature/030-reliability-backup-diagnostics-20261223` | Shield resource collision, Launcher/Network indicator refresh reliability, Force Stop and Screen Cap backup, PWA capture lifecycle and diagnostics, Copy Report/Log Keeper integration, compact Reader progress row, and Edit menu label |
+| `031` | `feature/031-reader-compact-test-contract-20261223` | Reader compact navigation test contract; CI and device QA pending |
 
-Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch `030` is the current development branch, based on Branch `029`; Branch `029` is the Full App PWA backup/restore line; Branch `028` is the Reader/Sidebar reliability line; Branch `027` is the Internet Pause bypass-preservation line; Branch `026` is the Log Keeper diagnostics line; Branch `025` is the Sidebar/Reader/Shield reliability line; Branch `024` remains the Shield ActivityMain task-affinity line; Branch `023` remains the Sidebar Folder/element editing line. The next new branch number is `031`. Existing older branches are intentionally left untouched and are not being classified retroactively.
+Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch `031` is the current development branch, based on Branch `030`; Branch `029` is the Full App PWA backup/restore line; Branch `028` is the Reader/Sidebar reliability line; Branch `027` is the Internet Pause bypass-preservation line; Branch `026` is the Log Keeper diagnostics line; Branch `025` is the Sidebar/Reader/Shield reliability line; Branch `024` remains the Shield ActivityMain task-affinity line; Branch `023` remains the Sidebar Folder/element editing line. The next new branch number is `032`. Existing older branches are intentionally left untouched and are not being classified retroactively.
 
 ## Features
 
@@ -54,7 +55,7 @@ Branch `000` is reserved for `main`. Numbered branches remain sequential; Branch
 
 GitHub is the source of truth for Vian World. ChatGPT edits this repository directly; GitHub Actions builds and tests the APK.
 
-> Branch `016` remains the recovery baseline created from Branch `008`; Branch `015` remains a historical behavioural reference. Branches `018`–`022` are retained as historical Firewall and Reader reference lines, not as the current development head. Branches `023`–`030` are the later sequential development lines listed above; Branch `030` is the current development branch and is based on Branch `029`. Do not assume `main` contains the latest app changes.
+> Branch `016` remains the recovery baseline created from Branch `008`; Branch `015` remains a historical behavioural reference. Branches `018`–`022` are retained as historical Firewall and Reader reference lines, not as the current development head. Branches `023`–`031` are the later sequential development lines listed above; Branch `031` is the current development branch and is based on Branch `030`. Do not assume `main` contains the latest app changes.
 
 ## License
 
