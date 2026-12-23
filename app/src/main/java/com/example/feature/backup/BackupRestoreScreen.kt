@@ -147,6 +147,8 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
         if (uri == null) {
             pendingPwaSiteDataFiles.values.forEach { it.delete() }
             pendingPwaSiteDataFiles = emptyMap()
+            pendingPwaCapturedIds = emptySet()
+            pendingPwaCaptureFailures = emptyList()
             busy = false
             status = "Backup creation cancelled."
             updateReport("DESTINATION_SELECTION", "Cancelled")
@@ -178,15 +180,20 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
                         addAll(pendingPwaCaptureFailures.map { "PWA capture: $it" })
                         exportReport.failures.forEach { (module, reason) -> add("$module: $reason") }
                     }
-                    allFailures.forEach { detail ->
-                        updateReport("MODULE_EXPORT", "Failed", detail)
+                    exportReport.failures.forEach { (module, reason) ->
+                        updateReport("MODULE_EXPORT_$module", "Failed", reason)
+                    }
+                    val includedLabels = exportReport.includedModules.map { module ->
+                        backupModuleChoices.firstOrNull { it.id == module }?.title
+                            ?: if (module == ModularBackupArchive.MODULE_PWAS) "Offline PWAs" else module
                     }
                     status = buildString {
-                        append("Backup created with ${exportReport.includedModules.size} module(s)")
-                        if (selectedPwaIds.isNotEmpty()) append(" and ${selectedPwaIds.size} PWA(s)")
+                        append("Backup created. Included: ")
+                        append(includedLabels.joinToString(", "))
+                        if (selectedPwaIds.isNotEmpty()) append(" (${selectedPwaIds.size} PWA(s))")
                         append('.')
                         if (allFailures.isNotEmpty()) {
-                            append(" Some selected data was skipped: ")
+                            append(" Skipped: ")
                             append(allFailures.joinToString("; "))
                         }
                     }

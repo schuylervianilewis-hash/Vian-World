@@ -35,7 +35,7 @@ object ModularBackupArchive {
     private const val MANIFEST_PATH = "manifest.json"
     private const val CHECKSUMS_PATH = "checksums.json"
     private const val MAX_ENTRIES = 128
-    private const val MAX_JSON_ENTRY_BYTES = 24 * 1024 * 1024
+    internal const val MAX_JSON_ENTRY_BYTES = 24 * 1024 * 1024
     private const val MAX_BINARY_ENTRY_BYTES = 256L * 1024L * 1024L
     private const val MAX_TOTAL_BYTES = 768L * 1024L * 1024L
     private const val MAX_COMPRESSION_RATIO = 2000L

@@ -249,6 +249,10 @@ object ModularBackupManager {
     }
 
     private fun validateModule(module: String, payload: JSONObject) {
+        val payloadBytes = payload.toString().toByteArray(Charsets.UTF_8)
+        require(payloadBytes.isNotEmpty() && payloadBytes.size <= ModularBackupArchive.MAX_JSON_ENTRY_BYTES) {
+            "$module backup payload exceeds the safe per-module archive size limit"
+        }
         when (module) {
             ModularBackupArchive.MODULE_LAUNCHER -> validateLauncher(payload)
             ModularBackupArchive.MODULE_FIREWALL -> ModularFirewallBackup.validate(payload)
