@@ -1,7 +1,10 @@
 package com.example.feature.backup
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -80,6 +83,11 @@ private val backupModuleChoices = listOf(
         ModularBackupArchive.MODULE_READER_SETTINGS,
         "Reader Settings & Book Tracker",
         "Reader appearance, auto-scroll and text-to-speech settings, plus Book Tracker records. EPUB binaries, Reader library, reading resume state and SAF folder grants are excluded."
+    ),
+    BackupModuleChoice(
+        ModularBackupArchive.MODULE_SCREEN_CAP,
+        "Screen Cap",
+        "Screenshot save location and delay, recording quality and audio preference. A custom SAF folder permission may need to be granted again on another device."
     )
 )
 
@@ -104,6 +112,27 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
     var pendingPwaSiteDataFiles by remember { mutableStateOf(emptyMap<String, File>()) }
     var restorePwaItems by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     var restorePwaSelection by remember { mutableStateOf(emptySet<String>()) }
+    var activeReportId by remember { mutableStateOf("") }
+    var activeReportOperation by remember { mutableStateOf("BACKUP_RESTORE") }
+    var latestReport by remember { mutableStateOf("Vian World Backup & Restore\\nNo operation has been run yet.") }
+
+    fun beginReport(operation: String, stage: String) {
+        activeReportId = BackupRestoreDiagnostics.newReportId()
+        activeReportOperation = operation
+        latestReport = BackupRestoreDiagnostics.record(context, activeReportId, operation, stage, "Started")
+    }
+
+    fun updateReport(
+        stage: String,
+        outcome: String,
+        errorMessage: String? = null,
+        failure: Throwable? = null
+    ) {
+        if (activeReportId.isBlank()) beginReport(activeReportOperation, stage)
+        latestReport = BackupRestoreDiagnostics.record(
+            context, activeReportId, activeReportOperation, stage, outcome, errorMessage, failure
+        )
+    }
 
     DisposableEffect(parsedArchive) {
         val heldArchive = parsedArchive
@@ -118,12 +147,14 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
             pendingPwaSiteDataFiles = emptyMap()
             busy = false
             status = "Backup creation cancelled."
+            updateReport("DESTINATION_SELECTION", "Cancelled")
         } else {
             val selected = pendingExportModules
             val selectedPwaIds = if (ModularBackupArchive.MODULE_PWAS in selected) selectedPwaBackupIds else emptySet()
             val siteDataFiles = pendingPwaSiteDataFiles
             busy = true
             status = "Creating backup…"
+            updateReport("ARCHIVE_EXPORT", "Started")
             scope.launch {
                 val result = withContext(Dispatchers.IO) {
                     runCatching {
@@ -138,10 +169,14 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
                 }
                 pendingPwaSiteDataFiles = emptyMap()
                 busy = false
-                status = result.fold(
-                    onSuccess = { "Backup created with ${selected.size} module(s)${if (selectedPwaIds.isNotEmpty()) " and ${selectedPwaIds.size} PWA(s)" else ""}." },
-                    onFailure = { "Backup failed: ${it.message ?: "unknown error"}" }
-                )
+                val failure = result.exceptionOrNull()
+                if (failure == null) {
+                    status = "Backup created with ${selected.size} module(s)${if (selectedPwaIds.isNotEmpty()) " and ${selectedPwaIds.size} PWA(s)" else ""}."
+                    updateReport("ARCHIVE_EXPORT", "Completed")
+                } else {
+                    status = "Backup failed: ${failure.message ?: "unknown error"}"
+                    updateReport("ARCHIVE_EXPORT", "Failed", failure.message, failure)
+                }
             }
         }
     }
@@ -154,17 +189,20 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
             val paths = result.data?.getStringArrayListExtra(PwaBackupCaptureCoordinatorActivity.EXTRA_CAPTURED_PATHS)
             if (ids != null && paths != null && ids.size == selectedPwaBackupIds.size && ids.size == paths.size) {
                 pendingPwaSiteDataFiles = ids.zip(paths).associate { it.first to File(it.second) }
+                updateReport("PWA_CAPTURE", "Completed")
                 createDocument.launch("vian-world-backup.zip")
             } else {
                 paths?.forEach { File(it).delete() }
                 pendingPwaSiteDataFiles = emptyMap()
                 busy = false
                 status = "PWA site-data capture returned an incomplete result. No backup was created."
+                updateReport("PWA_CAPTURE", "Failed", "Capture returned an incomplete result")
             }
         } else {
             busy = false
-            status = "PWA backup preparation failed: " +
-                (result.data?.getStringExtra(PwaBackupCaptureCoordinatorActivity.EXTRA_ERROR) ?: "capture cancelled")
+            val message = result.data?.getStringExtra(PwaBackupCaptureCoordinatorActivity.EXTRA_ERROR) ?: "capture cancelled"
+            status = "PWA backup preparation failed: " + message
+            updateReport("PWA_CAPTURE", "Failed", message)
         }
     }
 
@@ -172,6 +210,7 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
+            beginReport("RESTORE", "ARCHIVE_VALIDATION")
             busy = true
             status = "Validating backup…"
             scope.launch {
@@ -192,6 +231,7 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
                             ?: emptyList()
                         restorePwaSelection = restorePwaItems.map { it.first }.toSet()
                         status = "Backup validated. Choose which modules and PWAs to restore."
+                        updateReport("ARCHIVE_VALIDATION", "Validated")
                     },
                     onFailure = {
                         parsedArchive?.close()
@@ -200,6 +240,7 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
                         restorePwaItems = emptyList()
                         restorePwaSelection = emptySet()
                         status = "Backup rejected: ${it.message ?: "invalid archive"}"
+                        updateReport("ARCHIVE_VALIDATION", "Failed", it.message, it)
                     }
                 )
             }
@@ -295,7 +336,8 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
                     }
                     Button(
                         onClick = {
-                            pendingExportModules = exportSelection +
+                            beginReport("BACKUP", if (pwaBackupEnabled) "PWA_CAPTURE" else "DESTINATION_SELECTION")
+                             pendingExportModules = exportSelection +
                                 if (pwaBackupEnabled) setOf(ModularBackupArchive.MODULE_PWAS) else emptySet()
                             pendingPwaSiteDataFiles = emptyMap()
                             if (pwaBackupEnabled) {
@@ -412,13 +454,17 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
                                             restoreSelection = emptySet()
                                             restorePwaItems = emptyList()
                                             restorePwaSelection = emptySet()
-                                            val restored = "Restored: ${it.restoredModules.joinToString(", ")}."
+                                            updateReport("RESTORE", "Completed")
+                                             val restored = "Restored: ${it.restoredModules.joinToString(", ")}."
                                             val details = it.details.joinToString(" ")
                                             val warningText = if (it.warnings.isEmpty()) "" else
                                                 " Warnings: " + it.warnings.take(8).joinToString(" ")
                                             listOf(restored, details, warningText).filter { part -> part.isNotBlank() }.joinToString(" ")
                                         },
-                                        onFailure = { "Restore failed: ${it.message ?: "unknown error"}" }
+                                        onFailure = {
+                                             updateReport("RESTORE", "Failed", it.message, it)
+                                             "Restore failed: ${it.message ?: "unknown error"}"
+                                         }
                                     )
                                 }
                             },
@@ -443,6 +489,23 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
             }
             status?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium)
+            }
+            OutlinedButton(
+                onClick = {
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(
+                            ClipData.newPlainText("Vian World Backup & Restore report", latestReport)
+                        )
+                        Toast.makeText(context, "Backup & Restore report copied", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Clipboard is unavailable", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Copy Report")
             }
         }
     }
