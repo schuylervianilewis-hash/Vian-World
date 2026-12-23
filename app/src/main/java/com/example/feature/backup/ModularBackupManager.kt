@@ -14,6 +14,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.OutputStream
+import java.util.concurrent.CancellationException
 
 data class BackupRestoreReport(
     val restoredModules: List<String>,
@@ -42,6 +43,8 @@ internal fun <T> exportModulesIndependently(
     moduleIds.distinct().sorted().forEach { module ->
         try {
             exported[module] = exporter(module)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (failure: Exception) {
             failures[module] = failure.message?.take(1200)
                 ?: failure.javaClass.simpleName
