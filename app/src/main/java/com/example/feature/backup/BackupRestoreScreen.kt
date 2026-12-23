@@ -63,6 +63,23 @@ private data class BackupModuleChoice(
     val description: String
 )
 
+private fun isValidPwaCaptureFile(context: android.content.Context, file: File): Boolean =
+    runCatching {
+        val root = File(context.filesDir, "pwa_backup_staging").canonicalFile
+        val candidate = file.canonicalFile
+        candidate.isFile && candidate.length() > 0L &&
+            candidate.path.startsWith(root.path + File.separator)
+    }.getOrDefault(false)
+
+private fun deletePwaCaptureFiles(context: android.content.Context, paths: List<String>) {
+    paths.forEach { path ->
+        runCatching {
+            val file = File(path)
+            if (isValidPwaCaptureFile(context, file)) file.canonicalFile.delete()
+        }
+    }
+}
+
 private val backupModuleChoices = listOf(
     BackupModuleChoice(
         ModularBackupArchive.MODULE_LAUNCHER,
@@ -237,7 +254,8 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
             val validResult = ids != null && paths != null &&
                 ids.size == paths.size &&
                 ids.distinct().size == ids.size &&
-                ids.all { it in selectedPwaBackupIds }
+                ids.all { it in selectedPwaBackupIds } &&
+                paths.all { path -> isValidPwaCaptureFile(context, File(path)) }
             if (validResult) {
                 val capturedIds = ids.orEmpty().toSet()
                 val selection = resolveBackupExportSelection(requestedModules, selectedPwaBackupIds, capturedIds)
@@ -257,7 +275,7 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
                 }
                 continueWithRemainingModules()
             } else {
-                paths?.forEach { path -> File(path).takeIf { it.isFile }?.delete() }
+                deletePwaCaptureFiles(context, paths.orEmpty())
                 pendingPwaSiteDataFiles = emptyMap()
                 val selection = resolveBackupExportSelection(requestedModules, selectedPwaBackupIds, emptySet())
                 pendingPwaCapturedIds = selection.pwaIds
