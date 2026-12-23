@@ -1,16 +1,18 @@
-# Vian World — Branch 030
+# Vian World — Branch 031
 
-**Branch number:** `030`  
+**Branch number:** `031`  
 **Branch role:** Shield resource-collision repair, launcher/status-icon refresh reliability, Force Stop and Screen Cap backup coverage, PWA capture/restore diagnostics, and compact Reader navigation.  
-**Based on:** `feature/029-full-app-pwa-backup-restore-20261223` (`029`)  
-**Base commit:** `8dae1914c63fd2d4592550c89cad3ef755c33cb3`  
-**Implementation plan:** `docs/implementation/BRANCH_030_PLAN.md`  
+**Based on:** `feature/030-reliability-backup-diagnostics-20261223` (`030`)  
+**Base commit:** `ef5090e6c4c11d7bde5f3d4dcc4ca21f06a1b82e`  
+**Implementation plan:** `docs/implementation/BRANCH_031_PLAN.md`  
 **Default branch:** `main` (`000`)  
 **Series:** Viabhron  
 **Creator:** Lewis  
 **Package:** `shura.el.viabhronicat`
 
-## Purpose
+**Branch 031 scope:** Align the Reader compact navigation test with the 40dp production contract. Physical touch usability and CI verification remain pending.
+
+## Purpose (inherited from Branch 030)
 
 Repair the confirmed Shield settings layout collision; prevent identical launcher app lists from rebinding icons; refresh the network indicator after state/screen transitions; preserve Force Stop whitelist snapshots; add Screen Cap settings to Full App Backup; repair PWA capture document lifecycle; add Copy Report and Log Keeper operation diagnostics; reduce Reader chapter-row height; and rename the remaining app long-press action to Edit.
 
