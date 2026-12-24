@@ -935,7 +935,7 @@ class HybridGridPageView(
                                 if (iconEditRoute == SidebarIconEditRoute.APP_ICON) {
                                     menuItems.add(
                                         SidebarActionMenuHelper.ActionMenuItem(
-                                            title = "Change Icon",
+                                            title = "Edit",
                                             iconResId = android.R.drawable.ic_menu_edit
                                         ) {
                                             val intent = Intent(context, com.example.IconPickerActivity::class.java).apply {
