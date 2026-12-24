@@ -603,6 +603,7 @@ class SidebarEditActivity : ComponentActivity() {
                 data?.getStringArrayListExtra("ELEMENT_IDS")
             )
             val additions = uniqueSidebarEditorAdditions(localIds, selectedIds)
+                .map { com.example.feature.element.ElementPlacementHelper.assignInstanceIfNote(it) }
             if (additions.isNotEmpty()) {
                 val insertAt = localIds.size
                 localIds.addAll(additions)

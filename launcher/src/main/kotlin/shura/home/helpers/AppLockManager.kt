@@ -73,8 +73,9 @@ object AppLockManager {
         fun containsLocked(id: String, visited: MutableSet<String>): Boolean {
             if (!visited.add(id)) return false
             if (getSidebarElementLockKey(id) in lockedKeys) return true
-            if (!id.startsWith("folder:")) return false
-            val json = id.split(":", limit = 3).getOrNull(2) ?: return false
+            val canonicalId = if (id.startsWith("instance:")) id.split(":", limit = 3).getOrNull(2) ?: id else id
+            if (!canonicalId.startsWith("folder:")) return false
+            val json = canonicalId.split(":", limit = 3).getOrNull(2) ?: return false
             val children = try {
                 val array = org.json.JSONObject(json).optJSONArray("items") ?: return false
                 (0 until array.length()).mapNotNull { index ->

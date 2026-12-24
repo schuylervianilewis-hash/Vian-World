@@ -715,13 +715,13 @@ class AppsPageView(
             view.setOnLongClickListener {
                 SidebarActionMenuHelper.showForElement(
                     anchorView = view,
-                    elementId = item.id,
+                    elementId = item.lockIdentity,
                     elementTitle = item.label,
                     items = listOf(
                         SidebarActionMenuHelper.ActionMenuItem(
                             title = "Remove",
                             iconResId = android.R.drawable.ic_menu_delete
-                        ) { manager.removeItem(item.id) }
+                        ) { manager.removeItem(item.lockIdentity) }
                     )
                 )
                 true
@@ -741,7 +741,7 @@ class AppsPageView(
             
             itemView.setOnClickListener {
                 com.example.core.SidebarElementLockStore.dispatchClickIfLocked(
-                    context, item.id, item.label, containerId, closeSidebar = true
+                    context, item.lockIdentity, item.label, containerId, closeSidebar = true
                 ) {
                 if (item is SidebarItem.App) {
                     val intent = context.packageManager.getLaunchIntentForPackage(item.packageName)
@@ -889,7 +889,7 @@ class AppsPageView(
                 }
                 val isPwa = item is SidebarItem.Pwa || item.id.startsWith("pwa:")
                 if (isPwa) {
-                    val pwaId = if (item is SidebarItem.Pwa) item.pwaId else item.id.removePrefix("pwa:")
+                    val pwaId = if (item is SidebarItem.Pwa) item.pwaId else item.lockIdentity.removePrefix("pwa:")
                     menuItems.add(
                         SidebarActionMenuHelper.ActionMenuItem(
                             title = "Edit",
@@ -897,7 +897,7 @@ class AppsPageView(
                         ) {
                             val intent = android.content.Intent(context, com.example.feature.pwa.PwaEditActivity::class.java).apply {
                                 putExtra("PWA_ID", pwaId)
-                                putExtra("SIDEBAR_ELEMENT_ID", item.id)
+                                putExtra("SIDEBAR_ELEMENT_ID", item.lockIdentity)
                                 addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             com.example.feature.sidebar.EditNavigation.launch(context, intent)
@@ -908,7 +908,7 @@ class AppsPageView(
                 }
                 val isLink = item is SidebarItem.Link || item.id.startsWith("link:")
                 if (isLink) {
-                    val linkElementId = if (item is SidebarItem.Link) item.id else item.id
+                    val linkElementId = if (item is SidebarItem.Link) item.id else item.lockIdentity
                     menuItems.add(
                         SidebarActionMenuHelper.ActionMenuItem(
                             title = "Edit",
@@ -961,7 +961,7 @@ class AppsPageView(
                             } else {
                                 android.content.Intent(context, com.example.IconPickerActivity::class.java)
                             }.apply {
-                                putExtra("item_id", item.id)
+                                putExtra("item_id", item.lockIdentity)
                                 addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             com.example.feature.sidebar.EditNavigation.launch(context, intent)
@@ -971,7 +971,7 @@ class AppsPageView(
                     )
                 }
 
-                val iconTargetId = if (item is SidebarItem.Folder) "folder:${item.uuid}" else item.id
+                val iconTargetId = if (item is SidebarItem.Folder) "folder:${item.uuid}" else item.lockIdentity
                 val customIconFile = com.example.core.IconCacheManager.getCustomIconFile(context, iconTargetId)
                 if (customIconFile.isFile && customIconFile.length() > 0L && item !is SidebarItem.Folder && !isFloatingMiniApp) {
                     menuItems.add(
@@ -981,7 +981,7 @@ class AppsPageView(
                         ) {
                             com.example.core.IconCacheManager.removeCustomIcon(context, iconTargetId)
                             context.sendBroadcast(android.content.Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
-                                putExtra("item_id", item.id)
+                                putExtra("item_id", item.lockIdentity)
                             })
                             currentFolderPopup?.dismiss()
                         }
@@ -992,7 +992,7 @@ class AppsPageView(
                         title = "Remove",
                         iconResId = android.R.drawable.ic_menu_delete
                     ) {
-                        manager.removeItem(item.id)
+                        manager.removeItem(item.lockIdentity)
                     }
                 )
 
@@ -1000,7 +1000,7 @@ class AppsPageView(
                 itemView.getLocationOnScreen(location)
                 SidebarActionMenuHelper.showForElement(
                     anchorView = itemView,
-                    elementId = item.id,
+                    elementId = item.lockIdentity,
                     elementTitle = item.label,
                     items = menuItems,
                     preferredX = location[0] + itemView.width / 4,
@@ -1009,7 +1009,7 @@ class AppsPageView(
                 true
             }
 
-            val iconTargetId = if (item is SidebarItem.Folder) "folder:${item.uuid}" else item.id
+            val iconTargetId = if (item is SidebarItem.Folder) "folder:${item.uuid}" else item.lockIdentity
             val customIcon = com.example.core.IconCacheManager.getCustomIcon(context, iconTargetId)
             if (customIcon != null) {
                 icon.setImageDrawable(null)
@@ -1018,7 +1018,7 @@ class AppsPageView(
                 icon.setImageBitmap(customIcon)
                 return
             }
-            val customIconStr = prefs.getString("custom_icon_${item.id}", null)
+            val customIconStr = prefs.getString("custom_icon_${item.lockIdentity}", null)
             if (!customIconStr.isNullOrEmpty()) {
                 icon.setImageDrawable(null)
                 icon.clearColorFilter()
@@ -1054,7 +1054,7 @@ class AppsPageView(
             }
 
             if (item is SidebarItem.App) {
-                val cached = manager.getIconBitmap(item.id)
+                val cached = manager.getIconBitmap(item.lockIdentity)
                 if (cached != null) {
                     icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
                     icon.setImageBitmap(cached)
@@ -1073,7 +1073,7 @@ class AppsPageView(
                 val pkg = try {
                     android.content.Intent.parseUri(item.uri, android.content.Intent.URI_INTENT_SCHEME).`package` ?: android.content.Intent.parseUri(item.uri, android.content.Intent.URI_INTENT_SCHEME).component?.packageName ?: ""
                 } catch (e: Exception) { "" }
-                val cached = manager.getIconBitmap(item.id)
+                val cached = manager.getIconBitmap(item.lockIdentity)
                 if (cached != null) {
                     icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
                     icon.setImageBitmap(cached)
@@ -1099,7 +1099,7 @@ class AppsPageView(
                     }
                 }
             } else if (item is SidebarItem.Widget) {
-                val cached = manager.getIconBitmap(item.id)
+                val cached = manager.getIconBitmap(item.lockIdentity)
                 if (cached != null) {
                     icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
                     icon.setImageBitmap(cached)
@@ -1188,10 +1188,10 @@ class AppsPageView(
                 }
             } else if (item is SidebarItem.Link) {
                 // Reuse Home Grid's metadata-aware favicon recovery and view-binding guard.
-                manager.bindIcon(item.id, icon, prefs, serviceScope) {}
+                manager.bindIcon(item.lockIdentity, icon, prefs, serviceScope) {}
             } else if (item is SidebarItem.Pwa) {
                 icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                val cached = manager.getIconBitmap(item.id)
+                val cached = manager.getIconBitmap(item.lockIdentity)
                 if (cached != null) {
                     icon.clearColorFilter()
                     icon.setImageBitmap(cached)

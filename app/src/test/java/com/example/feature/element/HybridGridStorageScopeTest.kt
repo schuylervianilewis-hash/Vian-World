@@ -89,7 +89,7 @@ class HybridGridStorageScopeTest {
         // The isolated key MUST exist and contain the element
         assertTrue("Isolated key should exist", fakePrefs.contains(isolatedKey))
         val isolatedItems = loadHybridLocalItems(fakePrefs, pageId, containerId)
-        assertTrue(isolatedItems.any { it.id == "app:com.android.settings" })
+        assertTrue(isolatedItems.any { SidebarElementInstanceId.unwrap(it.id) == "app:com.android.settings" })
 
         // The legacy key should NOT have had the element written to it
         val legacyStored = fakePrefs.getString(legacyKey, null)
@@ -124,11 +124,11 @@ class HybridGridStorageScopeTest {
         val itemsC1 = loadHybridLocalItems(fakePrefs, pageId, "handle_1_swipe_left")
         val itemsC2 = loadHybridLocalItems(fakePrefs, pageId, "handle_2_swipe_right")
 
-        assertTrue(itemsC1.any { it.id == "app:com.example.browser" })
-        assertFalse(itemsC1.any { it.id == "app:com.example.calculator" })
+        assertTrue(itemsC1.any { SidebarElementInstanceId.unwrap(it.id) == "app:com.example.browser" })
+        assertFalse(itemsC1.any { SidebarElementInstanceId.unwrap(it.id) == "app:com.example.calculator" })
 
-        assertTrue(itemsC2.any { it.id == "app:com.example.calculator" })
-        assertFalse(itemsC2.any { it.id == "app:com.example.browser" })
+        assertTrue(itemsC2.any { SidebarElementInstanceId.unwrap(it.id) == "app:com.example.calculator" })
+        assertFalse(itemsC2.any { SidebarElementInstanceId.unwrap(it.id) == "app:com.example.browser" })
     }
 
     @Test
@@ -198,7 +198,7 @@ class HybridGridStorageScopeTest {
         ElementPlacementHelper.addElementToHybridGrid(mockContext, pageId, elem3, 1, 1, containerId)
 
         val items = loadHybridLocalItems(fakePrefs, pageId, containerId)
-        val addedItems = items.filter { it.id in listOf(elem1, elem2, elem3) }
+        val addedItems = items.filter { SidebarElementInstanceId.unwrap(it.id) in listOf(elem1, elem2, elem3) }
         assertEquals(3, addedItems.size)
 
         // Verify none of them overlap
@@ -237,6 +237,20 @@ class HybridGridStorageScopeTest {
         assertTrue(SidebarElementLockStore.hasLockedElementMutation(mockContext, original, moved))
         assertTrue(SidebarElementLockStore.hasLockedElementMutation(mockContext, original, removed))
         assertTrue(SidebarElementLockStore.hasLockedElementMutation(mockContext, emptyList(), reparented))
+    }
+
+
+    @Test
+    fun identicalActionPlacementsReceiveIndependentStableLockIdentities() {
+        val first = ElementPlacementHelper.assignInstanceIfNote("app:com.example.reader")
+        val second = ElementPlacementHelper.assignInstanceIfNote("app:com.example.reader")
+        assertNotEquals(first, second)
+        assertEquals("app:com.example.reader", SidebarElementInstanceId.unwrap(first))
+        assertEquals("app:com.example.reader", SidebarElementInstanceId.unwrap(second))
+        assertNotEquals(
+            AppLockManager.getSidebarElementLockKey(first),
+            AppLockManager.getSidebarElementLockKey(second)
+        )
     }
 
 }

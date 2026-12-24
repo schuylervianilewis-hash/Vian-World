@@ -16,11 +16,10 @@ object ElementPlacementHelper {
     private const val TAG = "ElementPlacementHelper"
 
     fun assignInstanceIfNote(id: String): String {
-        return if (id == "system:test_notes") {
-            "system:test_notes:note_${System.currentTimeMillis() % 1000000}_${java.util.UUID.randomUUID().toString().take(4)}"
-        } else {
-            id
+        if (id == "system:test_notes") {
+            return "system:test_notes:note_${System.currentTimeMillis() % 1000000}_${java.util.UUID.randomUUID().toString().take(4)}"
         }
+        return SidebarElementInstanceId.create(id)
     }
 
     /**

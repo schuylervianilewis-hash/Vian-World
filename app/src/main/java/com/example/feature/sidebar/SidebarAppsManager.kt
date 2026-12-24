@@ -259,6 +259,7 @@ class SidebarAppsManager(
             icon.setImageDrawable(null)
             return
         }
+        val canonicalId = com.example.feature.element.SidebarElementInstanceId.unwrap(id)
         val customIconTargetId = if (parsed is SidebarItem.Folder) "folder:${parsed.uuid}" else id
         val customIcon = com.example.core.IconCacheManager.getCustomIcon(context, customIconTargetId)
         if (customIcon != null) {
@@ -440,7 +441,7 @@ class SidebarAppsManager(
                 icon.setImageResource(com.example.R.drawable.ic_language)
                 icon.setColorFilter(android.graphics.Color.WHITE)
                 coroutineScope.launch {
-                    val meta = ElementMetadataStore.get(context, id)
+                    val meta = ElementMetadataStore.get(context, canonicalId)
                     val iconPath = meta?.iconPath
                     val isCustomIcon = ElementMetadataStore.isCustomLinkIcon(context, uuid, meta)
                     var bitmap: Bitmap? = com.example.core.IconCacheManager.getLinkIcon(context, uuid, iconPath)
@@ -565,21 +566,24 @@ class SidebarAppsManager(
     fun invalidateIcon(id: String) {
         iconCache.remove(id)
         iconCache.remove("custom_$id")
-        if (id.startsWith("app:")) {
-            val pkg = id.substringAfter("app:").substringBefore(":")
+        val canonicalId = com.example.feature.element.SidebarElementInstanceId.unwrap(id)
+        if (canonicalId.startsWith("app:")) {
+            val pkg = canonicalId.substringAfter("app:").substringBefore(":")
             iconCache.remove(pkg)
         }
     }
 
     fun getIconBitmap(id: String): Bitmap? {
-        val customIconFile = java.io.File(context.filesDir, "custom_icons/${id.replace(Regex("[^a-zA-Z0-9.-]"), "_")}.webp")
-        val customIconTargetId = if (id.startsWith("folder:")) "folder:${id.removePrefix("folder:").substringBefore(":")}" else id
+        val canonicalId = com.example.feature.element.SidebarElementInstanceId.unwrap(id)
+        val customIconTargetId = if (canonicalId.startsWith("folder:")) {
+            "folder:${canonicalId.removePrefix("folder:").substringBefore(":")}"
+        } else id
         val customIcon = com.example.core.IconCacheManager.getCustomIcon(context, customIconTargetId)
         if (customIcon != null) return customIcon
 
-        if (id.startsWith("link:")) {
-            val uuid = id.substringAfter("link:").substringBefore(":")
-            val meta = ElementMetadataStore.get(context, id)
+        if (canonicalId.startsWith("link:")) {
+            val uuid = canonicalId.substringAfter("link:").substringBefore(":")
+            val meta = ElementMetadataStore.get(context, canonicalId)
             if (ElementMetadataStore.isCustomLinkIcon(context, uuid, meta)) {
                 iconCache.remove(id)
                 return null
@@ -594,8 +598,8 @@ class SidebarAppsManager(
             iconCache.get(id)?.let { return it }
         }
 
-        if (id.startsWith("pwa:")) {
-            val pwaId = id.substringAfter("pwa:").substringBefore(":")
+        if (canonicalId.startsWith("pwa:")) {
+            val pwaId = canonicalId.substringAfter("pwa:").substringBefore(":")
             val bmp = com.example.core.IconCacheManager.getPwaIcon(context, pwaId)
             if (bmp != null) {
                 iconCache.put(id, bmp)
@@ -603,9 +607,9 @@ class SidebarAppsManager(
             }
         }
 
-        val meta = ElementMetadataStore.get(context, id)
+        val meta = ElementMetadataStore.get(context, canonicalId)
         if (meta != null && meta.iconPath.isNotEmpty() &&
-            IconMetadataFallbackPolicy.shouldDecodeGenericMetadataPath(id, meta.type)
+            IconMetadataFallbackPolicy.shouldDecodeGenericMetadataPath(canonicalId, meta.type)
         ) {
             val iconFile = java.io.File(meta.iconPath)
             if (iconFile.exists() && iconFile.length() > 0) {
@@ -624,15 +628,15 @@ class SidebarAppsManager(
             }
         }
 
-        if (id.startsWith("app:")) {
-            val pkg = id.substringAfter("app:").substringBefore(":")
+        if (canonicalId.startsWith("app:")) {
+            val pkg = canonicalId.substringAfter("app:").substringBefore(":")
             iconCache.get(pkg)?.let { return it }
             com.example.core.IconCacheManager.getCachedBitmap(context, pkg)?.let {
                 iconCache.put(pkg, it)
                 return it
             }
-        } else if (id.startsWith("intent:")) {
-            val pkg = id.substringAfter("intent:").split("/").getOrNull(0) ?: ""
+        } else if (canonicalId.startsWith("intent:")) {
+            val pkg = canonicalId.substringAfter("intent:").split("/").getOrNull(0) ?: ""
             iconCache.get(pkg)?.let { return it }
             if (pkg.isNotEmpty()) {
                 com.example.core.IconCacheManager.getCachedBitmap(context, pkg)?.let {

@@ -49,8 +49,9 @@ object SidebarActionMenuHelper {
     }
 
     fun isFloatingMiniAppElementId(itemId: String): Boolean {
-        if (!itemId.startsWith("system:")) return false
-        val action = itemId.removePrefix("system:").substringBefore(':')
+        val canonicalId = com.example.feature.element.SidebarElementInstanceId.unwrap(itemId)
+        if (!canonicalId.startsWith("system:")) return false
+        val action = canonicalId.removePrefix("system:").substringBefore(':')
         return action.isNotBlank() && ALL_FLOATING_WINDOWS.any { it.action == action }
     }
 

@@ -17,6 +17,13 @@ import shura.home.helpers.AppLockManager
  * resident process; Launcher and Sidebar processes never rely on stale cross-process Room caches.
  */
 object SidebarElementLockStore {
+    @Volatile
+    internal var lockedKeysProviderForTests: ((Context) -> Set<String>)? = null
+
+    internal fun setLockedKeysProviderForTests(provider: ((Context) -> Set<String>)?) {
+        lockedKeysProviderForTests = provider
+    }
+
     private fun providerUri(context: Context): Uri =
         Uri.parse("content://" + context.packageName + ".sidebar.elements")
 
@@ -54,9 +61,10 @@ object SidebarElementLockStore {
     }
 
     private fun folderChildren(elementId: String): List<String> {
-        if (!elementId.startsWith("folder:")) return emptyList()
+        val canonicalId = com.example.feature.element.SidebarElementInstanceId.unwrap(elementId)
+        if (!canonicalId.startsWith("folder:")) return emptyList()
         return try {
-            val json = elementId.split(":", limit = 3).getOrNull(2) ?: return emptyList()
+            val json = canonicalId.split(":", limit = 3).getOrNull(2) ?: return emptyList()
             val array = org.json.JSONObject(json).optJSONArray("items") ?: return emptyList()
             (0 until array.length()).mapNotNull { index ->
                 array.optString(index).takeIf { it.isNotBlank() }

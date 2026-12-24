@@ -28,7 +28,11 @@ import android.graphics.Bitmap
  */
 sealed class SidebarItem {
     abstract var id: String
-    abstract val label: String
+    abstract val label
+
+    /** Persisted placement identity; id remains the canonical action ID for dispatch. */
+    var lockId: String? = null
+    val lockIdentity: String get() = lockId ?: id
 
     data class PopupWidget(
         val widgetId: Int,

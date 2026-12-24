@@ -48,7 +48,7 @@ object IconCache {
     private const val SYSTEM_ICON_SIZE_DP = 96
 
     private val maxMemoryKb = (Runtime.getRuntime().maxMemory() / 1024).toInt()
-    private val cacheSizeKb = (maxMemoryKb / 8).coerceIn(16 * 1024, 64 * 1024)
+    private val cacheSizeKb = (maxMemoryKb / 16).coerceIn(8 * 1024, 24 * 1024)
     private val identityCache = ConcurrentHashMap<String, SystemIconIdentity>()
     private val packageIconKeyCache = ConcurrentHashMap<String, String>()
     private val diskCacheLock = Any()
@@ -159,7 +159,20 @@ object IconCache {
             val cacheKey = packageName + "|" + userSerial + "|" + densityDpi
             identityCache[cacheKey]?.let { return it }
 
-            val packageInfo: PackageInfo = context.packageManager.getPackageInfo(packageName, 0)
+            val packageFlags = if (Build.VERSION.SDK_INT >= 35) {
+                android.content.pm.PackageManager.MATCH_ARCHIVED_PACKAGES
+            } else {
+                0
+            }
+            val packageInfo: PackageInfo = if (Build.VERSION.SDK_INT >= 33) {
+                context.packageManager.getPackageInfo(
+                    packageName,
+                    android.content.pm.PackageManager.PackageInfoFlags.of(packageFlags.toLong())
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo(packageName, packageFlags)
+            }
             val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 packageInfo.longVersionCode
             } else {

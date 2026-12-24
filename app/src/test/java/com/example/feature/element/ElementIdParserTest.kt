@@ -233,4 +233,14 @@ class ElementIdParserTest {
         assertNull(ElementIdParser.parse(context, ""))
         assertNull(ElementIdParser.parse(context, "unknown_prefix:something"))
     }
+
+    @Test
+    fun wrappedActionKeepsCanonicalDispatchIdAndIndependentLockIdentity() {
+        val wrappedId = "instance:placement-123:system:screenshot"
+        val parsed = ElementIdParser.parse(context, wrappedId) as? SidebarItem.SystemAction
+        assertNotNull(parsed)
+        assertEquals("system:screenshot", parsed?.id)
+        assertEquals(wrappedId, parsed?.lockIdentity)
+    }
+
 }

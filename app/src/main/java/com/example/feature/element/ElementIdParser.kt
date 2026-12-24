@@ -31,6 +31,9 @@ object ElementIdParser {
 
     fun parse(context: Context, id: String): SidebarItem? {
         if (id.isEmpty()) return null
+        if (SidebarElementInstanceId.isWrapped(id)) {
+            return parse(context, SidebarElementInstanceId.unwrap(id))?.apply { lockId = id }
+        }
 
         try {
             return when {
