@@ -1620,12 +1620,18 @@ class ReaderReadingView(
             MotionEvent.ACTION_CANCEL -> {
                 userTouchDownInReadingView = false
                 cancelChapterEdgeHold(hideIndicator = !edgeHoldTriggered)
-                if (readingContentTextView.hasSelection() || selectionActionMode != null) {
-                    readingContentTextView.parent?.requestDisallowInterceptTouchEvent(true)
-                } else if (!::searchEditText.isInitialized || !searchEditText.hasFocus()) {
-                    readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
-                    readingContentTextView.clearFocus()
-                    onRequestWindowFocusable?.invoke(false)
+                // ScrollView may intercept the text child's gesture and send it CANCEL
+                // before continuing the same drag itself. Defer focus release so a
+                // subsequent parent MOVE can keep the floating window focusable.
+                post {
+                    if (userTouchDownInReadingView) return@post
+                    if (readingContentTextView.hasSelection() || selectionActionMode != null) {
+                        readingContentTextView.parent?.requestDisallowInterceptTouchEvent(true)
+                    } else if (!::searchEditText.isInitialized || !searchEditText.hasFocus()) {
+                        readingContentTextView.parent?.requestDisallowInterceptTouchEvent(false)
+                        readingContentTextView.clearFocus()
+                        onRequestWindowFocusable?.invoke(false)
+                    }
                 }
             }
         }
