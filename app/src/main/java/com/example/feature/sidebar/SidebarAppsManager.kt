@@ -469,7 +469,7 @@ class SidebarAppsManager(
                                 }
                             }
                         } catch (e: Exception) {
-                            com.example.core.LogKeeper.writeLog("SidebarAppsManager", "Favicon retry failed for $id: ${e.message}")
+                            com.example.core.LogKeeper.writeLog("SidebarAppsManager", "Favicon retry failed: ${e.javaClass.simpleName}")
                         } finally {
                             ElementMetadataStore.finishFaviconFetch(uuid, meta.target)
                         }
@@ -704,7 +704,7 @@ class SidebarAppsManager(
     fun parseId(id: String): SidebarItem? {
         val result = com.example.feature.element.ElementIdParser.parse(context, id)
         if (result == null) {
-            com.example.core.LogKeeper.writeLog("SidebarAppsManager", "parseId returning null for: $id")
+            com.example.core.LogKeeper.writeLog("SidebarAppsManager", "Could not parse a Sidebar item ID")
         }
         return result
     }
@@ -875,7 +875,7 @@ class SidebarAppsManager(
                     val popupRows = obj.optInt("popupRows", 0)
                     result.add(SidebarItem.Folder(uuid, obj.optString("name", "Folder"), obj.optString("colorHex", "#444444"), itemsList, folderStyle, popupColumns, popupRows, id))
                 } catch (e: Exception) { 
-                    com.example.core.LogKeeper.writeLog("SidebarAppsManager", "Error parsing folder id: $id - ${e.message}")
+                    com.example.core.LogKeeper.writeLog("SidebarAppsManager", "Could not parse folder metadata: ${e.javaClass.simpleName}")
                     e.printStackTrace() 
                 }
             } else if (id.startsWith("link:")) {
@@ -886,7 +886,7 @@ class SidebarAppsManager(
                     val obj = org.json.JSONObject(linkDataStr)
                     result.add(SidebarItem.Link(uuid, obj.getString("url"), obj.getString("label"), id))
                 } catch (e: Exception) { 
-                    com.example.core.LogKeeper.writeLog("SidebarAppsManager", "Error parsing folder id: $id - ${e.message}")
+                    com.example.core.LogKeeper.writeLog("SidebarAppsManager", "Could not parse folder metadata: ${e.javaClass.simpleName}")
                     e.printStackTrace() 
                 }
             } else if (id.startsWith("spacer:")) {
@@ -897,7 +897,7 @@ class SidebarAppsManager(
                     val obj = org.json.JSONObject(spacerDataStr)
                     result.add(SidebarItem.Spacer(uuid, obj.getInt("heightDp"), id))
                 } catch (e: Exception) { 
-                    com.example.core.LogKeeper.writeLog("SidebarAppsManager", "Error parsing folder id: $id - ${e.message}")
+                    com.example.core.LogKeeper.writeLog("SidebarAppsManager", "Could not parse folder metadata: ${e.javaClass.simpleName}")
                     e.printStackTrace() 
                 }
             }

@@ -85,37 +85,79 @@ object SidebarActionMenuHelper {
                 val visibleItems = if (locked) {
                     listOf(
                         ActionMenuItem("Unlock", android.R.drawable.ic_menu_revert) {
-                            try {
-                                context.startActivity(
-                                    android.content.Intent(context, SidebarElementLaunchActivity::class.java)
-                                        .putExtra(SidebarElementLaunchActivity.EXTRA_ELEMENT_ID, elementId)
-                                        .putExtra(SidebarElementLaunchActivity.EXTRA_ELEMENT_TITLE, elementTitle)
-                                        .putExtra(SidebarElementLaunchActivity.EXTRA_UNLOCK_ONLY, true)
-                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
-                            } catch (_: Exception) {
-                                android.widget.Toast.makeText(context, "Unable to unlock this Sidebar element", android.widget.Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    )
-                } else {
-                    listOf(
-                        ActionMenuItem("Lock", android.R.drawable.ic_lock_lock) {
                             ensureBackgroundThread {
-                                try {
-                                    val changed = com.example.core.SidebarElementLockStore.setLocked(context, elementId, elementTitle, true)
-                                    Handler(Looper.getMainLooper()).post {
-                                        val message = if (changed) "Sidebar element locked" else "Could not lock this Sidebar element"
-                                        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
-                                    }
+                                val stillLocked = try {
+                                    com.example.core.SidebarElementLockStore.isLocked(context, elementId)
                                 } catch (_: Exception) {
-                                    Handler(Looper.getMainLooper()).post {
-                                        android.widget.Toast.makeText(context, "Could not lock this Sidebar element", android.widget.Toast.LENGTH_SHORT).show()
+                                    true
+                                }
+                                Handler(Looper.getMainLooper()).post {
+                                    if (stillLocked) {
+                                        try {
+                                            context.startActivity(
+                                                android.content.Intent(context, SidebarElementLaunchActivity::class.java)
+                                                    .putExtra(SidebarElementLaunchActivity.EXTRA_ELEMENT_ID, elementId)
+                                                    .putExtra(SidebarElementLaunchActivity.EXTRA_ELEMENT_TITLE, elementTitle)
+                                                    .putExtra(SidebarElementLaunchActivity.EXTRA_UNLOCK_ONLY, true)
+                                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            )
+                                        } catch (_: Exception) {
+                                            android.widget.Toast.makeText(context, "Unable to unlock this Sidebar element", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                    } else {
+                                        android.widget.Toast.makeText(context, "This Sidebar element is already unlocked", android.widget.Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             }
                         }
-                    ) + items
+                    )
+                } else {
+                    val lockAction = ActionMenuItem("Lock", android.R.drawable.ic_lock_lock) {
+                        ensureBackgroundThread {
+                            val stillLocked = try {
+                                com.example.core.SidebarElementLockStore.isLocked(context, elementId)
+                            } catch (_: Exception) {
+                                true
+                            }
+                            Handler(Looper.getMainLooper()).post {
+                                if (stillLocked) {
+                                    android.widget.Toast.makeText(context, "This Sidebar element is already locked", android.widget.Toast.LENGTH_SHORT).show()
+                                } else {
+                                    ensureBackgroundThread {
+                                        try {
+                                            val changed = com.example.core.SidebarElementLockStore.setLocked(context, elementId, elementTitle, true)
+                                            Handler(Looper.getMainLooper()).post {
+                                                val message = if (changed) "Sidebar element locked" else "Could not lock this Sidebar element"
+                                                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+                                            }
+                                        } catch (_: Exception) {
+                                            Handler(Looper.getMainLooper()).post {
+                                                android.widget.Toast.makeText(context, "Could not lock this Sidebar element", android.widget.Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    listOf(lockAction) + items.map { item ->
+                        ActionMenuItem(item.title, item.iconResId) {
+                            ensureBackgroundThread {
+                                val stillLocked = try {
+                                    com.example.core.SidebarElementLockStore.isLocked(context, elementId)
+                                } catch (_: Exception) {
+                                    true
+                                }
+                                Handler(Looper.getMainLooper()).post {
+                                    if (stillLocked) {
+                                        android.widget.Toast.makeText(context, "Unlock this Sidebar element before editing or moving it", android.widget.Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        item.onClick()
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 if (visibleItems.isNotEmpty()) {
                     show(anchorView, visibleItems, preferredX, preferredY, onDismiss)

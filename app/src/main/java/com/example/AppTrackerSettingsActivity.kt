@@ -125,7 +125,7 @@ fun AppTrackerSettingsScreen(
             } else {
                 when (selectedTab) {
                     0 -> WhitelistTab(context, prefs, "running", containerId = containerId, isForceStopOnly = false, sidebarElementId = sidebarElementId)
-                    1 -> WhitelistTab(context, prefs, "cache", containerId = containerId, isForceStopOnly = false)
+                    1 -> WhitelistTab(context, prefs, "cache", containerId = containerId, isForceStopOnly = false, sidebarElementId = sidebarElementId)
                     2 -> ExecutePermsTab(context, prefs, isForceStopOnly = false, containerId = containerId, sidebarElementId = sidebarElementId)
                     3 -> AllAppsTab(context)
                 }

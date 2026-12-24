@@ -128,6 +128,7 @@ import shura.home.helpers.REQUEST_SET_DEFAULT
 import shura.home.helpers.SIDEBAR_ELEMENT_CLASS_NAME
 import shura.home.interfaces.FlingListener
 import shura.home.interfaces.ItemMenuListener
+import shura.home.interfaces.ItemMenuListenerAdapter
 import shura.home.models.AppLauncher
 import shura.home.models.HiddenIcon
 import shura.home.models.HomeScreenGridItem
@@ -1399,7 +1400,7 @@ class MainActivity : SimpleActivity(), FlingListener {
     private fun authenticateLockedSidebarGesture(item: HomeScreenGridItem, action: () -> Unit): Boolean {
         if (item.className != SIDEBAR_ELEMENT_CLASS_NAME) return false
         val lockKey = AppLockManager.getLockKey(item)
-        if (!AppLockManager.isAppLocked(lockKey)) return false
+        if (!AppLockManager.isSidebarElementLocked(this, item.shortcutId)) return false
         AppLockManager.authenticateAndLaunch(
             activity = this,
             packageName = lockKey,
@@ -1735,7 +1736,16 @@ class MainActivity : SimpleActivity(), FlingListener {
         mOpenPopupMenu = popup
         label.setOnClickListener {
             popup.dismiss()
-            menuListener.toggleLock(gridItem)
+            ensureBackgroundThread {
+                val stillLocked = AppLockManager.isSidebarElementLocked(this@MainActivity, gridItem.shortcutId)
+                runOnUiThread {
+                    if (stillLocked) {
+                        unlockSidebarElement(gridItem)
+                    } else {
+                        Toast.makeText(this@MainActivity, "This Sidebar element is already unlocked", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
         }
         popup.showAtLocation(
             binding.homeScreenPopupMenuAnchor,
@@ -1744,6 +1754,65 @@ class MainActivity : SimpleActivity(), FlingListener {
             binding.homeScreenPopupMenuAnchor.y.toInt()
         )
     }
+
+
+    private fun unlockSidebarElement(gridItem: HomeScreenGridItem) {
+        val lockKey = AppLockManager.getLockKey(gridItem)
+        if (!AppLockManager.isSidebarElementLocked(this, gridItem.shortcutId)) {
+            Toast.makeText(this, "This Sidebar element is already unlocked", Toast.LENGTH_SHORT).show()
+            return
+        }
+        AppLockManager.authenticateAndLaunch(
+            activity = this,
+            packageName = lockKey,
+            appTitle = gridItem.title,
+            recordSession = false
+        ) {
+            AppLockManager.unlockApp(this, lockKey) {
+                toast(R.string.app_unlocked)
+                binding.homeScreenGrid.root.fetchGridItems()
+                IconCache.clearDrawables()
+                ensureBackgroundThread { refreshLaunchers() }
+            }
+        }
+    }
+
+    private fun withSidebarElementUnlocked(
+        item: HomeScreenGridItem,
+        action: (HomeScreenGridItem) -> Unit
+    ) {
+        if (item.className != SIDEBAR_ELEMENT_CLASS_NAME) {
+            action(item)
+            return
+        }
+        ensureBackgroundThread {
+            val locked = AppLockManager.isSidebarElementLocked(this@MainActivity, item.shortcutId)
+            runOnUiThread {
+                if (locked) {
+                    Toast.makeText(this@MainActivity, "Unlock this Sidebar element before using this action", Toast.LENGTH_SHORT).show()
+                } else {
+                    action(item)
+                }
+            }
+        }
+    }
+
+    /** Re-check a Sidebar element's authoritative lock state when a popup item is tapped. */
+    private fun guardedItemMenuListener(item: HomeScreenGridItem): ItemMenuListener =
+        object : ItemMenuListenerAdapter() {
+            override fun onAnyClick() = menuListener.onAnyClick()
+            override fun onDismiss() = menuListener.onDismiss()
+            override fun beforeShow(menu: android.view.Menu) = menuListener.beforeShow(menu)
+            override fun hide(gridItem: HomeScreenGridItem) = withSidebarElementUnlocked(gridItem) { menuListener.hide(it) }
+            override fun rename(gridItem: HomeScreenGridItem) = withSidebarElementUnlocked(gridItem) { menuListener.rename(it) }
+            override fun resize(gridItem: HomeScreenGridItem) = withSidebarElementUnlocked(gridItem) { menuListener.resize(it) }
+            override fun appInfo(gridItem: HomeScreenGridItem) = withSidebarElementUnlocked(gridItem) { menuListener.appInfo(it) }
+            override fun remove(gridItem: HomeScreenGridItem) = withSidebarElementUnlocked(gridItem) { menuListener.remove(it) }
+            override fun uninstall(gridItem: HomeScreenGridItem) = withSidebarElementUnlocked(gridItem) { menuListener.uninstall(it) }
+            override fun toggleLock(gridItem: HomeScreenGridItem) = withSidebarElementUnlocked(gridItem) { menuListener.toggleLock(it) }
+            override fun openPopupWidget(gridItem: HomeScreenGridItem) = withSidebarElementUnlocked(gridItem) { menuListener.openPopupWidget(it) }
+            override fun customizeGestures(gridItem: HomeScreenGridItem) = withSidebarElementUnlocked(gridItem) { menuListener.customizeGestures(it) }
+        }
 
     fun showHomeIconMenu(
         x: Float,
@@ -1772,7 +1841,7 @@ class MainActivity : SimpleActivity(), FlingListener {
         binding.homeScreenPopupMenuAnchor.y = clickableRect.top.toFloat()
 
         if (gridItem.className == SIDEBAR_ELEMENT_CLASS_NAME &&
-            AppLockManager.isAppLocked(AppLockManager.getLockKey(gridItem))
+            AppLockManager.isSidebarElementLocked(this, gridItem.shortcutId)
         ) {
             if (mOpenPopupMenu == null) showLockedSidebarUnlockPopup(gridItem)
             return
@@ -1783,7 +1852,7 @@ class MainActivity : SimpleActivity(), FlingListener {
                 anchorView = binding.homeScreenPopupMenuAnchor,
                 gridItem = gridItem,
                 isOnAllAppsFragment = isOnAllAppsFragment,
-                listener = menuListener,
+                listener = guardedItemMenuListener(gridItem),
                 iconRect = clickableRect
             )
         }
@@ -2373,23 +2442,31 @@ class MainActivity : SimpleActivity(), FlingListener {
             }
         }
 
-        override fun toggleLock(gridItem: HomeScreenGridItem) {
+    override fun toggleLock(gridItem: HomeScreenGridItem) {
             val pkg = AppLockManager.getLockKey(gridItem)
             val title = gridItem.title
-            val isLocked = AppLockManager.isAppLocked(pkg)
             val isSidebarElement = AppLockManager.isSidebarElementLockKey(pkg)
+            val isLocked = if (isSidebarElement) {
+                AppLockManager.isSidebarElementLocked(this@MainActivity, gridItem.shortcutId)
+            } else {
+                AppLockManager.isAppLocked(pkg)
+            }
             if (isLocked) {
-                AppLockManager.authenticateAndLaunch(
-                    activity = this@MainActivity,
-                    packageName = pkg,
-                    appTitle = title,
-                    recordSession = !isSidebarElement
-                ) {
-                    AppLockManager.unlockApp(this@MainActivity, pkg) {
-                        toast(R.string.app_unlocked)
-                        binding.homeScreenGrid.root.fetchGridItems()
-                        IconCache.clearDrawables()
-                        ensureBackgroundThread { refreshLaunchers() }
+                if (isSidebarElement) {
+                    unlockSidebarElement(gridItem)
+                } else {
+                    AppLockManager.authenticateAndLaunch(
+                        activity = this@MainActivity,
+                        packageName = pkg,
+                        appTitle = title,
+                        recordSession = true
+                    ) {
+                        AppLockManager.unlockApp(this@MainActivity, pkg) {
+                            toast(R.string.app_unlocked)
+                            binding.homeScreenGrid.root.fetchGridItems()
+                            IconCache.clearDrawables()
+                            ensureBackgroundThread { refreshLaunchers() }
+                        }
                     }
                 }
             } else {

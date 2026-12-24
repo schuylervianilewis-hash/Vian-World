@@ -341,9 +341,7 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
                                 info.isActive,
                                 info.glowColor
                             ) ?: requireNotNull(context.getDrawable(android.R.drawable.ic_menu_view))
-                            item.drawable = if (shura.home.helpers.AppLockManager.isAppLocked(
-                                    shura.home.helpers.AppLockManager.getLockKey(item)
-                                )
+                            item.drawable = if (shura.home.helpers.AppLockManager.isSidebarElementLocked(context, item.shortcutId)
                             ) {
                                 shura.home.helpers.IconDecorator.decorateLockedIcon(context, baseDrawable)
                             } else {
@@ -559,8 +557,19 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
     }
 
     private fun isLockedSidebarElement(item: HomeScreenGridItem): Boolean {
+        if (item.type == ITEM_TYPE_FOLDER) {
+            return item.toFolder().getItems().any(::isLockedSidebarElement)
+        }
         if (item.className != SIDEBAR_ELEMENT_CLASS_NAME) return false
-        return shura.home.helpers.AppLockManager.containsLockedSidebarElement(item.shortcutId)
+        return shura.home.helpers.AppLockManager.containsLockedSidebarElement(context, item.shortcutId)
+    }
+
+    /** A removal/reorder can shift locked children even when the dragged sibling is unlocked. */
+    private fun hasLockedSidebarChildren(parentId: Long?, excludingItemId: Long? = null): Boolean {
+        if (parentId == null) return false
+        return gridItems.any {
+            it.parentId == parentId && it.id != excludingItemId && isLockedSidebarElement(it)
+        }
     }
 
     fun removeAppIcon(item: HomeScreenGridItem) {
@@ -601,8 +610,10 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
 
     private fun removeItemFromHomeScreen(item: HomeScreenGridItem) {
         ensureBackgroundThread {
-            if (isLockedSidebarElement(item)) {
-                post { Toast.makeText(context, "Unlock this Sidebar element before removing it", Toast.LENGTH_SHORT).show() }
+            if (isLockedSidebarElement(item) ||
+                hasLockedSidebarChildren(item.parentId, item.id)
+            ) {
+                post { Toast.makeText(context, "Unlock affected Sidebar elements before changing this folder", Toast.LENGTH_SHORT).show() }
                 return@ensureBackgroundThread
             }
             if (item.id != null) {
@@ -807,7 +818,7 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
     @SuppressLint("ClickableViewAccessibility")
     fun widgetLongPressed(item: HomeScreenGridItem) {
         if (item.className == SIDEBAR_ELEMENT_CLASS_NAME &&
-            shura.home.helpers.AppLockManager.isAppLocked(shura.home.helpers.AppLockManager.getLockKey(item))
+            shura.home.helpers.AppLockManager.isSidebarElementLocked(context, item.shortcutId)
         ) {
             val rect = getClickableRect(item)
             (context as? shura.home.activities.MainActivity)?.showHomeIconMenu(
@@ -1073,6 +1084,20 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
         if (isDroppingPositionValid) {
             val draggedHomeGridItem = gridItems.firstOrNull { it.id == draggedItem?.id }
 
+            // Do not wrap/move a locked Sidebar placement into a new Launcher folder.
+            // Adding a sibling at the end of an existing folder is safe and preserves
+            // every locked child's identity and order.
+            if (potentialParent != null &&
+                potentialParent.type != ITEM_TYPE_FOLDER &&
+                isLockedSidebarElement(potentialParent)
+            ) {
+                Toast.makeText(context, "Unlock this Sidebar element before moving it into a folder", Toast.LENGTH_SHORT).show()
+                draggedItem = null
+                draggedItemCurrentCoords = Pair(-1, -1)
+                redrawGrid()
+                return
+            }
+
             if (potentialParent != null) {
                 if (potentialParent.type == ITEM_TYPE_FOLDER) {
                     addAppIconOrShortcut(
@@ -1177,6 +1202,28 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
         } else {
             xIndex
         }
+        // Protect locked siblings whose indices would shift when an unlocked item is
+        // removed/reordered inside a Launcher folder.
+        if (draggedHomeGridItem != null) {
+            val oldParentId = draggedHomeGridItem.parentId
+            val oldIndex = draggedHomeGridItem.left
+            val changesOldFolderOrder = oldParentId != null &&
+                (oldParentId != newParentId || (oldParentId == newParentId && oldIndex != finalXIndex))
+            val insertsBeforeLockedChild = newParentId != null &&
+                newParentId != oldParentId &&
+                !toFolderEnd &&
+                hasLockedSidebarChildren(newParentId, draggedHomeGridItem.id)
+            if ((changesOldFolderOrder && hasLockedSidebarChildren(oldParentId, draggedHomeGridItem.id)) ||
+                insertsBeforeLockedChild
+            ) {
+                Toast.makeText(context, "Unlock affected Sidebar elements before reordering this folder", Toast.LENGTH_SHORT).show()
+                draggedItem = null
+                draggedItemCurrentCoords = Pair(-1, -1)
+                redrawGrid()
+                return
+            }
+        }
+
         // we are moving an existing home screen item from one place to another
         if (draggedHomeGridItem != null) {
             draggedHomeGridItem.apply {
@@ -2643,9 +2690,7 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
                         info.isActive,
                         info.glowColor
                     ) ?: requireNotNull(context.getDrawable(android.R.drawable.ic_menu_view))
-                    item.drawable = if (shura.home.helpers.AppLockManager.isAppLocked(
-                            shura.home.helpers.AppLockManager.getLockKey(item)
-                        )
+                    item.drawable = if (shura.home.helpers.AppLockManager.isSidebarElementLocked(context, item.shortcutId)
                     ) {
                         shura.home.helpers.IconDecorator.decorateLockedIcon(context, baseDrawable)
                     } else {

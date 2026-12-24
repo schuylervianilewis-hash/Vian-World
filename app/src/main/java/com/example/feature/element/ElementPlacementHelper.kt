@@ -36,7 +36,7 @@ object ElementPlacementHelper {
         if (SidebarElementInstanceId.isAlreadyUnique(elementId) &&
             com.example.core.SidebarElementLockStore.containsLockedElementBlocking(context, elementId)
         ) {
-            LogKeeper.writeLog(TAG, "Apps Grid add blocked for locked element $elementId")
+            LogKeeper.writeLog(TAG, "Apps Grid add blocked for a locked Sidebar element")
             return false
         }
         val targetElementId = assignInstanceIfNote(elementId)
@@ -59,7 +59,7 @@ object ElementPlacementHelper {
                 editor.putString("sidebar_apps_${pageId}", updatedJson)
             }
             if (!editor.commit()) {
-                LogKeeper.writeLog(TAG, "Apps Grid fast-add persistence failed for $targetElementId on $pageId/$containerId")
+                LogKeeper.writeLog(TAG, "Apps Grid fast-add persistence failed")
                 return false
             }
 
@@ -67,10 +67,10 @@ object ElementPlacementHelper {
             if (isDefaultContainer) {
                 com.example.core.OverlaySyncManager.syncString(context, "sidebar_apps_${pageId}", updatedJson)
             }
-            LogKeeper.writeLog(TAG, "Apps Grid fast-add: added $targetElementId to $pageId in container $containerId")
+            LogKeeper.writeLog(TAG, "Apps Grid fast-add completed")
             true
         } catch (e: Exception) {
-            LogKeeper.writeLog(TAG, "Apps Grid fast-add error for $targetElementId in $containerId: ${e.message}")
+            LogKeeper.writeLog(TAG, "Apps Grid fast-add error: ${e.javaClass.simpleName}")
             false
         }
     }
@@ -100,7 +100,7 @@ object ElementPlacementHelper {
         if (SidebarElementInstanceId.isAlreadyUnique(elementId) &&
             com.example.core.SidebarElementLockStore.containsLockedElementBlocking(context, elementId)
         ) {
-            LogKeeper.writeLog(TAG, "Hybrid Grid add blocked for locked element $elementId")
+            LogKeeper.writeLog(TAG, "Hybrid Grid add blocked for a locked Sidebar element")
             return false
         }
         val targetElementId = assignInstanceIfNote(elementId)
@@ -113,7 +113,7 @@ object ElementPlacementHelper {
             val effectiveCols = cols.coerceAtLeast(1).coerceAtMost(totalCols)
             val placement = findFirstAvailablePosition(parsedItems, totalCols, effectiveCols, rows)
                 ?: run {
-                    LogKeeper.writeLog(TAG, "Fast-add failed: no free grid position for $elementId on $pageId ($totalCols columns)")
+                    LogKeeper.writeLog(TAG, "Fast-add failed: no free grid position")
                     return false
                 }
             val targetX = placement.first
@@ -129,7 +129,7 @@ object ElementPlacementHelper {
                 )
             )
             saveHybridItems(prefs, pageId, parsedItems, context, containerId)
-            LogKeeper.writeLog(TAG, "Fast-add: added $elementId to $pageId in container $containerId at ($targetX, $targetY)")
+            LogKeeper.writeLog(TAG, "Fast-add completed at grid position ($targetX, $targetY)")
 
             val intent = Intent("ELEMENT_ADDED_TO_HYBRID").apply {
                 putExtra("PAGE_ID", pageId)
@@ -139,7 +139,7 @@ object ElementPlacementHelper {
             context.sendBroadcast(intent)
             true
         } catch (e: Exception) {
-            LogKeeper.writeLog(TAG, "Fast-add error for $elementId in $containerId: ${e.message}")
+            LogKeeper.writeLog(TAG, "Fast-add error: ${e.javaClass.simpleName}")
             false
         }
     }
@@ -272,7 +272,7 @@ object ElementPlacementHelper {
             val effectiveCols = orphan.cols.coerceAtLeast(1).coerceAtMost(totalCols)
             val placement = findFirstAvailablePosition(currentItems, totalCols, effectiveCols, orphan.rows)
             if (placement == null) {
-                LogKeeper.writeLog(TAG, "Could not recover orphaned element ${orphan.id}: no free position in $totalCols columns")
+                LogKeeper.writeLog(TAG, "Could not recover an orphaned Sidebar element: no free grid position")
                 continue
             }
             val targetX = placement.first
@@ -280,7 +280,7 @@ object ElementPlacementHelper {
             val placed = orphan.copy(cols = effectiveCols, x = targetX, y = targetY)
             currentItems.add(placed)
             recoveredList.add(placed)
-            LogKeeper.writeLog(TAG, "Recovered orphaned element ${orphan.id} into container $containerId page $pageId at ($targetX, $targetY)")
+            LogKeeper.writeLog(TAG, "Recovered an orphaned Sidebar element at grid position ($targetX, $targetY)")
         }
         saveHybridItems(prefs, pageId, currentItems, context, containerId)
         return recoveredList

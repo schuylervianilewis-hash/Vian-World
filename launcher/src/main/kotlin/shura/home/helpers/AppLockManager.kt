@@ -8,6 +8,8 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.dialogs.SecurityDialog
 import org.fossify.commons.extensions.baseConfig
@@ -157,6 +159,46 @@ object AppLockManager {
         return lockedPackages.contains(packageName)
     }
 
+    private fun setCachedLockState(lockKey: String, locked: Boolean) {
+        if (locked) lockedPackages.add(lockKey) else lockedPackages.remove(lockKey)
+    }
+
+    /** Read per-element state from Room, not a potentially stale process-local snapshot. */
+    fun isSidebarElementLocked(context: Context, elementId: String): Boolean {
+        val key = getSidebarElementLockKey(elementId)
+        return try {
+            val persisted = runBlocking(Dispatchers.IO) { context.lockedAppsDB.isAppLocked(key) }
+            val locked = persisted || lockedPackages.contains(key)
+            setCachedLockState(key, locked)
+            locked
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    /** Authoritative lock snapshot shared by the Launcher and Sidebar processes. */
+    fun getLockedSidebarElementKeys(context: Context): Set<String>? {
+        return try {
+            val persisted = runBlocking(Dispatchers.IO) {
+                context.lockedAppsDB.getAllLockedPackages()
+                    .filter(::isSidebarElementLockKey)
+                    .toSet()
+            }
+            // Include a just-requested lock that is cached locally but whose asynchronous
+            // Room insert has not committed yet. A later authoritative reload clears stale rows.
+            val keys = persisted + lockedPackages.filter(::isSidebarElementLockKey)
+            lockedPackages.addAll(keys)
+            keys
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun containsLockedSidebarElement(context: Context, elementId: String): Boolean {
+        val keys = getLockedSidebarElementKeys(context) ?: return true
+        return containsLockedSidebarElement(elementId, keys)
+    }
+
     fun isAppUnlockedSessionActive(packageName: String, timeoutSec: Int): Boolean {
         val lastUnlocked = unlockedSessions[packageName] ?: return false
         if (timeoutSec == APP_LOCK_TIMEOUT_IMMEDIATELY) {
@@ -215,7 +257,18 @@ object AppLockManager {
     }
 
     fun canLaunchWithoutAuth(context: Context, packageName: String): Boolean {
-        val locked = isAppLocked(packageName)
+        val locked = if (isSidebarElementLockKey(packageName)) {
+            try {
+                val persisted = runBlocking(Dispatchers.IO) { context.lockedAppsDB.isAppLocked(packageName) }
+                val locked = persisted || lockedPackages.contains(packageName)
+                setCachedLockState(packageName, locked)
+                locked
+            } catch (_: Exception) {
+                true
+            }
+        } else {
+            isAppLocked(packageName)
+        }
         val sessionActive = if (isSidebarElementLockKey(packageName)) false
             else isAppUnlockedSessionActive(packageName, context.config.appLockTimeout)
         return !shouldRequireFreshAuthentication(
@@ -260,7 +313,7 @@ object AppLockManager {
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     super.onAuthenticationSucceeded(result)
-                    LogCatcher.log("AppLock", "Authentication succeeded for $packageName")
+                    LogCatcher.log("AppLock", "Authentication succeeded for a protected item")
                     if (recordSession) recordUnlock(packageName)
 
                     onSuccess()
@@ -268,13 +321,13 @@ object AppLockManager {
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     super.onAuthenticationError(errorCode, errString)
-                    LogCatcher.log("AppLock", "Authentication error ($errorCode) for $packageName")
+                    LogCatcher.log("AppLock", "Authentication error ($errorCode) for a protected item")
                     onError?.invoke()
                 }
 
                 override fun onAuthenticationFailed() {
                     super.onAuthenticationFailed()
-                    LogCatcher.log("AppLock", "Authentication failed for $packageName")
+                    LogCatcher.log("AppLock", "Authentication failed for a protected item")
                 }
             }
         )

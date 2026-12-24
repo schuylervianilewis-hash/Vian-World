@@ -224,15 +224,15 @@ class HybridGridStorageScopeTest {
 
     @Test
     fun lockedFolderChildCannotBeMovedRemovedOrInsertedIntoAnotherFolder() {
-        val lockedId = "app:com.example.locked"
+        val lockedId = "instance:placement-locked:app:com.example.locked"
         SidebarElementLockStore.setLockedKeysProviderForTests {
             setOf(AppLockManager.getSidebarElementLockKey(lockedId))
         }
-        val original = listOf("""folder:folder-1:{"items":["app:com.example.locked"]}""")
-        val unchanged = listOf("""folder:folder-1:{"items":["app:com.example.locked","app:com.example.other"]}""")
-        val moved = listOf("""folder:folder-1:{"items":["app:com.example.other","app:com.example.locked"]}""")
+        val original = listOf("""folder:folder-1:{"items":["instance:placement-locked:app:com.example.locked"]}""")
+        val unchanged = listOf("""folder:folder-1:{"items":["instance:placement-locked:app:com.example.locked","app:com.example.other"]}""")
+        val moved = listOf("""folder:folder-1:{"items":["app:com.example.other","instance:placement-locked:app:com.example.locked"]}""")
         val removed = listOf("""folder:folder-1:{"items":[]}""")
-        val reparented = listOf("""folder:folder-2:{"items":["app:com.example.locked"]}""")
+        val reparented = listOf("""folder:folder-2:{"items":["instance:placement-locked:app:com.example.locked"]}""")
         assertFalse(SidebarElementLockStore.hasLockedElementMutation(mockContext, original, unchanged))
         assertTrue(SidebarElementLockStore.hasLockedElementMutation(mockContext, original, moved))
         assertTrue(SidebarElementLockStore.hasLockedElementMutation(mockContext, original, removed))
