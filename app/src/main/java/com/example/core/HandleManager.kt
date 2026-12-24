@@ -360,7 +360,7 @@ class HandleManager(private val context: Context) {
         val tap = prefs.getString("handle_tap_$index", ACTION_NONE) ?: ACTION_NONE
         val doubleTap = prefs.getString("handle_double_tap_$index", ACTION_NONE) ?: ACTION_NONE
         val rawLongPress = prefs.getString("handle_long_press_$index", ACTION_NONE) ?: ACTION_NONE
-        val longPress = if (rawLongPress == ACTION_MOVE_HANDLE) ACTION_NONE else rawLongPress
+        val longPress = rawLongPress
         var swipeLeft = prefs.getString("handle_swipe_left_$index", defaultSwipeLeft) ?: defaultSwipeLeft
         val swipeRight = prefs.getString("handle_swipe_right_$index", ACTION_NONE) ?: ACTION_NONE
         val swipeUp = prefs.getString("handle_swipe_up_$index", ACTION_NONE) ?: ACTION_NONE
