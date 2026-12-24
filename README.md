@@ -1,23 +1,24 @@
-# Vian World — Branch 033
+# Vian World — Branch 034
 
-**Branch number:** `033`  
-**Branch role:** Reader, Launcher and Sidebar reliability work (in progress)  
-**Based on:** Branch 032, `1b26d0d9b57ad47128bdc59b53dec7d227dade38`  
+**Branch number:** `034`  
+**Branch role:** Permanent Sidebar element lock and persistent Launcher system-icon cache (in progress)  
+**Based on:** Branch 033, `3f52594ce621e296c5245ee2832c8c1637fba651`  
 **Default branch:** `main` (`000`)
 
-See [Branch 033 plan](docs/implementation/BRANCH_033_PLAN.md) for scope, receipts and QA.
+See [Branch 034 plan](docs/implementation/BRANCH_034_PLAN.md) for scope, decisions, validation gates and receipts.
 
-## Implemented, pending validation
+## Scope
 
-- Sidebar app icon action renamed Edit, retaining picker and reset.
-- Reader chapter row reduced to 36dp; defer focus release when ScrollView intercepts a text gesture.
-- Launcher drawer avoids redundant full rebinds for unchanged label color and same-item placeholder flashes.
-- Handle long-press move_handle retained and repositioning implemented with release persistence and cancellation rollback.
+- Permanent, per-element Sidebar lock/unlock integrated with the existing Launcher lock database.
+- Fresh authentication on every locked-element launch and explicit Unlock.
+- Lock enforcement across execution, gestures, folders, cross-process surfaces and all editor mutation paths.
+- Persistent, bounded disk cache for raw Launcher system icons, shared by app drawer and home-screen grid.
+- Custom icon overrides remain separate and take precedence; lock/archive badges are applied at render time.
 
-## Pending
+## Confirmed behaviour
 
-Sidebar element lock/unlock integration remains unimplemented. Reader scrolling and Launcher flicker require device verification; root causes are not proven. Book Tracker excluded.
+Individual Sidebar element locks remain enforced even if the global App Lock switch is disabled. A locked element's long-press menu exposes only Unlock.
 
-## Verification
+## Status
 
-Run Android unit suites and debug APK build; device QA remains necessary. Do not merge as complete.
+Branch created from Branch 033. Implementation and validation are pending. Do not merge as complete until the Branch 034 plan's gates pass. Book Tracker and unrelated Reader work are excluded.
