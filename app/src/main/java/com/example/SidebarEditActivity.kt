@@ -65,6 +65,7 @@ class SidebarEditActivity : ComponentActivity() {
     private lateinit var itemTouchHelper: ItemTouchHelper
     private lateinit var prefs: android.content.SharedPreferences
     val localIds = mutableListOf<String>()
+    private var initialLocalIds: List<String> = emptyList()
     private var folderUuid: String? = null
     private var folderEditTransaction: FolderEditTransaction? = null
     private var folderEditCancelled = false
@@ -137,10 +138,12 @@ class SidebarEditActivity : ComponentActivity() {
             }
         }
         loadLocalIds()
+        initialLocalIds = localIds.toList()
         if (savedInstanceState != null) {
             restorePendingFolderIconChanges(savedInstanceState.getString("PENDING_FOLDER_ICON_OPS"))
         }
         if (folderUuid != null && savedInstanceState != null) {
+            savedInstanceState.getStringArrayList("FOLDER_ORIGINAL_CHILD_IDS")?.let { initialLocalIds = it.toList() }
             savedInstanceState.getStringArrayList("FOLDER_PENDING_CHILD_IDS")?.let { restoredIds ->
                 localIds.clear()
                 localIds.addAll(restoredIds)
@@ -550,6 +553,7 @@ class SidebarEditActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("PENDING_FOLDER_ICON_OPS", serializePendingFolderIconChanges(includeOwn = false))
         if (folderUuid != null) {
+            outState.putStringArrayList("FOLDER_ORIGINAL_CHILD_IDS", ArrayList(initialLocalIds))
             outState.putStringArrayList("FOLDER_PENDING_CHILD_IDS", ArrayList(localIds))
             outState.putString("FOLDER_PENDING_NAME", folderNameInput?.text?.toString() ?: folderName)
             outState.putString("FOLDER_PENDING_COLOR", folderColor)
@@ -786,6 +790,11 @@ class SidebarEditActivity : ComponentActivity() {
     }
 
     private fun persistStandaloneFolderUpdate(updatedFolderId: String): Boolean {
+        val folderLockId = intent.getStringExtra("FOLDER_FULL_ID") ?: folderUuid?.let { "folder:$it" }
+        if (!folderLockId.isNullOrBlank() && com.example.core.SidebarElementLockStore.isLockedBlocking(this, folderLockId)) {
+            Toast.makeText(this, "Unlock this Folder before editing it", Toast.LENGTH_SHORT).show()
+            return false
+        }
         val containerId = intent.getStringExtra("CONTAINER_ID") ?: intent.getStringExtra("HANDLE_ID") ?: "sidebar"
         val isDefaultContainer = containerId == "sidebar" ||
             containerId == "handle_1_swipe_left" || containerId == "handle_1"
@@ -847,6 +856,15 @@ class SidebarEditActivity : ComponentActivity() {
     }
 
     private fun saveIds(): Boolean {
+        val folderLockId = folderUuid?.let { "folder:$it" }
+        if (!folderLockId.isNullOrBlank() && com.example.core.SidebarElementLockStore.isLockedBlocking(this, folderLockId)) {
+            Toast.makeText(this, "Unlock this Folder before editing it", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        if (com.example.core.SidebarElementLockStore.hasLockedElementMutation(this, initialLocalIds, localIds)) {
+            Toast.makeText(this, "Unlock the affected Sidebar element before moving, removing, or editing it", Toast.LENGTH_SHORT).show()
+            return false
+        }
         if (folderIconSaveInProgress) {
             Toast.makeText(this, "Please wait for the folder icon to finish saving", Toast.LENGTH_SHORT).show()
             return false

@@ -232,6 +232,24 @@ class WidgetsGridPageView(
     }
 
     private fun saveWidgetItems(items: List<GridWidgetItem>) {
+        val existingItems = getWidgetItems()
+        val lockedIdentityChanged = com.example.core.SidebarElementLockStore.hasLockedElementMutation(
+            context, existingItems.map { it.id }, items.map { it.id }
+        )
+        val lockedIds = com.example.core.SidebarElementLockStore.findLockedOrContainingLockedElements(
+            context, existingItems.map { it.id }
+        )
+        val lockedLayoutChanged = existingItems.any { oldItem ->
+            if (oldItem.id !in lockedIds) false
+            else items.firstOrNull {
+                shura.home.helpers.AppLockManager.getSidebarElementLockKey(it.id) ==
+                    shura.home.helpers.AppLockManager.getSidebarElementLockKey(oldItem.id)
+            } != oldItem
+        }
+        if (lockedIdentityChanged || lockedLayoutChanged) {
+            android.widget.Toast.makeText(context, "Unlock this Sidebar element before changing its position or layout", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         val arr = JSONArray()
         items.forEach { 
             val obj = JSONObject()
@@ -394,6 +412,10 @@ class WidgetsGridPageView(
                                 topMargin = item.y * cellHeight
                             }
                             gridLayout.addView(hostView, params)
+                            com.example.core.SidebarElementLockStore.installWidgetInteractionGuard(
+                                context, hostView, item.id,
+                                info.loadLabel(context.packageManager).toString(), containerId
+                            )
                             
                             hostView.post {
                                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.JELLY_BEAN) {
@@ -433,7 +455,12 @@ class WidgetsGridPageView(
                                         })
                                     }
                                 )
-                                SidebarActionMenuHelper.show(anchorView = hostView, items = menuItems)
+                                SidebarActionMenuHelper.showForElement(
+                                    anchorView = hostView,
+                                    elementId = item.id,
+                                    elementTitle = info.loadLabel(context.packageManager).toString(),
+                                    items = menuItems
+                                )
                                 true
                             }
                         }
@@ -454,6 +481,9 @@ class WidgetsGridPageView(
                             }
                             
                             elementView.setOnClickListener {
+                                com.example.core.SidebarElementLockStore.dispatchClickIfLocked(
+                                    context, item.id, parsed.label, containerId, closeSidebar = false
+                                ) {
                                 if (parsed is SidebarItem.App) {
                                     val intent = context.packageManager.getLaunchIntentForPackage(parsed.packageName)
                                     if (intent != null) {
@@ -473,6 +503,16 @@ class WidgetsGridPageView(
                                         context.startActivity(intent)
                                     } catch (e: Exception) {}
                                 }
+                                }
+                            }
+                            elementView.setOnLongClickListener {
+                                SidebarActionMenuHelper.showForElement(
+                                    anchorView = elementView,
+                                    elementId = item.id,
+                                    elementTitle = parsed.label,
+                                    items = emptyList()
+                                )
+                                true
                             }
                             
                             val wCols = minOf(item.cols, totalCols)

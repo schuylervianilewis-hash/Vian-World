@@ -40,6 +40,11 @@ class FloatingMiniAppEditActivity : ComponentActivity() {
             iconSaveInProgress = true
             lifecycleScope.launch {
                 try {
+                    if (com.example.core.SidebarElementLockStore.isLockedBlocking(this@FloatingMiniAppEditActivity, id)) {
+                        Toast.makeText(this@FloatingMiniAppEditActivity, "Unlock this Sidebar element before changing its icon", Toast.LENGTH_SHORT).show()
+                        finish()
+                        return@launch
+                    }
                     val saved = IconCacheManager.saveCustomIconFromUri(this@FloatingMiniAppEditActivity, id, uri)
                     if (saved != null) {
                         notifyIconUpdated(id)
@@ -59,6 +64,11 @@ class FloatingMiniAppEditActivity : ComponentActivity() {
         itemId = intent.getStringExtra(EXTRA_ITEM_ID)
 
         val parsed = itemId?.let { ElementIdParser.parse(this, it) }
+        if (!itemId.isNullOrBlank() && com.example.core.SidebarElementLockStore.isLockedBlocking(this, itemId!!)) {
+            Toast.makeText(this, "Unlock this Sidebar element before editing it", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
         val itemIdPresent = !itemId.isNullOrBlank()
         val isFloatingMiniApp = itemId?.let(SidebarActionMenuHelper::isFloatingMiniAppElementId) == true
         val parsedSystemAction = parsed is SidebarItem.SystemAction
@@ -138,6 +148,11 @@ class FloatingMiniAppEditActivity : ComponentActivity() {
                             iconSaveInProgress = true
                             lifecycleScope.launch {
                                 try {
+                                    if (com.example.core.SidebarElementLockStore.isLockedBlocking(this@FloatingMiniAppEditActivity, id)) {
+                                        Toast.makeText(this@FloatingMiniAppEditActivity, "Unlock this Sidebar element before changing its icon", Toast.LENGTH_SHORT).show()
+                                        finish()
+                                        return@launch
+                                    }
                                     val saved = IconCacheManager.saveCustomIconFromBitmap(
                                         this@FloatingMiniAppEditActivity,
                                         id,
@@ -156,6 +171,11 @@ class FloatingMiniAppEditActivity : ComponentActivity() {
                         }
                     },
                     onReset = {
+                        if (com.example.core.SidebarElementLockStore.isLockedBlocking(this@FloatingMiniAppEditActivity, id)) {
+                            Toast.makeText(this@FloatingMiniAppEditActivity, "Unlock this Sidebar element before changing its icon", Toast.LENGTH_SHORT).show()
+                            finish()
+                            return@show
+                        }
                         IconCacheManager.removeCustomIcon(this@FloatingMiniAppEditActivity, id)
                         notifyIconUpdated(id)
                         Toast.makeText(this@FloatingMiniAppEditActivity, "Icon reset to default", Toast.LENGTH_SHORT).show()

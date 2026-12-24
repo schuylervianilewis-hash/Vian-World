@@ -83,6 +83,11 @@ class LinkPickerActivity : ComponentActivity() {
         val containerId = intent.getStringExtra("CONTAINER_ID") ?: "sidebar"
         val isHybridGrid = intent.getBooleanExtra("IS_HYBRID_GRID", false)
         val editElementId = intent.getStringExtra("EDIT_ELEMENT_ID")
+        if (!editElementId.isNullOrBlank() && com.example.core.SidebarElementLockStore.isLockedBlocking(this, editElementId)) {
+            Toast.makeText(this, "Unlock this Sidebar element before editing it", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
@@ -300,6 +305,9 @@ fun LinkPickerScreen(
                 }
             },
             onSave = { label, url, browserPkg, account, customIconUri, resetIcon ->
+                if (!editElementId.isNullOrBlank() && com.example.core.SidebarElementLockStore.isLockedBlocking(context, editElementId)) {
+                    Toast.makeText(context, "Unlock this Sidebar element before editing it", Toast.LENGTH_SHORT).show()
+                } else {
                 val uuid = editingMeta?.id?.substringAfter("link:")?.substringBefore(":")
                     ?: UUID.randomUUID().toString()
 
@@ -347,6 +355,7 @@ fun LinkPickerScreen(
                 Toast.makeText(context, "Link saved", Toast.LENGTH_SHORT).show()
                 if (!editElementId.isNullOrEmpty()) {
                     onCancel()
+                }
                 }
             }
         )

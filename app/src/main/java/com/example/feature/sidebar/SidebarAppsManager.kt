@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import com.example.core.SidebarHomeElementProvider
+import com.example.core.SidebarElementLockStore
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -977,6 +978,10 @@ class SidebarAppsManager(
                 if (item == id) targetIndex = i
             }
             if (targetIndex != -1) {
+                val neighborIndex = if (moveUp) targetIndex - 1 else targetIndex + 1
+                val neighborId = items.getOrNull(neighborIndex)
+                if (SidebarElementLockStore.containsLockedElement(context, id) ||
+                    (neighborId != null && SidebarElementLockStore.containsLockedElement(context, neighborId))) return@launch
                 if (moveUp && targetIndex > 0) {
                     val temp = items[targetIndex]
                     items[targetIndex] = items[targetIndex - 1]
@@ -1001,6 +1006,7 @@ class SidebarAppsManager(
 
     fun removeItem(id: String) {
         coroutineScope.launch(Dispatchers.IO) {
+            if (SidebarElementLockStore.containsLockedElement(context, id)) return@launch
             val currentStr = prefs.getString(prefKey, "[]") ?: "[]"
             val current = JSONArray(currentStr)
             val newArray = JSONArray()
@@ -1037,6 +1043,8 @@ class SidebarAppsManager(
     fun addItemToFolder(folderUuid: String, itemId: String) {
         
         coroutineScope.launch(Dispatchers.IO) {
+            if (SidebarElementLockStore.isLockedBlocking(context, "folder:$folderUuid") ||
+                SidebarElementLockStore.containsLockedElement(context, itemId)) return@launch
             val currentStr = prefs.getString(prefKey, "[]") ?: return@launch
             val current = JSONArray(currentStr)
             val newArray = JSONArray()

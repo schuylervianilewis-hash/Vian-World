@@ -319,7 +319,7 @@ class HybridGridPageView(
         return isolatedKey
     }
 
-    private fun getWidgetItems(): List<GridWidgetItem> {
+    private fun getWidgetItems(normalize: Boolean = true): List<GridWidgetItem> {
         val gridKey = getGridPrefKey()
         val modKey = getGridModifiedPrefKey()
         var jsonStr = prefs.getString(gridKey, null)
@@ -360,6 +360,7 @@ class HybridGridPageView(
         // Repair entries written by older placement code with the wrong column
         // count. Keep their order and IDs, but move invalid cells back inside the
         // page's configured grid before rendering.
+        if (!normalize) return list
         val totalCols = com.example.feature.element.ElementPlacementHelper
             .resolveHybridGridColumns(prefs, pageId, containerId)
         val normalized = com.example.feature.element.ElementPlacementHelper
@@ -375,6 +376,24 @@ class HybridGridPageView(
     }
 
     private fun saveWidgetItems(items: List<GridWidgetItem>) {
+        val existingItems = getWidgetItems(normalize = false)
+        val lockedIdentityChanged = com.example.core.SidebarElementLockStore.hasLockedElementMutation(
+            context, existingItems.map { it.id }, items.map { it.id }
+        )
+        val lockedIds = com.example.core.SidebarElementLockStore.findLockedOrContainingLockedElements(
+            context, existingItems.map { it.id }
+        )
+        val lockedLayoutChanged = existingItems.any { oldItem ->
+            if (oldItem.id !in lockedIds) false
+            else items.firstOrNull {
+                shura.home.helpers.AppLockManager.getSidebarElementLockKey(it.id) ==
+                    shura.home.helpers.AppLockManager.getSidebarElementLockKey(oldItem.id)
+            } != oldItem
+        }
+        if (lockedIdentityChanged || lockedLayoutChanged) {
+            android.widget.Toast.makeText(context, "Unlock this Sidebar element before changing its position or layout", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         val arr = JSONArray()
         items.forEach { 
             val obj = JSONObject()
@@ -564,6 +583,10 @@ class HybridGridPageView(
                                 topMargin = item.y * cellHeight
                             }
                             gridLayout.addView(hostView, params)
+                            com.example.core.SidebarElementLockStore.installWidgetInteractionGuard(
+                                context, hostView, item.id,
+                                info.loadLabel(context.packageManager).toString(), containerId
+                            )
                             
                             hostView.post {
                                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.JELLY_BEAN) {
@@ -576,80 +599,38 @@ class HybridGridPageView(
                             maxHeight = max(maxHeight, item.y * cellHeight + widgetHeight)
                             
                             hostView.setOnLongClickListener {
-                                val actionList = mutableListOf("App Info", "Remove")
-
-                                var popupWindow: PopupWindow? = null
-                                val popupLayout = LinearLayout(context).apply {
-                                    orientation = LinearLayout.VERTICAL
-                                    val pad = (8 * context.resources.displayMetrics.density).toInt()
-                                    setPadding(pad, pad, pad, pad)
-                                }
-
-                                actionList.forEach { action ->
-                                    val actionView = TextView(context).apply {
-                                        text = action
-                                        setTextColor(Color.WHITE)
-                                        setPadding(0, (12 * context.resources.displayMetrics.density).toInt(), 0, (12 * context.resources.displayMetrics.density).toInt())
-                                        gravity = Gravity.CENTER
-                                        
-                                        val shape = android.graphics.drawable.GradientDrawable()
-                                        shape.cornerRadius = 8 * context.resources.displayMetrics.density
-                                        shape.setColor(Color.parseColor("#333333"))
-                                        shape.setStroke(1, Color.LTGRAY)
-                                        background = shape
-                                        
-                                        layoutParams = LinearLayout.LayoutParams(
-                                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                                            LinearLayout.LayoutParams.WRAP_CONTENT
-                                        ).apply {
-                                            setMargins(0, 0, 0, (8 * context.resources.displayMetrics.density).toInt())
-                                        }
-                                        
-                                        setOnClickListener {
-                                            popupWindow?.dismiss()
-                                            when (action) {
-                                                "Remove" -> {
-                                                    val newItems = items.toMutableList()
-                                                    newItems.removeAll { it.id == item.id }
-                                                    saveWidgetItems(newItems)
-                                                    context.sendBroadcast(Intent("ELEMENT_ADDED_TO_HYBRID").apply { putExtra("PAGE_ID", pageId) })
-                                                }
-                                                "App Info" -> {
-                                                    try {
-                                                        val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                                                        intent.data = android.net.Uri.parse("package:${info.provider.packageName}")
-                                                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                        context.startActivity(intent)
-                                                    } catch (e: Exception) {}
-                                                }
+                                val menuItems = listOf(
+                                    SidebarActionMenuHelper.ActionMenuItem(
+                                        title = "App Info",
+                                        iconResId = android.R.drawable.ic_menu_info_details
+                                    ) {
+                                        try {
+                                            val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                                data = android.net.Uri.parse("package:" + info.provider.packageName)
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                             }
+                                            context.startActivity(intent)
+                                        } catch (_: Exception) {
                                         }
+                                    },
+                                    SidebarActionMenuHelper.ActionMenuItem(
+                                        title = "Remove",
+                                        iconResId = android.R.drawable.ic_menu_delete
+                                    ) {
+                                        val newItems = items.toMutableList()
+                                        newItems.removeAll { it.id == item.id }
+                                        saveWidgetItems(newItems)
+                                        context.sendBroadcast(Intent("ELEMENT_ADDED_TO_HYBRID").apply {
+                                            putExtra("PAGE_ID", pageId)
+                                        })
                                     }
-                                    popupLayout.addView(actionView)
-                                }
-                                
-                                popupLayout.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-                                popupWindow = PopupWindow(
-                                    popupLayout,
-                                    (150 * context.resources.displayMetrics.density).toInt(),
-                                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                                    true
-                                ).apply {
-                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                                        windowLayoutType = android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                                    } else {
-                                        @Suppress("DEPRECATION")
-                                        windowLayoutType = android.view.WindowManager.LayoutParams.TYPE_PHONE
-                                    }
-                                    setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-                                    isOutsideTouchable = true
-                                }
-                                val location = IntArray(2)
-                                hostView.getLocationOnScreen(location)
-                                val x = location[0]
-                                var y = location[1] - popupLayout.measuredHeight
-                                if (y < 0) y = location[1] + hostView.measuredHeight
-                                popupWindow?.showAtLocation(hostView, Gravity.NO_GRAVITY, x, y)
+                                )
+                                SidebarActionMenuHelper.showForElement(
+                                    anchorView = hostView,
+                                    elementId = item.id,
+                                    elementTitle = info.loadLabel(context.packageManager).toString(),
+                                    items = menuItems
+                                )
                                 true
                             }
                         } else {
@@ -678,13 +659,26 @@ class HybridGridPageView(
                             gridLayout.addView(placeholder, params)
                             maxHeight = max(maxHeight, item.y * cellHeight + widgetHeight)
                             placeholder.setOnLongClickListener {
-                                val newItems = items.toMutableList()
-                                newItems.removeAll { it.id == item.id }
-                                gridLayout.removeView(placeholder)
-                                saveWidgetItems(newItems)
-                                context.sendBroadcast(Intent("ELEMENT_ADDED_TO_HYBRID").apply {
-                                    putExtra("PAGE_ID", pageId)
-                                })
+                                val menuItems = listOf(
+                                    SidebarActionMenuHelper.ActionMenuItem(
+                                        title = "Remove",
+                                        iconResId = android.R.drawable.ic_menu_delete
+                                    ) {
+                                        val newItems = items.toMutableList()
+                                        newItems.removeAll { it.id == item.id }
+                                        gridLayout.removeView(placeholder)
+                                        saveWidgetItems(newItems)
+                                        context.sendBroadcast(Intent("ELEMENT_ADDED_TO_HYBRID").apply {
+                                            putExtra("PAGE_ID", pageId)
+                                        })
+                                    }
+                                )
+                                SidebarActionMenuHelper.showForElement(
+                                    anchorView = placeholder,
+                                    elementId = item.id,
+                                    elementTitle = providerHint.substringBefore("/").ifBlank { "Widget" },
+                                    items = menuItems
+                                )
                                 true
                             }
                         }
@@ -717,6 +711,12 @@ class HybridGridPageView(
                             }
                             
                             elementView.setOnClickListener {
+                                com.example.core.SidebarElementLockStore.dispatchClickIfLocked(
+                                    context, item.id, parsed.label, containerId,
+                                    closeSidebar = parsed !is SidebarItem.Folder && parsed !is SidebarItem.PopupWidget &&
+                                        parsed !is SidebarItem.VolumeAction && parsed !is SidebarItem.DisplayAction &&
+                                        parsed !is SidebarItem.QuickTile && !isInternetPause
+                                ) {
                                 when (parsed) {
                                     is SidebarItem.App -> {
                                         val intent = context.packageManager.getLaunchIntentForPackage(parsed.packageName)
@@ -818,6 +818,7 @@ class HybridGridPageView(
                                 if (parsed !is SidebarItem.Folder && parsed !is SidebarItem.PopupWidget && parsed !is SidebarItem.VolumeAction && parsed !is SidebarItem.DisplayAction && parsed !is SidebarItem.QuickTile && !isInternetPause) {
                                     onClose?.invoke() ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
                                 }
+                                }
                             }
                             
                             elementView.setOnLongClickListener {
@@ -888,6 +889,7 @@ class HybridGridPageView(
                                         ) {
                                             val intent = Intent(context, com.example.feature.pwa.PwaEditActivity::class.java).apply {
                                                 putExtra("PWA_ID", pwaId)
+                                                putExtra("SIDEBAR_ELEMENT_ID", item.id)
                                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                             }
                                             EditNavigation.launch(context, intent)
@@ -976,7 +978,12 @@ class HybridGridPageView(
                                     }
                                 )
 
-                                SidebarActionMenuHelper.show(anchorView = elementView, items = menuItems)
+                                SidebarActionMenuHelper.showForElement(
+                                    anchorView = elementView,
+                                    elementId = item.id,
+                                    elementTitle = parsed.label,
+                                    items = menuItems
+                                )
                                 true
                             }
                             
@@ -1135,6 +1142,10 @@ class HybridGridPageView(
                 appsManager.bindIcon(itemId, icon, prefs, scope) {}
                 
                 holder.itemView.setOnClickListener {
+                    com.example.core.SidebarElementLockStore.dispatchClickIfLocked(
+                        context, itemId, parsed.label, containerId, closeSidebar = false,
+                        onLocked = { popupWindow?.dismiss() }
+                    ) {
                     when (parsed) {
                         is SidebarItem.App -> {
                             val intent = context.packageManager.getLaunchIntentForPackage(parsed.packageName)
@@ -1233,6 +1244,7 @@ class HybridGridPageView(
                         }
                         else -> {}
                     }
+                    }
                 }
                 
                 holder.itemView.setOnLongClickListener {
@@ -1306,6 +1318,7 @@ class HybridGridPageView(
                             ) {
                                 val intent = Intent(context, com.example.feature.pwa.PwaEditActivity::class.java).apply {
                                     putExtra("PWA_ID", pwaId)
+                                    putExtra("SIDEBAR_ELEMENT_ID", itemId)
                                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 }
                                 EditNavigation.launch(context, intent)
@@ -1398,8 +1411,10 @@ class HybridGridPageView(
 
                     val loc = IntArray(2)
                     holder.itemView.getLocationOnScreen(loc)
-                    SidebarActionMenuHelper.show(
+                    SidebarActionMenuHelper.showForElement(
                         anchorView = holder.itemView,
+                        elementId = itemId,
+                        elementTitle = parsed.label,
                         items = menuItems,
                         preferredX = loc[0] + holder.itemView.width / 4,
                         preferredY = loc[1] + holder.itemView.height / 2

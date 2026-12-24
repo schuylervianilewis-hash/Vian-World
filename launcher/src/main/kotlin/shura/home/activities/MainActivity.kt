@@ -185,8 +185,20 @@ class MainActivity : SimpleActivity(), FlingListener {
     // registered for the Activity lifetime so it can refresh even while Settings is on top.
     private val launcherRestoreReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action != shura.home.helpers.BackupHelper.ACTION_LAUNCHER_BACKUP_RESTORED) return
+            val action = intent?.action ?: return
             if (isFinishing || isDestroyed) return
+            if (action == AppLockManager.ACTION_LOCK_STATE_CHANGED) {
+                ensureBackgroundThread {
+                    AppLockManager.reloadNow(this@MainActivity)
+                    IconCache.clearDrawables()
+                    runOnUiThread {
+                        binding.homeScreenGrid.root.fetchGridItems()
+                        ensureBackgroundThread { refreshLaunchers() }
+                    }
+                }
+                return
+            }
+            if (action != shura.home.helpers.BackupHelper.ACTION_LAUNCHER_BACKUP_RESTORED) return
 
             val appCatalogueStateChanged = intent?.getBooleanExtra(
                 shura.home.helpers.BackupHelper.EXTRA_APP_CATALOGUE_STATE_CHANGED,
@@ -216,6 +228,15 @@ class MainActivity : SimpleActivity(), FlingListener {
         override fun onReceive(context: Context?, intent: Intent?) {
             val action = intent?.action ?: return
             val packageName = intent.data?.schemeSpecificPart ?: return
+            ensureBackgroundThread { IconCache.invalidatePackage(this@MainActivity, packageName) }
+            if (action == Intent.ACTION_PACKAGE_CHANGED || action == Intent.ACTION_PACKAGE_REPLACED ||
+                action == "android.intent.action.PACKAGE_ARCHIVED" || action == "android.intent.action.PACKAGE_UNARCHIVED"
+            ) {
+                needsAppListRefresh = true
+                packageUpdateDebounceHandler.removeCallbacks(packageUpdateDebounceRunnable)
+                packageUpdateDebounceHandler.postDelayed(packageUpdateDebounceRunnable, 500)
+                return
+            }
             val replacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
             val archivedPackages = archivedPackagePrefs
                 .getStringSet(PREF_ARCHIVED_PACKAGES, emptySet())
@@ -306,7 +327,10 @@ class MainActivity : SimpleActivity(), FlingListener {
             ContextCompat.registerReceiver(
                 this,
                 launcherRestoreReceiver,
-                IntentFilter(shura.home.helpers.BackupHelper.ACTION_LAUNCHER_BACKUP_RESTORED),
+                IntentFilter().apply {
+                    addAction(shura.home.helpers.BackupHelper.ACTION_LAUNCHER_BACKUP_RESTORED)
+                    addAction(AppLockManager.ACTION_LOCK_STATE_CHANGED)
+                },
                 ContextCompat.RECEIVER_NOT_EXPORTED
             )
             isLauncherRestoreReceiverRegistered = true
@@ -315,6 +339,10 @@ class MainActivity : SimpleActivity(), FlingListener {
             val packageFilter = IntentFilter().apply {
                 addAction(Intent.ACTION_PACKAGE_ADDED)
                 addAction(Intent.ACTION_PACKAGE_REMOVED)
+                addAction(Intent.ACTION_PACKAGE_CHANGED)
+                addAction(Intent.ACTION_PACKAGE_REPLACED)
+                addAction("android.intent.action.PACKAGE_ARCHIVED")
+                addAction("android.intent.action.PACKAGE_UNARCHIVED")
                 addDataScheme("package")
             }
             ContextCompat.registerReceiver(
@@ -1368,19 +1396,34 @@ class MainActivity : SimpleActivity(), FlingListener {
         performItemLongClick(centerX, item)
     }
 
+    private fun authenticateLockedSidebarGesture(item: HomeScreenGridItem, action: () -> Unit): Boolean {
+        if (item.className != SIDEBAR_ELEMENT_CLASS_NAME) return false
+        val lockKey = AppLockManager.getLockKey(item)
+        if (!AppLockManager.isAppLocked(lockKey)) return false
+        AppLockManager.authenticateAndLaunch(
+            activity = this,
+            packageName = lockKey,
+            appTitle = item.title,
+            onError = { toast("Authentication required to use this Sidebar element") },
+            recordSession = false,
+            onSuccess = action
+        )
+        return true
+    }
+
     fun handleItemFlingUp(item: HomeScreenGridItem): Boolean {
         val action = ItemGestureManager.getGestureAction(this, item, ItemGestureManager.GESTURE_SWIPE_UP)
         if (action != LauncherActionHandler.ACTION_NONE) {
-            if (config.gestureHaptics) {
-                binding.mainHolder.performHapticFeedback()
-            }
             val targetPkg = ItemGestureManager.getTargetPackage(this, item, ItemGestureManager.GESTURE_SWIPE_UP)
+            if (authenticateLockedSidebarGesture(item) {
+                LauncherActionHandler.executeAction(this, action, item, targetPkg)
+            }) return true
+            if (config.gestureHaptics) binding.mainHolder.performHapticFeedback()
             return LauncherActionHandler.executeAction(this, action, item, targetPkg)
         }
         if (config.folderCoverMode && item.type == ITEM_TYPE_FOLDER) {
-            if (config.gestureHaptics) {
-                binding.mainHolder.performHapticFeedback()
-            }
+            if (authenticateLockedSidebarGesture(item) { openFolder(item) }) return true
+            if (config.gestureHaptics) binding.mainHolder.performHapticFeedback()
             openFolder(item)
             return true
         }
@@ -1389,38 +1432,35 @@ class MainActivity : SimpleActivity(), FlingListener {
 
     fun handleItemFlingDown(item: HomeScreenGridItem): Boolean {
         val action = ItemGestureManager.getGestureAction(this, item, ItemGestureManager.GESTURE_SWIPE_DOWN)
-        if (action != LauncherActionHandler.ACTION_NONE) {
-            if (config.gestureHaptics) {
-                binding.mainHolder.performHapticFeedback()
-            }
-            val targetPkg = ItemGestureManager.getTargetPackage(this, item, ItemGestureManager.GESTURE_SWIPE_DOWN)
-            return LauncherActionHandler.executeAction(this, action, item, targetPkg)
-        }
-        return false
+        if (action == LauncherActionHandler.ACTION_NONE) return false
+        val targetPkg = ItemGestureManager.getTargetPackage(this, item, ItemGestureManager.GESTURE_SWIPE_DOWN)
+        if (authenticateLockedSidebarGesture(item) {
+            LauncherActionHandler.executeAction(this, action, item, targetPkg)
+        }) return true
+        if (config.gestureHaptics) binding.mainHolder.performHapticFeedback()
+        return LauncherActionHandler.executeAction(this, action, item, targetPkg)
     }
 
     fun handleItemFlingLeft(item: HomeScreenGridItem): Boolean {
         val action = ItemGestureManager.getGestureAction(this, item, ItemGestureManager.GESTURE_SWIPE_LEFT)
-        if (action != LauncherActionHandler.ACTION_NONE) {
-            if (config.gestureHaptics) {
-                binding.mainHolder.performHapticFeedback()
-            }
-            val targetPkg = ItemGestureManager.getTargetPackage(this, item, ItemGestureManager.GESTURE_SWIPE_LEFT)
-            return LauncherActionHandler.executeAction(this, action, item, targetPkg)
-        }
-        return false
+        if (action == LauncherActionHandler.ACTION_NONE) return false
+        val targetPkg = ItemGestureManager.getTargetPackage(this, item, ItemGestureManager.GESTURE_SWIPE_LEFT)
+        if (authenticateLockedSidebarGesture(item) {
+            LauncherActionHandler.executeAction(this, action, item, targetPkg)
+        }) return true
+        if (config.gestureHaptics) binding.mainHolder.performHapticFeedback()
+        return LauncherActionHandler.executeAction(this, action, item, targetPkg)
     }
 
     fun handleItemFlingRight(item: HomeScreenGridItem): Boolean {
         val action = ItemGestureManager.getGestureAction(this, item, ItemGestureManager.GESTURE_SWIPE_RIGHT)
-        if (action != LauncherActionHandler.ACTION_NONE) {
-            if (config.gestureHaptics) {
-                binding.mainHolder.performHapticFeedback()
-            }
-            val targetPkg = ItemGestureManager.getTargetPackage(this, item, ItemGestureManager.GESTURE_SWIPE_RIGHT)
-            return LauncherActionHandler.executeAction(this, action, item, targetPkg)
-        }
-        return false
+        if (action == LauncherActionHandler.ACTION_NONE) return false
+        val targetPkg = ItemGestureManager.getTargetPackage(this, item, ItemGestureManager.GESTURE_SWIPE_RIGHT)
+        if (authenticateLockedSidebarGesture(item) {
+            LauncherActionHandler.executeAction(this, action, item, targetPkg)
+        }) return true
+        if (config.gestureHaptics) binding.mainHolder.performHapticFeedback()
+        return LauncherActionHandler.executeAction(this, action, item, targetPkg)
     }
 
     fun closeAppDrawer(delayed: Boolean = false) {
@@ -1475,29 +1515,18 @@ class MainActivity : SimpleActivity(), FlingListener {
         when (clickedGridItem.type) {
             ITEM_TYPE_ICON -> {
                 if (clickedGridItem.className == SIDEBAR_ELEMENT_CLASS_NAME) {
-                    val lockKey = AppLockManager.getLockKey(clickedGridItem)
-                    val launchElement = {
-                        try {
-                            val intent = Intent().setClassName(
-                                clickedGridItem.packageName,
-                                clickedGridItem.activityName
-                            ).putExtra("ELEMENT_ID", clickedGridItem.shortcutId)
-                            startActivity(intent)
-                        } catch (e: Exception) {
-                            logKeeper.log("MainActivity", "Failed to open Sidebar element", e)
-                            toast("Unable to open this Sidebar element")
-                        }
-                    }
-                    if (AppLockManager.canLaunchWithoutAuth(this, lockKey)) {
-                        launchElement()
-                    } else {
-                        AppLockManager.authenticateAndLaunch(
-                            this,
-                            lockKey,
-                            clickedGridItem.title,
-                            onError = { toast("Authentication required to open this element") },
-                            onSuccess = launchElement
+                    try {
+                        val intent = Intent().setClassName(
+                            clickedGridItem.packageName,
+                            clickedGridItem.activityName
                         )
+                            .putExtra("ELEMENT_ID", clickedGridItem.shortcutId)
+                            .putExtra("ELEMENT_TITLE", clickedGridItem.title)
+                            .putExtra("CONTAINER_ID", "sidebar")
+                        startActivity(intent)
+                    } catch (e: Exception) {
+                        logKeeper.log("MainActivity", "Failed to open Sidebar element", e)
+                        toast("Unable to open this Sidebar element")
                     }
                     return
                 }
@@ -1671,6 +1700,51 @@ class MainActivity : SimpleActivity(), FlingListener {
         showHomeIconMenu(x, anchorY, clickedGridItem, false)
     }
 
+    private fun showLockedSidebarUnlockPopup(gridItem: HomeScreenGridItem) {
+        val density = resources.displayMetrics.density
+        val label = android.widget.TextView(this).apply {
+            text = "Unlock"
+            setTextColor(Color.BLACK)
+            textSize = 16f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding((20 * density).toInt(), 0, (20 * density).toInt(), 0)
+            setBackground(
+                android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = 22f * density
+                    setColor(Color.WHITE)
+                    setStroke((1 * density).toInt(), Color.LTGRAY)
+                }
+            )
+        }
+        val popup = PopupWindow(
+            label,
+            (160 * density).toInt(),
+            (48 * density).toInt(),
+            true
+        ).apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            isOutsideTouchable = true
+            elevation = 12f * density
+            setOnDismissListener {
+                if (mOpenPopupMenu === this) mOpenPopupMenu = null
+                mLongPressedIcon = null
+                resetFragmentTouches()
+            }
+        }
+        mOpenPopupMenu = popup
+        label.setOnClickListener {
+            popup.dismiss()
+            menuListener.toggleLock(gridItem)
+        }
+        popup.showAtLocation(
+            binding.homeScreenPopupMenuAnchor,
+            Gravity.NO_GRAVITY,
+            binding.homeScreenPopupMenuAnchor.x.toInt(),
+            binding.homeScreenPopupMenuAnchor.y.toInt()
+        )
+    }
+
     fun showHomeIconMenu(
         x: Float,
         y: Float,
@@ -1696,6 +1770,13 @@ class MainActivity : SimpleActivity(), FlingListener {
 
         binding.homeScreenPopupMenuAnchor.x = clickableRect.exactCenterX()
         binding.homeScreenPopupMenuAnchor.y = clickableRect.top.toFloat()
+
+        if (gridItem.className == SIDEBAR_ELEMENT_CLASS_NAME &&
+            AppLockManager.isAppLocked(AppLockManager.getLockKey(gridItem))
+        ) {
+            if (mOpenPopupMenu == null) showLockedSidebarUnlockPopup(gridItem)
+            return
+        }
 
         if (mOpenPopupMenu == null) {
             mOpenPopupMenu = handleGridItemPopupMenu(
@@ -2296,16 +2377,19 @@ class MainActivity : SimpleActivity(), FlingListener {
             val pkg = AppLockManager.getLockKey(gridItem)
             val title = gridItem.title
             val isLocked = AppLockManager.isAppLocked(pkg)
+            val isSidebarElement = AppLockManager.isSidebarElementLockKey(pkg)
             if (isLocked) {
-                // Unlocking a locked app strictly requires entering biometric/PIN prompt first
-                AppLockManager.authenticateAndLaunch(this@MainActivity, pkg, title) {
+                AppLockManager.authenticateAndLaunch(
+                    activity = this@MainActivity,
+                    packageName = pkg,
+                    appTitle = title,
+                    recordSession = !isSidebarElement
+                ) {
                     AppLockManager.unlockApp(this@MainActivity, pkg) {
                         toast(R.string.app_unlocked)
                         binding.homeScreenGrid.root.fetchGridItems()
-                        IconCache.clear()
-                        ensureBackgroundThread {
-                            refreshLaunchers()
-                        }
+                        IconCache.clearDrawables()
+                        ensureBackgroundThread { refreshLaunchers() }
                     }
                 }
             } else {
@@ -2315,16 +2399,12 @@ class MainActivity : SimpleActivity(), FlingListener {
                     positive = org.fossify.commons.R.string.ok,
                     negative = org.fossify.commons.R.string.cancel
                 ) {
-                    if (!config.isAppLockEnabled) {
-                        config.isAppLockEnabled = true
-                    }
+                    if (!isSidebarElement && !config.isAppLockEnabled) config.isAppLockEnabled = true
                     AppLockManager.lockApp(this@MainActivity, pkg, title) {
                         toast(R.string.app_locked)
                         binding.homeScreenGrid.root.fetchGridItems()
-                        IconCache.clear()
-                        ensureBackgroundThread {
-                            refreshLaunchers()
-                        }
+                        IconCache.clearDrawables()
+                        ensureBackgroundThread { refreshLaunchers() }
                     }
                 }
             }

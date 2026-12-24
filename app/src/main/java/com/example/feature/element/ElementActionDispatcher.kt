@@ -39,7 +39,8 @@ object ElementActionDispatcher {
         context: Context,
         item: SidebarItem,
         onShowFolder: ((SidebarItem.Folder) -> Unit)? = null,
-        onShowWidget: ((SidebarItem.PopupWidget) -> Unit)? = null
+        onShowWidget: ((SidebarItem.PopupWidget) -> Unit)? = null,
+        containerId: String = "sidebar"
     ): Boolean {
         return try {
             when (item) {
@@ -107,7 +108,7 @@ object ElementActionDispatcher {
                 }
 
                 is SidebarItem.SystemAction -> {
-                    handleSystemAction(context, item.action)
+                    handleSystemAction(context, item.action, containerId)
                 }
 
                 is SidebarItem.SettingsShortcut -> {

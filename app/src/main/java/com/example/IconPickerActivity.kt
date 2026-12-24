@@ -34,10 +34,20 @@ class IconPickerActivity : ComponentActivity() {
 
     private var targetItemId: String? = null
 
+    private fun canEditTarget(): Boolean {
+        val id = targetItemId ?: return false
+        if (com.example.core.SidebarElementLockStore.isLockedBlocking(this, id)) {
+            Toast.makeText(this, "Unlock this Sidebar element before changing its icon", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        return true
+    }
+
     private val safImageLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null && !targetItemId.isNullOrEmpty()) {
             val itemId = targetItemId!!
             lifecycleScope.launch {
+                if (!canEditTarget()) { finish(); return@launch }
                 val bitmap = IconCacheManager.saveCustomIconFromUri(this@IconPickerActivity, itemId, uri)
                 if (bitmap != null) {
                     Toast.makeText(this@IconPickerActivity, "Icon updated & compressed successfully", Toast.LENGTH_SHORT).show()
@@ -61,6 +71,7 @@ class IconPickerActivity : ComponentActivity() {
         if (IconCache.launchers.isNotEmpty()) {
             PickAppIconDialog(this) { selectedBitmap ->
                 lifecycleScope.launch {
+                    if (!canEditTarget()) { finish(); return@launch }
                     val savedBitmap = IconCacheManager.saveCustomIconFromBitmap(
                         this@IconPickerActivity,
                         targetId,
@@ -177,7 +188,7 @@ class IconPickerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         targetItemId = intent.getStringExtra("item_id")
-        if (targetItemId.isNullOrEmpty()) {
+        if (targetItemId.isNullOrEmpty() || !canEditTarget()) {
             finish()
             return
         }
@@ -237,6 +248,7 @@ class IconPickerActivity : ComponentActivity() {
             onChooseImage = { safImageLauncher.launch("image/*") },
             onIconSelected = { selectedBitmap ->
                 lifecycleScope.launch {
+                    if (!canEditTarget()) { finish(); return@launch }
                     val savedBitmap = IconCacheManager.saveCustomIconFromBitmap(
                         this@IconPickerActivity,
                         itemId,
@@ -255,6 +267,7 @@ class IconPickerActivity : ComponentActivity() {
                 }
             },
             onReset = {
+                if (!canEditTarget()) { finish(); return@show }
                 IconCacheManager.evictIcon(this, itemId)
                 sendBroadcast(Intent("com.example.UPDATE_SIDEBAR_ICONS").apply {
                     putExtra("item_id", itemId)

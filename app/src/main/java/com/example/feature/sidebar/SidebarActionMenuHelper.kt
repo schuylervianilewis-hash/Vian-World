@@ -5,6 +5,9 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import org.fossify.commons.helpers.ensureBackgroundThread
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -56,6 +59,69 @@ object SidebarActionMenuHelper {
         val iconResId: Int? = null,
         val onClick: () -> Unit
     )
+
+    /**
+     * Lock-aware long-press menu. A locked element exposes only Unlock; unlocked elements
+     * retain their existing actions plus Lock.
+     */
+    fun showForElement(
+        anchorView: View,
+        elementId: String,
+        elementTitle: String,
+        items: List<ActionMenuItem>,
+        preferredX: Int? = null,
+        preferredY: Int? = null,
+        onDismiss: (() -> Unit)? = null
+    ) {
+        val context = anchorView.context
+        ensureBackgroundThread {
+            val locked = try {
+                com.example.core.SidebarElementLockStore.isLocked(context, elementId)
+            } catch (_: Exception) {
+                true
+            }
+            Handler(Looper.getMainLooper()).post {
+                val visibleItems = if (locked) {
+                    listOf(
+                        ActionMenuItem("Unlock", android.R.drawable.ic_menu_revert) {
+                            try {
+                                context.startActivity(
+                                    android.content.Intent(context, SidebarElementLaunchActivity::class.java)
+                                        .putExtra(SidebarElementLaunchActivity.EXTRA_ELEMENT_ID, elementId)
+                                        .putExtra(SidebarElementLaunchActivity.EXTRA_ELEMENT_TITLE, elementTitle)
+                                        .putExtra(SidebarElementLaunchActivity.EXTRA_UNLOCK_ONLY, true)
+                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            } catch (_: Exception) {
+                                android.widget.Toast.makeText(context, "Unable to unlock this Sidebar element", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    )
+                } else {
+                    listOf(
+                        ActionMenuItem("Lock", android.R.drawable.ic_lock_lock) {
+                            ensureBackgroundThread {
+                                try {
+                                    val changed = com.example.core.SidebarElementLockStore.setLocked(context, elementId, elementTitle, true)
+                                    Handler(Looper.getMainLooper()).post {
+                                        val message = if (changed) "Sidebar element locked" else "Could not lock this Sidebar element"
+                                        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                } catch (_: Exception) {
+                                    Handler(Looper.getMainLooper()).post {
+                                        android.widget.Toast.makeText(context, "Could not lock this Sidebar element", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                        }
+                    ) + items
+                }
+                if (visibleItems.isNotEmpty()) {
+                    show(anchorView, visibleItems, preferredX, preferredY, onDismiss)
+                }
+            }
+        }
+    }
 
     fun show(
         anchorView: View,

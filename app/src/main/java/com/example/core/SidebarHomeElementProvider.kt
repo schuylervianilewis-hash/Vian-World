@@ -17,6 +17,9 @@ import com.example.feature.system_hub.EInkPaperFilterManager
 import com.example.feature.system_hub.PrivacyCurtainManager
 import com.example.feature.system_hub.BlueLightFilterManager
 import com.example.service.ScreenRecordService
+import shura.home.databases.AppsDatabase
+import shura.home.helpers.AppLockManager
+import shura.home.models.LockedApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +36,40 @@ class SidebarHomeElementProvider : ContentProvider() {
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         val appContext = context ?: return null
+
+        if (method == METHOD_IS_ELEMENT_LOCKED) {
+            val elementId = extras?.getString(KEY_ELEMENT_ID)?.takeIf { it.isNotBlank() } ?: return Bundle()
+            val lockKey = AppLockManager.getSidebarElementLockKey(elementId)
+            val locked = AppsDatabase.getInstance(appContext).LockedAppsDao().isAppLocked(lockKey)
+            return Bundle().apply { putBoolean(KEY_LOCKED, locked) }
+        }
+
+        if (method == METHOD_GET_LOCKED_ELEMENT_KEYS) {
+            val keys = AppsDatabase.getInstance(appContext).LockedAppsDao().getAllLockedPackages()
+                .filter { AppLockManager.isSidebarElementLockKey(it) }
+            return Bundle().apply { putStringArrayList(KEY_LOCKED_KEYS, ArrayList(keys)) }
+        }
+
+        if (method == METHOD_SET_ELEMENT_LOCK) {
+            val lockExtras = extras ?: return Bundle()
+            val elementId = lockExtras.getString(KEY_ELEMENT_ID)?.takeIf { it.isNotBlank() } ?: return Bundle()
+            val lockKey = AppLockManager.getSidebarElementLockKey(elementId)
+            val locked = lockExtras.getBoolean(KEY_LOCKED, false)
+            val title = lockExtras.getString(KEY_TITLE).orEmpty().ifBlank { elementId }
+            val dao = AppsDatabase.getInstance(appContext).LockedAppsDao()
+            if (locked) {
+                dao.insertLockedApp(LockedApp(packageName = lockKey, title = title))
+            } else {
+                dao.deleteLockedApp(lockKey)
+            }
+            AppLockManager.reloadNow(appContext)
+            AppLockManager.notifyLockStateChanged(appContext)
+            appContext.sendBroadcast(android.content.Intent("com.example.UPDATE_SIDEBAR_ICONS").setPackage(appContext.packageName))
+            appContext.sendBroadcast(android.content.Intent("ELEMENT_ADDED_TO_HYBRID").setPackage(appContext.packageName))
+            appContext.sendBroadcast(android.content.Intent("UPDATE_GRID").setPackage(appContext.packageName))
+            appContext.sendBroadcast(android.content.Intent("WIDGET_ADDED_TO_GRID").setPackage(appContext.packageName))
+            return Bundle().apply { putBoolean(KEY_SUCCESS, true) }
+        }
 
         if (method == METHOD_SET_ELEMENT_STATE) {
             val stateExtras = extras ?: return Bundle()
@@ -153,7 +190,13 @@ class SidebarHomeElementProvider : ContentProvider() {
 
         const val METHOD_GET_HOME_ELEMENTS = "get_home_elements"
         const val METHOD_SET_ELEMENT_STATE = "set_element_state"
+        const val METHOD_IS_ELEMENT_LOCKED = "is_element_locked"
+        const val METHOD_GET_LOCKED_ELEMENT_KEYS = "get_locked_element_keys"
+        const val METHOD_SET_ELEMENT_LOCK = "set_element_lock"
         const val KEY_ELEMENT_ID = "element_id"
+        const val KEY_LOCKED = "locked"
+        const val KEY_LOCKED_KEYS = "locked_keys"
+        const val KEY_TITLE = "title"
         const val KEY_ACTIVE = "active"
         const val KEY_GLOW_COLOR = "glow_color"
         const val KEY_SUCCESS = "success"

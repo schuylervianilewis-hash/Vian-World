@@ -16,6 +16,8 @@ import org.fossify.commons.helpers.isQPlus
 import org.fossify.commons.helpers.isSPlus
 import shura.home.databases.AppsDatabase
 import shura.home.helpers.Config
+import shura.home.helpers.CustomIconManager
+import shura.home.helpers.IconCache
 import shura.home.interfaces.AppLaunchersDao
 import shura.home.interfaces.HiddenIconsDao
 import shura.home.interfaces.HomeScreenGridItemsDao
@@ -44,43 +46,30 @@ val Context.roleManager: RoleManager
     get() = getSystemService(RoleManager::class.java)
 
 fun Context.getDrawableForPackageName(packageName: String, activityName: String? = null): Drawable? {
-    val customIcon = shura.home.helpers.CustomIconManager.getCustomIcon(this, packageName)
-    if (customIcon != null) {
-        return customIcon
-    }
-
-    var drawable: Drawable? = null
-    try {
-        // try getting the properly colored launcher icons
-        val launcher = getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
-        val activityList = launcher.getActivityList(packageName, Process.myUserHandle())
-        val matchingActivity = if (!activityName.isNullOrEmpty()) {
-            activityList.firstOrNull { it.componentName.className == activityName } ?: activityList.firstOrNull()
-        } else {
-            activityList.firstOrNull()
+    CustomIconManager.getCustomIcon(this, packageName)?.let { return it }
+    return IconCache.getOrLoadSystemIcon(this, packageName, activityName) {
+        var drawable: Drawable? = null
+        try {
+            val launcher = getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+            val activityList = launcher.getActivityList(packageName, Process.myUserHandle())
+            val matchingActivity = if (!activityName.isNullOrEmpty()) {
+                activityList.firstOrNull { it.componentName.className == activityName } ?: activityList.firstOrNull()
+            } else {
+                activityList.firstOrNull()
+            }
+            drawable = matchingActivity?.getBadgedIcon(0)
+        } catch (_: Exception) {
+        } catch (_: Error) {
         }
-        drawable = matchingActivity?.getBadgedIcon(0)
-    } catch (e: Exception) {
-    } catch (e: Error) {
-    }
-
-    if (drawable == null && !activityName.isNullOrEmpty()) {
-        drawable = try {
-            packageManager.getActivityIcon(android.content.ComponentName(packageName, activityName))
-        } catch (ignored: Exception) {
-            null
+        if (drawable == null && !activityName.isNullOrEmpty()) {
+            drawable = try { packageManager.getActivityIcon(android.content.ComponentName(packageName, activityName)) }
+            catch (_: Exception) { null }
         }
-    }
-
-    if (drawable == null) {
-        drawable = try {
-            packageManager.getApplicationIcon(packageName)
-        } catch (ignored: Exception) {
-            null
+        if (drawable == null) {
+            drawable = try { packageManager.getApplicationIcon(packageName) } catch (_: Exception) { null }
         }
+        drawable
     }
-
-    return drawable
 }
 
 fun Context.getInitialCellSize(

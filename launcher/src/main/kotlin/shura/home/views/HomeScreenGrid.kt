@@ -33,6 +33,7 @@ import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.RelativeLayout
+import android.widget.Toast
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toBitmap
@@ -557,7 +558,16 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
         folderBackgroundPaint.color = Color.WHITE
     }
 
+    private fun isLockedSidebarElement(item: HomeScreenGridItem): Boolean {
+        if (item.className != SIDEBAR_ELEMENT_CLASS_NAME) return false
+        return shura.home.helpers.AppLockManager.containsLockedSidebarElement(item.shortcutId)
+    }
+
     fun removeAppIcon(item: HomeScreenGridItem) {
+        if (isLockedSidebarElement(item)) {
+            Toast.makeText(context, "Unlock this Sidebar element before removing it", Toast.LENGTH_SHORT).show()
+            return
+        }
         ensureBackgroundThread {
             removeItemFromHomeScreen(item)
             post {
@@ -575,6 +585,10 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
     }
 
     fun removeWidget(item: HomeScreenGridItem) {
+        if (isLockedSidebarElement(item)) {
+            Toast.makeText(context, "Unlock this Sidebar element before removing it", Toast.LENGTH_SHORT).show()
+            return
+        }
         ensureBackgroundThread {
             removeItemFromHomeScreen(item)
             post {
@@ -587,6 +601,10 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
 
     private fun removeItemFromHomeScreen(item: HomeScreenGridItem) {
         ensureBackgroundThread {
+            if (isLockedSidebarElement(item)) {
+                post { Toast.makeText(context, "Unlock this Sidebar element before removing it", Toast.LENGTH_SHORT).show() }
+                return@ensureBackgroundThread
+            }
             if (item.id != null) {
                 shura.home.helpers.LogCatcher.log("HomeScreenGrid", "Removed item ${item.id} (${item.title}) from home screen")
                 context.homeScreenGridItemsDB.deleteById(item.id!!)
@@ -628,6 +646,10 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
     }
 
     fun itemDraggingStarted(draggedGridItem: HomeScreenGridItem) {
+        if (isLockedSidebarElement(draggedGridItem)) {
+            Toast.makeText(context, "Unlock this Sidebar element before moving it", Toast.LENGTH_SHORT).show()
+            return
+        }
         draggedItem = draggedGridItem
 
         if (draggedGridItem.type == ITEM_TYPE_WIDGET) {
@@ -768,6 +790,11 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
         if (draggedItem == null) {
             return
         }
+        if (isLockedSidebarElement(draggedItem!!)) {
+            draggedItem = null
+            redrawGrid()
+            return
+        }
 
         pager.itemMovementStopped()
         when (draggedItem!!.type) {
@@ -779,6 +806,15 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
 
     @SuppressLint("ClickableViewAccessibility")
     fun widgetLongPressed(item: HomeScreenGridItem) {
+        if (item.className == SIDEBAR_ELEMENT_CLASS_NAME &&
+            shura.home.helpers.AppLockManager.isAppLocked(shura.home.helpers.AppLockManager.getLockKey(item))
+        ) {
+            val rect = getClickableRect(item)
+            (context as? shura.home.activities.MainActivity)?.showHomeIconMenu(
+                rect.exactCenterX(), rect.top.toFloat(), item, false
+            ) ?: Toast.makeText(context, "Unlock this Sidebar element before resizing it", Toast.LENGTH_SHORT).show()
+            return
+        }
         resizedWidget = item
         redrawGrid()
 
@@ -877,6 +913,11 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
     }
 
     private fun moveItem() {
+        if (draggedItem?.let { isLockedSidebarElement(it) } == true) {
+            draggedItem = null
+            redrawGrid()
+            return
+        }
         val draggedHomeGridItem = gridItems.firstOrNull { it.id == draggedItem?.id }
         val center = gridCenters.minBy {
             abs(it.x - draggedItemCurrentCoords.first + sideMargins.left) + abs(it.y - draggedItemCurrentCoords.second + sideMargins.top)

@@ -19,7 +19,93 @@ import shura.home.extensions.lockedAppsDB
 import shura.home.models.LockedApp
 import shura.home.models.HomeScreenGridItem
 
+internal object SidebarElementLockPolicy {
+    const val PREFIX = "sidebar-element:"
+
+    fun canonicalElementId(elementId: String): String {
+        val parts = elementId.split(":", limit = 3)
+        val stableId = parts.getOrNull(1)?.takeIf { it.isNotBlank() }
+        return when (parts.firstOrNull()) {
+            "folder", "link", "spacer", "widget", "popup_widget" ->
+                stableId?.let { parts[0] + ":" + it } ?: elementId
+            "app" -> elementId.substringAfter("app:").substringBefore(":")
+                .takeIf { it.isNotBlank() }?.let { "app:" + it } ?: elementId
+            "pwa" -> elementId.substringAfter("pwa:").substringBefore(":")
+                .takeIf { it.isNotBlank() }?.let { "pwa:" + it } ?: elementId
+            "quick_call" -> stableId?.let { "quick_call:" + it } ?: elementId
+            else -> elementId
+        }
+    }
+
+    fun getLockKey(elementId: String): String = PREFIX + canonicalElementId(elementId)
+    fun isLockKey(lockKey: String): Boolean = lockKey.startsWith(PREFIX)
+
+    fun shouldRequireFreshAuthentication(
+        lockKey: String,
+        isLocked: Boolean,
+        appLockEnabled: Boolean,
+        hasReusableSession: Boolean
+    ): Boolean {
+        if (!isLocked) return false
+        if (isLockKey(lockKey)) return true
+        return appLockEnabled && !hasReusableSession
+    }
+}
+
 object AppLockManager {
+
+    const val SIDEBAR_ELEMENT_LOCK_PREFIX = SidebarElementLockPolicy.PREFIX
+    const val ACTION_LOCK_STATE_CHANGED = "shura.home.action.SIDEBAR_ELEMENT_LOCKS_CHANGED"
+
+    fun canonicalSidebarElementId(elementId: String): String =
+        SidebarElementLockPolicy.canonicalElementId(elementId)
+
+    fun getSidebarElementLockKey(elementId: String): String =
+        SidebarElementLockPolicy.getLockKey(elementId)
+
+    fun isSidebarElementLockKey(lockKey: String): Boolean =
+        SidebarElementLockPolicy.isLockKey(lockKey)
+
+    fun containsLockedSidebarElement(elementId: String): Boolean =
+        containsLockedSidebarElement(elementId, lockedPackages.toSet())
+
+    internal fun containsLockedSidebarElement(elementId: String, lockedKeys: Set<String>): Boolean {
+        fun containsLocked(id: String, visited: MutableSet<String>): Boolean {
+            if (!visited.add(id)) return false
+            if (getSidebarElementLockKey(id) in lockedKeys) return true
+            if (!id.startsWith("folder:")) return false
+            val json = id.split(":", limit = 3).getOrNull(2) ?: return false
+            val children = try {
+                val array = org.json.JSONObject(json).optJSONArray("items") ?: return false
+                (0 until array.length()).mapNotNull { index ->
+                    array.optString(index).takeIf { it.isNotBlank() }
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+            return children.any { containsLocked(it, visited) }
+        }
+        return containsLocked(elementId, mutableSetOf())
+    }
+
+    internal fun shouldRequireFreshAuthentication(
+        lockKey: String,
+        isLocked: Boolean,
+        appLockEnabled: Boolean,
+        hasReusableSession: Boolean
+    ): Boolean = SidebarElementLockPolicy.shouldRequireFreshAuthentication(
+        lockKey, isLocked, appLockEnabled, hasReusableSession
+    )
+
+    fun notifyLockStateChanged(context: Context) {
+        try {
+            context.applicationContext.sendBroadcast(
+                android.content.Intent(ACTION_LOCK_STATE_CHANGED).setPackage(context.packageName)
+            )
+        } catch (e: Exception) {
+            LogCatcher.log("AppLock", "Unable to broadcast lock-state change", e)
+        }
+    }
 
     private val lockedPackages = ConcurrentHashMap.newKeySet<String>()
     private val unlockedSessions = ConcurrentHashMap<String, Long>()
@@ -40,16 +126,19 @@ object AppLockManager {
     }
 
     fun reload(context: Context) {
-        ensureBackgroundThread {
-            try {
-                val packages = context.lockedAppsDB.getAllLockedPackages()
-                lockedPackages.clear()
-                lockedPackages.addAll(packages)
-                isInitialized = true
-                LogCatcher.log("AppLock", "Reloaded ${packages.size} locked packages into cache")
-            } catch (e: Exception) {
-                LogCatcher.log("AppLock", "Failed to reload locked packages", e)
-            }
+        ensureBackgroundThread { reloadNow(context) }
+    }
+
+    /** Must be called from a worker thread. Reads the shared Room table, not another process's cache. */
+    fun reloadNow(context: Context) {
+        try {
+            val packages = context.lockedAppsDB.getAllLockedPackages()
+            lockedPackages.clear()
+            lockedPackages.addAll(packages)
+            isInitialized = true
+            LogCatcher.log("AppLock", "Reloaded " + packages.size + " locked packages into cache")
+        } catch (e: Exception) {
+            LogCatcher.log("AppLock", "Failed to reload locked packages", e)
         }
     }
 
@@ -57,7 +146,7 @@ object AppLockManager {
      * so use their element ID rather than accidentally locking every Sidebar entry together. */
     fun getLockKey(item: HomeScreenGridItem): String {
         return if (item.className == SIDEBAR_ELEMENT_CLASS_NAME && item.shortcutId.isNotBlank()) {
-            "sidebar-element:" + item.shortcutId
+            getSidebarElementLockKey(item.shortcutId)
         } else {
             item.packageName
         }
@@ -105,6 +194,7 @@ object AppLockManager {
                     lockedAt = System.currentTimeMillis()
                 )
             )
+            notifyLockStateChanged(context)
             mainHandler.post { callback?.invoke() }
         }
     }
@@ -118,14 +208,18 @@ object AppLockManager {
         unlockedSessions.remove(packageName)
         ensureBackgroundThread {
             context.lockedAppsDB.deleteLockedApp(packageName)
+            notifyLockStateChanged(context)
             mainHandler.post { callback?.invoke() }
         }
     }
 
     fun canLaunchWithoutAuth(context: Context, packageName: String): Boolean {
-        if (!context.config.isAppLockEnabled) return true
-        if (!isAppLocked(packageName)) return true
-        return isAppUnlockedSessionActive(packageName, context.config.appLockTimeout)
+        val locked = isAppLocked(packageName)
+        val sessionActive = if (isSidebarElementLockKey(packageName)) false
+            else isAppUnlockedSessionActive(packageName, context.config.appLockTimeout)
+        return !shouldRequireFreshAuthentication(
+            packageName, locked, context.config.isAppLockEnabled, sessionActive
+        )
     }
 
     fun authenticateAndLaunch(
@@ -133,6 +227,7 @@ object AppLockManager {
         packageName: String,
         appTitle: String,
         onError: (() -> Unit)? = null,
+        recordSession: Boolean = true,
         onSuccess: () -> Unit
     ) {
         val config = activity.config
@@ -146,7 +241,8 @@ object AppLockManager {
                 showTabIndex = activity.baseConfig.appProtectionType
             ) { _, _, success ->
                 if (success) {
-                    recordUnlock(packageName)
+                    if (recordSession) recordUnlock(packageName)
+
                     onSuccess()
                 } else {
                     onError?.invoke()
@@ -164,7 +260,8 @@ object AppLockManager {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     super.onAuthenticationSucceeded(result)
                     LogCatcher.log("AppLock", "Authentication succeeded for $packageName")
-                    recordUnlock(packageName)
+                    if (recordSession) recordUnlock(packageName)
+
                     onSuccess()
                 }
 
@@ -204,7 +301,8 @@ object AppLockManager {
                     showTabIndex = activity.baseConfig.appProtectionType
                 ) { _, _, success ->
                     if (success) {
-                        recordUnlock(packageName)
+                        if (recordSession) recordUnlock(packageName)
+
                         onSuccess()
                     } else {
                         onError?.invoke()

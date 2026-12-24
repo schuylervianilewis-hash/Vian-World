@@ -713,7 +713,17 @@ class AppsPageView(
             view.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             
             view.setOnLongClickListener {
-                manager.removeItem(item.id)
+                SidebarActionMenuHelper.showForElement(
+                    anchorView = view,
+                    elementId = item.id,
+                    elementTitle = item.label,
+                    items = listOf(
+                        SidebarActionMenuHelper.ActionMenuItem(
+                            title = "Remove",
+                            iconResId = android.R.drawable.ic_menu_delete
+                        ) { manager.removeItem(item.id) }
+                    )
+                )
                 true
             }
         }
@@ -730,6 +740,9 @@ class AppsPageView(
             icon.setBackgroundColor(android.graphics.Color.DKGRAY)
             
             itemView.setOnClickListener {
+                com.example.core.SidebarElementLockStore.dispatchClickIfLocked(
+                    context, item.id, item.label, containerId, closeSidebar = true
+                ) {
                 if (item is SidebarItem.App) {
                     val intent = context.packageManager.getLaunchIntentForPackage(item.packageName)
                     if (intent != null) {
@@ -833,6 +846,7 @@ class AppsPageView(
                     currentFolderPopup?.dismiss()
                         onCloseSidebar()
                 }
+                }
             }
 
             itemView.setOnLongClickListener {
@@ -883,6 +897,7 @@ class AppsPageView(
                         ) {
                             val intent = android.content.Intent(context, com.example.feature.pwa.PwaEditActivity::class.java).apply {
                                 putExtra("PWA_ID", pwaId)
+                                putExtra("SIDEBAR_ELEMENT_ID", item.id)
                                 addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             com.example.feature.sidebar.EditNavigation.launch(context, intent)
@@ -983,8 +998,10 @@ class AppsPageView(
 
                 val location = IntArray(2)
                 itemView.getLocationOnScreen(location)
-                SidebarActionMenuHelper.show(
+                SidebarActionMenuHelper.showForElement(
                     anchorView = itemView,
+                    elementId = item.id,
+                    elementTitle = item.label,
                     items = menuItems,
                     preferredX = location[0] + itemView.width / 4,
                     preferredY = location[1] + itemView.height / 2

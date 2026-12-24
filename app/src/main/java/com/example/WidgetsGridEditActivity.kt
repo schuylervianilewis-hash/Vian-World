@@ -595,6 +595,26 @@ fun loadLocalItems(prefs: android.content.SharedPreferences, pageId: String, con
 }
 
 fun saveItems(prefs: android.content.SharedPreferences, pageId: String, items: List<GridWidgetItem>, context: Context? = null, containerId: String = "sidebar") {
+    if (context != null) {
+        val original = loadLocalItems(prefs, pageId, containerId)
+        val identityChanged = com.example.core.SidebarElementLockStore.hasLockedElementMutation(
+            context, original.map { it.id }, items.map { it.id }
+        )
+        val lockedIds = com.example.core.SidebarElementLockStore.findLockedOrContainingLockedElements(
+            context, original.map { it.id }
+        )
+        val layoutChanged = original.any { oldItem ->
+            if (oldItem.id !in lockedIds) false
+            else items.firstOrNull {
+                shura.home.helpers.AppLockManager.getSidebarElementLockKey(it.id) ==
+                    shura.home.helpers.AppLockManager.getSidebarElementLockKey(oldItem.id)
+            } != oldItem
+        }
+        if (identityChanged || layoutChanged) {
+            android.widget.Toast.makeText(context, "Unlock this Sidebar element before changing its position or layout", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+    }
     val arr = JSONArray()
     items.forEach { 
         val obj = JSONObject()

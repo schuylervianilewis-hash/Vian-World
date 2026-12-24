@@ -71,6 +71,15 @@ class PwaEditActivity : ComponentActivity() {
             finish()
             return
         }
+        val sourceElementId = intent.getStringExtra("SIDEBAR_ELEMENT_ID")
+        val pwaElementId = "pwa:" + pwaId
+        if (com.example.core.SidebarElementLockStore.isLockedBlocking(this, pwaElementId) ||
+            (!sourceElementId.isNullOrBlank() && com.example.core.SidebarElementLockStore.isLockedBlocking(this, sourceElementId))
+        ) {
+            Toast.makeText(this, "Unlock this Sidebar element before editing it", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
         LogKeeper.writeLog("EditNavigation", "PwaEdit opened pwaIdPresent=true")
 
         val prefs = getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
@@ -105,7 +114,11 @@ class PwaEditActivity : ComponentActivity() {
                         initialPolicy = initialPolicy,
                         onBack = { finish() },
                         onDelete = {
-                            lifecycleScope.launch {
+                            if (com.example.core.SidebarElementLockStore.isLockedBlocking(this@PwaEditActivity, pwaElementId) ||
+                                (!sourceElementId.isNullOrBlank() && com.example.core.SidebarElementLockStore.isLockedBlocking(this@PwaEditActivity, sourceElementId))
+                            ) {
+                                Toast.makeText(this@PwaEditActivity, "Unlock this Sidebar element before deleting it", Toast.LENGTH_SHORT).show()
+                            } else lifecycleScope.launch {
                                 withContext(Dispatchers.IO) {
                                     // 1. Delete all physical assets and database record
                                     PwaStorageManager.deletePwa(this@PwaEditActivity, currentPwa.id)
@@ -125,7 +138,11 @@ class PwaEditActivity : ComponentActivity() {
                             }
                         },
                         onSave = { updatedName, selectedOrientation, selectedCloseButton, updatedPolicy, newCustomIconUri, resetIconToDefault ->
-                            lifecycleScope.launch {
+                            if (com.example.core.SidebarElementLockStore.isLockedBlocking(this@PwaEditActivity, pwaElementId) ||
+                                (!sourceElementId.isNullOrBlank() && com.example.core.SidebarElementLockStore.isLockedBlocking(this@PwaEditActivity, sourceElementId))
+                            ) {
+                                Toast.makeText(this@PwaEditActivity, "Unlock this Sidebar element before editing it", Toast.LENGTH_SHORT).show()
+                            } else lifecycleScope.launch {
                                 withContext(Dispatchers.IO) {
                                     var finalIconPath = currentPwa.iconPath
 
