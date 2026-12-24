@@ -159,8 +159,8 @@ object IconCache {
             val cacheKey = packageName + "|" + userSerial + "|" + densityDpi
             identityCache[cacheKey]?.let { return it }
 
-            val packageFlags = if (Build.VERSION.SDK_INT >= 35) {
-                android.content.pm.PackageManager.MATCH_ARCHIVED_PACKAGES
+            val packageFlags: Int = if (Build.VERSION.SDK_INT >= 35) {
+                android.content.pm.PackageManager.MATCH_ARCHIVED_PACKAGES.toInt()
             } else {
                 0
             }

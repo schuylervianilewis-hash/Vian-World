@@ -879,6 +879,7 @@ class AppsPageView(
                             val intent = android.content.Intent(context, com.example.AppTrackerSettingsActivity::class.java).apply {
                                 putExtra("MODE", "force_stop_only")
                                 putExtra("CONTAINER_ID", handleId)
+                                putExtra("SIDEBAR_ELEMENT_ID", item.lockIdentity)
                                 addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             com.example.feature.sidebar.EditNavigation.launch(context, intent)

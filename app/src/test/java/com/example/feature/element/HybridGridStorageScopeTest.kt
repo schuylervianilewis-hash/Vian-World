@@ -253,4 +253,42 @@ class HybridGridStorageScopeTest {
         )
     }
 
+
+    @Test
+    fun lockedPlacementCannotBeCopiedButNewSameActionGetsIndependentIdentity() {
+        val lockedId = "instance:placement-locked:app:com.example.reader"
+        SidebarElementLockStore.setLockedKeysProviderForTests {
+            setOf(
+                AppLockManager.getSidebarElementLockKey(lockedId),
+                AppLockManager.getSidebarElementLockKey("app:com.example.reader")
+            )
+        }
+
+        assertFalse(
+            ElementPlacementHelper.addElementToAppsGrid(
+                mockContext, "default_apps", lockedId, "sidebar"
+            )
+        )
+        assertFalse(
+            ElementPlacementHelper.addElementToHybridGrid(
+                mockContext, pageId, lockedId, 1, 1, containerId
+            )
+        )
+
+        // Choosing the same underlying action creates a new placement, not a copy of
+        // the locked instance; its lock key is independent.
+        assertTrue(
+            ElementPlacementHelper.addElementToHybridGrid(
+                mockContext, pageId, "app:com.example.reader", 1, 1, containerId
+            )
+        )
+        val added = loadHybridLocalItems(fakePrefs, pageId, containerId).single()
+        assertNotEquals(lockedId, added.id)
+        assertEquals("app:com.example.reader", SidebarElementInstanceId.unwrap(added.id))
+        assertNotEquals(
+            AppLockManager.getSidebarElementLockKey(lockedId),
+            AppLockManager.getSidebarElementLockKey(added.id)
+        )
+    }
+
 }

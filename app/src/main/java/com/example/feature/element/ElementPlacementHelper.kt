@@ -33,6 +33,12 @@ object ElementPlacementHelper {
         containerId: String = "sidebar"
     ): Boolean {
         if (pageId.isBlank() || elementId.isBlank()) return false
+        if (SidebarElementInstanceId.isAlreadyUnique(elementId) &&
+            com.example.core.SidebarElementLockStore.containsLockedElementBlocking(context, elementId)
+        ) {
+            LogKeeper.writeLog(TAG, "Apps Grid add blocked for locked element $elementId")
+            return false
+        }
         val targetElementId = assignInstanceIfNote(elementId)
         return try {
             val prefs = context.getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
@@ -90,6 +96,13 @@ object ElementPlacementHelper {
         rows: Int = 1,
         containerId: String = "sidebar"
     ): Boolean {
+        if (pageId.isBlank() || elementId.isBlank()) return false
+        if (SidebarElementInstanceId.isAlreadyUnique(elementId) &&
+            com.example.core.SidebarElementLockStore.containsLockedElementBlocking(context, elementId)
+        ) {
+            LogKeeper.writeLog(TAG, "Hybrid Grid add blocked for locked element $elementId")
+            return false
+        }
         val targetElementId = assignInstanceIfNote(elementId)
         return try {
             val prefs = context.getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)

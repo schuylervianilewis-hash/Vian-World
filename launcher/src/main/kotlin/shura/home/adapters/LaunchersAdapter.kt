@@ -24,7 +24,6 @@ import shura.home.databinding.ItemLauncherLabelBinding
 import shura.home.extensions.animateScale
 import shura.home.extensions.config
 import shura.home.extensions.getDrawableForPackageName
-import shura.home.helpers.IconCache
 import shura.home.interfaces.AllAppsListener
 import shura.home.models.AppLauncher
 
@@ -109,7 +108,7 @@ class LaunchersAdapter(
                     isLocked -> "${launcher.getLauncherIdentifier()}_locked"
                     else -> launcher.getLauncherIdentifier()
                 }
-                val cachedDrawable = launcher.drawable ?: IconCache.getDrawable(key)
+                val cachedDrawable = launcher.drawable
 
                 if (cachedDrawable != null) {
                     launcher.drawable = cachedDrawable
@@ -158,7 +157,6 @@ class LaunchersAdapter(
                             else -> rawDrawable
                         }
                         if (loadedDrawable != null) {
-                            IconCache.putDrawable(key, loadedDrawable)
                             launcher.drawable = loadedDrawable
                             activity.runOnUiThread {
                                 if (binding.launcherIcon.tag == key) {

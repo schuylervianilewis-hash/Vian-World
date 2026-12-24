@@ -533,16 +533,15 @@ class SidebarAppsManager(
                     var newlyLoaded = false
                     for (subItem in parsed.items.take(9)) {
                         if (getIconBitmap(subItem) == null) {
+                            val canonicalSubItem = com.example.feature.element.SidebarElementInstanceId.unwrap(subItem)
                             val pkg = when {
-                                subItem.startsWith("app:") -> subItem.substringAfter("app:")
-                                subItem.startsWith("intent:") -> subItem.substringAfter("intent:").split("/").getOrNull(0) ?: ""
+                                canonicalSubItem.startsWith("app:") -> canonicalSubItem.substringAfter("app:")
+                                canonicalSubItem.startsWith("intent:") -> canonicalSubItem.substringAfter("intent:").split("/").getOrNull(0) ?: ""
                                 else -> ""
                             }
                             if (pkg.isNotEmpty()) {
                                 val bitmap = loadIcon(pkg)
-                                if (bitmap != null) {
-                                    newlyLoaded = true
-                                }
+                                if (bitmap != null) newlyLoaded = true
                             }
                         }
                     }
@@ -953,14 +952,19 @@ class SidebarAppsManager(
 
     fun addItem(id: String) {
         coroutineScope.launch(Dispatchers.IO) {
+            val normalizedId = if (!id.contains(":")) "app:$id" else id
+            if (com.example.feature.element.SidebarElementInstanceId.isAlreadyUnique(normalizedId) &&
+                com.example.core.SidebarElementLockStore.containsLockedElementBlocking(context, normalizedId)
+            ) return@launch
+            val targetId = com.example.feature.element.ElementPlacementHelper.assignInstanceIfNote(normalizedId)
             val currentStr = prefs.getString(prefKey, "[]") ?: "[]"
             val current = JSONArray(currentStr)
             for (i in 0 until current.length()) {
                 var item = current.getString(i)
                 if (!item.contains(":")) item = "app:$item"
-                if (item == id) return@launch
+                if (item == targetId) return@launch
             }
-            current.put(id)
+            current.put(targetId)
             prefs.edit().putString(prefKey, current.toString()).apply()
             loadActiveApps()
             withContext(Dispatchers.Main) {

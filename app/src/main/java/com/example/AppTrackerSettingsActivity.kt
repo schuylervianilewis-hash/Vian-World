@@ -45,12 +45,21 @@ class AppTrackerSettingsActivity : ComponentActivity() {
         val mode = intent.getStringExtra("MODE") ?: ""
         val isForceStopOnly = mode == "force_stop_only"
         val containerId = intent.getStringExtra("CONTAINER_ID") ?: "sidebar"
+        val sidebarElementId = intent.getStringExtra("SIDEBAR_ELEMENT_ID")
+        if (!sidebarElementId.isNullOrBlank() &&
+            com.example.core.SidebarElementLockStore.isLockedBlocking(this, sidebarElementId)
+        ) {
+            android.widget.Toast.makeText(this, "Unlock this Sidebar element before editing it", android.widget.Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 AppTrackerSettingsScreen(
                     onBack = { finish() },
                     isForceStopOnly = isForceStopOnly,
-                    containerId = containerId
+                    containerId = containerId,
+                    sidebarElementId = sidebarElementId
                 )
             }
         }
@@ -62,7 +71,8 @@ class AppTrackerSettingsActivity : ComponentActivity() {
 fun AppTrackerSettingsScreen(
     onBack: () -> Unit,
     isForceStopOnly: Boolean = false,
-    containerId: String = "sidebar"
+    containerId: String = "sidebar",
+    sidebarElementId: String? = null
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = context.getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
@@ -109,14 +119,14 @@ fun AppTrackerSettingsScreen(
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
             if (isForceStopOnly) {
                 when (selectedTab) {
-                    0 -> WhitelistTab(context, prefs, "running", containerId = containerId, isForceStopOnly = true)
-                    1 -> ExecutePermsTab(context, prefs, isForceStopOnly = true, containerId = containerId)
+                    0 -> WhitelistTab(context, prefs, "running", containerId = containerId, isForceStopOnly = true, sidebarElementId = sidebarElementId)
+                    1 -> ExecutePermsTab(context, prefs, isForceStopOnly = true, containerId = containerId, sidebarElementId = sidebarElementId)
                 }
             } else {
                 when (selectedTab) {
-                    0 -> WhitelistTab(context, prefs, "running", containerId = containerId, isForceStopOnly = false)
+                    0 -> WhitelistTab(context, prefs, "running", containerId = containerId, isForceStopOnly = false, sidebarElementId = sidebarElementId)
                     1 -> WhitelistTab(context, prefs, "cache", containerId = containerId, isForceStopOnly = false)
-                    2 -> ExecutePermsTab(context, prefs, isForceStopOnly = false, containerId = containerId)
+                    2 -> ExecutePermsTab(context, prefs, isForceStopOnly = false, containerId = containerId, sidebarElementId = sidebarElementId)
                     3 -> AllAppsTab(context)
                 }
             }
@@ -130,7 +140,8 @@ fun WhitelistTab(
     prefs: android.content.SharedPreferences,
     type: String,
     containerId: String = "sidebar",
-    isForceStopOnly: Boolean = false
+    isForceStopOnly: Boolean = false,
+    sidebarElementId: String? = null
 ) {
     var showSystemApps by remember { mutableStateOf(prefs.getBoolean("app_tracker_show_system_$type", false)) }
     val prefKey = if (type == "running") com.example.utils.AppTrackerHelper.getContainerWhitelistKey(containerId) else "app_tracker_whitelist_cache"
@@ -147,6 +158,12 @@ fun WhitelistTab(
     var isLoading by remember { mutableStateOf(true) }
     
     fun saveWhitelist(set: Set<String>) {
+        if (!sidebarElementId.isNullOrBlank() &&
+            com.example.core.SidebarElementLockStore.isLockedBlocking(context, sidebarElementId)
+        ) {
+            android.widget.Toast.makeText(context, "Unlock this Sidebar element before editing it", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         whitelist = set
         if (isForceStopOnly) {
             com.example.utils.AppTrackerHelper.saveForceStopWhitelist(context, containerId, set)
@@ -321,7 +338,8 @@ fun ExecutePermsTab(
     context: Context,
     prefs: android.content.SharedPreferences,
     isForceStopOnly: Boolean = false,
-    containerId: String = "sidebar"
+    containerId: String = "sidebar",
+    sidebarElementId: String? = null
 ) {
     var autoForceStop by remember { mutableStateOf(prefs.getBoolean("app_tracker_auto_force_stop", false)) }
     val hasUsageAccess = remember(isForceStopOnly) {
@@ -340,7 +358,13 @@ fun ExecutePermsTab(
             Spacer(modifier = Modifier.height(16.dp))
             Button(
                 onClick = {
-                    com.example.utils.AppTrackerHelper.startForceStopSequence(context, containerId)
+                    if (!sidebarElementId.isNullOrBlank() &&
+                        com.example.core.SidebarElementLockStore.isLockedBlocking(context, sidebarElementId)
+                    ) {
+                        android.widget.Toast.makeText(context, "Unlock this Sidebar element before using it", android.widget.Toast.LENGTH_SHORT).show()
+                    } else {
+                        com.example.utils.AppTrackerHelper.startForceStopSequence(context, containerId)
+                    }
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {

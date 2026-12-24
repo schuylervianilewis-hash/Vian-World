@@ -2650,36 +2650,13 @@ class MainActivity : SimpleActivity(), FlingListener {
 
             val label = info.loadLabel(packageManager).toString()
             val isLocked = AppLockManager.isAppLocked(packageName)
-            val iconCacheKey = when {
-                isArchived && isLocked -> "${identifier}_archived_locked"
-                isArchived -> "${identifier}_archived"
-                isLocked -> "${identifier}_locked"
-                else -> identifier
-            }
-            var drawable = IconCache.getDrawable(iconCacheKey)
-            if (drawable == null) {
-                drawable = try {
-                    info.loadIcon(packageManager)
-                } catch (e: Exception) {
-                    null
-                } ?: getDrawableForPackageName(packageName)
-                if (drawable == null && Build.VERSION.SDK_INT >= 35) {
-                    drawable = try {
-                        packageManager.getArchivedPackage(packageName)?.launcherActivities?.firstOrNull()?.icon
-                    } catch (e: Exception) {
-                        null
-                    }
-                }
-                if (drawable != null) {
-                    drawable = downsampleIconDrawable(drawable)
-                    if (isArchived) {
-                        drawable = shura.home.helpers.IconDecorator.decorateArchivedIcon(this@MainActivity, drawable)
-                    }
-                    if (isLocked) {
-                        drawable = shura.home.helpers.IconDecorator.decorateLockedIcon(this@MainActivity, drawable)
-                    }
-                    IconCache.putDrawable(iconCacheKey, drawable)
-                }
+            // The shared system cache stores raw icons; display overlays are composed here.
+            var drawable = getDrawableForPackageName(packageName, activityName)
+                ?: try { info.loadIcon(packageManager) } catch (_: Exception) { null }
+            if (drawable != null) {
+                drawable = downsampleIconDrawable(drawable)
+                if (isArchived) drawable = shura.home.helpers.IconDecorator.decorateArchivedIcon(this@MainActivity, drawable)
+                if (isLocked) drawable = shura.home.helpers.IconDecorator.decorateLockedIcon(this@MainActivity, drawable)
             }
             if (drawable == null) {
                 continue
@@ -2751,33 +2728,12 @@ class MainActivity : SimpleActivity(), FlingListener {
 
                     val label = activity.label?.toString() ?: pkg
                     val isLocked = AppLockManager.isAppLocked(pkg)
-                    val iconCacheKey = when {
-                        isLocked -> "${identifier}_archived_locked"
-                        else -> "${identifier}_archived"
-                    }
-                    var drawable = IconCache.getDrawable(iconCacheKey)
-                    if (drawable == null) {
-                        drawable = try {
-                            activity.getBadgedIcon(0)
-                        } catch (e: Exception) {
-                            null
-                        } ?: try {
-                            activity.getIcon(0)
-                        } catch (e: Exception) {
-                            null
-                        } ?: try {
-                            packageManager.getArchivedPackage(pkg)?.launcherActivities?.firstOrNull()?.icon
-                        } catch (e: Exception) {
-                            null
-                        }
-
-                        if (drawable != null) {
-                            drawable = shura.home.helpers.IconDecorator.decorateArchivedIcon(this@MainActivity, drawable)
-                            if (isLocked) {
-                                drawable = shura.home.helpers.IconDecorator.decorateLockedIcon(this@MainActivity, drawable)
-                            }
-                            IconCache.putDrawable(iconCacheKey, drawable)
-                        }
+                    var drawable = getDrawableForPackageName(pkg, actName)
+                        ?: try { activity.getBadgedIcon(0) } catch (_: Exception) { null }
+                        ?: try { activity.getIcon(0) } catch (_: Exception) { null }
+                    if (drawable != null) {
+                        drawable = shura.home.helpers.IconDecorator.decorateArchivedIcon(this@MainActivity, drawable)
+                        if (isLocked) drawable = shura.home.helpers.IconDecorator.decorateLockedIcon(this@MainActivity, drawable)
                     }
 
                     if (drawable == null) continue
@@ -2859,25 +2815,12 @@ class MainActivity : SimpleActivity(), FlingListener {
                         ?: packageInfo.applicationInfo?.loadLabel(packageManager)?.toString()
                         ?: pkg
                     val isLocked = AppLockManager.isAppLocked(pkg)
-                    val iconCacheKey = when {
-                        isLocked -> "${identifier}_archived_locked"
-                        else -> "${identifier}_archived"
-                    }
-                    var drawable = IconCache.getDrawable(iconCacheKey)
-                    if (drawable == null) {
-                        drawable = launcherActivity.icon ?: try {
-                            packageManager.getApplicationIcon(pkg)
-                        } catch (e: Exception) {
-                            null
-                        }
-
-                        if (drawable != null) {
-                            drawable = shura.home.helpers.IconDecorator.decorateArchivedIcon(this@MainActivity, drawable)
-                            if (isLocked) {
-                                drawable = shura.home.helpers.IconDecorator.decorateLockedIcon(this@MainActivity, drawable)
-                            }
-                            IconCache.putDrawable(iconCacheKey, drawable)
-                        }
+                    var drawable = getDrawableForPackageName(pkg, actName)
+                        ?: launcherActivity.icon
+                        ?: try { packageManager.getApplicationIcon(pkg) } catch (_: Exception) { null }
+                    if (drawable != null) {
+                        drawable = shura.home.helpers.IconDecorator.decorateArchivedIcon(this@MainActivity, drawable)
+                        if (isLocked) drawable = shura.home.helpers.IconDecorator.decorateLockedIcon(this@MainActivity, drawable)
                     }
 
                     if (drawable == null) continue

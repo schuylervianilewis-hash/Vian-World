@@ -68,6 +68,16 @@ fun Context.getDrawableForPackageName(packageName: String, activityName: String?
         if (drawable == null) {
             drawable = try { packageManager.getApplicationIcon(packageName) } catch (_: Exception) { null }
         }
+        if (drawable == null && Build.VERSION.SDK_INT >= 35) {
+            drawable = try {
+                val archived = packageManager.getArchivedPackage(packageName)
+                archived?.launcherActivities?.firstOrNull {
+                    activityName.isNullOrEmpty() || it.componentName.className == activityName
+                }?.icon ?: archived?.launcherActivities?.firstOrNull()?.icon
+            } catch (_: Exception) {
+                null
+            }
+        }
         drawable
     }
 }

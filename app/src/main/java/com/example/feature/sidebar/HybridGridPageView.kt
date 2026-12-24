@@ -851,6 +851,7 @@ class HybridGridPageView(
                                             val intent = Intent(context, com.example.AppTrackerSettingsActivity::class.java).apply {
                                                 putExtra("MODE", "force_stop_only")
                                                 putExtra("CONTAINER_ID", containerId)
+                                                putExtra("SIDEBAR_ELEMENT_ID", item.id)
                                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                             }
                                             EditNavigation.launch(context, intent)
@@ -1278,6 +1279,7 @@ class HybridGridPageView(
                                 val intent = Intent(context, com.example.AppTrackerSettingsActivity::class.java).apply {
                                     putExtra("MODE", "force_stop_only")
                                     putExtra("CONTAINER_ID", containerId)
+                                    putExtra("SIDEBAR_ELEMENT_ID", itemId)
                                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 }
                                 EditNavigation.launch(context, intent)
