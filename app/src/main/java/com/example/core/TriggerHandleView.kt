@@ -87,6 +87,8 @@ class TriggerHandleView(
     private var initialTouchX = 0f
     private var initialTouchY = 0f
     private var gestureHandled = false
+    private var movingHandle = false
+    private var moveStartPercent = 0f
     private var navigationBarInsetLeft = 0
     private var navigationBarInsetRight = 0
 
@@ -123,7 +125,12 @@ class TriggerHandleView(
             if (!shouldConsumeHandleLongPress(action)) return
 
             gestureHandled = true
-            if (action != HandleManager.ACTION_MOVE_HANDLE) {
+            if (action == HandleManager.ACTION_MOVE_HANDLE) {
+                movingHandle = true
+                moveStartPercent = config.positionPercent
+                performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                LogKeeper.log(context, "HandleGesture", "MOVE_START handle=${config.id}")
+            } else {
                 performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                 onGestureAction(action, HandleGestures.LONG_PRESS, config)
                 LogKeeper.log(context, "HandleGesture", "DETECTED handle=${config.id} gesture=${HandleGestures.LONG_PRESS} action=$action")
@@ -268,8 +275,29 @@ class TriggerHandleView(
                 initialTouchX = event.rawX
                 initialTouchY = event.rawY
                 gestureHandled = false
+                movingHandle = false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (movingHandle) {
+                    val horizontal = config.edge == HandleEdge.TOP || config.edge == HandleEdge.BOTTOM
+                    val travel = if (horizontal) {
+                        resources.displayMetrics.widthPixels - layoutParams.width
+                    } else {
+                        resources.displayMetrics.heightPixels - layoutParams.height
+                    }
+                    val delta = if (horizontal) event.rawX - initialTouchX else event.rawY - initialTouchY
+                    if (travel > 0) {
+                        config = config.copy(positionPercent = (moveStartPercent + delta / travel).coerceIn(0.05f, 0.95f))
+                        refreshLayout()
+                    }
+                }
             }
             MotionEvent.ACTION_UP -> {
+                if (movingHandle) {
+                    movingHandle = false
+                    HandleManager.getInstance(context).updateHandlePosition(config.id, config.positionPercent)
+                    LogKeeper.log(context, "HandleGesture", "MOVE_END handle=${config.id}")
+                }
                 val dx = event.rawX - initialTouchX
                 val dy = event.rawY - initialTouchY
                 touchUpDx = dx
@@ -301,6 +329,11 @@ class TriggerHandleView(
         }
 
         if (event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            if (movingHandle) {
+                movingHandle = false
+                config = config.copy(positionPercent = moveStartPercent)
+                refreshLayout()
+            }
             LogKeeper.log(context, "HandleGesture", "TOUCH_CANCEL handle=${config.id}")
         }
 
