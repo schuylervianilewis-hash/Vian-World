@@ -84,6 +84,9 @@ class LaunchersAdapter(
 
     @SuppressLint("NotifyDataSetChanged")
     fun updateTextColor(newTextColor: Int) {
+        // Drawer labels are always white. Avoid rebinding every icon when the
+        // wallpaper/foreground refresh requests the same color again.
+        if (textColor == Color.WHITE) return
         textColor = Color.WHITE
         notifyDataSetChanged()
     }
@@ -117,7 +120,11 @@ class LaunchersAdapter(
                         drawableId = R.drawable.placeholder_drawable,
                         color = launcher.thumbnailColor
                     )
-                    binding.launcherIcon.setImageDrawable(placeholderDrawable)
+                    // Keep the previous icon visible while reloading the same item.
+                    // A recycled holder for a different item must still show a placeholder.
+                    if (binding.launcherIcon.tag != key) {
+                        binding.launcherIcon.setImageDrawable(placeholderDrawable)
+                    }
                     binding.launcherIcon.tag = key
 
                     ensureBackgroundThread {
@@ -230,8 +237,7 @@ class LaunchersAdapter(
 
 private class AppLauncherDiffCallback : DiffUtil.ItemCallback<AppLauncher>() {
     override fun areItemsTheSame(oldItem: AppLauncher, newItem: AppLauncher): Boolean {
-        return oldItem.getLauncherIdentifier().hashCode().toLong() ==
-                newItem.getLauncherIdentifier().hashCode().toLong()
+        return oldItem.getLauncherIdentifier() == newItem.getLauncherIdentifier()
     }
 
     override fun areContentsTheSame(oldItem: AppLauncher, newItem: AppLauncher): Boolean =
