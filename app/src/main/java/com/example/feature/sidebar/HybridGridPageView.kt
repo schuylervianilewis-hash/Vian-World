@@ -319,7 +319,9 @@ class HybridGridPageView(
         return isolatedKey
     }
 
-    private fun getWidgetItems(normalize: Boolean = true): List<GridWidgetItem> {
+    private fun getWidgetItems(): List<GridWidgetItem> = getWidgetItems(normalize = true)
+
+    private fun getWidgetItems(normalize: Boolean): List<GridWidgetItem> {
         val gridKey = getGridPrefKey()
         val modKey = getGridModifiedPrefKey()
         var jsonStr = prefs.getString(gridKey, null)

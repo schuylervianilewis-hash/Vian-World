@@ -190,8 +190,14 @@ object IconCache {
                 }
                 output.fd.sync()
             }
-            if (file.exists() && !file.delete()) throw IllegalStateException("Unable to replace cached icon")
-            if (!temporary.renameTo(file)) throw IllegalStateException("Unable to publish cached icon")
+            try {
+                // POSIX rename within the same private cache directory atomically replaces
+                // the previous entry, so readers never observe a partially written icon.
+                android.system.Os.rename(temporary.absolutePath, file.absolutePath)
+            } catch (renameError: Exception) {
+                if (file.exists() && !file.delete()) throw renameError
+                if (!temporary.renameTo(file)) throw renameError
+            }
         } finally {
             if (temporary.exists()) temporary.delete()
         }

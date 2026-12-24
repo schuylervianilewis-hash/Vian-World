@@ -46,6 +46,7 @@ object SidebarElementLockStore {
     }
 
     private fun getLockedKeys(context: Context): Set<String> {
+        lockedKeysProviderForTests?.let { return it(context) }
         return call(context, SidebarHomeElementProvider.METHOD_GET_LOCKED_ELEMENT_KEYS)
             .getStringArrayList(SidebarHomeElementProvider.KEY_LOCKED_KEYS)
             .orEmpty()
@@ -132,7 +133,6 @@ object SidebarElementLockStore {
         originalIds: List<String>,
         updatedIds: List<String>
     ): Boolean {
-        if (originalIds.isEmpty()) return false
         return try {
             val lockedKeys = runBlocking(Dispatchers.IO) { getLockedKeys(context) }
             originalIds.forEachIndexed { index, oldId ->
@@ -146,12 +146,23 @@ object SidebarElementLockStore {
                     if (hasLockedContentMutation(oldId, newId, lockedKeys, mutableSetOf())) return true
                 }
             }
+            // Also reject insertion into a new/different container; checking only the
+            // original list allowed an already-locked element to be copied elsewhere.
+            updatedIds.forEachIndexed { index, newId ->
+                if (!containsLockedElementRecursive(newId, lockedKeys, mutableSetOf())) return@forEachIndexed
+                val newKey = AppLockManager.getSidebarElementLockKey(newId)
+                val oldIndex = originalIds.indexOfFirst {
+                    AppLockManager.getSidebarElementLockKey(it) == newKey
+                }
+                if (oldIndex != index) return true
+                val oldId = originalIds.getOrNull(index) ?: return true
+                if (hasLockedContentMutation(oldId, newId, lockedKeys, mutableSetOf())) return true
+            }
             false
         } catch (_: Exception) {
             true
         }
     }
-
 
 
     private class LockOverlayReceiverState(
