@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.SharedPreferences
-import com.example.core.FakeSharedPreferences
+import com.example.core.FakeSharedPreferences\nimport com.example.core.SidebarElementLockStore
 import com.example.feature.element.ElementPlacementHelper
 import com.example.loadHybridLocalItems
 import com.example.saveHybridItems
