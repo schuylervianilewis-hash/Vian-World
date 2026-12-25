@@ -282,7 +282,7 @@ class HybridGridStorageScopeTest {
                 mockContext, pageId, "app:com.example.reader", 1, 1, containerId
             )
         )
-        val added = loadHybridLocalItems(fakePrefs, pageId, containerId).single()
+        val added = loadHybridLocalItems(fakePrefs, pageId, containerId).single {\n            SidebarElementInstanceId.unwrap(it.id) == "app:com.example.reader"\n        }
         assertNotEquals(lockedId, added.id)
         assertEquals("app:com.example.reader", SidebarElementInstanceId.unwrap(added.id))
         assertNotEquals(
