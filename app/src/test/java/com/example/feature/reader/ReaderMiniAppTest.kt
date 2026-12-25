@@ -1497,7 +1497,7 @@ class ReaderMiniAppTest {
     fun chapterNavigationAndProgressUseCompactRowContract() {
         val view = ReaderReadingView(context = testContext, instanceId = "reader_touch_targets_test", onBackToLibrary = {})
         try {
-            val targetPx = view.getDpForTesting(40)
+            val targetPx = view.getDpForTesting(36)
             val previous = view.getPrevChapterButtonForTesting()
             val next = view.getNextChapterButtonForTesting()
             val seek = view.getFullBookSeekBarForTesting()
@@ -1505,7 +1505,7 @@ class ReaderMiniAppTest {
             // This suite uses a lightweight Context/View stub; it cannot report actual View
             // minimum dimensions. Verify the shared production sizing contract and that all
             // three controls are created. Actual rendered touch bounds need device/Robolectric QA.
-            assertEquals("Compact chapter navigation target must be 40dp", targetPx, view.getChapterNavTouchTargetPxForTesting())
+            assertEquals("Compact chapter navigation target must be 36dp", targetPx, view.getChapterNavTouchTargetPxForTesting())
             assertNotNull(previous)
             assertNotNull(next)
             assertNotNull(seek)
