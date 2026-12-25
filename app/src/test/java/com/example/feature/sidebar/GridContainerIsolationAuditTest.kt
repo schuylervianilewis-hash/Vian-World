@@ -4,7 +4,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.SharedPreferences
-import com.example.core.FakeSharedPreferences\nimport com.example.core.SidebarElementLockStore
+import com.example.core.FakeSharedPreferences
+import com.example.core.SidebarElementLockStore
 import com.example.feature.element.ElementPlacementHelper
 import com.example.loadHybridLocalItems
 import com.example.saveHybridItems
@@ -13,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.json.JSONArray
 import org.junit.Assert.*
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 
@@ -48,6 +50,12 @@ class GridContainerIsolationAuditTest {
     fun setUp() {
         fakePrefs = FakeSharedPreferences()
         mockContext = MockTestContext(fakePrefs)
+        SidebarElementLockStore.setLockedKeysProviderForTests { emptySet() }
+    }
+
+    @After
+    fun tearDown() {
+        SidebarElementLockStore.setLockedKeysProviderForTests(null)
     }
 
     // =========================================================================
