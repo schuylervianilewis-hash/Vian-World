@@ -81,12 +81,12 @@ class GridContainerIsolationAuditTest {
 
         // Verify Container A has only app_a
         assertEquals(1, itemsA.size)
-        assertEquals("app:com.example.app_a", itemsA[0].id)
+        assertEquals("app:com.example.app_a", com.example.feature.element.SidebarElementInstanceId.unwrap(itemsA[0].id))
         assertFalse(itemsA.any { it.id == "app:com.example.app_b" })
 
         // Verify Container B has only app_b
         assertEquals(1, itemsB.size)
-        assertEquals("app:com.example.app_b", itemsB[0].id)
+        assertEquals("app:com.example.app_b", com.example.feature.element.SidebarElementInstanceId.unwrap(itemsB[0].id))
         assertFalse(itemsB.any { it.id == "app:com.example.app_a" })
 
         // Verify keys in SharedPreferences
