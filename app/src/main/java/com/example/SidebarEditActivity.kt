@@ -866,7 +866,7 @@ class SidebarEditActivity : ComponentActivity() {
             Toast.makeText(this, "Unlock the affected Sidebar element before moving, removing, or editing it", Toast.LENGTH_SHORT).show()
             return false
         }
-        val lockedNestedFolderIconChange = pendingFolderIconChanges.firstOrNull {
+        val lockedNestedFolderIconChange = pendingFolderIconChanges.values.firstOrNull {
             com.example.core.SidebarElementLockStore.isLockedBlocking(this, it.targetId)
         }
         if (lockedNestedFolderIconChange != null) {
