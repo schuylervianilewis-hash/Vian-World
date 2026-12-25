@@ -18,10 +18,10 @@ import shura.home.helpers.AppLockManager
  */
 object SidebarElementLockStore {
     @Volatile
-    internal var lockedKeysProviderForTests: ((Context) -> Set<String>)? = null
+    private var lockedKeysProviderForTestsOverride: ((Context) -> Set<String>)? = null
 
     internal fun setLockedKeysProviderForTests(provider: ((Context) -> Set<String>)?) {
-        lockedKeysProviderForTests = provider
+        lockedKeysProviderForTestsOverride = provider
     }
 
     private fun providerUri(context: Context): Uri =
@@ -53,7 +53,7 @@ object SidebarElementLockStore {
     }
 
     private fun getLockedKeys(context: Context): Set<String> {
-        lockedKeysProviderForTests?.let { return it(context) }
+        lockedKeysProviderForTestsOverride?.let { return it(context) }
         return call(context, SidebarHomeElementProvider.METHOD_GET_LOCKED_ELEMENT_KEYS)
             .getStringArrayList(SidebarHomeElementProvider.KEY_LOCKED_KEYS)
             .orEmpty()
