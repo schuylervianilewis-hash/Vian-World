@@ -15,11 +15,11 @@ import org.robolectric.annotation.Config
 class ReaderUndoBannerLayoutTest {
 
     @Test
-    fun chapterNavigationControlsUseTheReducedFortyDpRowHeight() {
+    fun chapterNavigationControlsUseTheReducedThirtySixDpRowHeight() {
         val context: Context = RuntimeEnvironment.getApplication()
         val view = ReaderReadingView(context, onBackToLibrary = {})
         try {
-            assertEquals(view.getDpForTesting(40), view.getChapterNavTouchTargetPxForTesting())
+            assertEquals(view.getDpForTesting(36), view.getChapterNavTouchTargetPxForTesting())
         } finally {
             view.releaseResources()
         }
