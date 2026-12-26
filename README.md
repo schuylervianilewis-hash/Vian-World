@@ -12,8 +12,8 @@ See [Branch 036 plan](docs/implementation/BRANCH_036_PLAN.md) for scope, privacy
 - Measure Sidebar grid attach, render-ready and first-frame timings without recording element names, package names, folder names or provider labels.
 - Capture memory snapshots around grid attach, render-ready and page unselection using the existing asynchronous Log Keeper writer.
 - Record widget-host acquire/release events and memory-trim callbacks.
-- Defer folder-child icon decoding while the parent grid is being displayed; use only already memory-cached icons for folder previews.
-- Load folder child icons through the existing binding path when the folder popup is opened.
+- Render folder previews immediately from cache, then load missing miniature child icons asynchronously with bounded concurrency and recycled-view binding checks.
+- Keep the folder popup's existing child-icon loading path.
 - Preserve the icons-only grid and existing folder popup interaction.
 - Do not change widget provider scheduling or promise to stop provider-owned background work.
 
@@ -23,4 +23,4 @@ Diagnostics record event names, elapsed durations, aggregate counts and memory m
 
 ## Status
 
-Implementation pushed. GitHub Actions validation and APK artifact are pending. Device QA is required on the Redmi A5 (3 GB RAM / Unisoc). No memory-shedding policy or unrelated feature changes are included.
+Folder preview restoration and handle long-press diagnostics pushed. GitHub Actions validation and APK artifact are pending. Device QA is required on the Redmi A5 (3 GB RAM / Unisoc). No memory-shedding policy or unrelated feature changes are included.
