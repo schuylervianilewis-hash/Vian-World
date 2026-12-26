@@ -1,24 +1,20 @@
-# Vian World — Branch 034
+# Vian World — Branch 035
 
-**Branch number:** `034`  
-**Branch role:** Permanent Sidebar element lock and persistent Launcher system-icon cache (in progress)  
-**Based on:** Branch 033, `3f52594ce621e296c5245ee2832c8c1637fba651`  
+**Branch number:** `035`
+**Branch role:** Log Keeper diagnostic capture and compact viewer.
+**Based on:** Branch 034, `6764f0afb5cd1d6b181f8a3b5caade9dda1aea41`
 **Default branch:** `main` (`000`)
 
-See [Branch 034 plan](docs/implementation/BRANCH_034_PLAN.md) for scope, decisions, validation gates and receipts.
+See [Branch 035 plan](docs/implementation/BRANCH_035_PLAN.md) for scope, decisions, validation gates and receipts.
 
 ## Scope
 
-- Permanent, per-element Sidebar lock/unlock integrated with the existing Launcher lock database.
-- Fresh authentication on every locked-element launch and explicit Unlock.
-- Lock enforcement across execution, gestures, folders, cross-process surfaces and all editor mutation paths.
-- Persistent, bounded disk cache for raw Launcher system icons, shared by app drawer and home-screen grid.
-- Custom icon overrides remain separate and take precedence; lock/archive badges are applied at render time.
-
-## Confirmed behaviour
-
-Individual Sidebar element locks remain enforced even if the global App Lock switch is disabled. A locked element's long-press menu exposes only Unlock.
+- Bounded asynchronous diagnostic logging with a synchronous best-effort crash path.
+- Process lifecycle, memory-pressure, heap/PSS and restart-observation diagnostics.
+- Explicit log export rather than per-entry external-storage mirroring.
+- Compact high-contrast Log Keeper cards, time-range filters and subsystem filters.
+- Preserve Diagnostic, Crash Reports and Running collections.
 
 ## Status
 
-Branch created from Branch 033. Implementation and validation are pending. Do not merge as complete until the Branch 034 plan's gates pass. Book Tracker and unrelated Reader work are excluded.
+Branch created. Implementation and validation are in progress. This branch does not implement memory shedding or alter Sidebar, Reader or Firewall behaviour. Android may terminate a process without a final callback; restart observations must not be presented as confirmed LMK kills.
