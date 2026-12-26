@@ -668,6 +668,10 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
 
         val configs = handleManager.getActiveHandles()
         for (config in configs) {
+            LogKeeper.log(
+                this, "HandleGesture",
+                "HANDLE_CONFIG_LOADED handle=${config.id} longPress=${config.onLongPressAction}"
+            )
             val handleView = TriggerHandleView(this, config) { actionKey, gesture, handleConfig ->
                 handleGestureAction(actionKey, gesture, handleConfig)
             }
