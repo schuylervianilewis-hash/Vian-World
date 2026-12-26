@@ -33,7 +33,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private data class LogKeeperEntry(
+internal data class LogKeeperEntry(
     val timestampMillis: Long,
     val timestampLabel: String,
     val process: String,
@@ -46,7 +46,7 @@ private val logLinePattern = Regex("^\\[(.+?)] \\[(.+?)] \\[(.+?)] \\[(.+?)] (.*
 private val logTimestampParser = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
 private val logTimestampDisplay = SimpleDateFormat("HH:mm:ss", Locale.US)
 
-private fun parseLogKeeperEntries(raw: String): List<LogKeeperEntry> {
+internal fun parseLogKeeperEntries(raw: String): List<LogKeeperEntry> {
     val result = ArrayList<LogKeeperEntry>()
     var current: LogKeeperEntry? = null
 
