@@ -42,10 +42,10 @@ Make Log Keeper useful for on-device diagnostics on a low-memory Unisoc-based An
 ## Implementation status
 
 - [x] Branch 035 created from verified Branch 034.
-- [ ] Bounded asynchronous logger and crash fallback.
-- [ ] Process/memory/restart diagnostics.
-- [ ] Compact filtered Log Keeper viewer.
-- [ ] Tests, CI and APK artifact.
+- [x] Bounded asynchronous logger and crash fallback.
+- [x] Process/memory/restart diagnostics.
+- [x] Compact filtered Log Keeper viewer.
+- [ ] Tests, CI and APK artifact (focused tests added; CI run pending).
 - [ ] Device QA and completion receipt.
 
 Do not merge or describe Branch 035 as complete until the applicable validation gates pass.
