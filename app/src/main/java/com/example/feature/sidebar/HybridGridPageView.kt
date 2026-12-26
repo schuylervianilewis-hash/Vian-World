@@ -58,6 +58,8 @@ class HybridGridPageView(
     private var lastRenderedColumns = -1
     private val scrollPositionPrefKey = "handle_${containerId}_page_${pageId}_hybrid_scroll_y"
     private var savedScrollY = prefs.getInt(scrollPositionPrefKey, 0)
+    private var gridAttachedAtElapsed = 0L
+    private var firstGridFrameLogged = false
 
     private val appsManagerKey = run {
         val isolated = "hg_${containerId}_${pageId}"
@@ -113,6 +115,7 @@ class HybridGridPageView(
     init {
         appsManager.ensureLoaded()
         com.example.core.LogKeeper.writeLog("HybridGrid", "Opened widgets grid page")
+        com.example.core.LogKeeper.log(context, "SidebarPerf", "GRID_VIEW_CREATED")
         clipChildren = false
         clipToPadding = false
         addView(scrollView)
@@ -127,6 +130,10 @@ class HybridGridPageView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        gridAttachedAtElapsed = android.os.SystemClock.elapsedRealtime()
+        firstGridFrameLogged = false
+        com.example.core.LogKeeper.log(context, "SidebarPerf", "GRID_ATTACHED")
+        com.example.core.LogKeeper.logMemorySnapshot(context, "sidebar-grid-attached")
         registerGridReceiver()
         loadWidgets()
     }
@@ -197,7 +204,10 @@ class HybridGridPageView(
             prefs.edit().putInt(scrollPositionPrefKey, savedScrollY).apply()
         }
         // AppWidgetHostViews and rendered elements are expensive; release them off-screen.
+        val releasedWidgetCount = getWidgetItems().count { it.id.startsWith("widget:") || it.id.startsWith("popup_widget:") }
+        com.example.core.LogKeeper.log(context, "SidebarPerf", "GRID_PAGE_UNSELECTED releasedViews=${gridLayout.childCount} widgetViews=$releasedWidgetCount")
         gridLayout.removeAllViews()
+        com.example.core.LogKeeper.logMemorySnapshot(context, "sidebar-grid-page-unselected")
         hasRenderedGrid = false
         syncWidgetHostListening()
     }
@@ -209,9 +219,11 @@ class HybridGridPageView(
         if (needsWidgetHost && !widgetListeningAcquired) {
             AppWidgetHelper.acquireListening(context, widgetConsumerTag)
             widgetListeningAcquired = true
+            com.example.core.LogKeeper.log(context, "SidebarPerf", "GRID_WIDGET_HOST_ACQUIRED")
         } else if (!needsWidgetHost && widgetListeningAcquired) {
             AppWidgetHelper.releaseListening(widgetConsumerTag)
             widgetListeningAcquired = false
+            com.example.core.LogKeeper.log(context, "SidebarPerf", "GRID_WIDGET_HOST_RELEASED")
         }
     }
 
@@ -506,6 +518,7 @@ class HybridGridPageView(
     }
 
     private fun renderWidgetsNow(force: Boolean) {
+        val renderStartedAt = android.os.SystemClock.elapsedRealtime()
         val effectiveWidth = if (width > 0) width else layoutParams?.width?.takeIf { it > 0 } ?: measuredWidth.takeIf { it > 0 } ?: 0
         if (effectiveWidth <= 0) {
             // Wait for a real size-change callback instead of posting an unbounded retry loop.
@@ -518,6 +531,9 @@ class HybridGridPageView(
         val cellHeight = cellWidth 
         
         val items = getWidgetItems()
+        val widgetItemCount = items.count { it.id.startsWith("widget:") || it.id.startsWith("popup_widget:") }
+        val folderItemCount = items.count { it.id.startsWith("folder:") }
+        com.example.core.LogKeeper.log(context, "SidebarPerf", "GRID_RENDER_START itemCount=${items.size} widgetCount=$widgetItemCount folderCount=$folderItemCount")
         if (!force && hasRenderedGrid && effectiveWidth == lastRenderedWidth &&
             totalCols == lastRenderedColumns && items == lastRenderedItems
         ) {
@@ -539,6 +555,8 @@ class HybridGridPageView(
             prefs.edit().putInt(heightKey, emptyHeight).apply()
             OverlaySyncManager.syncInt(context, heightKey, emptyHeight)
             onHeightChanged(emptyHeight)
+            com.example.core.LogKeeper.log(context, "SidebarPerf", "GRID_RENDER_READY durationMs=${android.os.SystemClock.elapsedRealtime() - renderStartedAt} itemCount=0 widgetCount=0 folderCount=0 iconViews=0")
+            logFirstGridFrame(0)
             return
         }
         val appWidgetManager = AppWidgetManager.getInstance(context)
@@ -1019,7 +1037,27 @@ class HybridGridPageView(
             prefs.edit().putInt(heightKey, finalH).apply()
             OverlaySyncManager.syncInt(context, heightKey, finalH)
             onHeightChanged(finalH)
+            val iconViewCount = (0 until gridLayout.childCount).count { index ->
+                gridLayout.getChildAt(index).findViewById<android.widget.ImageView>(com.example.R.id.app_icon) != null
+            }
+            com.example.core.LogKeeper.log(context, "SidebarPerf", "GRID_RENDER_READY durationMs=${android.os.SystemClock.elapsedRealtime() - renderStartedAt} itemCount=${items.size} widgetCount=$widgetItemCount folderCount=$folderItemCount iconViews=$iconViewCount")
+            logFirstGridFrame(iconViewCount)
+            com.example.core.LogKeeper.logMemorySnapshot(context, "sidebar-grid-render-ready")
         }
+
+    private fun logFirstGridFrame(iconViewCount: Int) {
+        if (firstGridFrameLogged) return
+        gridLayout.post {
+            if (!firstGridFrameLogged && isPageSelected && isAttachedToWindow) {
+                firstGridFrameLogged = true
+                val sinceAttach = if (gridAttachedAtElapsed > 0L) android.os.SystemClock.elapsedRealtime() - gridAttachedAtElapsed else -1L
+                val drawableCount = (0 until gridLayout.childCount).count { index ->
+                    gridLayout.getChildAt(index).findViewById<android.widget.ImageView>(com.example.R.id.app_icon)?.drawable != null
+                }
+                com.example.core.LogKeeper.log(context, "SidebarPerf", "GRID_FIRST_FRAME sinceAttachMs=$sinceAttach iconViews=$iconViewCount iconsWithDrawable=$drawableCount")
+            }
+        }
+    }
 
     /**
      * Icon broadcasts update the already-rendered element views in place. Structural grid
