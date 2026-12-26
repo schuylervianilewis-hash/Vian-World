@@ -33,8 +33,8 @@ Make Log Keeper useful for diagnosing memory pressure and process restarts on th
 ## Validation
 
 - Focused tests added: `BoundedLogQueueTest` and `LogKeeperEntriesContentTest`.
-- GitHub Actions workflow run: `51947660517` (run 1937), head `b85ba2c4e0fdd321102bfd4ba8508cd27bd2efd1`.
-- At receipt preparation, the workflow was still **pending** and had no reported jobs. Unit-test results, APK assembly and artifact upload are therefore **not verified**.
+- GitHub Actions runs were repeatedly superseded by later pushes while implementation and documentation were being committed. The final branch-head run is pending at receipt preparation; no job results are available yet.
+- Unit-test results, APK assembly and artifact upload are therefore **not verified**.
 - No on-device test has been performed. User does not have ADB access; after a successful APK build, validation will be through the Log Keeper UI and exported diagnostic file.
 
 ## Scope boundaries
