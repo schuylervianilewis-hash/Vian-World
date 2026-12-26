@@ -152,6 +152,12 @@ class App : FossifyApp() {
         }
     }
 
+    override fun onLowMemory() {
+        super.onLowMemory()
+        LogKeeper.log(this, "Memory", "ON_LOW_MEMORY callback")
+        LogKeeper.logMemorySnapshot(this, "on-low-memory")
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         LogKeeper.logMemoryTrim(this, level)
