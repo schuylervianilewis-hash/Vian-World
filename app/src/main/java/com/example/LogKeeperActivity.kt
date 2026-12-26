@@ -243,16 +243,27 @@ fun LogKeeperScreen(onBack: () -> Unit) {
                     }
                     IconButton(
                         onClick = {
-                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "Vian-Sidebar $currentSubTitle")
-                                putExtra(Intent.EXTRA_TEXT, currentLogContent)
-                            }
-                            context.startActivity(Intent.createChooser(shareIntent, "Export Logs"))
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("LogKeeper", currentLogContent))
+                            Toast.makeText(context, "Copied logs", Toast.LENGTH_SHORT).show()
                         },
-                        modifier = Modifier.testTag("log_keeper_share_button")
+                        modifier = Modifier.testTag("log_keeper_copy_button")
                     ) {
-                        Icon(imageVector = Icons.Default.Share, contentDescription = "Share")
+                        Text("Copy", fontSize = 10.sp)
+                    }
+                    IconButton(
+                        onClick = {
+                            val label = if (selectedTab == 1) "Crash" else "Diagnostics"
+                            val exported = LogKeeper.exportLogsToDownloads(context, currentLogContent, label)
+                            Toast.makeText(
+                                context,
+                                if (exported) "Exported to Downloads" else "Log export failed",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        },
+                        modifier = Modifier.testTag("log_keeper_export_button")
+                    ) {
+                        Text("Export", fontSize = 10.sp)
                     }
                     IconButton(
                         onClick = { showClearDialog = true },
