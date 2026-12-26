@@ -207,7 +207,7 @@ object LogKeeper {
             val message = "reason=$reason pss=${pssKb}KB heapUsed=${usedHeap / 1024}KB heapAllocated=${runtime.totalMemory() / 1024}KB heapMax=${runtime.maxMemory() / 1024}KB deviceAvail=${memory.availMem / 1024}KB deviceTotal=${memory.totalMem / 1024}KB lowMemory=${memory.lowMemory} appProcessCount=$processCount"
             "[${timestamp()}] [${getProcessName(context)}] [LogKeeperWriter] [Memory] $message\n"
         } catch (t: Throwable) {
-            "[${timestamp()}] [${getProcessName(context)}] [LogKeeperWriter] [Memory] snapshot-failed type=${t.javaClass.simpleName}\\n"
+            "[${timestamp()}] [${getProcessName(context)}] [LogKeeperWriter] [Memory] snapshot-failed type=${t.javaClass.simpleName}\n"
         }
     }
 
@@ -232,6 +232,7 @@ object LogKeeper {
     }
 
     private fun drainQueue() {
+        try { Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) } catch (_: Exception) {}
         while (true) {
             val next = queue.poll()
             if (next == null) {
