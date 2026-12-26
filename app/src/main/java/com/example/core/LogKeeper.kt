@@ -1,14 +1,17 @@
 package com.example.core
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.os.Debug
 import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import java.io.File
-import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.text.SimpleDateFormat
@@ -16,82 +19,93 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * LogKeeper: Zero-PII Multi-Process Diagnostic & Crash Logger.
- * Writes diagnostic logs to LiteReader_Log.txt and crash logs to LiteReader_CrashLog.txt
- * inside context.filesDir.
- * Fully multi-process safe using OS FileChannel file locks.
- * Strictly Zero-PII: No user content, no credentials, no private data.
+ * Multi-process diagnostic logger. Ordinary events use a bounded queue and a
+ * short-lived background writer. Fatal crash records use a synchronous best-effort path.
+ * Log files stay app-private; export is explicit from the viewer.
  */
 object LogKeeper {
     private const val TAG = "LogKeeper"
     const val FILE_DIAGNOSTIC_LOG = "LiteReader_Log.txt"
     const val FILE_CRASH_LOG = "LiteReader_CrashLog.txt"
+    private const val MAX_LOG_SIZE = 256 * 1024
+    private const val QUEUE_CAPACITY = 500
+    private const val MAX_MESSAGE_CHARS = 24 * 1024
 
-    private const val MAX_LOG_SIZE = 256 * 1024 // 256 KB max per log file
-    private val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
-
-    @Volatile
-    private var isMasterEnabled = true
-
-    @Volatile
-    private var cachedProcessName: String? = null
-
-    @Volatile
-    private var appContext: Context? = null
+    private data class PendingEntry(val fileName: String, val text: String)
+    private val queue = BoundedLogQueue<PendingEntry>(QUEUE_CAPACITY)
+    private val writerLock = Any()
+    @Volatile private var writerRunning = false
+    @Volatile private var isMasterEnabled = true
+    @Volatile private var cachedProcessName: String? = null
+    @Volatile private var appContext: Context? = null
+    @Volatile private var initialized = false
 
     fun init(context: Context) {
         val app = context.applicationContext
         appContext = app
         cachedProcessName = getProcessName(context)
-        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            logCrash(context, thread.name, throwable)
-            logLifecycle(context, "Process", "UNCAUGHT_CRASH", "Uncaught exception in thread '${thread.name}': ${throwable.javaClass.name}")
-            try {
-                MainProcessRecovery.handleProcessCrash(context, thread.name, throwable)
-            } catch (e: Exception) {
-                // Ensure failure in recovery scheduling never blocks fatal crash reporting
+        if (initialized) return
+        synchronized(this) {
+            if (initialized) return
+            initialized = true
+            val processName = cachedProcessName ?: "unknown"
+            val previousSession = readPreviousSession(app, processName)
+            val currentSession = "${Process.myPid()}|${System.currentTimeMillis()}|${SystemClock.elapsedRealtime()}"
+            writeSessionMarker(app, processName, currentSession)
+            if (previousSession != null) {
+                log(app, "Process", "PROCESS_RESTART_OBSERVED previousSessionPresent=true cause=unknown; no clean-exit signal was available")
             }
-            defaultHandler?.uncaughtException(thread, throwable)
-        }
-        log(context, "LogKeeper", "Initialized logger in process: $cachedProcessName")
 
-        if (app is Application) {
-            app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
-                override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
-                override fun onActivityStarted(activity: Activity) {
-                    log(activity, "Lifecycle", "Activity started: ${activity.javaClass.simpleName}")
+            val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                logCrash(context, thread.name, throwable)
+                try {
+                    MainProcessRecovery.handleProcessCrash(context, thread.name, throwable)
+                } catch (_: Exception) {
+                    // Crash reporting must not be blocked by recovery scheduling.
                 }
-                override fun onActivityResumed(activity: Activity) {}
-                override fun onActivityPaused(activity: Activity) {}
-                override fun onActivityStopped(activity: Activity) {
-                    log(activity, "Lifecycle", "Activity stopped: ${activity.javaClass.simpleName}")
-                }
-                override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
-                override fun onActivityDestroyed(activity: Activity) {
-                    log(activity, "Lifecycle", "Activity destroyed: ${activity.javaClass.simpleName}")
-                }
-            })
+                defaultHandler?.uncaughtException(thread, throwable)
+            }
+
+            log(context, "Process", "PROCESS_STARTED pid=${Process.myPid()}")
+            logMemorySnapshot(context, "process-start")
+            if (app is Application) {
+                app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+                    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+                        logLifecycle(activity, activity.javaClass.simpleName, "CREATED")
+                    }
+                    override fun onActivityStarted(activity: Activity) {
+                        logLifecycle(activity, activity.javaClass.simpleName, "STARTED")
+                        logMemorySnapshot(activity, "activity-start:${activity.javaClass.simpleName}")
+                    }
+                    override fun onActivityResumed(activity: Activity) {
+                        logLifecycle(activity, activity.javaClass.simpleName, "RESUMED")
+                    }
+                    override fun onActivityPaused(activity: Activity) {
+                        logLifecycle(activity, activity.javaClass.simpleName, "PAUSED")
+                    }
+                    override fun onActivityStopped(activity: Activity) {
+                        logLifecycle(activity, activity.javaClass.simpleName, "STOPPED")
+                    }
+                    override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+                    override fun onActivityDestroyed(activity: Activity) {
+                        logLifecycle(activity, activity.javaClass.simpleName, "DESTROYED")
+                    }
+                })
+            }
         }
     }
 
-    fun setMasterEnabled(enabled: Boolean) {
-        isMasterEnabled = enabled
-    }
-
+    fun setMasterEnabled(enabled: Boolean) { isMasterEnabled = enabled }
     fun isEnabled(): Boolean = isMasterEnabled && appContext?.let { isLoggingAllowed(it) } != false
 
     @Suppress("DEPRECATION")
     private fun isLoggingAllowed(context: Context): Boolean {
         if (!isMasterEnabled) return false
         return try {
-            context.getSharedPreferences(
-                "Prefs",
-                Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS
-            ).getBoolean("log_keeper_enabled", true)
-        } catch (_: Exception) {
-            isMasterEnabled
-        }
+            context.getSharedPreferences("Prefs", Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS)
+                .getBoolean("log_keeper_enabled", true)
+        } catch (_: Exception) { isMasterEnabled }
     }
 
     fun getProcessName(context: Context): String {
@@ -101,11 +115,9 @@ object LogKeeper {
         } else {
             try {
                 val pid = Process.myPid()
-                val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+                val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
                 am?.runningAppProcesses?.firstOrNull { it.pid == pid }?.processName ?: "pid-$pid"
-            } catch (e: Exception) {
-                "unknown"
-            }
+            } catch (_: Exception) { "unknown" }
         }
         cachedProcessName = name
         return name
@@ -113,193 +125,194 @@ object LogKeeper {
 
     fun writeLog(tag: String, message: String) {
         Log.d(tag, message)
-        appContext?.let { ctx ->
-            log(ctx, tag, message)
-        }
+        appContext?.let { log(it, tag, message) }
     }
 
-    /**
-     * Records a lifecycle event (started, stopped, restarted, etc.) to the diagnostic log.
-     */
     fun logLifecycle(context: Context, component: String, event: String, details: String = "") {
         val msg = if (details.isNotEmpty()) "$event - $details" else event
         log(context, "Lifecycle", "[$component] $msg")
     }
 
-    /**
-     * Records a standard diagnostic or telemetry log entry to LiteReader_Log.txt
-     */
     fun log(context: Context, component: String, message: String) {
         if (!isLoggingAllowed(context)) return
         val process = getProcessName(context)
         val thread = Thread.currentThread().name
-        val timestamp = dateFormat.format(Date())
-        val logLine = "[$timestamp] [$process] [$thread] [$component] $message\n"
-        appendToFile(context, FILE_DIAGNOSTIC_LOG, logLine)
+        enqueue(PendingEntry(FILE_DIAGNOSTIC_LOG,
+            "[${timestamp()}] [$process] [$thread] [$component] ${limit(message)}\n"))
     }
 
-    /**
-     * Records an error or caught exception to LiteReader_Log.txt (and LiteReader_CrashLog.txt if throwable is present).
-     */
     fun logError(context: Context, component: String, message: String, throwable: Throwable? = null) {
         if (!isLoggingAllowed(context)) return
         val process = getProcessName(context)
         val thread = Thread.currentThread().name
-        val timestamp = dateFormat.format(Date())
-
-        val sb = StringBuilder()
-        sb.append("[$timestamp] [$process] [$thread] [ERROR:$component] $message\n")
+        val sb = StringBuilder("[${timestamp()}] [$process] [$thread] [ERROR:$component] ${limit(message)}\n")
         if (throwable != null) {
             val sw = StringWriter()
             throwable.printStackTrace(PrintWriter(sw))
-            sb.append(sw.toString()).append("\n")
+            sb.append(limit(sw.toString())).append("\n")
         }
         val entry = sb.toString()
-        appendToFile(context, FILE_DIAGNOSTIC_LOG, entry)
-        if (throwable != null) {
-            appendToFile(context, FILE_CRASH_LOG, entry)
-        }
+        enqueue(PendingEntry(FILE_DIAGNOSTIC_LOG, entry))
+        if (throwable != null) enqueue(PendingEntry(FILE_CRASH_LOG, entry))
     }
 
-    /**
-     * Records an uncaught crash to LiteReader_CrashLog.txt and LiteReader_Log.txt.
-     */
+    /** Fatal crash records bypass the ordinary queue; persistence remains best effort. */
     fun logCrash(context: Context, threadName: String, throwable: Throwable) {
         if (!isLoggingAllowed(context)) return
         try {
             val process = getProcessName(context)
-            val timestamp = dateFormat.format(Date())
             val sw = StringWriter()
             throwable.printStackTrace(PrintWriter(sw))
-
+            val stamp = timestamp()
             val record = """
                 ================================================================
                 === UNCAUGHT EXCEPTION CRASH REPORT ===
-                Timestamp: $timestamp
+                Timestamp: $stamp
                 Process: $process
                 Thread: $threadName
                 Exception: ${throwable.javaClass.name}
                 Message: ${throwable.message ?: "No message"}
                 StackTrace:
-                ${sw}
+                $sw
                 ================================================================
-                
-            """.trimIndent()
 
-            appendToFile(context, FILE_CRASH_LOG, record)
-            appendToFile(context, FILE_DIAGNOSTIC_LOG, "[$timestamp] [$process] [$threadName] [CRASH] ${throwable.javaClass.name}: ${throwable.message}\n")
+            """.trimIndent() + "\n"
+            appendToFile(context, FILE_CRASH_LOG, record, sync = true)
+            appendToFile(context, FILE_DIAGNOSTIC_LOG,
+                "[$stamp] [$process] [$threadName] [CRASH] ${throwable.javaClass.name}\n", sync = true)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to record crash log", e)
         }
     }
 
-    /**
-     * Thread-safe and cross-process safe file append using OS FileChannel locks.
-     */
-    @Synchronized
-    private fun appendToFile(context: Context, fileName: String, text: String) {
+    /** Approximate current-process PSS/heap and device-wide memory availability. */
+    fun logMemorySnapshot(context: Context, reason: String) {
+        if (!isLoggingAllowed(context)) return
         try {
-            val logFile = File(context.filesDir, fileName)
-            // Trim if file exceeds MAX_LOG_SIZE
-            if (logFile.exists() && logFile.length() > MAX_LOG_SIZE) {
-                try {
-                    val existingText = logFile.readText()
-                    val halfIndex = existingText.length / 2
-                    val trimmed = "[... logs truncated ...]\n" + existingText.substring(halfIndex)
-                    logFile.writeText(trimmed)
-                } catch (e: Exception) {
-                    logFile.delete()
-                }
-            }
-
-            FileOutputStream(logFile, true).use { fos ->
-                val channel = fos.channel
-                var lock: java.nio.channels.FileLock? = null
-                try {
-                    lock = channel.lock()
-                    fos.write(text.toByteArray(Charsets.UTF_8))
-                    fos.flush()
-                } finally {
-                    try {
-                        lock?.release()
-                    } catch (ignored: Exception) {}
-                }
-            }
-
-            // Also mirror to download-accessible location so logs are visible without root/app-private access
-            try {
-                val downloadsDir = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)
-                if (downloadsDir != null) {
-                    val mirrorFile = File(downloadsDir, fileName)
-                    FileOutputStream(mirrorFile, true).use { fos ->
-                        fos.write(text.toByteArray(Charsets.UTF_8))
-                        fos.flush()
-                    }
-                }
-            } catch (ignored: Exception) {}
-
-            try {
-                val publicDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
-                if (publicDir != null && publicDir.exists() && publicDir.canWrite()) {
-                    val pubFile = File(publicDir, fileName)
-                    FileOutputStream(pubFile, true).use { fos ->
-                        fos.write(text.toByteArray(Charsets.UTF_8))
-                        fos.flush()
-                    }
-                }
-            } catch (ignored: Exception) {}
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to write to $fileName", e)
+            val runtime = Runtime.getRuntime()
+            val usedHeap = runtime.totalMemory() - runtime.freeMemory()
+            val pssKb = Debug.getPss()
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            val memory = ActivityManager.MemoryInfo()
+            am?.getMemoryInfo(memory)
+            val processCount = am?.runningAppProcesses?.count {
+                it.processName == context.packageName || it.processName.startsWith(context.packageName + ":")
+            } ?: -1
+            log(context, "Memory",
+                "reason=$reason pss=${pssKb}KB heapUsed=${usedHeap / 1024}KB heapAllocated=${runtime.totalMemory() / 1024}KB heapMax=${runtime.maxMemory() / 1024}KB deviceAvail=${memory.availMem / 1024}KB deviceTotal=${memory.totalMem / 1024}KB lowMemory=${memory.lowMemory} appProcessCount=$processCount")
+        } catch (t: Throwable) {
+            log(context, "Memory", "snapshot-failed type=${t.javaClass.simpleName}")
         }
     }
 
-    fun getDiagnosticLogs(context: Context): String {
-        return readLogFile(context, FILE_DIAGNOSTIC_LOG)
+    fun logMemoryTrim(context: Context, level: Int) {
+        log(context, "Memory", "TRIM_MEMORY level=$level")
+        logMemorySnapshot(context, "trim-level-$level")
     }
 
-    fun getCrashLogs(context: Context): String {
-        return readLogFile(context, FILE_CRASH_LOG)
+    private fun enqueue(entry: PendingEntry) {
+        synchronized(writerLock) {
+            queue.offer(entry)
+            if (!writerRunning) {
+                writerRunning = true
+                try {
+                    Thread({ drainQueue() }, "LogKeeperWriter").apply { isDaemon = true }.start()
+                } catch (_: Throwable) {
+                    writerRunning = false
+                    Log.w(TAG, "Diagnostic writer unavailable; entry remains bounded in memory")
+                }
+            }
+        }
     }
 
-    fun getLogs(context: Context): String {
-        return getDiagnosticLogs(context)
+    private fun drainQueue() {
+        while (true) {
+            val next = queue.poll()
+            if (next == null) {
+                synchronized(writerLock) {
+                    if (queue.size() == 0) {
+                        writerRunning = false
+                        return
+                    }
+                }
+                continue
+            }
+            val context = appContext ?: continue
+            appendToFile(context, next.fileName, next.text)
+        }
     }
 
-    private fun readLogFile(context: Context, fileName: String): String {
-        return try {
+    private fun appendToFile(context: Context, fileName: String, text: String, sync: Boolean = false) {
+        try {
             val file = File(context.filesDir, fileName)
-            if (file.exists() && file.length() > 0L) {
-                file.readText()
-            } else {
-                "No records in $fileName."
+            RandomAccessFile(file, "rw").use { raf ->
+                raf.channel.lock().use {
+                    if (raf.length() > MAX_LOG_SIZE) {
+                        val keepFrom = raf.length() / 2
+                        raf.seek(keepFrom)
+                        val retained = ByteArray((raf.length() - keepFrom).toInt())
+                        raf.readFully(retained)
+                        raf.setLength(0)
+                        raf.seek(0)
+                        raf.write("[... older log entries truncated ...]\n".toByteArray(Charsets.UTF_8))
+                        raf.write(retained)
+                    }
+                    raf.seek(raf.length())
+                    raf.write(text.toByteArray(Charsets.UTF_8))
+                    if (sync) raf.fd.sync()
+                }
             }
         } catch (e: Exception) {
-            "Error reading $fileName: ${e.message}"
+            Log.e(TAG, "Failed to write $fileName", e)
         }
     }
 
-    fun clearDiagnosticLogs(context: Context) {
-        deleteLogFile(context, FILE_DIAGNOSTIC_LOG)
+    fun getDiagnosticLogs(context: Context): String = readLogFile(context, FILE_DIAGNOSTIC_LOG)
+    fun getCrashLogs(context: Context): String = readLogFile(context, FILE_CRASH_LOG)
+    fun getLogs(context: Context): String = getDiagnosticLogs(context)
+
+    private fun readLogFile(context: Context, fileName: String): String = try {
+        val file = File(context.filesDir, fileName)
+        if (file.exists() && file.length() > 0L) file.readText() else "No records in $fileName."
+    } catch (e: Exception) {
+        "Error reading $fileName: ${e.javaClass.simpleName}"
     }
 
-    fun clearCrashLogs(context: Context) {
-        deleteLogFile(context, FILE_CRASH_LOG)
-    }
-
+    fun clearDiagnosticLogs(context: Context) = deleteLogFile(context, FILE_DIAGNOSTIC_LOG)
+    fun clearCrashLogs(context: Context) = deleteLogFile(context, FILE_CRASH_LOG)
     fun clearLogs(context: Context) {
         clearDiagnosticLogs(context)
         clearCrashLogs(context)
     }
 
     private fun deleteLogFile(context: Context, fileName: String) {
+        try { File(context.filesDir, fileName).delete() }
+        catch (e: Exception) { Log.e(TAG, "Failed to clear $fileName", e) }
+    }
+
+    private fun timestamp(): String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
+    private fun limit(value: String): String =
+        if (value.length <= MAX_MESSAGE_CHARS) value else value.take(MAX_MESSAGE_CHARS) + "\n[entry truncated]"
+
+    private fun sessionFile(context: Context, processName: String): File {
+        val safe = processName.replace(Regex("[^A-Za-z0-9_.-]"), "_")
+        return File(context.filesDir, "logkeeper_session_$safe.marker")
+    }
+
+    private fun readPreviousSession(context: Context, processName: String): String? =
+        try { sessionFile(context, processName).takeIf { it.exists() }?.readText() } catch (_: Exception) { null }
+
+    private fun writeSessionMarker(context: Context, processName: String, value: String) {
         try {
-            val file = File(context.filesDir, fileName)
-            if (file.exists()) {
-                file.delete()
+            val target = sessionFile(context, processName)
+            val temp = File(context.filesDir, target.name + ".tmp")
+            temp.writeText(value)
+            if (!temp.renameTo(target)) {
+                target.writeText(value)
+                temp.delete()
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to clear $fileName", e)
+        } catch (_: Exception) {
+            // A session breadcrumb must never block startup.
         }
     }
 }
-
