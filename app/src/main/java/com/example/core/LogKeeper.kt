@@ -242,6 +242,7 @@ object LogKeeper {
         }
     }
 
+    @Synchronized
     private fun appendToFile(context: Context, fileName: String, text: String, sync: Boolean = false) {
         try {
             val file = File(context.filesDir, fileName)
