@@ -220,6 +220,7 @@ class ReaderMiniAppInstance(
         libraryView = null
         readingView = null
         folderBrowserView = null
+        hostContext?.let { LogKeeper.logMemorySnapshot(it, "reader-runtime-released") }
     }
 
     override fun restoreFromSnapshot(snapshot: MiniAppRecoverySnapshot) {
@@ -325,6 +326,7 @@ class ReaderMiniAppInstance(
             )
         }
         rootContainer = container
+        LogKeeper.logMemorySnapshot(context, "reader-runtime-created")
 
         if (pendingAutoOpenLastReadBook) {
             showAutoOpenLoadingPlaceholder(container)
