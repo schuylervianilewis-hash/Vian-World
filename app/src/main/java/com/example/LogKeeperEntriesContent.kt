@@ -46,6 +46,12 @@ private val logLinePattern = Regex("^\\[(.+?)] \\[(.+?)] \\[(.+?)] \\[(.+?)] (.*
 private val logTimestampParser = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
 private val logTimestampDisplay = SimpleDateFormat("HH:mm:ss", Locale.US)
 
+private fun extractCrashTimestamp(line: String): Long {
+    val value = line.substringAfter("Timestamp:", "").trim()
+    if (value.isBlank()) return 0L
+    return try { logTimestampParser.parse(value)?.time ?: 0L } catch (_: Exception) { 0L }
+}
+
 internal fun parseLogKeeperEntries(raw: String): List<LogKeeperEntry> {
     val result = ArrayList<LogKeeperEntry>()
     var current: LogKeeperEntry? = null
