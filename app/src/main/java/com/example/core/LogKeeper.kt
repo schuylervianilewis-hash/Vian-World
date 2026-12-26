@@ -174,12 +174,11 @@ object LogKeeper {
                 Process: $process
                 Thread: $threadName
                 Exception: ${throwable.javaClass.name}
-                Message: ${throwable.message ?: "No message"}
                 StackTrace:
                 $sw
                 ================================================================
 
-            """.trimIndent() + "\n"
+            """.trimIndent().let(::limit) + "\n"
             appendToFile(context, FILE_CRASH_LOG, record, sync = true)
             appendToFile(context, FILE_DIAGNOSTIC_LOG,
                 "[$stamp] [$process] [$threadName] [CRASH] ${throwable.javaClass.name}\n", sync = true)
