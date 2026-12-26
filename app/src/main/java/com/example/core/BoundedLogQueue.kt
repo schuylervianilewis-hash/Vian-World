@@ -29,6 +29,13 @@ internal class BoundedLogQueue<T>(private val capacity: Int) {
     fun size(): Int = entries.size
 
     @Synchronized
+    fun consumeDroppedCount(): Long {
+        val count = droppedCount
+        droppedCount = 0
+        return count
+    }
+
+    @Synchronized
     fun clear() {
         entries.clear()
         droppedCount = 0
