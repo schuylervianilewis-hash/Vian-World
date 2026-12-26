@@ -214,13 +214,13 @@ class ReaderMiniAppInstance(
         libraryView?.releaseResources()
         readingView?.releaseResources()
         folderBrowserView?.releaseResources()
+        hostContext?.let { LogKeeper.logMemorySnapshot(it, "reader-runtime-released") }
         rootContainer?.removeAllViews()
         rootContainer = null
         hostContext = null
         libraryView = null
         readingView = null
         folderBrowserView = null
-        hostContext?.let { LogKeeper.logMemorySnapshot(it, "reader-runtime-released") }
     }
 
     override fun restoreFromSnapshot(snapshot: MiniAppRecoverySnapshot) {
