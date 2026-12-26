@@ -231,6 +231,13 @@ object LogKeeper {
             if (next == null) {
                 synchronized(writerLock) {
                     if (queue.size() == 0) {
+                        val dropped = queue.consumeDroppedCount()
+                        if (dropped > 0) {
+                            appContext?.let { ctx ->
+                                appendToFile(ctx, FILE_DIAGNOSTIC_LOG,
+                                    "[${timestamp()}] [${getProcessName(ctx)}] [LogKeeperWriter] [LogKeeper] DROPPED_OLDEST_ENTRIES count=$dropped queueCapacity=$QUEUE_CAPACITY\\n")
+                            }
+                        }
                         writerRunning = false
                         return
                     }
