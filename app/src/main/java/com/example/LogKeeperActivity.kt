@@ -248,7 +248,7 @@ fun LogKeeperScreen(onBack: () -> Unit) {
                                 putExtra(Intent.EXTRA_SUBJECT, "Vian-Sidebar $currentSubTitle")
                                 putExtra(Intent.EXTRA_TEXT, currentLogContent)
                             }
-                            context.startActivity(Intent.createChooser(shareIntent, "Share Logs"))
+                            context.startActivity(Intent.createChooser(shareIntent, "Export Logs"))
                         },
                         modifier = Modifier.testTag("log_keeper_share_button")
                     ) {
