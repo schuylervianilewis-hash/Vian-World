@@ -122,7 +122,12 @@ class TriggerHandleView(
         override fun onLongPress(e: MotionEvent) {
             if (gestureHandled) return
             val action = config.onLongPressAction
-            if (!shouldConsumeHandleLongPress(action)) return
+            // Distinguish a recognizer failure from a missing/stale configured action in Log Keeper.
+            LogKeeper.log(context, "HandleGesture", "LONG_PRESS_RECOGNIZED handle=${config.id} action=$action")
+            if (!shouldConsumeHandleLongPress(action)) {
+                LogKeeper.log(context, "HandleGesture", "LONG_PRESS_NO_ACTION handle=${config.id}")
+                return
+            }
 
             gestureHandled = true
             if (action == HandleManager.ACTION_MOVE_HANDLE) {
