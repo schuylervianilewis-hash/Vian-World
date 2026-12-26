@@ -524,6 +524,7 @@ class HybridGridPageView(
         val effectiveWidth = if (width > 0) width else layoutParams?.width?.takeIf { it > 0 } ?: measuredWidth.takeIf { it > 0 } ?: 0
         if (effectiveWidth <= 0) {
             // Wait for a real size-change callback instead of posting an unbounded retry loop.
+            com.example.core.LogKeeper.log(context, "SidebarPerf", "GRID_WAITING_FOR_SIZE")
             return
         }
         val totalCols = prefs.getInt(getGridColsPrefKey(), 3)
@@ -539,6 +540,7 @@ class HybridGridPageView(
         if (!force && hasRenderedGrid && effectiveWidth == lastRenderedWidth &&
             totalCols == lastRenderedColumns && items == lastRenderedItems
         ) {
+            com.example.core.LogKeeper.log(context, "SidebarPerf", "GRID_RENDER_SKIPPED unchanged=true")
             return
         }
         gridLayout.removeAllViews()
