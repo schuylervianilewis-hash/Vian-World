@@ -60,6 +60,7 @@ class HybridGridPageView(
     private var savedScrollY = prefs.getInt(scrollPositionPrefKey, 0)
     private var gridAttachedAtElapsed = 0L
     private var firstGridFrameLogged = false
+    private var activeFolderOpenedAtElapsed = 0L
 
     private val appsManagerKey = run {
         val isolated = "hg_${containerId}_${pageId}"
@@ -228,6 +229,7 @@ class HybridGridPageView(
     }
 
     override fun onTrimMemory(level: Int) {
+        com.example.core.LogKeeper.log(context, "SidebarPerf", "GRID_TRIM_MEMORY level=$level selected=$isPageSelected childViews=${gridLayout.childCount}")
         appsManager.trimMemory(level)
         if (!isPageSelected) {
             gridLayout.removeAllViews()
@@ -1104,6 +1106,8 @@ class HybridGridPageView(
             if (tapAction != FolderPopupTapAction.SWITCH) onDimSidebar?.invoke(false)
         }
 
+        activeFolderOpenedAtElapsed = android.os.SystemClock.elapsedRealtime()
+        com.example.core.LogKeeper.log(context, "SidebarPerf", "FOLDER_OPEN_REQUEST childCount=${folder.items.size}")
         val density = context.resources.displayMetrics.density
         val popupView = FrameLayout(context)
         val screenWidth = context.resources.displayMetrics.widthPixels
@@ -1497,6 +1501,9 @@ class HybridGridPageView(
                     }
                     onDimSidebar?.invoke(false)
                 }
+                val duration = if (activeFolderOpenedAtElapsed > 0L) android.os.SystemClock.elapsedRealtime() - activeFolderOpenedAtElapsed else -1L
+                com.example.core.LogKeeper.log(context, "SidebarPerf", "FOLDER_POPUP_DISMISSED durationMs=$duration")
+                activeFolderOpenedAtElapsed = 0L
             }
         }
         activeFolderPopup = popupWindow
@@ -1512,6 +1519,7 @@ class HybridGridPageView(
 
         onDimSidebar?.invoke(true)
         popupWindow.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)
+        com.example.core.LogKeeper.log(context, "SidebarPerf", "FOLDER_POPUP_SHOWN rows=$displayRows columns=$validCols childCount=${popupItems.size}")
     }
 
     private fun showWidgetPopup(anchor: View, widget: SidebarItem.PopupWidget) {
