@@ -313,7 +313,13 @@ class QuickCallTest {
         QuickCallActionHandler.activityLauncher = { _, _, _ -> true }
         QuickCallActionHandler.executeByUuid(context, rec.uuid)
 
-        val logContent = LogKeeper.getDiagnosticLogs(context)
+        // LogKeeper writes asynchronously; wait for the last event from this operation.
+        val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
+        var logContent = LogKeeper.getDiagnosticLogs(context)
+        while (!logContent.contains("RECORD_UPDATED") && System.nanoTime() < deadline) {
+            Thread.sleep(10)
+            logContent = LogKeeper.getDiagnosticLogs(context)
+        }
         assertTrue("Expected diagnostic logs to contain QuickCallStore/ActionHandler events", logContent.contains("RECORD_CREATED"))
         assertFalse("Original phone number MUST NOT appear in logs", logContent.contains(secretDigits))
         assertFalse("Updated phone number MUST NOT appear in logs", logContent.contains("8391047261"))
