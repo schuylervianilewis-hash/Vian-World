@@ -72,8 +72,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.core.FloatingMiniAppLogFilter
-import com.example.core.FirewallLogFilter
 import com.example.core.LogKeeper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -170,8 +168,6 @@ fun LogKeeperScreen(onBack: () -> Unit) {
     var crashLogText by remember { mutableStateOf("Loading crash logs...") }
     var runningState by remember { mutableStateOf(RunningRuntimeState()) }
     var showClearDialog by remember { mutableStateOf(false) }
-    var isMiniAppFilterActive by remember { mutableStateOf(false) }
-    var isFirewallFilterActive by remember { mutableStateOf(false) }
 
     fun loadLogs() {
         scope.launch {
@@ -194,21 +190,7 @@ fun LogKeeperScreen(onBack: () -> Unit) {
         else -> formatRunningSummary(runningState)
     }
 
-    val currentLogContent = if (selectedTab == 2) {
-        rawLogContent
-    } else if (!isMiniAppFilterActive && !isFirewallFilterActive) {
-        rawLogContent
-    } else {
-        val matchingBlocks = FloatingMiniAppLogFilter.splitIntoBlocks(rawLogContent).filter { block ->
-            (isMiniAppFilterActive && FloatingMiniAppLogFilter.isMiniAppLogEntry(block)) ||
-                (isFirewallFilterActive && FirewallLogFilter.isFirewallLogEntry(block))
-        }
-        if (matchingBlocks.isEmpty()) {
-            if (isFirewallFilterActive && !isMiniAppFilterActive) FirewallLogFilter.EMPTY_STATE_MESSAGE
-            else if (isMiniAppFilterActive && !isFirewallFilterActive) FloatingMiniAppLogFilter.EMPTY_STATE_MESSAGE
-            else "No matching logs found."
-        } else matchingBlocks.joinToString("\n\n")
-    }
+    val currentLogContent = rawLogContent
 
     val currentSubTitle = when (selectedTab) {
         0 -> LogKeeper.FILE_DIAGNOSTIC_LOG
@@ -253,7 +235,7 @@ fun LogKeeperScreen(onBack: () -> Unit) {
                     }
                     IconButton(
                         onClick = {
-                            val label = if (selectedTab == 1) "Crash" else "Diagnostics"
+                            val label = when (selectedTab) { 1 -> "Crash"; 2 -> "Running"; else -> "Diagnostics" }
                             val exported = LogKeeper.exportLogsToDownloads(context, currentLogContent, label)
                             Toast.makeText(
                                 context,
