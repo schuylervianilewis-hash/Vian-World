@@ -525,35 +525,21 @@ class SidebarAppsManager(
             val cHex = try { android.graphics.Color.parseColor(parsed.colorHex) } catch(e:Exception){ android.graphics.Color.parseColor("#00BFA5") }
             val iconC = android.graphics.Color.WHITE
             
-            val miniIcons = parsed.items.take(9).mapNotNull { getIconBitmap(it) }
-            icon.setImageDrawable(FolderStyleDrawable(parsed.folderStyle, cHex, iconC, miniIcons))
-            
-            if (miniIcons.size < kotlin.math.min(parsed.items.size, 9)) {
-                coroutineScope.launch {
-                    var newlyLoaded = false
-                    for (subItem in parsed.items.take(9)) {
-                        if (getIconBitmap(subItem) == null) {
-                            val canonicalSubItem = com.example.feature.element.SidebarElementInstanceId.unwrap(subItem)
-                            val pkg = when {
-                                canonicalSubItem.startsWith("app:") -> canonicalSubItem.substringAfter("app:")
-                                canonicalSubItem.startsWith("intent:") -> canonicalSubItem.substringAfter("intent:").split("/").getOrNull(0) ?: ""
-                                else -> ""
-                            }
-                            if (pkg.isNotEmpty()) {
-                                val bitmap = loadIcon(pkg)
-                                if (bitmap != null) newlyLoaded = true
-                            }
-                        }
+            // Folder previews use memory-resident icons only. Do not read/decode every
+            // child icon while the parent grid opens; the folder popup binds its children
+            // on demand when the user actually opens the folder.
+            val miniIcons = parsed.items.take(9).mapNotNull { childId ->
+                val canonicalChildId = com.example.feature.element.SidebarElementInstanceId.unwrap(childId)
+                iconCache.get(childId) ?: iconCache.get(canonicalChildId) ?: run {
+                    val packageName = when {
+                        canonicalChildId.startsWith("app:") -> canonicalChildId.substringAfter("app:").substringBefore(":")
+                        canonicalChildId.startsWith("intent:") -> canonicalChildId.substringAfter("intent:").substringBefore("/")
+                        else -> ""
                     }
-                    if (newlyLoaded) {
-                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                            if (icon.getTag(com.example.R.id.sidebar_icon_binding_token) === bindingToken) {
-                                onUpdate()
-                            }
-                        }
-                    }
+                    packageName.takeIf { it.isNotBlank() }?.let { iconCache.get(it) }
                 }
             }
+            icon.setImageDrawable(FolderStyleDrawable(parsed.folderStyle, cHex, iconC, miniIcons))
         } else if (parsed is SidebarItem.FloatingTrigger) {
             val innerBmp = getIconBitmap(parsed.targetId)
             icon.setImageDrawable(BubbleDrawable(innerBmp))
