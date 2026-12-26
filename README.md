@@ -15,6 +15,7 @@ See [Branch 036 plan](docs/implementation/BRANCH_036_PLAN.md) for scope, privacy
 - Render folder previews immediately from cache, then load missing miniature child icons asynchronously with bounded concurrency and recycled-view binding checks.
 - Keep the folder popup's existing child-icon loading path.
 - Preserve the icons-only grid and existing folder popup interaction.
+- Log the loaded handle long-press action and recognition/no-action outcomes without recording user content.
 - Do not change widget provider scheduling or promise to stop provider-owned background work.
 
 ## Privacy
