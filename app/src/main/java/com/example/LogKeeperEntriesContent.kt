@@ -56,6 +56,7 @@ internal fun parseLogKeeperEntries(raw: String): List<LogKeeperEntry> {
     }
 
     raw.lineSequence().forEach { line ->
+        if (line.startsWith("[... older log entries truncated")) return@forEach
         val match = logLinePattern.matchEntire(line)
         if (match != null) {
             flush()
