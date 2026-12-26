@@ -309,86 +309,10 @@ fun LogKeeperScreen(onBack: () -> Unit) {
                     }
                 )
             } else {
-                // Diagnostic & Crash Log Toolbar & Filter
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        FilterChip(
-                            selected = isMiniAppFilterActive,
-                            onClick = { isMiniAppFilterActive = !isMiniAppFilterActive },
-                            label = { Text("Floating Mini-apps", fontSize = 12.sp) },
-                            leadingIcon = if (isMiniAppFilterActive) {
-                                {
-                                    Icon(Icons.Default.Check, contentDescription = null,
-                                        modifier = Modifier.size(FilterChipDefaults.IconSize))
-                                }
-                            } else null,
-                            modifier = Modifier.testTag("filter_floating_mini_apps")
-                        )
-                        FilterChip(
-                            selected = isFirewallFilterActive,
-                            onClick = { isFirewallFilterActive = !isFirewallFilterActive },
-                            label = { Text("Firewall", fontSize = 12.sp) },
-                            leadingIcon = if (isFirewallFilterActive) {
-                                {
-                                    Icon(Icons.Default.Check, contentDescription = null,
-                                        modifier = Modifier.size(FilterChipDefaults.IconSize))
-                                }
-                            } else null,
-                            modifier = Modifier.testTag("filter_firewall_logs")
-                        )
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        OutlinedButton(
-                            onClick = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                val clip = ClipData.newPlainText("LogKeeper", currentLogContent)
-                                clipboard.setPrimaryClip(clip)
-                                Toast.makeText(context, "Copied logs to clipboard", Toast.LENGTH_SHORT).show()
-                            },
-                            modifier = Modifier.testTag("copy_logs_button")
-                        ) {
-                            Text("Copy Logs", fontSize = 12.sp)
-                        }
-                    }
-                }
-
-                Card(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                    )
-                ) {
-                    val verticalScroll = rememberScrollState()
-                    val horizontalScroll = rememberScrollState()
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(12.dp)
-                    ) {
-                        SelectionContainer {
-                            Text(
-                                text = currentLogContent,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                lineHeight = 15.sp,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(verticalScroll)
-                                    .horizontalScroll(horizontalScroll)
-                                    .testTag("log_text_content")
-                            )
-                        }
-                    }
+                LogKeeperEntriesContent(raw = rawLogContent) { visibleText ->
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("LogKeeper", visibleText))
+                    Toast.makeText(context, "Copied visible logs", Toast.LENGTH_SHORT).show()
                 }
             }
 
