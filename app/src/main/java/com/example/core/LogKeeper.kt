@@ -34,7 +34,7 @@ object LogKeeper {
     private const val QUEUE_CAPACITY = 500
     private const val MAX_MESSAGE_CHARS = 24 * 1024
 
-    private data class PendingEntry(val fileName: String, val text: String, val memorySnapshotReason: String? = null)
+    private data class PendingEntry(val context: Context, val fileName: String, val text: String, val memorySnapshotReason: String? = null)
     private val queue = BoundedLogQueue<PendingEntry>(QUEUE_CAPACITY)
     private val writerLock = Any()
     @Volatile private var writerRunning = false
@@ -141,7 +141,7 @@ object LogKeeper {
         if (!isLoggingAllowed(context)) return
         val process = getProcessName(context)
         val thread = Thread.currentThread().name
-        enqueue(PendingEntry(FILE_DIAGNOSTIC_LOG,
+        enqueue(PendingEntry(context.applicationContext, FILE_DIAGNOSTIC_LOG,
             "[${timestamp()}] [$process] [$thread] [$component] ${limit(message)}\n"))
     }
 
@@ -156,8 +156,8 @@ object LogKeeper {
             sb.append(limit(sw.toString())).append("\n")
         }
         val entry = sb.toString()
-        enqueue(PendingEntry(FILE_DIAGNOSTIC_LOG, entry))
-        if (throwable != null) enqueue(PendingEntry(FILE_CRASH_LOG, entry))
+        enqueue(PendingEntry(context.applicationContext, FILE_DIAGNOSTIC_LOG, entry))
+        if (throwable != null) enqueue(PendingEntry(context.applicationContext, FILE_CRASH_LOG, entry))
     }
 
     /** Fatal crash records bypass the ordinary queue; persistence remains best effort. */
@@ -191,7 +191,7 @@ object LogKeeper {
     /** Queue memory sampling so Debug.getPss() never runs on a UI/lifecycle caller thread. */
     fun logMemorySnapshot(context: Context, reason: String) {
         if (!isLoggingAllowed(context)) return
-        enqueue(PendingEntry(FILE_DIAGNOSTIC_LOG, "", reason))
+        enqueue(PendingEntry(context.applicationContext, FILE_DIAGNOSTIC_LOG, "", reason))
     }
 
     private fun buildMemorySnapshotEntry(context: Context, reason: String): String {
@@ -252,7 +252,7 @@ object LogKeeper {
                 }
                 continue
             }
-            val context = appContext ?: continue
+            val context = next.context
             val output = next.memorySnapshotReason?.let { buildMemorySnapshotEntry(context, it) } ?: next.text
             if (output.isNotEmpty()) appendToFile(context, next.fileName, output)
         }
