@@ -80,7 +80,7 @@ private fun parseLogKeeperEntries(raw: String): List<LogKeeperEntry> {
                     message = line
                 )
             } else {
-                current = current!!.copy(message = current!!.message + "\\n" + line)
+                current = current!!.copy(message = current!!.message + "\n" + line)
             }
         }
     }
@@ -95,7 +95,6 @@ private fun parseLogKeeperEntries(raw: String): List<LogKeeperEntry> {
     return result.asReversed()
 }
 
-private fun extractCrashTimestamp(line: String): Long = 0L
 
 @Composable
 fun LogKeeperEntriesContent(
@@ -163,7 +162,7 @@ fun LogKeeperEntriesContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 7.dp)
             )
-            TextButton(onClick = { onCopy(filtered.joinToString("\\n\\n") { "[${it.timestampLabel}] [${it.process}] [${it.thread}] [${it.subsystem}] ${it.message}" }) }) {
+            TextButton(onClick = { onCopy(filtered.joinToString("\n\n") { "[${it.timestampLabel}] [${it.process}] [${it.thread}] [${it.subsystem}] ${it.message}" }) }) {
                 Text("Copy", fontSize = 12.sp)
             }
         }
