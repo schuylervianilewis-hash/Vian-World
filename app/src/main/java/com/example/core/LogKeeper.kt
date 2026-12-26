@@ -34,7 +34,7 @@ object LogKeeper {
     private const val QUEUE_CAPACITY = 500
     private const val MAX_MESSAGE_CHARS = 24 * 1024
 
-    private data class PendingEntry(val fileName: String, val text: String)
+    private data class PendingEntry(val fileName: String, val text: String, val memorySnapshotReason: String? = null)
     private val queue = BoundedLogQueue<PendingEntry>(QUEUE_CAPACITY)
     private val writerLock = Any()
     @Volatile private var writerRunning = false
@@ -187,10 +187,14 @@ object LogKeeper {
         }
     }
 
-    /** Approximate current-process PSS/heap and device-wide memory availability. */
+    /** Queue memory sampling so Debug.getPss() never runs on a UI/lifecycle caller thread. */
     fun logMemorySnapshot(context: Context, reason: String) {
         if (!isLoggingAllowed(context)) return
-        try {
+        enqueue(PendingEntry(FILE_DIAGNOSTIC_LOG, "", reason))
+    }
+
+    private fun buildMemorySnapshotEntry(context: Context, reason: String): String {
+        return try {
             val runtime = Runtime.getRuntime()
             val usedHeap = runtime.totalMemory() - runtime.freeMemory()
             val pssKb = Debug.getPss()
@@ -200,10 +204,10 @@ object LogKeeper {
             val processCount = am?.runningAppProcesses?.count {
                 it.processName == context.packageName || it.processName.startsWith(context.packageName + ":")
             } ?: -1
-            log(context, "Memory",
-                "reason=$reason pss=${pssKb}KB heapUsed=${usedHeap / 1024}KB heapAllocated=${runtime.totalMemory() / 1024}KB heapMax=${runtime.maxMemory() / 1024}KB deviceAvail=${memory.availMem / 1024}KB deviceTotal=${memory.totalMem / 1024}KB lowMemory=${memory.lowMemory} appProcessCount=$processCount")
+            val message = "reason=$reason pss=${pssKb}KB heapUsed=${usedHeap / 1024}KB heapAllocated=${runtime.totalMemory() / 1024}KB heapMax=${runtime.maxMemory() / 1024}KB deviceAvail=${memory.availMem / 1024}KB deviceTotal=${memory.totalMem / 1024}KB lowMemory=${memory.lowMemory} appProcessCount=$processCount"
+            "[${timestamp()}] [${getProcessName(context)}] [LogKeeperWriter] [Memory] $message\n"
         } catch (t: Throwable) {
-            log(context, "Memory", "snapshot-failed type=${t.javaClass.simpleName}")
+            "[${timestamp()}] [${getProcessName(context)}] [LogKeeperWriter] [Memory] snapshot-failed type=${t.javaClass.simpleName}\\n"
         }
     }
 
@@ -247,7 +251,8 @@ object LogKeeper {
                 continue
             }
             val context = appContext ?: continue
-            appendToFile(context, next.fileName, next.text)
+            val output = next.memorySnapshotReason?.let { buildMemorySnapshotEntry(context, it) } ?: next.text
+            if (output.isNotEmpty()) appendToFile(context, next.fileName, output)
         }
     }
 
