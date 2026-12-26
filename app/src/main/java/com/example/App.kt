@@ -154,6 +154,7 @@ class App : FossifyApp() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        LogKeeper.logMemoryTrim(this, level)
         when {
             isProcess(":home") -> {
                 // The launcher owns its own Home lifecycle/cache cleanup.
