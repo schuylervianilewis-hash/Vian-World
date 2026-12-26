@@ -89,6 +89,7 @@ object LogKeeper {
                     }
                     override fun onActivityStopped(activity: Activity) {
                         logLifecycle(activity, activity.javaClass.simpleName, "STOPPED")
+                        logMemorySnapshot(activity, "activity-stop:${activity.javaClass.simpleName}")
                     }
                     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
                     override fun onActivityDestroyed(activity: Activity) {
