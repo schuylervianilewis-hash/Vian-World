@@ -18,6 +18,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import org.json.JSONArray
 // Note: SidebarItem sealed hierarchy and ALL_* actions have been extracted to SidebarItem.kt
 
@@ -127,6 +129,9 @@ class SidebarAppsManager(
             return (value.byteCount / 1024).coerceAtLeast(1)
         }
     }
+
+    // Limit concurrent folder-preview icon decoding so many folders cannot saturate IO or memory.
+    private val folderPreviewSemaphore = Semaphore(2)
 
     private val updateListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
 
@@ -525,10 +530,10 @@ class SidebarAppsManager(
             val cHex = try { android.graphics.Color.parseColor(parsed.colorHex) } catch(e:Exception){ android.graphics.Color.parseColor("#00BFA5") }
             val iconC = android.graphics.Color.WHITE
             
-            // Folder previews use memory-resident icons only. Do not read/decode every
-            // child icon while the parent grid opens; the folder popup binds its children
-            // on demand when the user actually opens the folder.
-            val miniIcons = parsed.items.take(9).mapNotNull { childId ->
+            // Draw immediately from cache, then fill missing miniature icons off the
+            // parent-grid path. The semaphore bounds concurrent folder decode work.
+            val previewChildIds = parsed.items.take(9)
+            val cachedMiniIcons = previewChildIds.mapNotNull { childId ->
                 val canonicalChildId = com.example.feature.element.SidebarElementInstanceId.unwrap(childId)
                 iconCache.get(childId) ?: iconCache.get(canonicalChildId) ?: run {
                     val packageName = when {
@@ -539,7 +544,28 @@ class SidebarAppsManager(
                     packageName.takeIf { it.isNotBlank() }?.let { iconCache.get(it) }
                 }
             }
-            icon.setImageDrawable(FolderStyleDrawable(parsed.folderStyle, cHex, iconC, miniIcons))
+            icon.setImageDrawable(FolderStyleDrawable(parsed.folderStyle, cHex, iconC, cachedMiniIcons))
+
+            if (previewChildIds.isNotEmpty() && cachedMiniIcons.size < previewChildIds.size) {
+                val folderStyle = parsed.folderStyle
+                coroutineScope.launch {
+                    val loadedMiniIcons = folderPreviewSemaphore.withPermit {
+                        withContext(Dispatchers.IO) {
+                            previewChildIds.mapNotNull { childId -> getIconBitmap(childId) }
+                        }
+                    }
+                    withContext(Dispatchers.Main) {
+                        // Recycled grid cells must never receive a previous folder's preview.
+                        if (icon.getTag(com.example.R.id.sidebar_icon_binding_token) === bindingToken) {
+                            icon.setImageDrawable(FolderStyleDrawable(folderStyle, cHex, iconC, loadedMiniIcons))
+                            com.example.core.LogKeeper.log(
+                                context, "SidebarPerf",
+                                "FOLDER_PREVIEW_READY childCount=${loadedMiniIcons.size}"
+                            )
+                        }
+                    }
+                }
+            }
         } else if (parsed is SidebarItem.FloatingTrigger) {
             val innerBmp = getIconBitmap(parsed.targetId)
             icon.setImageDrawable(BubbleDrawable(innerBmp))
