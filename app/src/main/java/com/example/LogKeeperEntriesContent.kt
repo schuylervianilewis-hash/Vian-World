@@ -66,7 +66,7 @@ private fun parseLogKeeperEntries(raw: String): List<LogKeeperEntry> {
                 timestampLabel = if (timestamp > 0L) logTimestampDisplay.format(Date(timestamp)) else "Unknown time",
                 process = match.groupValues[2],
                 thread = match.groupValues[3],
-                subsystem = match.groupValues[4].removePrefix("ERROR:"),
+                subsystem = match.groupValues[4],
                 message = match.groupValues[5]
             )
         } else if (line.isNotBlank()) {
@@ -105,7 +105,7 @@ fun LogKeeperEntriesContent(
     var selectedRange by remember { mutableStateOf("All") }
     var selectedSubsystem by remember { mutableStateOf("All") }
     val ranges = listOf("6h", "12h", "24h", "All")
-    val subsystems = listOf("All", "Core", "Sidebar", "Reader", "Launcher", "Firewall", "Memory", "NetSpeed", "Floating", "Call Sensor", "Errors")
+    val subsystems = listOf("All", "Core", "Sidebar", "Reader", "Launcher", "Firewall", "Memory", "NetSpeed", "Floating", "Call Sensor", "Lifecycle", "Process", "LogKeeper", "Errors")
 
     val cutoff = when (selectedRange) {
         "6h" -> System.currentTimeMillis() - 6L * 60L * 60L * 1000L
@@ -167,7 +167,7 @@ fun LogKeeperEntriesContent(
             }
         }
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             items(filtered) { entry ->
