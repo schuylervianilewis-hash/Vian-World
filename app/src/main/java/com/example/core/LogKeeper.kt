@@ -4,9 +4,12 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
+import android.content.ContentValues
 import android.os.Build
 import android.os.Bundle
 import android.os.Debug
+import android.os.Environment
+import android.provider.MediaStore
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
@@ -284,6 +287,45 @@ object LogKeeper {
         if (file.exists() && file.length() > 0L) file.readText() else "No records in $fileName."
     } catch (e: Exception) {
         "Error reading $fileName: ${e.javaClass.simpleName}"
+    }
+
+    fun exportLogsToDownloads(context: Context, content: String, label: String): Boolean {
+        if (content.isBlank()) return false
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val safeLabel = label.replace(Regex("[^A-Za-z0-9_-]"), "_")
+        val fileName = "VianWorld_${safeLabel}_${stamp}.txt"
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: return false
+                try {
+                    context.contentResolver.openOutputStream(uri)?.use { output ->
+                        output.write(content.toByteArray(Charsets.UTF_8))
+                        output.flush()
+                    } ?: throw IllegalStateException("Unable to open exported log")
+                    val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                    context.contentResolver.update(uri, ready, null, null)
+                    true
+                } catch (t: Throwable) {
+                    context.contentResolver.delete(uri, null, null)
+                    throw t
+                }
+            } else {
+                val directory = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+                if (!directory.exists() && !directory.mkdirs()) return false
+                File(directory, fileName).writeText(content)
+                true
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to export logs", e)
+            false
+        }
     }
 
     fun clearDiagnosticLogs(context: Context) = deleteLogFile(context, FILE_DIAGNOSTIC_LOG)
