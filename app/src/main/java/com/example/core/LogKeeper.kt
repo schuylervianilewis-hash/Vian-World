@@ -108,7 +108,7 @@ object LogKeeper {
             lastCpuWallMs = processStartedElapsedMs
             logMemorySnapshot(context, "process-start")
             startPeriodicSampler(app)
-            logRecentProcessExits(app)
+            sampler?.execute { logRecentProcessExits(app) }
             if (app is Application) {
                 app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
                     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
