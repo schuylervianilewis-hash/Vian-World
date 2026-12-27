@@ -11,46 +11,83 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import net.kollnig.missioncontrol.data.InternetPauseManager
+import java.util.concurrent.Executors
 
-/** Handles VPN consent and service readiness for the Internet Pause grid toggle. */
+/**
+ * Handles VPN consent and service readiness for the Internet Pause grid toggle.
+ *
+ * Provider IPC is serialized on a dedicated worker. The main thread only owns
+ * lifecycle/UI state and never waits for the default-process VPN service.
+ */
 class InternetPauseToggleActivity : ComponentActivity() {
     private val handler = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadExecutor()
     private var deadline = 0L
     private var enableFlowStarted = false
     private var preparationStarted = false
-    private var pauseRequestSubmitted = false
+    @Volatile private var pauseRequestSubmitted = false
+    @Volatile private var cancelRequested = false
+    private var operationInFlight = false
 
     private val pollRunnable = object : Runnable {
         override fun run() {
-            if (isFinishing)
+            if (isFinishing || operationInFlight || cancelRequested)
                 return
 
-            if (InternetPauseManager.isVpnReady(this@InternetPauseToggleActivity)) {
-                if (!pauseRequestSubmitted) {
-                    if (!InternetPauseManager.setPaused(this@InternetPauseToggleActivity, true)) {
-                        InternetPauseManager.cancelPausePreparation(this@InternetPauseToggleActivity)
-                        finishWithMessage("Internet Pause could not be activated")
-                        return
+            operationInFlight = true
+            val permissionGranted = VpnService.prepare(applicationContext) == null
+            worker.execute {
+                val state = InternetPauseManager.getStateSnapshot(applicationContext)
+                val vpnReady = InternetPauseManager.isVpnReadyState(state, permissionGranted)
+                var requestAccepted: Boolean? = null
+                var cleanupSucceeded = true
+
+                if (vpnReady && !pauseRequestSubmitted) {
+                    requestAccepted = InternetPauseManager.setPaused(applicationContext, true)
+                    if (requestAccepted == true) {
+                        // Publish before posting to main so queued cancellation
+                        // cannot miss a request accepted by the provider.
+                        pauseRequestSubmitted = true
+                    } else {
+                        cleanupSucceeded =
+                            InternetPauseManager.cancelPausePreparation(applicationContext)
                     }
-                    pauseRequestSubmitted = true
                 }
 
-                if (InternetPauseManager.isApplied(this@InternetPauseToggleActivity)) {
-                    finishWithMessage("Internet Pause is ON")
-                    return
+                val applied = InternetPauseManager.isAppliedState(state)
+                val timedOut = SystemClock.elapsedRealtime() >= deadline
+                if (timedOut && !applied && requestAccepted != false) {
+                    cleanupSucceeded = if (pauseRequestSubmitted)
+                        InternetPauseManager.setPaused(applicationContext, false)
+                    else
+                        InternetPauseManager.cancelPausePreparation(applicationContext)
+                }
+
+                handler.post {
+                    operationInFlight = false
+                    if (isFinishing || isDestroyed || cancelRequested)
+                        return@post
+
+                    if (requestAccepted == false) {
+                        finishWithMessage(
+                            if (cleanupSucceeded) "Internet Pause could not be activated"
+                            else "Internet Pause failed; firewall recovery needs attention"
+                        )
+                        return@post
+                    }
+                    if (applied) {
+                        finishWithMessage("Internet Pause is ON")
+                        return@post
+                    }
+                    if (timedOut) {
+                        finishWithMessage(
+                            "Firewall did not become ready. Internet Pause was not confirmed."
+                        )
+                        return@post
+                    }
+                    handler.postDelayed(this, POLL_INTERVAL_MS)
                 }
             }
-
-            if (SystemClock.elapsedRealtime() >= deadline) {
-                if (pauseRequestSubmitted)
-                    InternetPauseManager.setPaused(this@InternetPauseToggleActivity, false)
-                else
-                    InternetPauseManager.cancelPausePreparation(this@InternetPauseToggleActivity)
-                finishWithMessage("Firewall did not become ready. Internet Pause was not confirmed.")
-                return
-            }
-
-            handler.postDelayed(this, POLL_INTERVAL_MS)
         }
     }
 
@@ -60,8 +97,7 @@ class InternetPauseToggleActivity : ComponentActivity() {
         if (VpnService.prepare(this) == null) {
             beginPreparation()
         } else {
-            InternetPauseManager.cancelPausePreparation(this)
-            finishWithMessage("VPN permission is required for Internet Pause")
+            cancelPreparationAsync("VPN permission is required for Internet Pause")
         }
     }
 
@@ -70,11 +106,7 @@ class InternetPauseToggleActivity : ComponentActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (pauseRequestSubmitted)
-                    InternetPauseManager.setPaused(this@InternetPauseToggleActivity, false)
-                else if (preparationStarted)
-                    InternetPauseManager.cancelPausePreparation(this@InternetPauseToggleActivity)
-                finishWithMessage("Internet Pause cancelled")
+                cancelPreparationAsync("Internet Pause cancelled")
             }
         })
 
@@ -91,21 +123,38 @@ class InternetPauseToggleActivity : ComponentActivity() {
             return
         }
 
-        if (InternetPauseManager.isActive(this)) {
-            val restored = InternetPauseManager.setPaused(this, false)
-            finishWithMessage(
-                if (restored) "Internet restored" else "Could not restore the previous firewall state"
-            )
-            return
+        // Initial active-state check and OFF request are provider IPC too.
+        operationInFlight = true
+        worker.execute {
+            val state = InternetPauseManager.getStateSnapshot(applicationContext)
+            val wasActive = state?.getBoolean("active", false) == true
+            val restored = !wasActive || InternetPauseManager.setPaused(applicationContext, false)
+            handler.post {
+                operationInFlight = false
+                if (isFinishing || isDestroyed || cancelRequested)
+                    return@post
+                if (wasActive) {
+                    finishWithMessage(
+                        if (restored) "Internet restored"
+                        else "Could not restore the previous firewall state"
+                    )
+                } else {
+                    startEnableFlow()
+                }
+            }
         }
+    }
 
+    private fun startEnableFlow() {
+        if (cancelRequested || isFinishing)
+            return
         enableFlowStarted = true
         val consentIntent: Intent? = VpnService.prepare(this)
         if (consentIntent != null) {
             try {
                 vpnConsentLauncher.launch(consentIntent)
             } catch (_: Exception) {
-                finishWithMessage("Unable to request VPN permission")
+                cancelPreparationAsync("Unable to request VPN permission")
             }
         } else {
             beginPreparation()
@@ -113,16 +162,45 @@ class InternetPauseToggleActivity : ComponentActivity() {
     }
 
     private fun beginPreparation() {
-        if (!InternetPauseManager.prepareVpnForPause(this)) {
-            InternetPauseManager.cancelPausePreparation(this)
-            finishWithMessage("Firewall could not be started for Internet Pause")
+        if (operationInFlight || isFinishing || cancelRequested)
             return
+        operationInFlight = true
+        worker.execute {
+            val prepared = InternetPauseManager.prepareVpnForPause(applicationContext)
+            handler.post {
+                operationInFlight = false
+                if (isFinishing || isDestroyed || cancelRequested)
+                    return@post
+                if (!prepared) {
+                    cancelPreparationAsync("Firewall could not be started for Internet Pause")
+                    return@post
+                }
+                preparationStarted = true
+                deadline = SystemClock.elapsedRealtime() + PREPARATION_TIMEOUT_MS
+                handler.removeCallbacks(pollRunnable)
+                handler.post(pollRunnable)
+            }
         }
+    }
 
-        preparationStarted = true
-        deadline = SystemClock.elapsedRealtime() + PREPARATION_TIMEOUT_MS
+    private fun cancelPreparationAsync(message: String) {
+        cancelRequested = true
         handler.removeCallbacks(pollRunnable)
-        handler.post(pollRunnable)
+        // The single-thread executor orders cleanup after any in-flight provider
+        // operation, including a pause request whose UI callback has not run.
+        worker.execute {
+            val restored = if (pauseRequestSubmitted)
+                InternetPauseManager.setPaused(applicationContext, false)
+            else
+                InternetPauseManager.cancelPausePreparation(applicationContext)
+            handler.post {
+                if (isFinishing || isDestroyed)
+                    return@post
+                finishWithMessage(
+                    if (restored) message else "$message. Firewall recovery needs attention."
+                )
+            }
+        }
     }
 
     private fun finishWithMessage(message: String) {
@@ -142,6 +220,7 @@ class InternetPauseToggleActivity : ComponentActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(pollRunnable)
+        worker.shutdown()
         super.onDestroy()
     }
 

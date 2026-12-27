@@ -4,6 +4,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.os.Bundle;
 
 import androidx.preference.PreferenceManager;
 
@@ -46,6 +47,26 @@ public class InternetPauseManagerTest {
     @Test
     public void vpnReadinessComesFromDefaultProcessProvider() {
         assertFalse(InternetPauseManager.isVpnReady(context));
+    }
+
+    @Test
+    public void stateSnapshotChecksFailClosedForMissingOrIncompleteProviderState() {
+        assertFalse(InternetPauseManager.isVpnReadyState(null, true));
+        assertFalse(InternetPauseManager.isVpnReadyState(new Bundle(), true));
+        assertFalse(InternetPauseManager.isVpnReadyState(state(true, true, true), false));
+        assertFalse(InternetPauseManager.isAppliedState(null));
+        assertFalse(InternetPauseManager.isAppliedState(state(true, false, true)));
+        assertFalse(InternetPauseManager.isAppliedState(state(true, true, false)));
+        assertTrue(InternetPauseManager.isVpnReadyState(state(false, false, true), true));
+        assertTrue(InternetPauseManager.isAppliedState(state(true, true, true)));
+    }
+
+    private static Bundle state(boolean active, boolean applied, boolean vpnEstablished) {
+        Bundle state = new Bundle();
+        state.putBoolean("active", active);
+        state.putBoolean("applied", applied);
+        state.putBoolean("vpn_established", vpnEstablished);
+        return state;
     }
 
     @Test

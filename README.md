@@ -1,27 +1,24 @@
-# Vian World — Branch 036
+# Vian World — Branch 037
 
-**Branch number:** `036`  
-**Branch role:** Sidebar fast-grid rendering and privacy-safe device diagnostics.  
-**Based on:** Branch 035, `c405ece8a3ee2defeedf10419c6a2cd7e1571f48`  
+**Branch number:** `037`  
+**Branch role:** Internet Pause toggle responsiveness through serialized background provider IPC.  
+**Based on:** Branch 036, `4aee6e793e57028e044b534aa8a87cfbe9dd413f`  
 **Default branch:** `main` (`000`)
 
-See [Branch 036 plan](docs/implementation/BRANCH_036_PLAN.md) for scope, privacy boundaries, validation gates and receipts.
+See [Branch 037 plan](docs/implementation/BRANCH_037_PLAN.md) for scope, safety boundaries and validation gates.
 
 ## Scope
 
-- Measure Sidebar grid attach, render-ready and first-frame timings without recording element names, package names, folder names or provider labels.
-- Capture memory snapshots around grid attach, render-ready and page unselection using the existing asynchronous Log Keeper writer.
-- Record widget-host acquire/release events and memory-trim callbacks.
-- Render folder previews immediately from cache, then load missing miniature child icons asynchronously with bounded concurrency and recycled-view binding checks.
-- Keep the folder popup's existing child-icon loading path.
-- Preserve the icons-only grid and existing folder popup interaction.
-- Log the loaded handle long-press action and recognition/no-action outcomes without recording user content.
-- Do not change widget provider scheduling or promise to stop provider-owned background work.
+- Move Internet Pause toggle provider IPC off the Activity main thread.
+- Read active/applied/VPN-established state in one provider round-trip per readiness poll.
+- Serialize preparation, enable, disable and cancellation calls to prevent overlapping cross-process operations.
+- Preserve the existing VPN reload, temporary UID block overlay, permanent policies, bypass/shared-UID exemptions, appearance, 350 ms poll cadence, 45-second deadline and truthful applied confirmation.
+- Add regression tests for fail-closed state snapshot interpretation.
 
-## Privacy
+## Boundaries
 
-Diagnostics record event names, elapsed durations, aggregate counts and memory measurements only. They do not record passwords, PINs, phone numbers, contact data, typed text, message contents, notification contents, package names, folder names or widget-provider labels.
+No packet filtering, VPN capture policy, firewall rule, routing, blocklist, TrackerControl inventory, Firewall list UI or visual changes. No upstream import. No credentials or signing material.
 
 ## Status
 
-Folder preview restoration and handle long-press diagnostics pushed. GitHub Actions validation and APK artifact are pending. Device QA is required on the Redmi A5 (3 GB RAM / Unisoc). No memory-shedding policy or unrelated feature changes are included.
+Implementation pushed for CI validation. GitHub Actions and APK artifact status must be checked before calling the branch complete. Physical-device QA is still required; CI cannot establish real per-app traffic enforcement.

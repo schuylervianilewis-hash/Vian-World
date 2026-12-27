@@ -74,11 +74,31 @@ public final class InternetPauseManager {
         return state != null && state.getBoolean(KEY_ACTIVE, false);
     }
 
-    public static boolean isApplied(Context context) {
-        Bundle state = queryServiceState(context);
+    /**
+     * Read the complete pause/VPN snapshot in one provider round-trip.
+     * Callers outside the service process should perform this IPC off the UI thread.
+     */
+    public static Bundle getStateSnapshot(Context context) {
+        if (context == null)
+            return null;
+        return queryServiceState(context);
+    }
+
+    /** Pure snapshot check, kept separate so readiness semantics are regression-tested. */
+    public static boolean isAppliedState(Bundle state) {
         return state != null && state.getBoolean(KEY_ACTIVE, false)
                 && state.getBoolean(KEY_APPLIED, false)
                 && state.getBoolean(KEY_VPN_ESTABLISHED, false);
+    }
+
+    /** Pure snapshot check; a missing/failed provider response is never treated as ready. */
+    public static boolean isVpnReadyState(Bundle state, boolean vpnPermissionGranted) {
+        return vpnPermissionGranted && state != null
+                && state.getBoolean(KEY_VPN_ESTABLISHED, false);
+    }
+
+    public static boolean isApplied(Context context) {
+        return isAppliedState(queryServiceState(context));
     }
 
     public static boolean isRecovering(Context context) {
@@ -88,9 +108,11 @@ public final class InternetPauseManager {
     }
 
     public static boolean isVpnReady(Context context) {
+        if (context == null)
+            return false;
         Bundle state = queryServiceState(context);
-        return VpnService.prepare(context.getApplicationContext()) == null
-                && state != null && state.getBoolean(KEY_VPN_ESTABLISHED, false);
+        return isVpnReadyState(state,
+                VpnService.prepare(context.getApplicationContext()) == null);
     }
 
     /** Route state changes through the default-process provider; never write from :heavy. */
