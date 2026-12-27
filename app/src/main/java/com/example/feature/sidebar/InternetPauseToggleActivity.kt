@@ -127,12 +127,18 @@ class InternetPauseToggleActivity : ComponentActivity() {
         operationInFlight = true
         worker.execute {
             val state = InternetPauseManager.getStateSnapshot(applicationContext)
-            val wasActive = state?.getBoolean("active", false) == true
-            val restored = !wasActive || InternetPauseManager.setPaused(applicationContext, false)
+            val stateValid = InternetPauseManager.isStateSnapshotValid(state)
+            val wasActive = stateValid && state?.getBoolean("active", false) == true
+            val restored = stateValid && (!wasActive
+                || InternetPauseManager.setPaused(applicationContext, false))
             handler.post {
                 operationInFlight = false
                 if (isFinishing || isDestroyed || cancelRequested)
                     return@post
+                if (!stateValid) {
+                    finishWithMessage("Could not verify firewall state. Internet Pause was not changed.")
+                    return@post
+                }
                 if (wasActive) {
                     finishWithMessage(
                         if (restored) "Internet restored"

@@ -53,6 +53,10 @@ public class InternetPauseManagerTest {
     public void stateSnapshotChecksFailClosedForMissingOrIncompleteProviderState() {
         assertFalse(InternetPauseManager.isVpnReadyState(null, true));
         assertFalse(InternetPauseManager.isVpnReadyState(new Bundle(), true));
+        Bundle partial = new Bundle();
+        partial.putBoolean("vpn_established", true);
+        assertFalse(InternetPauseManager.isVpnReadyState(partial, true));
+        assertFalse(InternetPauseManager.isStateSnapshotValid(partial));
         assertFalse(InternetPauseManager.isVpnReadyState(state(true, true, true), false));
         assertFalse(InternetPauseManager.isAppliedState(null));
         assertFalse(InternetPauseManager.isAppliedState(state(true, false, true)));

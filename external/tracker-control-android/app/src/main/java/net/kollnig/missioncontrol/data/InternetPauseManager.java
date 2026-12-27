@@ -84,16 +84,22 @@ public final class InternetPauseManager {
         return queryServiceState(context);
     }
 
+    /** A provider failure or partial response must never be interpreted as a valid OFF state. */
+    public static boolean isStateSnapshotValid(Bundle state) {
+        return state != null && state.containsKey(KEY_ACTIVE)
+                && state.containsKey(KEY_APPLIED) && state.containsKey(KEY_VPN_ESTABLISHED);
+    }
+
     /** Pure snapshot check, kept separate so readiness semantics are regression-tested. */
     public static boolean isAppliedState(Bundle state) {
-        return state != null && state.getBoolean(KEY_ACTIVE, false)
+        return isStateSnapshotValid(state) && state.getBoolean(KEY_ACTIVE, false)
                 && state.getBoolean(KEY_APPLIED, false)
                 && state.getBoolean(KEY_VPN_ESTABLISHED, false);
     }
 
-    /** Pure snapshot check; a missing/failed provider response is never treated as ready. */
+    /** Pure snapshot check; a missing/partial provider response is never treated as ready. */
     public static boolean isVpnReadyState(Bundle state, boolean vpnPermissionGranted) {
-        return vpnPermissionGranted && state != null
+        return vpnPermissionGranted && isStateSnapshotValid(state)
                 && state.getBoolean(KEY_VPN_ESTABLISHED, false);
     }
 
