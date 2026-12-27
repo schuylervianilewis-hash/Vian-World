@@ -16,6 +16,7 @@ class AppNotificationListener : NotificationListenerService() {
         instance = this
         Log.d("AppNotificationListener", "Listener connected")
         LogKeeper.writeLog("Notification", "NotificationListenerService connected")
+        LogKeeper.recordComponentState(this, "NotificationListener", "CONNECTED")
         refreshLauncherBadgeCounts()
         sendBroadcast(Intent(ACTION_NOTIFICATION_POSTED))
     }
@@ -25,6 +26,7 @@ class AppNotificationListener : NotificationListenerService() {
         instance = null
         Log.d("AppNotificationListener", "Listener disconnected")
         LogKeeper.writeLog("Notification", "NotificationListenerService disconnected")
+        LogKeeper.recordComponentState(this, "NotificationListener", "DISCONNECTED")
         shura.home.services.NotificationBadgeService.clear(applicationContext)
     }
 
@@ -41,6 +43,7 @@ class AppNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         super.onNotificationPosted(sbn)
+        LogKeeper.recordWorkSample(this, "NotificationListener", "notification_posted")
         refreshLauncherBadgeCounts()
         sbn?.let {
             val intent = Intent(ACTION_NOTIFICATION_POSTED).apply {
@@ -86,6 +89,7 @@ class AppNotificationListener : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         super.onNotificationRemoved(sbn)
+        LogKeeper.recordWorkSample(this, "NotificationListener", "notification_removed")
         refreshLauncherBadgeCounts()
         sbn?.let {
             val intent = Intent(ACTION_NOTIFICATION_REMOVED).apply {

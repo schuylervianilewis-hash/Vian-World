@@ -1,25 +1,25 @@
-# Vian World — Branch 038
+# Vian World — Branch 039
 
-**Branch number:** `038`  
-**Branch role:** Single-press earphone/media-button pause and resume for Reader TTS.  
-**Based on:** Branch 037, `a99ecfba868173c2be8054b1ef375213f1dad4b1`  
+**Branch number:** `039`  
+**Branch role:** Process-level and component-level Log Keeper diagnostics only.  
+**Based on:** Branch 038, `497a1729f32ef7509f16b5213b36e2d86a01ed8c`  
 **Default branch:** `main` (`000`)
 
-See [Branch 038 plan](docs/implementation/BRANCH_038_PLAN.md) for scope and validation gates.
+See [Branch 039 plan](docs/implementation/BRANCH_039_PLAN.md) for scope and validation gates.
 
 ## Scope
 
-- Add an Android framework MediaSession to the existing Reader TTS playback service.
-- Route single headset-hook and media play/pause presses to Reader TTS pause/resume.
-- Keep the session active while TTS is playing or paused; deactivate it when playback stops.
-- Consume key-up/repeat events and do not implement next/previous or double-press actions.
-- Keep folded/unfolded UI, notification appearance, service process and existing resume-position logic unchanged.
-- Protect pause/resume commands received while a chapter is still loading.
+- Periodic per-process CPU, PSS, Java/native heap, GC, thread estimate, importance and system-memory pressure samples.
+- Android 11+ process-exit metadata for LMK/ANR/crash diagnosis; no system trace collection.
+- In-memory aggregation of frequent component callback/work counts and durations.
+- Component state telemetry for Handle, overlays, Sidebar grid, speed/connectivity/WireGuard monitors, Call Sensor, Firewall diagnostics, Reader TTS, floating host, notification/accessibility services, screen recording and blue-light filter.
+- Central privacy redaction for phone/subscriber identifiers, IP/MAC/network identifiers, URLs/domains, email, coordinates and device identifiers.
+- Unit tests for privacy redaction.
 
 ## Boundaries
 
-No Media3 dependency, new manifest permission, audio-focus policy change, UI change, notification redesign, paragraph/chapter skip, or unrelated Reader changes.
+Diagnostics only. No memory trimming, process changes, service sleep policy, Firewall policy/enforcement changes, Reader behaviour changes, new permissions, services, processes, network uploads or unrelated refactoring.
 
 ## Status
 
-Implementation pushed for CI validation. Physical-device headset testing is required because OEM Bluetooth/wired headset routing cannot be fully verified in unit tests.
+Pushed for GitHub Actions validation. Device collection and exported-log privacy inspection are required before merging.

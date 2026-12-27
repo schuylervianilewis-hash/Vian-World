@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
@@ -76,6 +77,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
             when (intent.action) {
                 Intent.ACTION_SCREEN_ON -> {
                     isScreenOn = true
+                    LogKeeper.recordComponentState(context, "HandleService", "SCREEN_ON")
                     LogKeeper.logLifecycle(context, "HandleService", "SCREEN_ON", "Handles attached")
                     netSpeedManager?.setScreenState(true)
                     if (networkConnectivityMonitor != null) {
@@ -87,6 +89,9 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                 }
                 Intent.ACTION_SCREEN_OFF -> {
                     isScreenOn = false
+                    val callSensorListening = CallRecorderManager.getInstance(this@HandleService).isListening
+                    LogKeeper.recordComponentState(context, "CallSensor", "SCREEN_OFF_STATE", "listening=$callSensorListening")
+                    LogKeeper.recordComponentState(context, "HandleService", "SCREEN_OFF")
                     LogKeeper.logLifecycle(context, "HandleService", "SCREEN_OFF", "Handles detached, Sidebar closed, CallSensor active")
                     netSpeedManager?.setScreenState(false)
                     SidebarManager.getInstance(this@HandleService).closeContainer()
@@ -197,6 +202,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         super.onCreate()
         serviceStartTime = System.currentTimeMillis()
         LogKeeper.logLifecycle(this, "HandleService", "CREATED")
+        LogKeeper.recordComponentState(this, "HandleService", "CREATED")
 
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         createNotificationChannel()
@@ -357,26 +363,31 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         if (isSpeedMonitorEnabled) {
             if (networkConnectivityMonitor == null) {
                 networkConnectivityMonitor = DefaultNetworkConnectivityMonitor(this) { state ->
+                    LogKeeper.recordWorkSample(this, "ConnectivityMonitor", "network_callback")
                     networkIndicatorNetworkState = state
                     refreshNetworkIndicatorState()
                 }
                 networkConnectivityMonitor?.start()
+                LogKeeper.recordComponentState(this, "ConnectivityMonitor", "STARTED")
             }
             if (!wireGuardStateListenerRegistered) {
                 WgEgress.addStateListener(wireGuardStateListener)
                 wireGuardStateListenerRegistered = true
+                LogKeeper.recordComponentState(this, "WireGuardStateMonitor", "REGISTERED")
             }
             if (netSpeedManager == null) {
-                netSpeedManager = NetSpeedManager { speedData ->
+                netSpeedManager = NetSpeedManager({ speedData ->
                     if (isScreenOn) {
                         updateSpeedNotification(speedData)
                     }
-                }
+                }, this)
             }
             netSpeedManager?.start()
+            LogKeeper.recordComponentState(this, "InternetSpeedMonitor", "ENABLED")
             refreshNetworkIndicatorState(forceNotification = true)
         } else {
             netSpeedManager?.stop()
+            LogKeeper.recordComponentState(this, "InternetSpeedMonitor", "DISABLED")
             netSpeedManager = null
             stopNetworkIndicatorSources()
             // Update to a static handles active notification
@@ -389,10 +400,14 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
 
     private fun stopNetworkIndicatorSources() {
         networkConnectivityMonitor?.stop()
+        if (networkConnectivityMonitor != null) {
+            LogKeeper.recordComponentState(this, "ConnectivityMonitor", "STOPPED")
+        }
         networkConnectivityMonitor = null
         if (wireGuardStateListenerRegistered) {
             WgEgress.removeStateListener(wireGuardStateListener)
             wireGuardStateListenerRegistered = false
+            LogKeeper.recordComponentState(this, "WireGuardStateMonitor", "UNREGISTERED")
         }
         networkIndicatorNetworkState = NetworkIndicatorState.CHECKING
         currentIndicatorState = NetworkIndicatorState.CHECKING
@@ -659,10 +674,13 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
     }
 
     private fun attachHandles() {
+        val startedAt = SystemClock.elapsedRealtime()
+        var failed = false
         detachHandles()
 
         if (!OverlayAccessPolicy.canShowApplicationOverlays(this)) {
             LogKeeper.log(this, "HandleService", "attachHandles skipped: overlay permission missing or current app excluded")
+            LogKeeper.recordWorkSample(this, "HandleService", "attach_handles", SystemClock.elapsedRealtime() - startedAt)
             return
         }
 
@@ -679,12 +697,17 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
                 handleView.attachToWindow()
                 activeHandleViews.add(handleView)
             } catch (e: Exception) {
+                failed = true
                 LogKeeper.logError(this, "HandleService", "Failed to attach handle view ${config.id}", e)
             }
         }
+        LogKeeper.recordWorkSample(this, "HandleService", "attach_handles", SystemClock.elapsedRealtime() - startedAt, failed)
+        LogKeeper.recordComponentState(this, "HandleOverlay", "ATTACHED", "count=${activeHandleViews.size}")
     }
 
     private fun detachHandles() {
+        val detachedCount = activeHandleViews.size
+        val startedAt = SystemClock.elapsedRealtime()
         for (view in activeHandleViews) {
             try {
                 view.detachFromWindow()
@@ -693,6 +716,10 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
             }
         }
         activeHandleViews.clear()
+        if (detachedCount > 0) {
+            LogKeeper.recordWorkSample(this, "HandleService", "detach_handles", SystemClock.elapsedRealtime() - startedAt)
+            LogKeeper.recordComponentState(this, "HandleOverlay", "DETACHED", "count=$detachedCount")
+        }
     }
 
     private fun handleGestureAction(actionKey: String, gesture: String, handleConfig: HandleConfig) {
@@ -755,6 +782,7 @@ class HandleService : Service(), SharedPreferences.OnSharedPreferenceChangeListe
         super.onDestroy()
         bulkSyncScope.cancel()
         LogKeeper.logLifecycle(this, "HandleService", "DESTROYED")
+        LogKeeper.recordComponentState(this, "HandleService", "DESTROYED")
         val shieldPrefs = getSharedPreferences(packageName + "_preferences", Context.MODE_PRIVATE)
         val shieldEnabled = shieldPrefs.getBoolean("enabled", false)
         val showStats = shieldPrefs.getBoolean("show_stats", false)

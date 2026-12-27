@@ -33,6 +33,7 @@ class HeavyFloatingHostService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        LogKeeper.recordComponentState(this, "HeavyFloatingHost", "SERVICE_CREATED")
         host = HeavyFloatingHost.getInstance(this)
         ipcHost = HeavyProcessHost.getInstance(this)
 
@@ -180,6 +181,7 @@ class HeavyFloatingHostService : Service() {
         ipcHost.registerCommandHandler(HeavyCommandType.STOP_OPERATION, stHandler)
 
         LogKeeper.log(this, "HeavyFloatingHostService", "Heavy process floating service created with Binder IPC")
+        LogKeeper.recordComponentState(this, "HeavyFloatingHost", "IPC_HANDLERS_REGISTERED")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -263,6 +265,7 @@ class HeavyFloatingHostService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         LogKeeper.log(this, "HeavyFloatingHostService", "HEAVY_SERVICE_DESTROY timestamp=${System.currentTimeMillis()}")
+        LogKeeper.recordComponentState(this, "HeavyFloatingHost", "SERVICE_DESTROYED")
         startHandler?.let { ipcHost.unregisterCommandHandler(HeavyCommandType.START_OPERATION, it) }
         pauseHandler?.let { ipcHost.unregisterCommandHandler(HeavyCommandType.PAUSE_OPERATION, it) }
         stopHandler?.let { ipcHost.unregisterCommandHandler(HeavyCommandType.STOP_OPERATION, it) }

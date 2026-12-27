@@ -45,6 +45,7 @@ open class VianSideAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         LogKeeper.writeLog(TAG, "Service connected")
+        LogKeeper.recordComponentState(this, "AccessibilityService", "CONNECTED")
         OverlayAccessPolicy.updateForegroundPackage(this, rootInActiveWindow?.packageName?.toString())
         try {
             val filter = android.content.IntentFilter(com.example.core.OverlaySyncManager.ACTION_SYNC_PREF)
@@ -59,6 +60,7 @@ open class VianSideAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
+        LogKeeper.recordWorkSample(this, "AccessibilityService", "accessibility_event")
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val eventPackage = event.packageName?.toString()
             // Prefer the package which emitted the window-state event. If it is Vian's
@@ -87,6 +89,7 @@ open class VianSideAccessibilityService : AccessibilityService() {
         } catch (_: Throwable) {}
         instance = null
         LogKeeper.writeLog(TAG, "Service unbound")
+        LogKeeper.recordComponentState(this, "AccessibilityService", "UNBOUND")
         return super.onUnbind(intent)
     }
 
@@ -98,6 +101,7 @@ open class VianSideAccessibilityService : AccessibilityService() {
         } catch (_: Throwable) {}
         instance = null
         LogKeeper.writeLog(TAG, "Service destroyed")
+        LogKeeper.recordComponentState(this, "AccessibilityService", "DESTROYED")
     }
 
     /**

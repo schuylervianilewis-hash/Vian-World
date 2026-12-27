@@ -14,8 +14,10 @@ public final class ShieldDiagnostics {
     private static void dispatch(String component, String message, Throwable error) {
         String c = component == null ? "Unknown" : component;
         String m = message == null ? "" : message;
-        if (error == null) Log.i(TAG, "[" + c + "] " + m);
-        else Log.e(TAG, "[" + c + "] " + m, error);
+        // Avoid placing network endpoints, hostnames, or exception messages in Logcat.
+        // The host Log Keeper applies its privacy scrubber before persisting diagnostic detail.
+        if (error == null) Log.i(TAG, "[" + c + "] diagnostic event");
+        else Log.e(TAG, "[" + c + "] errorType=" + error.getClass().getSimpleName());
         Sink current = sink;
         if (current != null) {
             try { current.write(c, m, error); }

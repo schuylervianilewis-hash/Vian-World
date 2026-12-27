@@ -439,6 +439,7 @@ class ReaderTtsPlaybackService : Service() {
         stateQueryReceiver = receiver
         createMediaSession()
         LogKeeper.log(this, "ReaderTtsPlaybackService", "Playback service created")
+        LogKeeper.recordComponentState(this, "ReaderTTS", "SERVICE_CREATED")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -694,6 +695,7 @@ class ReaderTtsPlaybackService : Service() {
 
     private fun pauseInternal() {
         if (!isActive || isPaused) return
+        LogKeeper.recordComponentState(this, "ReaderTTS", "PAUSE_REQUESTED")
         isPlaying = false
         isPaused = true
         activeUtteranceId = null
@@ -706,6 +708,7 @@ class ReaderTtsPlaybackService : Service() {
 
     private fun resumeInternal() {
         if (!isActive || isPlaying) return
+        LogKeeper.recordComponentState(this, "ReaderTTS", "RESUME_REQUESTED")
         isPlaying = true
         isPaused = false
         publishState("Resuming…")
@@ -737,6 +740,7 @@ class ReaderTtsPlaybackService : Service() {
     }
 
     private fun stopInternal(status: String) {
+        LogKeeper.recordComponentState(this, "ReaderTTS", "STOPPED")
         chapterGeneration += 1L
         loadJob?.cancel()
         loadJob = null
@@ -999,6 +1003,7 @@ class ReaderTtsPlaybackService : Service() {
             runCatching { session.release() }
         }
         mediaSession = null
+        LogKeeper.recordComponentState(this, "ReaderTTS", "SERVICE_DESTROYED")
         val wasActive = isActive
         if (wasActive || isForeground) {
             isActive = false

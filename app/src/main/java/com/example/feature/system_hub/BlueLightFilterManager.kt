@@ -56,7 +56,7 @@ object BlueLightFilterManager {
             }
             isEnabled = true
         } catch (e: Exception) {
-            e.printStackTrace()
+            LogKeeper.logError(context, "BlueLightFilter", "Failed to update filter overlay", e)
         }
     }
 
@@ -67,7 +67,7 @@ object BlueLightFilterManager {
                 val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
                 OverlayWindowRegistry.removeView(windowManager, it)
             } catch (e: Exception) {
-                e.printStackTrace()
+                LogKeeper.logError(context, "BlueLightFilter", "Failed to update filter overlay", e)
             }
         }
         filterView = null

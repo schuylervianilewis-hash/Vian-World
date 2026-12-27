@@ -78,9 +78,14 @@ class App : FossifyApp() {
             else -> {
                 if (getProcessNameCompat() == packageName) {
                     eu.faircode.netguard.ShieldDiagnostics.setSink { component, message, error ->
-                        val details = if (error == null) message
-                            else message + "\n" + android.util.Log.getStackTraceString(error)
-                        LogKeeper.log(this@App, "Firewall", "[$component] $details")
+                        LogKeeper.recordWorkSample(this@App, "Firewall", "diagnostic_event", failed = error != null)
+                        val command = Regex("Command=([A-Za-z0-9_]+)").find(message)?.groupValues?.getOrNull(1) ?: "event"
+                        val safeSummary = "component=$component command=$command"
+                        if (error == null) {
+                            LogKeeper.log(this@App, "Firewall", safeSummary)
+                        } else {
+                            LogKeeper.logError(this@App, "Firewall", safeSummary, error)
+                        }
                     }
                     LogKeeper.log(this, "Firewall", "Host diagnostics bridge registered")
                     // Restore persisted standalone Floating Triggers in the authoritative Main

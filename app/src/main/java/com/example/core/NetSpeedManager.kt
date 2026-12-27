@@ -1,8 +1,10 @@
 package com.example.core
 
+import android.content.Context
 import android.net.TrafficStats
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import java.util.Locale
 
 data class SpeedData(
@@ -24,7 +26,8 @@ data class SpeedData(
  * Ticks once per second; pauses polling when the screen is turned off to save battery.
  */
 class NetSpeedManager(
-    private val onSpeedUpdate: (SpeedData) -> Unit
+    private val onSpeedUpdate: (SpeedData) -> Unit,
+    private val diagnosticsContext: Context? = null
 ) {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -39,7 +42,23 @@ class NetSpeedManager(
         override fun run() {
             if (!isRunning) return
             if (isScreenOn) {
-                calculateSpeed()
+                val startedAt = SystemClock.elapsedRealtime()
+                var failed = false
+                try {
+                    calculateSpeed()
+                } catch (t: Throwable) {
+                    failed = true
+                    throw t
+                } finally {
+                    diagnosticsContext?.let {
+                        LogKeeper.recordWorkSample(it, "InternetSpeedMonitor", "visible_tick",
+                            SystemClock.elapsedRealtime() - startedAt, failed)
+                    }
+                }
+            } else {
+                diagnosticsContext?.let {
+                    LogKeeper.recordWorkSample(it, "InternetSpeedMonitor", "screen_off_tick")
+                }
             }
             handler.postDelayed(this, 1000L)
         }
@@ -48,6 +67,7 @@ class NetSpeedManager(
     fun start() {
         if (isRunning) return
         isRunning = true
+        diagnosticsContext?.let { LogKeeper.recordComponentState(it, "InternetSpeedMonitor", "STARTED") }
         lastRxBytes = TrafficStats.getTotalRxBytes()
         lastTxBytes = TrafficStats.getTotalTxBytes()
         lastTimestamp = System.currentTimeMillis()
@@ -57,10 +77,15 @@ class NetSpeedManager(
     fun stop() {
         isRunning = false
         handler.removeCallbacks(tickRunnable)
+        diagnosticsContext?.let { LogKeeper.recordComponentState(it, "InternetSpeedMonitor", "STOPPED") }
     }
 
     fun setScreenState(screenOn: Boolean) {
+        val changed = this.isScreenOn != screenOn
         this.isScreenOn = screenOn
+        if (changed) diagnosticsContext?.let {
+            LogKeeper.recordComponentState(it, "InternetSpeedMonitor", if (screenOn) "SCREEN_ON" else "SCREEN_OFF")
+        }
         if (screenOn && isRunning) {
             // Reset base sample counters so we don't calculate a huge artificial spike after sleeping
             lastRxBytes = TrafficStats.getTotalRxBytes()

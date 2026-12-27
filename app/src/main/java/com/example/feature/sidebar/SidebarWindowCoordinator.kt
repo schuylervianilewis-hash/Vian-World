@@ -2,6 +2,7 @@ package com.example.feature.sidebar
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -40,6 +41,7 @@ class SidebarWindowCoordinator private constructor(context: Context) {
      */
     fun showSidebar(state: SidebarRuntimeState, edge: HandleEdge) {
         runOnMain {
+            val startedAt = SystemClock.elapsedRealtime()
             if (!canDrawOverlays()) {
                 LogKeeper.log(appContext, TAG, "Cannot attach SidebarWindow: overlay permission not granted.")
                 return@runOnMain
@@ -151,8 +153,11 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                 window.sidebarView?.updateState(state)
                 window.sidebarView?.animateIn()
                 LogKeeper.log(appContext, TAG, "SidebarWindow attached successfully via FloatingWindowManager for container=${state.containerId}, edge=$edge")
+                LogKeeper.recordComponentState(appContext, "SidebarHomeGrid", "OPENED", "pageCount=${state.pages.size}")
+                LogKeeper.recordWorkSample(appContext, "SidebarHomeGrid", "open_attach", SystemClock.elapsedRealtime() - startedAt)
                 LogKeeper.logMemorySnapshot(appContext, "sidebar-open")
             } catch (e: Exception) {
+                LogKeeper.recordWorkSample(appContext, "SidebarHomeGrid", "open_attach", SystemClock.elapsedRealtime() - startedAt, failed = true)
                 LogKeeper.logError(appContext, TAG, "Failed to attach SidebarWindow overlay", e)
                 val failedWindow = activeSidebarWindow
                 if (failedWindow != null) {
@@ -324,6 +329,7 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                 activeEdge = null
                 activeTouchShield?.detach()
                 activeTouchShield = null
+                LogKeeper.recordComponentState(appContext, "SidebarHomeGrid", "CLOSED")
                 LogKeeper.logMemorySnapshot(appContext, "sidebar-closed")
             } else {
                 // Never leave a still-visible Sidebar with its outside-touch shield removed.

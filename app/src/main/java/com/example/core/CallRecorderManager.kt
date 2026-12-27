@@ -168,6 +168,7 @@ class CallRecorderManager internal constructor(
             return
         }
         safeLog(TAG, "Call sensor start requested")
+        context?.let { LogKeeper.recordComponentState(it, "CallSensor", "START_REQUESTED") }
         val ctx = context ?: return
 
         val checkPerm = permissionChecker?.invoke(ctx, Manifest.permission.READ_PHONE_STATE)
@@ -177,6 +178,7 @@ class CallRecorderManager internal constructor(
             listenerStatus = ListenerStatus.PERMISSION_MISSING
             Log.w(TAG, "READ_PHONE_STATE permission not granted, call recorder listener unavailable")
             safeLog(TAG, "Call recorder listener unavailable: missing READ_PHONE_STATE permission")
+            LogKeeper.recordComponentState(ctx, "CallSensor", "PERMISSION_MISSING")
             return
         }
 
@@ -185,6 +187,7 @@ class CallRecorderManager internal constructor(
                 telephonyRegistrationOverride?.invoke(telephonyManager, this)
                 isListening = true
                 listenerStatus = ListenerStatus.LISTENING
+                ctx.let { LogKeeper.recordComponentState(it, "CallSensor", "LISTENING") }
                 return
             }
             val tm = telephonyManager ?: run {
@@ -220,6 +223,7 @@ class CallRecorderManager internal constructor(
             }
             Log.d(TAG, "Call recorder state listener started in Main process")
             safeLog(TAG, "Call sensor listening in Main process; status=LISTENING")
+            LogKeeper.recordComponentState(ctx, "CallSensor", "LISTENING")
         } catch (e: SecurityException) {
             Log.w(TAG, "SecurityException registering telephony listener: ${e.message}")
             safeLog(TAG, "Call recorder listener unavailable: ${e.message}")
@@ -253,6 +257,7 @@ class CallRecorderManager internal constructor(
             isListening = false
             Log.d(TAG, "Call recorder state listener stopped")
             safeLog(TAG, "Call recorder state listener stopped")
+            context?.let { LogKeeper.recordComponentState(it, "CallSensor", "STOPPED") }
         } catch (e: Exception) {
             safeLogCrash(TAG, e)
         }
@@ -269,6 +274,7 @@ class CallRecorderManager internal constructor(
      * Authoritative idempotent state machine execution for call state changes.
      */
     internal fun handleCallState(state: Int) {
+        context?.let { LogKeeper.recordWorkSample(it, "CallSensor", "telephony_callback") }
         synchronized(lock) {
             val previousState = currentCallState
 

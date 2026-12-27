@@ -26,6 +26,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.example.core.LogKeeper
 
 class ScreenRecordService : Service() {
 
@@ -158,7 +159,8 @@ class ScreenRecordService : Service() {
             isRecording = true
             Toast.makeText(this, "Recording started", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
-            e.printStackTrace()
+            LogKeeper.recordWorkSample(this, "ScreenRecording", "start", android.os.SystemClock.elapsedRealtime() - startedAt, failed = true)
+            LogKeeper.logError(this, "ScreenRecording", "Recording start failed", e)
             Toast.makeText(this, "Failed to start recording", Toast.LENGTH_SHORT).show()
             stopSelf()
         }
@@ -167,6 +169,7 @@ class ScreenRecordService : Service() {
     private fun stopRecording() {
         if (!isRecording) return
         isRecording = false
+        LogKeeper.recordComponentState(this, "ScreenRecording", "STOPPED")
         try {
             mediaRecorder?.stop()
             mediaRecorder?.reset()
@@ -174,7 +177,7 @@ class ScreenRecordService : Service() {
             virtualDisplay?.release()
             mediaProjection?.stop()
         } catch (e: Exception) {
-            e.printStackTrace()
+            LogKeeper.logError(this, "ScreenRecording", "Screen recording operation failed", e)
         }
         mediaRecorder = null
         virtualDisplay = null
@@ -226,11 +229,16 @@ class ScreenRecordService : Service() {
                 Toast.makeText(this, "Recording saved to Movies/ScreenRecords", Toast.LENGTH_SHORT).show()
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            LogKeeper.logError(this, "ScreenRecording", "Screen recording operation failed", e)
             Handler(Looper.getMainLooper()).post {
                 Toast.makeText(this, "Failed to save recording", Toast.LENGTH_SHORT).show()
             }
         }
+    }
+
+    override fun onDestroy() {
+        LogKeeper.recordComponentState(this, "ScreenRecording", "SERVICE_DESTROYED")
+        super.onDestroy()
     }
 
     private fun createNotificationChannel() {
