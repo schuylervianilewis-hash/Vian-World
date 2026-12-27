@@ -1,24 +1,25 @@
-# Vian World — Branch 037
+# Vian World — Branch 038
 
-**Branch number:** `037`  
-**Branch role:** Internet Pause toggle responsiveness through serialized background provider IPC.  
-**Based on:** Branch 036, `4aee6e793e57028e044b534aa8a87cfbe9dd413f`  
+**Branch number:** `038`  
+**Branch role:** Single-press earphone/media-button pause and resume for Reader TTS.  
+**Based on:** Branch 037, `a99ecfba868173c2be8054b1ef375213f1dad4b1`  
 **Default branch:** `main` (`000`)
 
-See [Branch 037 plan](docs/implementation/BRANCH_037_PLAN.md) for scope, safety boundaries and validation gates.
+See [Branch 038 plan](docs/implementation/BRANCH_038_PLAN.md) for scope and validation gates.
 
 ## Scope
 
-- Move Internet Pause toggle provider IPC off the Activity main thread.
-- Read active/applied/VPN-established state in one provider round-trip per readiness poll.
-- Serialize preparation, enable, disable and cancellation calls to prevent overlapping cross-process operations.
-- Preserve the existing VPN reload, temporary UID block overlay, permanent policies, bypass/shared-UID exemptions, appearance, 350 ms poll cadence, 45-second deadline and truthful applied confirmation.
-- Add regression tests for fail-closed state snapshot interpretation.
+- Add an Android framework MediaSession to the existing Reader TTS playback service.
+- Route single headset-hook and media play/pause presses to Reader TTS pause/resume.
+- Keep the session active while TTS is playing or paused; deactivate it when playback stops.
+- Consume key-up/repeat events and do not implement next/previous or double-press actions.
+- Keep folded/unfolded UI, notification appearance, service process and existing resume-position logic unchanged.
+- Protect pause/resume commands received while a chapter is still loading.
 
 ## Boundaries
 
-No packet filtering, VPN capture policy, firewall rule, routing, blocklist, TrackerControl inventory, Firewall list UI or visual changes. No upstream import. No credentials or signing material.
+No Media3 dependency, new manifest permission, audio-focus policy change, UI change, notification redesign, paragraph/chapter skip, or unrelated Reader changes.
 
 ## Status
 
-Implementation pushed for CI validation. GitHub Actions and APK artifact status must be checked before calling the branch complete. Physical-device QA is still required; CI cannot establish real per-app traffic enforcement.
+Implementation pushed for CI validation. Physical-device headset testing is required because OEM Bluetooth/wired headset routing cannot be fully verified in unit tests.

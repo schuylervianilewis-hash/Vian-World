@@ -8,9 +8,13 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.MediaMetadata
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
+import android.view.KeyEvent
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -28,6 +32,35 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+
+
+/** Maps only single media-button presses to Reader TTS transport commands. */
+internal enum class ReaderTtsMediaButtonCommand {
+    TOGGLE,
+    PLAY,
+    PAUSE,
+    IGNORE
+}
+
+internal object ReaderTtsMediaButtonPolicy {
+    fun command(keyCode: Int, action: Int, repeatCount: Int): ReaderTtsMediaButtonCommand? {
+        val supported = keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
+            keyCode == KeyEvent.KEYCODE_HEADSETHOOK ||
+            keyCode == KeyEvent.KEYCODE_MEDIA_PLAY ||
+            keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE
+        if (!supported) return null
+        if (action != KeyEvent.ACTION_DOWN || repeatCount > 0) {
+            return ReaderTtsMediaButtonCommand.IGNORE
+        }
+        return when (keyCode) {
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            KeyEvent.KEYCODE_HEADSETHOOK -> ReaderTtsMediaButtonCommand.TOGGLE
+            KeyEvent.KEYCODE_MEDIA_PLAY -> ReaderTtsMediaButtonCommand.PLAY
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> ReaderTtsMediaButtonCommand.PAUSE
+            else -> null
+        }
+    }
+}
 
 /**
  * Playback state model for the Reader UI and the independent :heavy playback service.
@@ -359,6 +392,7 @@ class ReaderTtsPlaybackService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var loadJob: Job? = null
+    private var isChapterLoading = false
     private var chapterGeneration = 0L
     private var textToSpeech: TextToSpeech? = null
     private var isTtsInitialized = false
@@ -385,6 +419,7 @@ class ReaderTtsPlaybackService : Service() {
     private var isPaused = false
     private var lastPlaybackState: ReaderTtsPlaybackState? = null
     private var stateQueryReceiver: BroadcastReceiver? = null
+    private var mediaSession: MediaSession? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -402,6 +437,7 @@ class ReaderTtsPlaybackService : Service() {
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         stateQueryReceiver = receiver
+        createMediaSession()
         LogKeeper.log(this, "ReaderTtsPlaybackService", "Playback service created")
     }
 
@@ -449,6 +485,7 @@ class ReaderTtsPlaybackService : Service() {
         isActive = true
         isPlaying = true
         isPaused = false
+        activateMediaSession()
         currentBookId = bookId
         currentBookTitle = ""
         currentChapterIndex = intent.getIntExtra(EXTRA_CHAPTER_INDEX, 0).coerceAtLeast(0)
@@ -477,6 +514,7 @@ class ReaderTtsPlaybackService : Service() {
         isActive = true
         isPlaying = shouldPlay
         isPaused = !shouldPlay
+        isChapterLoading = true
         currentBookId = bookId
         currentChapterIndex = chapterIndex.coerceAtLeast(0)
         chunks = emptyList()
@@ -511,6 +549,7 @@ class ReaderTtsPlaybackService : Service() {
             }
 
             if (generation != chapterGeneration || !isActive) return@launch
+            isChapterLoading = false
             if (loaded == null) {
                 stopInternal("Chapter unavailable")
                 return@launch
@@ -529,8 +568,9 @@ class ReaderTtsPlaybackService : Service() {
             chunkIndex = position.chunkIndex
             chunkOffset = position.offsetWithinChunk
             currentCharOffset = charOffset.coerceIn(0, loaded.text.length)
-            publishState(if (shouldPlay) "Starting speech…" else "Paused")
-            if (shouldPlay) {
+            val shouldPlayNow = isPlaying
+            publishState(if (shouldPlayNow) "Starting speech…" else "Paused")
+            if (shouldPlayNow) {
                 ensureTtsEngine()
                 maybeSpeak()
             } else {
@@ -601,7 +641,7 @@ class ReaderTtsPlaybackService : Service() {
     }
 
     private fun maybeSpeak() {
-        if (!isActive || !isPlaying || !isTtsInitialized || activeUtteranceId != null) return
+        if (!isActive || !isPlaying || isChapterLoading || !isTtsInitialized || activeUtteranceId != null) return
         if (chunkIndex >= chunks.size) {
             finishCurrentChapter()
             return
@@ -670,7 +710,7 @@ class ReaderTtsPlaybackService : Service() {
         isPaused = false
         publishState("Resuming…")
         if (isTtsInitialized) {
-            maybeSpeak()
+            if (!isChapterLoading) maybeSpeak()
         } else {
             ensureTtsEngine()
         }
@@ -700,6 +740,7 @@ class ReaderTtsPlaybackService : Service() {
         chapterGeneration += 1L
         loadJob?.cancel()
         loadJob = null
+        isChapterLoading = false
         activeUtteranceId = null
         try { textToSpeech?.stop() } catch (_: Throwable) {}
         val stopped = ReaderTtsPlaybackState(
@@ -727,6 +768,7 @@ class ReaderTtsPlaybackService : Service() {
         lastPlaybackState = stopped
         ReaderTtsPlaybackEvents.publish(stopped)
         ReaderTtsPlaybackEvents.broadcastState(this, stopped)
+        updateMediaSession(stopped)
         releaseSharedNotificationAfterTts()
         stopSelf()
     }
@@ -758,6 +800,7 @@ class ReaderTtsPlaybackService : Service() {
         )
         lastPlaybackState = state
         if (updateNotification) {
+            updateMediaSession(state)
             // Word-range callbacks can arrive several times per second. Keep their IPC updates,
             // but do not rewrite shared notification preferences for every spoken word.
             ShieldNotificationFactory.setReaderTtsState(
@@ -771,6 +814,101 @@ class ReaderTtsPlaybackService : Service() {
         ReaderTtsPlaybackEvents.publish(state)
         ReaderTtsPlaybackEvents.broadcastState(this, state)
         if (updateNotification) updateNotification()
+    }
+
+    private fun createMediaSession() {
+        if (mediaSession != null) return
+        mediaSession = MediaSession(this, "VianWorldReaderTTS").apply {
+            setCallback(object : MediaSession.Callback() {
+                override fun onPlay() {
+                    resumeInternal()
+                }
+
+                override fun onPause() {
+                    pauseInternal()
+                }
+
+                override fun onMediaButtonEvent(mediaButtonIntent: Intent): Boolean {
+                    val event = mediaButtonIntent.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT)
+                        ?: return false
+                    val command = ReaderTtsMediaButtonPolicy.command(
+                        event.keyCode,
+                        event.action,
+                        event.repeatCount
+                    ) ?: return false
+                    when (command) {
+                        ReaderTtsMediaButtonCommand.TOGGLE -> {
+                            if (isPlaying) pauseInternal() else resumeInternal()
+                        }
+                        ReaderTtsMediaButtonCommand.PLAY -> resumeInternal()
+                        ReaderTtsMediaButtonCommand.PAUSE -> pauseInternal()
+                        ReaderTtsMediaButtonCommand.IGNORE -> Unit
+                    }
+                    // Consume key-up/repeat events too, so one physical press cannot toggle twice.
+                    return true
+                }
+            })
+            setFlags(
+                MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or
+                    MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS
+            )
+        }
+    }
+
+    private fun activateMediaSession() {
+        val session = mediaSession ?: run {
+            createMediaSession()
+            mediaSession
+        } ?: return
+        runCatching { session.isActive = true }
+    }
+
+    private fun updateMediaSession(state: ReaderTtsPlaybackState) {
+        val session = mediaSession ?: return
+        if (!state.isActive) {
+            runCatching {
+                session.setPlaybackState(
+                    PlaybackState.Builder()
+                        .setState(PlaybackState.STATE_STOPPED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 0f)
+                        .setActions(0L)
+                        .build()
+                )
+                session.isActive = false
+            }
+            return
+        }
+
+        activateMediaSession()
+        runCatching {
+            session.setMetadata(
+                MediaMetadata.Builder()
+                    .putString(
+                        MediaMetadata.METADATA_KEY_TITLE,
+                        state.bookTitle.ifBlank { "Reader" }
+                    )
+                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, state.chapterTitle)
+                    .build()
+            )
+            val playbackStatus = when {
+                state.isPlaying -> PlaybackState.STATE_PLAYING
+                state.isPaused -> PlaybackState.STATE_PAUSED
+                else -> PlaybackState.STATE_BUFFERING
+            }
+            session.setPlaybackState(
+                PlaybackState.Builder()
+                    .setActions(
+                        PlaybackState.ACTION_PLAY or
+                            PlaybackState.ACTION_PAUSE or
+                            PlaybackState.ACTION_PLAY_PAUSE
+                    )
+                    .setState(
+                        playbackStatus,
+                        PlaybackState.PLAYBACK_POSITION_UNKNOWN,
+                        if (state.isPlaying) 1f else 0f
+                    )
+                    .build()
+            )
+        }
     }
 
     private fun ensureForeground(): Boolean {
@@ -856,6 +994,11 @@ class ReaderTtsPlaybackService : Service() {
             runCatching { unregisterReceiver(receiver) }
         }
         stateQueryReceiver = null
+        mediaSession?.let { session ->
+            runCatching { session.isActive = false }
+            runCatching { session.release() }
+        }
+        mediaSession = null
         val wasActive = isActive
         if (wasActive || isForeground) {
             isActive = false
