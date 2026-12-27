@@ -90,9 +90,9 @@ jobs:
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          APKANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer -print -quit)"
-          test -n "$APKANALYZER"
-          APP_ID="$("$APKANALYZER" manifest application-id "$APK")"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -n 1)"
+          test -n "$AAPT"
+          APP_ID="$("$AAPT" dump badging "$APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
           echo "Built application ID: $APP_ID"
           if [[ "$APP_ID" != "shura.el.viabhronicat" ]]; then
             echo "::error::Wrong APK identity. Expected integrated Vian World (shura.el.viabhronicat)."

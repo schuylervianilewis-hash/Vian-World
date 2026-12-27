@@ -62,3 +62,8 @@ Pending GitHub Actions:
 - Artifact size and SHA-256 capture.
 
 Device QA is still needed after artifact creation.
+
+
+## Branch 042 follow-up — identity verifier correction
+
+Branch 041's new `apkanalyzer manifest application-id` step failed after APK assembly with an XML SAXParseException (invalid entity reference while parsing manifest text). The build and all three test suites had passed. Branch 042 replaces only this verifier with Android Build Tools `aapt dump badging`, which reads the APK's compiled binary manifest. The successful Branch 038 build/test/assemble/upload sequence is otherwise preserved. CI validation is pending.

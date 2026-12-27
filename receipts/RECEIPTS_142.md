@@ -40,3 +40,8 @@ Source corrections and workflow guard are committed; GitHub Actions result pendi
 ## Scope guard
 
 No edits to main's separate project, Gradle module structure, application identity, dependency versions, signing, UI or feature behavior.
+
+
+## Branch 042 follow-up
+
+The Branch 041 run `52178354971` showed all Launcher, Firewall and Reader unit tests passing and APK assembly passing. Only the newly introduced `apkanalyzer` identity-verification step failed with `org.xml.sax.SAXParseException` about an entity reference. Branch 042 replaces that command with `aapt dump badging` from Android Build Tools; it leaves source and APK assembly unchanged. This follow-up's CI result is pending.
