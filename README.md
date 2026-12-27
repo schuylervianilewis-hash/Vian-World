@@ -1,22 +1,23 @@
-# Vian World — Branch 040
+# Vian World — Branch 041
 
-**Branch number:** `040`  
-**Branch role:** Minimal fix for Fossify Commons' false-positive fork warning in Vian World launcher activities.  
-**Based on:** Branch 039, `e54a3f2e516685f7468397362ae5692078d6871b`  
+**Branch number:** `041`  
+**Branch role:** Repair integrated Vian World APK compilation and add manifest identity validation before artifact upload.  
+**Based on:** Branch 040, `6f626742d3042a46cce8892b1cb1c583df1904f6`  
 **Default branch:** `main` (`000`)
 
-See [Branch 040 plan](docs/implementation/BRANCH_040_PLAN.md) and [Receipt 141](receipts/RECEIPTS_141.md).
+See [Branch 041 plan](docs/implementation/BRANCH_041_PLAN.md) and [Receipt 142](receipts/RECEIPTS_142.md).
 
 ## Scope
 
-- Suppress the upstream Fossify Commons modded-app warning for this intentional fork.
-- Temporarily present the verified upstream package ID only during the superclass initialization check.
-- Restore Vian World's real package identity immediately after superclass initialization.
+- Fix the missing LogKeeper import in BlueLightFilterManager.
+- Define the screen-recording start timestamp used by the existing failure diagnostic.
+- Validate APK application ID is `shura.el.viabhronicat` before upload.
+- Report APK size and SHA-256 in Actions.
 
 ## Boundaries
 
-No applicationId, manifest, signing, package authority, dependency, UI, launcher behavior or attribution changes. No unrelated Branch 039 CI repair.
+No main project changes, application identity changes, dependency updates, UI changes, feature changes or unrelated refactoring.
 
 ## Validation
 
-GitHub Actions compile/unit-test/APK result and on-device package identity/dialog QA are required before merge.
+GitHub Actions tests, APK assembly and identity check must pass. Device QA remains required.

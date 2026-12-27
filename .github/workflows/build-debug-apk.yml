@@ -82,8 +82,26 @@ jobs:
         id: assemble_apk
         if: always() && !cancelled()
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
-      - name: Upload Vian World debug APK
+      - name: Verify integrated Vian World APK identity
+        id: verify_apk
         if: always() && !cancelled() && steps.assemble_apk.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          APKANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer -print -quit)"
+          test -n "$APKANALYZER"
+          APP_ID="$("$APKANALYZER" manifest application-id "$APK")"
+          echo "Built application ID: $APP_ID"
+          if [[ "$APP_ID" != "shura.el.viabhronicat" ]]; then
+            echo "::error::Wrong APK identity. Expected integrated Vian World (shura.el.viabhronicat)."
+            exit 1
+          fi
+          ls -lh "$APK"
+          sha256sum "$APK"
+      - name: Upload Vian World debug APK
+        if: always() && !cancelled() && steps.verify_apk.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: vian-world-debug

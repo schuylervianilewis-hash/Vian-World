@@ -119,6 +119,7 @@ class ScreenRecordService : Service() {
     }
 
     private fun startRecording(recordAudio: Boolean) {
+        val startedAt = android.os.SystemClock.elapsedRealtime()
         try {
             mediaRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 MediaRecorder(this)
