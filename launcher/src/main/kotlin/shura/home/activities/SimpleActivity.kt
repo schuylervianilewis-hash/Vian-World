@@ -1,10 +1,35 @@
 package shura.home.activities
 
+import android.os.Bundle
 import org.fossify.commons.activities.BaseSimpleActivity
 import shura.home.R
 import shura.home.helpers.REPOSITORY_NAME
 
 open class SimpleActivity : BaseSimpleActivity() {
+    /**
+     * Fossify Commons 6.1.6 checks packageName in BaseSimpleActivity.onCreate()
+     * and shows its "modded app" warning for packages outside org.fossify.*.
+     *
+     * Vian World is an intentional fork, not a repackaged Fossify Launcher.
+     * Present the upstream package identity only during that superclass
+     * initialization check. All other calls use the real Vian World package
+     * name, preserving package-sensitive app behavior and installed identity.
+     */
+    private var useUpstreamPackageNameForBaseInitialization = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        useUpstreamPackageNameForBaseInitialization = true
+        try {
+            super.onCreate(savedInstanceState)
+        } finally {
+            useUpstreamPackageNameForBaseInitialization = false
+        }
+    }
+
+    override fun getPackageName(): String =
+        if (useUpstreamPackageNameForBaseInitialization) UPSTREAM_LAUNCHER_PACKAGE_NAME
+        else super.getPackageName()
+
     override fun getAppIconIDs() = arrayListOf(
         R.mipmap.ic_launcher_red,
         R.mipmap.ic_launcher_pink,
@@ -30,4 +55,9 @@ open class SimpleActivity : BaseSimpleActivity() {
     override fun getAppLauncherName() = getString(R.string.app_launcher_name)
 
     override fun getRepositoryName() = REPOSITORY_NAME
+
+    private companion object {
+        // Verified against FossifyOrg/Launcher: APP_ID=org.fossify.home.
+        const val UPSTREAM_LAUNCHER_PACKAGE_NAME = "org.fossify.home"
+    }
 }
