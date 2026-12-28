@@ -5,11 +5,14 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.view.WindowManager
 import com.example.util.HandleEdge
@@ -91,6 +94,30 @@ class TriggerHandleView(
     private var moveStartPercent = 0f
     private var navigationBarInsetLeft = 0
     private var navigationBarInsetRight = 0
+
+    private val longPressHandler = Handler(Looper.getMainLooper())
+    private var longPressPending = false
+    private var downRawX = 0f
+    private var downRawY = 0f
+    private val longPressFallback = Runnable {
+        if (!longPressPending || gestureHandled || !isAttachedToWindow) return@Runnable
+        longPressPending = false
+        val action = config.onLongPressAction
+        LogKeeper.log(context, "HandleGesture", "LONG_PRESS_FALLBACK_FIRED handle=" + config.id + " action=" + action)
+        if (shouldConsumeHandleLongPress(action)) {
+            gestureHandled = true
+            if (action == HandleManager.ACTION_MOVE_HANDLE) {
+                movingHandle = true
+                moveStartPercent = config.positionPercent
+                performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                LogKeeper.log(context, "HandleGesture", "MOVE_START handle=" + config.id + " source=fallback")
+            } else {
+                performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                onGestureAction(action, HandleGestures.LONG_PRESS, config)
+                LogKeeper.log(context, "HandleGesture", "DETECTED handle=" + config.id + " gesture=" + HandleGestures.LONG_PRESS + " action=" + action + " source=fallback")
+            }
+        }
+    }
 
     private val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent): Boolean = true
@@ -281,8 +308,21 @@ class TriggerHandleView(
                 initialTouchY = event.rawY
                 gestureHandled = false
                 movingHandle = false
+                downRawX = event.rawX
+                downRawY = event.rawY
+                longPressPending = config.onLongPressAction != HandleManager.ACTION_NONE
+                longPressHandler.removeCallbacks(longPressFallback)
+                if (longPressPending) longPressHandler.postDelayed(longPressFallback, ViewConfiguration.getLongPressTimeout().toLong())
             }
             MotionEvent.ACTION_MOVE -> {
+                if (longPressPending) {
+                    val slop = ViewConfiguration.get(context).scaledTouchSlop
+                    if (kotlin.math.abs(event.rawX - downRawX) > slop || kotlin.math.abs(event.rawY - downRawY) > slop) {
+                        longPressPending = false
+                        longPressHandler.removeCallbacks(longPressFallback)
+                        LogKeeper.log(context, "HandleGesture", "LONG_PRESS_CANCELLED_MOVEMENT handle=" + config.id)
+                    }
+                }
                 if (movingHandle) {
                     val horizontal = config.edge == HandleEdge.TOP || config.edge == HandleEdge.BOTTOM
                     val travel = if (horizontal) {
@@ -298,6 +338,8 @@ class TriggerHandleView(
                 }
             }
             MotionEvent.ACTION_UP -> {
+                longPressPending = false
+                longPressHandler.removeCallbacks(longPressFallback)
                 if (movingHandle) {
                     movingHandle = false
                     HandleManager.getInstance(context).updateHandlePosition(config.id, config.positionPercent)
@@ -334,6 +376,8 @@ class TriggerHandleView(
         }
 
         if (event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            longPressPending = false
+            longPressHandler.removeCallbacks(longPressFallback)
             if (movingHandle) {
                 movingHandle = false
                 config = config.copy(positionPercent = moveStartPercent)
