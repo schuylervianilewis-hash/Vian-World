@@ -476,6 +476,14 @@ object BackupHelper {
                     editor.putStringSet(key, packages)
                 }
                 check(editor.commit()) { "Could not restore Force Stop exclusions" }
+                val restoredKeys = whitelistObject.keys()
+                while (restoredKeys.hasNext()) {
+                    val key = restoredKeys.next()
+                    val values = whitelistObject.getJSONArray(key)
+                    val packages = linkedSetOf<String>()
+                    for (index in 0 until values.length()) packages.add(values.getString(index))
+                    com.example.core.OverlaySyncManager.syncStringSet(context, key, packages)
+                }
             }
 
             // 5. Restore Config preferences
