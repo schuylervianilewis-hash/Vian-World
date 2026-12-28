@@ -1,23 +1,21 @@
-# Vian World — Branch 042
+# Vian World — Branch 043
 
-**Branch number:** `042`  
-**Branch role:** Replace the failing APK manifest parser in Branch 041's identity gate with Android Build Tools `aapt dump badging`.  
-**Based on:** Branch 041, `e23f351a12a4fb28dc4dd9bb2fcc2aae4c0e8bff`  
+**Branch number:** `043`  
+**Branch:** `feature/043-handle-dictionary-backup-dismissal-fixes-20261229`  
+**Base:** Branch 042, `6991d768f3ea538b17630c13c005ec1d60f54800`  
 **Default branch:** `main` (`000`)
-
-See [Branch 041 plan](docs/implementation/BRANCH_041_PLAN.md) and [Receipt 142](receipts/RECEIPTS_142.md).
 
 ## Scope
 
-- Keep the successful test and APK assembly sequence unchanged.
-- Keep the expected application ID check: `shura.el.viabhronicat`.
-- Use `aapt dump badging` against the compiled APK binary manifest.
-- Upload only when identity verification passes.
+- Add a touch-slop-aware long-press fallback for configured edge-handle actions, cancelled on movement, touch-up, or touch-cancel.
+- Label the existing Android PROCESS_TEXT compact meaning popup as **Dictionary**; retain its existing PROCESS_TEXT intent filter and compact popup activity.
+- Include global and per-handle Force Stop whitelist sets in Launcher backup/restore, validate keys/package names, and preserve legacy backups that omit the new field.
+- Align close exceptions between the element launch activity and Hybrid Grid, and add route/request/broadcast/window-detach diagnostics.
 
 ## Boundaries
 
-No application source, Gradle modules, dependencies, signing, UI, feature behavior or APK contents changed. This branch only changes CI verification tooling and documentation.
+No replacement gesture framework, no Android navigation-bar takeover, no dictionary floating-window substitution, no change to Force Stop execution policy, and no broad Sidebar refactor.
 
 ## Validation
 
-GitHub Actions must pass all tests, APK assembly, identity verification and artifact upload. Device QA remains required.
+CI runs Launcher, Firewall and app unit tests plus integrated APK assembly and identity verification. On-device QA is required for actual Android PROCESS_TEXT menu discovery, handle long-press timing, Force Stop backup round-trip, and all Sidebar launch routes.
