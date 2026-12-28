@@ -329,6 +329,7 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                 activeEdge = null
                 activeTouchShield?.detach()
                 activeTouchShield = null
+                LogKeeper.log(appContext, TAG, "SIDEBAR_WINDOW_DETACHED windowId=" + window.windowId)
                 LogKeeper.recordComponentState(appContext, "SidebarHomeGrid", "CLOSED")
                 LogKeeper.logMemorySnapshot(appContext, "sidebar-closed")
             } else {

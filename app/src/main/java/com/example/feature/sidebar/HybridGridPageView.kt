@@ -839,7 +839,18 @@ class HybridGridPageView(
                                     }
                                     else -> {}
                                 }
-                                if (parsed !is SidebarItem.Folder && parsed !is SidebarItem.PopupWidget && parsed !is SidebarItem.VolumeAction && parsed !is SidebarItem.DisplayAction && parsed !is SidebarItem.QuickTile && !isInternetPause) {
+                                val closeRequested = parsed !is SidebarItem.Folder &&
+                                    parsed !is SidebarItem.PopupWidget &&
+                                    parsed !is SidebarItem.VolumeAction &&
+                                    parsed !is SidebarItem.DisplayAction &&
+                                    parsed !is SidebarItem.QuickTile && !isInternetPause
+                                com.example.core.LogKeeper.log(
+                                    context, "SidebarElementDismissal",
+                                    "GRID_LAUNCH route=" + parsed::class.java.simpleName +
+                                        " element=" + item.id + " closeRequested=" + closeRequested
+                                )
+                                if (closeRequested) {
+                                    com.example.core.LogKeeper.log(context, "SidebarElementDismissal", "GRID_CLOSE_REQUESTED element=" + item.id)
                                     onClose?.invoke() ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
                                 }
                                 }

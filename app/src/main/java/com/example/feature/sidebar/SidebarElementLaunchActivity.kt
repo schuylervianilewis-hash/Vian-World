@@ -218,7 +218,12 @@ class SidebarElementLaunchActivity : SimpleActivity() {
     }
 
     private fun shouldCloseSidebarFor(item: SidebarItem): Boolean {
-        return item !is SidebarItem.Folder && item !is SidebarItem.PopupWidget
+        return item !is SidebarItem.Folder &&
+            item !is SidebarItem.PopupWidget &&
+            item !is SidebarItem.VolumeAction &&
+            item !is SidebarItem.DisplayAction &&
+            item !is SidebarItem.QuickTile &&
+            !(item is SidebarItem.SystemAction && item.action == "internet_pause")
     }
 
     private fun showSidebarPopupWidget(widget: SidebarItem.PopupWidget) {
