@@ -204,8 +204,13 @@ class SidebarElementLaunchActivity : SimpleActivity() {
                 if (!handled) {
                     Toast.makeText(this, "Unable to open this Sidebar element", Toast.LENGTH_SHORT).show()
                 }
-                if (closeSidebarAfterLaunch && shouldCloseSidebarFor(item)) {
+                val shouldClose = closeSidebarAfterLaunch && shouldCloseSidebarFor(item)
+                LogKeeper.log(this, TAG, "ELEMENT_LAUNCH_RESULT element=${item.id} route=${item::class.java.simpleName} handled=$handled closeRequested=$shouldClose")
+                if (shouldClose && handled) {
+                    LogKeeper.log(this, TAG, "SIDEBAR_CLOSE_BROADCAST_SENT element=${item.id}")
                     sendBroadcast(Intent("com.example.CLOSE_SIDEBAR").setPackage(packageName))
+                } else if (shouldClose) {
+                    LogKeeper.log(this, TAG, "SIDEBAR_CLOSE_SKIPPED_FAILED_LAUNCH element=${item.id}")
                 }
                 if (item !is SidebarItem.PopupWidget) finish()
             }

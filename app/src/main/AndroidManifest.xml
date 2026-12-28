@@ -358,7 +358,7 @@
 
         <activity
             android:name=".feature.selection.MeaningSelectionActivity"
-            android:label="Meaning"
+            android:label="Dictionary"
             android:exported="true"
             android:excludeFromRecents="true"
             android:launchMode="singleTask"

@@ -41,6 +41,8 @@ object BackupHelper {
             root.put("schema_version", CURRENT_SCHEMA_VERSION)
             root.put("app_version", BuildConfig.VERSION_NAME)
             root.put("timestamp", System.currentTimeMillis())
+            val forceStopPrefs = context.getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
+            root.put("force_stop_whitelists", encodeForceStopWhitelists(forceStopPrefs.all))
 
             // 1. Export Config preferences
             val config = Config(context)
@@ -462,6 +464,20 @@ object BackupHelper {
                 }
             }
 
+            // Restore only when present; legacy backups leave current exclusions untouched.
+            root.optJSONObject("force_stop_whitelists")?.let { whitelistObject ->
+                val editor = context.getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE).edit()
+                val keys = whitelistObject.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val values = whitelistObject.getJSONArray(key)
+                    val packages = linkedSetOf<String>()
+                    for (index in 0 until values.length()) packages.add(values.getString(index))
+                    editor.putStringSet(key, packages)
+                }
+                check(editor.commit()) { "Could not restore Force Stop exclusions" }
+            }
+
             // 5. Restore Config preferences
             val configJson = root.optJSONObject("config")
             if (configJson != null) {
@@ -672,10 +688,42 @@ object BackupHelper {
             require(customIcons.optString(key).length <= 1_400_000) { "Launcher custom icon is too large" }
         }
 
+        val forceStopWhitelists = root.optJSONObject("force_stop_whitelists")
+        require(forceStopWhitelists == null || forceStopWhitelists.length() <= 1000) { "Too many Force Stop whitelist containers" }
+        if (forceStopWhitelists != null) {
+            val keys = forceStopWhitelists.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                require(isForceStopWhitelistKey(key)) { "Invalid Force Stop whitelist key" }
+                val packages = forceStopWhitelists.optJSONArray(key) ?: error("Invalid Force Stop whitelist")
+                require(packages.length() <= 5000) { "Force Stop whitelist is too large" }
+                for (index in 0 until packages.length()) {
+                    val pkg = packages.optString(index)
+                    require(pkg.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$"))) { "Invalid Force Stop package name" }
+                }
+            }
+        }
         val config = root.optJSONObject("config") ?: error("Launcher configuration is missing")
         require(config.length() <= 100) { "Launcher configuration is invalid" }
         require(root.optString("drawer_wallpaper_base64").length <= 12_000_000) {
             "Launcher drawer wallpaper is too large"
+        }
+    }
+
+    internal fun isForceStopWhitelistKey(key: String): Boolean =
+        key == "force_stop_whitelist_current" ||
+            Regex("^handle_[A-Za-z0-9_-]+_force_stop_whitelist$").matches(key)
+
+    internal fun encodeForceStopWhitelists(allPreferences: Map<String, *>): JSONObject = JSONObject().apply {
+        allPreferences.forEach { (key, value) ->
+            if (isForceStopWhitelistKey(key) && value is Set<*>) {
+                val packages = JSONArray()
+                value.filterIsInstance<String>()
+                    .filter { it.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$")) }
+                    .sorted()
+                    .forEach { packages.put(it) }
+                put(key, packages)
+            }
         }
     }
 
