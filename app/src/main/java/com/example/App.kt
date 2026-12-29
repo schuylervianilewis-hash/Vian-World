@@ -157,6 +157,26 @@ class App : FossifyApp() {
         }
     }
 
+    private inline fun measureTrimCleanup(component: String, cleanup: () -> Unit) {
+        val startedAt = SystemClock.elapsedRealtime()
+        var failed = false
+        try {
+            cleanup()
+        } catch (t: Throwable) {
+            failed = true
+            LogKeeper.logError(this, "MemoryTrim", "cleanup failed component=$component", t)
+            throw t
+        } finally {
+            LogKeeper.recordWorkSample(
+                this,
+                "MemoryTrim",
+                component,
+                SystemClock.elapsedRealtime() - startedAt,
+                failed
+            )
+        }
+    }
+
     override fun onLowMemory() {
         super.onLowMemory()
         LogKeeper.log(this, "Memory", "ON_LOW_MEMORY callback")
@@ -171,14 +191,22 @@ class App : FossifyApp() {
                 // The launcher owns its own Home lifecycle/cache cleanup.
             }
             isProcess(":heavy") -> {
-                com.example.feature.heavy.page.HeavyPageHostManager.getInstance(this).onTrimMemory(level)
-                com.example.feature.floating.HeavyFloatingHost.getInstance(this).onTrimMemory(level)
+                measureTrimCleanup("HeavyPageHost") {
+                    com.example.feature.heavy.page.HeavyPageHostManager.getInstance(this).onTrimMemory(level)
+                }
+                measureTrimCleanup("HeavyFloatingHost") {
+                    com.example.feature.floating.HeavyFloatingHost.getInstance(this).onTrimMemory(level)
+                }
             }
             else -> {
                 if (getProcessNameCompat() == packageName) {
-                    SidebarWindowCoordinator.getInstance(this).onTrimMemory(level)
+                    measureTrimCleanup("SidebarWindowCoordinator") {
+                        SidebarWindowCoordinator.getInstance(this).onTrimMemory(level)
+                    }
                 }
-                FloatingWindowManager.getInstance(this).onTrimMemory(level)
+                measureTrimCleanup("FloatingWindowManager") {
+                    FloatingWindowManager.getInstance(this).onTrimMemory(level)
+                }
             }
         }
     }

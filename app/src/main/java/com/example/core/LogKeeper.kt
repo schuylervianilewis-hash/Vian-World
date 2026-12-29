@@ -31,6 +31,22 @@ import java.util.concurrent.TimeUnit
  * Log files stay app-private; export is explicit from the viewer.
  */
 object LogKeeper {
+internal data class ServiceDiagnosticSnapshot(
+    val name: String,
+    val process: String,
+    val foreground: Boolean,
+    val started: Boolean,
+    val activeSinceMs: Long
+)
+
+internal fun formatServiceDiagnosticSummary(services: List<ServiceDiagnosticSnapshot>): String {
+    if (services.isEmpty()) return "ownServices=0"
+    return "ownServices=${services.size} ownServiceStates=" + services.joinToString("|") { service ->
+        "${service.name}:process=${service.process}:foreground=${service.foreground}:" +
+            "started=${service.started}:activeSinceElapsedMs=${service.activeSinceMs}"
+    }
+}
+
     private const val TAG = "LogKeeper"
     const val FILE_DIAGNOSTIC_LOG = "LiteReader_Log.txt"
     const val FILE_CRASH_LOG = "LiteReader_CrashLog.txt"
@@ -283,6 +299,29 @@ object LogKeeper {
     private fun buildMemorySnapshotEntry(context: Context, reason: String): String =
         buildProcessDiagnosticsEntry(context, reason, updateCpuBaseline = false)
 
+    private fun buildOwnServiceDiagnostics(context: Context): String {
+        return try {
+            @Suppress("DEPRECATION")
+            val services = (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
+                ?.getRunningServices(100)
+                .orEmpty()
+                .filter { it.service.packageName == context.packageName }
+                .take(8)
+                .map { service ->
+                    ServiceDiagnosticSnapshot(
+                        name = service.service.className.substringAfterLast('.').take(48),
+                        process = service.process.takeLast(32),
+                        foreground = service.foreground,
+                        started = service.started,
+                        activeSinceMs = service.activeSince
+                    )
+                }
+            formatServiceDiagnosticSummary(services)
+        } catch (t: Throwable) {
+            "serviceSnapshot=unavailable reason=${t.javaClass.simpleName}"
+        }
+    }
+
     private fun buildProcessDiagnosticsEntry(
         context: Context,
         reason: String,
@@ -309,6 +348,11 @@ object LogKeeper {
             am?.getMemoryInfo(memory)
             val processState = ActivityManager.RunningAppProcessInfo()
             ActivityManager.getMyMemoryState(processState)
+            val screenInteractive = try {
+                (context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.isInteractive
+                    ?: "unknown"
+            } catch (_: Throwable) { "unknown" }
+            val serviceSummary = buildOwnServiceDiagnostics(context)
             val appProcessCount = am?.runningAppProcesses?.count {
                 it.processName == context.packageName || it.processName.startsWith(context.packageName + ":")
             } ?: -1
@@ -329,6 +373,8 @@ object LogKeeper {
                 .append(" processImportance=").append(processState.importance)
                 .append(" processImportanceReason=").append(processState.importanceReasonCode)
                 .append(" appProcessCount=").append(appProcessCount)
+                .append(" screenInteractive=").append(screenInteractive)
+                .append(" ").append(serviceSummary)
                 .append(" deviceAvailKB=").append(memory.availMem / 1024L)
                 .append(" deviceThresholdKB=").append(memory.threshold / 1024L)
                 .append(" deviceTotalKB=").append(memory.totalMem / 1024L)
