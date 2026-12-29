@@ -1,21 +1,22 @@
-# Vian World — Branch 043
+# Vian World — Branch 044
 
-**Branch number:** `043`  
-**Branch:** `feature/043-handle-dictionary-backup-dismissal-fixes-20261229`  
-**Base:** Branch 042, `6991d768f3ea538b17630c13c005ec1d60f54800`  
+**Branch number:** `044`  
+**Branch:** `feature/044-logkeeper-runtime-diagnostics-20261230`  
+**Base:** Branch 043, `2feca220536e810dd3bf1bd5398a025846185886`  
 **Default branch:** `main` (`000`)
 
 ## Scope
 
-- Add a touch-slop-aware long-press fallback for configured edge-handle actions, cancelled on movement, touch-up, or touch-cancel.
-- Label the existing Android PROCESS_TEXT compact meaning popup as **Dictionary**; retain its existing PROCESS_TEXT intent filter and compact popup activity.
-- Include global and per-handle Force Stop whitelist sets in Launcher backup/restore, validate keys/package names, and preserve legacy backups that omit the new field.
-- Align close exceptions between the element launch activity and Hybrid Grid, and add route/request/broadcast/window-detach diagnostics.
+Extend the existing Log Keeper diagnostics with minimal, low-frequency instrumentation:
+- Add screen interactive/locked-state indication to the existing 60-second process sample.
+- Add a bounded snapshot of this app's own running services, including process, foreground/started state and elapsed start time.
+- Measure the duration and failures of existing memory-trim cleanup calls in Main and Heavy processes.
+- Add unit coverage for the service snapshot formatter.
 
 ## Boundaries
 
-No replacement gesture framework, no Android navigation-bar takeover, no dictionary floating-window substitution, no change to Force Stop execution policy, and no broad Sidebar refactor.
+No new service, permission, foreground notification, polling loop, third-party telemetry, wake-lock/alarm enumeration, or per-component CPU/memory claims. Existing per-process sampling interval, bounded queue, privacy redaction and viewer architecture remain unchanged. No user content, phone numbers, IP addresses, URLs, device identifiers or location data are collected.
 
 ## Validation
 
-CI runs Launcher, Firewall and app unit tests plus integrated APK assembly and identity verification. On-device QA is required for actual Android PROCESS_TEXT menu discovery, handle long-press timing, Force Stop backup round-trip, and all Sidebar launch routes.
+Run existing app, Launcher and Firewall unit tests and integrated APK build/identity checks. Device QA should compare screen on/off samples, own-service state and trim-cleanup aggregates. Android does not expose reliable per-component CPU/RAM or all wake locks/alarms to an ordinary app; this branch does not claim to collect those.
