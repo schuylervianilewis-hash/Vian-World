@@ -476,13 +476,23 @@ object BackupHelper {
                     editor.putStringSet(key, packages)
                 }
                 check(editor.commit()) { "Could not restore Force Stop exclusions" }
+                // Mirror the app module's existing cross-process preference sync contract
+                // without introducing a launcher -> app module dependency.
                 val restoredKeys = whitelistObject.keys()
                 while (restoredKeys.hasNext()) {
                     val key = restoredKeys.next()
                     val values = whitelistObject.getJSONArray(key)
                     val packages = linkedSetOf<String>()
                     for (index in 0 until values.length()) packages.add(values.getString(index))
-                    com.example.core.OverlaySyncManager.syncStringSet(context, key, packages)
+                    context.sendBroadcast(
+                        android.content.Intent("com.example.ACTION_SYNC_PREF").apply {
+                            setPackage(context.packageName)
+                            putExtra("extra_key", key)
+                            putExtra("extra_value", packages.joinToString("|||"))
+                            putExtra("extra_type", "STRING_SET")
+                            putExtra("extra_pref_name", "FloatingReaderPrefs")
+                        }
+                    )
                 }
             }
 
