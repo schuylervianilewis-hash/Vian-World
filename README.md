@@ -68,7 +68,7 @@ Branch `000` is reserved for `main`. Numbered branches remain sequential. Branch
 
 GitHub is the source of truth for Vian World. ChatGPT edits this repository directly; GitHub Actions builds and tests the APK.
 
-> Branch `016` remains the recovery baseline created from Branch `008`; Branch `015` remains a historical behavioural reference. Branches `018`–`022` are retained as historical Firewall and Reader reference lines, not as the current development head. Branches `023`–`033` are the later sequential development lines listed above; Branch `040` is the current development branch and is based on Branch `039`; Branch `039` is the preceding Log Keeper diagnostics line; Branch `036` is the preceding Sidebar performance/diagnostics branch and is based on Branch `035`; Branch `035` is the preceding Log Keeper diagnostics line. Do not assume `main` contains the latest app changes.
+> Branch `016` remains the recovery baseline created from Branch `008`; Branch `015` remains a historical behavioural reference. Branches `018`–`022` are retained as historical Firewall and Reader reference lines, not as the current development head. Branches `023`–`033` are the later sequential development lines listed above; Branch `044` is the current development branch and is based on Branch `043`; Branch `043` is the preceding Handle/Dictionary/backup/dismissal line; Branch `040` is a historical Fossify fork-warning fix based on Branch `039`; Branch `039` is the preceding Log Keeper diagnostics line; Branch `036` is the preceding Sidebar performance/diagnostics branch and is based on Branch `035`; Branch `035` is the preceding Log Keeper diagnostics line. Do not assume `main` contains the latest app changes.
 
 ## License
 
