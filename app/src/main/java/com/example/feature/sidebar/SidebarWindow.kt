@@ -2,11 +2,13 @@ package com.example.feature.sidebar
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.FrameLayout
 import com.example.core.FloatingWindow
 import com.example.core.FloatingWindowManager
+import com.example.core.LogKeeper
 import com.example.core.PageManager
 import com.example.core.SidebarPage
 import com.example.core.WindowBounds
@@ -66,6 +68,7 @@ class SidebarWindow(
 
     override fun getOrCreateContainerView(): FrameLayout {
         if (sidebarView == null) {
+            val viewStartedAt = SystemClock.elapsedRealtime()
             val prefs = context.getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
             val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
             val pages = pageConfigs ?: PageManager.getInstance(context).getPageStack(containerId)
@@ -84,6 +87,11 @@ class SidebarWindow(
                 }
             )
             sidebarView = sv
+            LogKeeper.log(
+                context,
+                "SidebarPerf",
+                "OPEN_SIDEBAR_VIEW_READY durationMs=${SystemClock.elapsedRealtime() - viewStartedAt} pageCount=${pages.size}"
+            )
             val svParams = sv.sidebarLayoutParams
             layoutParams.width = svParams.width
             layoutParams.height = svParams.height
