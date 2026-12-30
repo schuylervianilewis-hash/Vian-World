@@ -735,127 +735,44 @@ class HybridGridPageView(
                             }
                             
                             elementView.setOnClickListener {
+                                val shouldCloseSidebar = SidebarLaunchDisposition
+                                    .shouldCloseSidebarAfterSuccessfulLaunch(parsed)
                                 com.example.core.SidebarElementLockStore.dispatchClickIfLocked(
-                                    context, item.id, parsed.label, containerId,
-                                    closeSidebar = parsed !is SidebarItem.Folder && parsed !is SidebarItem.PopupWidget &&
-                                        parsed !is SidebarItem.VolumeAction && parsed !is SidebarItem.DisplayAction &&
-                                        parsed !is SidebarItem.QuickTile && !isInternetPause
+                                    context,
+                                    item.id,
+                                    parsed.label,
+                                    containerId,
+                                    closeSidebar = shouldCloseSidebar
                                 ) {
-                                when (parsed) {
-                                    is SidebarItem.App -> {
-                                        val intent = context.packageManager.getLaunchIntentForPackage(parsed.packageName)
-                                        if (intent != null) {
-                                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                            try {
-                                                com.example.core.LogKeeper.writeLog("HybridGrid", "Launch app: ${parsed.packageName}")
-                                                context.startActivity(intent)
-                                            } catch (e: Exception) {
-                                                com.example.core.LogKeeper.writeLog("HybridGrid", "Error launching app: ${e.message}")
-                                            }
-                                        }
+                                    val handled = com.example.feature.element.ElementActionDispatcher.execute(
+                                        context = context,
+                                        item = parsed,
+                                        onShowFolder = { folder -> showFolderPopup(elementView, folder, appsManager) },
+                                        onShowWidget = { widget -> showWidgetPopup(elementView, widget) },
+                                        containerId = containerId
+                                    )
+                                    com.example.core.LogKeeper.log(
+                                        context,
+                                        "SidebarElementDismissal",
+                                        "GRID_LAUNCH route=${parsed::class.java.simpleName} element=${item.id} handled=$handled closeRequested=$shouldCloseSidebar"
+                                    )
+                                    if (shouldCloseSidebar && handled) {
+                                        com.example.core.LogKeeper.log(
+                                            context,
+                                            "SidebarElementDismissal",
+                                            "GRID_CLOSE_REQUESTED element=${item.id}"
+                                        )
+                                        onClose?.invoke()
+                                            ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
+                                    } else if (shouldCloseSidebar) {
+                                        com.example.core.LogKeeper.log(
+                                            context,
+                                            "SidebarElementDismissal",
+                                            "GRID_CLOSE_SKIPPED_FAILED_LAUNCH element=${item.id}"
+                                        )
                                     }
-                                    is SidebarItem.PageWindow -> {
-                                        com.example.core.LogKeeper.writeLog("HybridGrid", "Toggle page window: ${parsed.pageType}")
-                                        com.example.feature.miniapps.MiniAppManager.toggleApp(context, parsed.pageType)
-                                    }
-                                    is SidebarItem.FloatingTrigger -> {
-                                        com.example.feature.floating.trigger.FloatingTriggerManager
-                                            .getInstance(context)
-                                            .handleSidebarTriggerItem(parsed)
-                                    }
-                                    is SidebarItem.Folder -> {
-                                        showFolderPopup(elementView, parsed, appsManager)
-                                    }
-                                    is SidebarItem.PopupWidget -> {
-                                        showWidgetPopup(elementView, parsed)
-                                    }
-                                    is SidebarItem.Link -> {
-                                        com.example.feature.element.ElementActionDispatcher.execute(context, parsed)
-                                    }
-                                    is SidebarItem.Pwa -> {
-                                        com.example.feature.element.ElementActionDispatcher.execute(context, parsed)
-                                    }
-                                    is SidebarItem.QuickTile -> {
-                                        com.example.core.LogKeeper.writeLog("HybridGrid", "QuickTile action: ${parsed.action}")
-                                        QuickTileHandler.handleQuickTileAction(context, parsed.action)
-                                    }
-                                    is SidebarItem.IntentAction -> {
-                                        try {
-                                            com.example.core.LogKeeper.writeLog("HybridGrid", "IntentAction: ${parsed.label}")
-                                            val intent = Intent.parseUri(parsed.uri, Intent.URI_INTENT_SCHEME)
-                                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                            context.startActivity(intent)
-                                        } catch (e: Exception) {
-                                            com.example.core.LogKeeper.writeLog("HybridGrid", "Error launching intent: ${e.message}")
-                                        }
-                                    }
-                                    is SidebarItem.SystemAction -> {
-                                        com.example.feature.element.ElementActionDispatcher.handleSystemAction(context, parsed.action, containerId)
-                                    }
-                                    is SidebarItem.VolumeAction -> {
-                                        try {
-                                            com.example.core.LogKeeper.writeLog("HybridGrid", "Volume action: ${parsed.stream}_${parsed.action}")
-                                            MediaVolumeHandler.handleVolumeAction(context, parsed.stream, parsed.action)
-                                        } catch (e: Exception) {
-                                            com.example.core.LogKeeper.writeLog("HybridGrid", "Volume action err: ${e.message}")
-                                        }
-                                    }
-                                    is SidebarItem.MediaAction -> {
-                                        try {
-                                            com.example.core.LogKeeper.writeLog("HybridGrid", "Media action: ${parsed.action}")
-                                            MediaVolumeHandler.handleMediaAction(context, parsed.action)
-                                        } catch (e: Exception) {
-                                            com.example.core.LogKeeper.writeLog("HybridGrid", "Media action err: ${e.message}")
-                                        }
-                                    }
-                                    is SidebarItem.DisplayAction -> {
-                                        try {
-                                            com.example.core.LogKeeper.writeLog("HybridGrid", "Display action: ${parsed.action}")
-                                            DisplayHandler.handleDisplayAction(context, parsed.action)
-                                        } catch (e: Exception) {
-                                            com.example.core.LogKeeper.writeLog("HybridGrid", "Display action err: ${e.message}")
-                                        }
-                                    }
-                                    is SidebarItem.SettingsShortcut -> {
-                                        val settingsIntent = when (parsed.action) {
-                                            "wifi" -> Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)
-                                            "bluetooth" -> Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
-                                            "display" -> Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS)
-                                            "sound" -> Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)
-                                            "location" -> Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)
-                                            "apps" -> Intent(android.provider.Settings.ACTION_APPLICATION_SETTINGS)
-                                            "security" -> Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)
-                                            "battery" -> Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS)
-                                            "date" -> Intent(android.provider.Settings.ACTION_DATE_SETTINGS)
-                                            else -> Intent(android.provider.Settings.ACTION_SETTINGS)
-                                        }
-                                        settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        try {
-                                            com.example.core.LogKeeper.writeLog("HybridGrid", "Settings shortcut: ${parsed.action}")
-                                            context.startActivity(settingsIntent)
-                                        } catch (e: Exception) {
-                                            com.example.core.LogKeeper.writeLog("HybridGrid", "Settings shortcut err: ${e.message}")
-                                        }
-                                    }
-                                    else -> {}
-                                }
-                                val closeRequested = parsed !is SidebarItem.Folder &&
-                                    parsed !is SidebarItem.PopupWidget &&
-                                    parsed !is SidebarItem.VolumeAction &&
-                                    parsed !is SidebarItem.DisplayAction &&
-                                    parsed !is SidebarItem.QuickTile && !isInternetPause
-                                com.example.core.LogKeeper.log(
-                                    context, "SidebarElementDismissal",
-                                    "GRID_LAUNCH route=" + parsed::class.java.simpleName +
-                                        " element=" + item.id + " closeRequested=" + closeRequested
-                                )
-                                if (closeRequested) {
-                                    com.example.core.LogKeeper.log(context, "SidebarElementDismissal", "GRID_CLOSE_REQUESTED element=" + item.id)
-                                    onClose?.invoke() ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
-                                }
                                 }
                             }
-                            
                             elementView.setOnLongClickListener {
                                 val menuItems = mutableListOf<SidebarActionMenuHelper.ActionMenuItem>()
                                 if (parsed is SidebarItem.App) {
