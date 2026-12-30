@@ -15,7 +15,7 @@ Use one action-aware policy, `SidebarLaunchDisposition`, from Hybrid Grid, Apps 
 
 - External/full-screen destinations close Sidebar after successful execution: installed apps, Links, PWAs, Intent actions, Settings shortcuts, QuickCall and full-screen SystemAction destinations.
 - In-Sidebar interactions and controls remain open: folders, popup widgets, Android widgets, spacers, Quick Tiles, volume/media/display controls, floating mini-app/page-window toggles and floating triggers.
-- SystemAction is classified by action semantics. Firewall/VPN toggles, Internet Pause, dictionary/translation/reader/notes/Pomodoro mini-apps and audio-record toggles keep Sidebar open; settings, Log Keeper, Force Stop, Recordings, RF Radar, camera utilities and full-screen tools close it.
+- SystemAction is classified by action semantics. Firewall/VPN/Internet Pause, Auto Scroll, Cursor, dictionary/translation/reader/notes/Pomodoro mini-apps and audio-record toggles keep Sidebar open. Global navigation, Settings, screenshots/scanners, Log Keeper, Force Stop, Recordings, RF Radar, camera utilities and other one-shot/full-screen actions close it; unknown SystemActions default to close.
 - Folder popup dismissal is independent of main Sidebar dismissal.
 - Failed/unhandled actions do not close Sidebar.
 
@@ -40,4 +40,4 @@ Hybrid Grid, Apps Page, Widgets Grid, ElementViewRenderer, folder-child and lock
 
 - Unit tests for external destinations, toggles/mini-apps, controls, full-screen SystemActions and unknown SystemActions.
 - GitHub Actions must run app, Launcher and Firewall unit suites, assemble the integrated debug APK and verify APK identity.
-- Device QA must test App/Link/PWA/Intent/Settings launches from Hybrid Grid, Apps Page, Widgets Grid and ElementViewRenderer folder popups, locked and unlocked; verify toggles keep Sidebar open; compare repeated cold/warm opens and icon readiness; verify low-memory trim evicts the shared cache without breaking reopening.
+- Device QA must test App/Link/PWA/Intent/Settings, global navigation and one-shot tool actions from Hybrid Grid, Apps Page, Widgets Grid and ElementViewRenderer folder popups, locked and unlocked; verify toggles keep Sidebar open; compare repeated cold/warm opens and icon readiness; verify low-memory trim evicts the shared cache without breaking reopening.
