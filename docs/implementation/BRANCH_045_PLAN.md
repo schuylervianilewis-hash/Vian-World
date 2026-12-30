@@ -11,7 +11,7 @@ Make every Sidebar element launch behave consistently across the direct grid, fo
 
 ## Launch disposition
 
-Use one action-aware policy, `SidebarLaunchDisposition`, from all launch surfaces:
+Use one action-aware policy, `SidebarLaunchDisposition`, from Hybrid Grid, Apps Page, Widgets Grid, ElementViewRenderer, folder-child and locked/authenticated launch surfaces:
 
 - External/full-screen destinations close Sidebar after successful execution: installed apps, Links, PWAs, Intent actions, Settings shortcuts, QuickCall and full-screen SystemAction destinations.
 - In-Sidebar interactions and controls remain open: folders, popup widgets, Android widgets, spacers, Quick Tiles, volume/media/display controls, floating mini-app/page-window toggles and floating triggers.
@@ -19,7 +19,7 @@ Use one action-aware policy, `SidebarLaunchDisposition`, from all launch surface
 - Folder popup dismissal is independent of main Sidebar dismissal.
 - Failed/unhandled actions do not close Sidebar.
 
-Direct grid, folder-child and locked/authenticated launches all use the same disposition and ElementActionDispatcher result. Diagnostics record route, handled result, close decision and close request.
+Hybrid Grid, Apps Page, Widgets Grid, ElementViewRenderer, folder-child and locked/authenticated launches all use the same disposition and ElementActionDispatcher result. Diagnostics record route, handled result, close decision and close request.
 
 ## Opening performance
 
