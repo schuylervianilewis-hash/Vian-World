@@ -986,7 +986,7 @@ class HybridGridPageView(
                 val drawableCount = (0 until gridLayout.childCount).count { index ->
                     gridLayout.getChildAt(index).findViewById<android.widget.ImageView>(com.example.R.id.app_icon)?.drawable != null
                 }
-                com.example.core.LogKeeper.log(context, "SidebarPerf", "GRID_FIRST_FRAME sinceAttachMs=$sinceAttach iconViews=$iconViewCount iconsWithDrawable=$drawableCount")
+                com.example.core.LogKeeper.log(context, "SidebarPerf", "GRID_FIRST_FRAME frameKind=posted_layout_proxy sinceAttachMs=$sinceAttach iconViews=$iconViewCount iconsWithDrawable=$drawableCount")
             }
         }
     }
