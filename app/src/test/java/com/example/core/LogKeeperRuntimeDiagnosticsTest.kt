@@ -7,14 +7,14 @@ import org.junit.Test
 class LogKeeperRuntimeDiagnosticsTest {
     @Test
     fun emptyServiceSnapshotIsExplicit() {
-        assertEquals("ownServices=0", formatServiceDiagnosticSummary(emptyList()))
+        assertEquals("ownServices=0", LogKeeper.formatServiceDiagnosticSummary(emptyList<LogKeeper.ServiceDiagnosticSnapshot>()))
     }
 
     @Test
     fun serviceSnapshotIncludesOnlyOperationalMetadata() {
-        val summary = formatServiceDiagnosticSummary(
+        val summary = LogKeeper.formatServiceDiagnosticSummary(
             listOf(
-                ServiceDiagnosticSnapshot(
+                LogKeeper.ServiceDiagnosticSnapshot(
                     name = "FirewallService",
                     process = "com.example",
                     foreground = true,
