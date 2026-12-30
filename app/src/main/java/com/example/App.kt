@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Color
 import android.os.Build
 import android.os.Process
+import android.os.SystemClock
 import android.provider.Settings
 import com.example.core.FloatingWindowManager
 import com.example.feature.sidebar.SidebarWindowCoordinator
