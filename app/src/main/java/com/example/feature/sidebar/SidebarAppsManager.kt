@@ -18,8 +18,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import org.json.JSONArray
 // Note: SidebarItem sealed hierarchy and ALL_* actions have been extracted to SidebarItem.kt
 
@@ -122,16 +120,10 @@ class SidebarAppsManager(
 
     private var hasLoadedOnce = false
 
-    val iconCache = object : LruCache<String, Bitmap>(
-        (Runtime.getRuntime().maxMemory() / 1024 / 48).toInt().coerceIn(512, 1024)
-    ) {
-        override fun sizeOf(key: String, value: Bitmap): Int {
-            return (value.byteCount / 1024).coerceAtLeast(1)
-        }
-    }
-
-    // Limit concurrent folder-preview icon decoding so many folders cannot saturate IO or memory.
-    private val folderPreviewSemaphore = Semaphore(2)
+    // Keep only a small process-local icon cache across Sidebar view teardown/reopen.
+    // Views, app lists, listeners and Heavy-process connections remain instance-owned and disposable.
+    val iconCache: LruCache<String, Bitmap>
+        get() = sharedIconCache
 
     private val updateListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
 
@@ -219,7 +211,6 @@ class SidebarAppsManager(
         try {
             context.unregisterReceiver(iconUpdateReceiver)
         } catch (_: Exception) {}
-        iconCache.evictAll()
         updateListeners.clear()
         activeItems = emptyList()
         allInstalledApps = emptyList()
@@ -530,8 +521,8 @@ class SidebarAppsManager(
             val cHex = try { android.graphics.Color.parseColor(parsed.colorHex) } catch(e:Exception){ android.graphics.Color.parseColor("#00BFA5") }
             val iconC = android.graphics.Color.WHITE
             
-            // Draw immediately from cache, then fill missing miniature icons off the
-            // parent-grid path. The semaphore bounds concurrent folder decode work.
+            // Parent-grid folder previews are cache-only. Missing child icons are loaded
+            // when the folder opens, keeping the first grid render free of preview decode work.
             val previewChildIds = parsed.items.take(9)
             val cachedMiniIcons = previewChildIds.mapNotNull { childId ->
                 val canonicalChildId = com.example.feature.element.SidebarElementInstanceId.unwrap(childId)
@@ -545,27 +536,6 @@ class SidebarAppsManager(
                 }
             }
             icon.setImageDrawable(FolderStyleDrawable(parsed.folderStyle, cHex, iconC, cachedMiniIcons))
-
-            if (previewChildIds.isNotEmpty() && cachedMiniIcons.size < previewChildIds.size) {
-                val folderStyle = parsed.folderStyle
-                coroutineScope.launch {
-                    val loadedMiniIcons = folderPreviewSemaphore.withPermit {
-                        withContext(Dispatchers.IO) {
-                            previewChildIds.mapNotNull { childId -> getIconBitmap(childId) }
-                        }
-                    }
-                    withContext(Dispatchers.Main) {
-                        // Recycled grid cells must never receive a previous folder's preview.
-                        if (icon.getTag(com.example.R.id.sidebar_icon_binding_token) === bindingToken) {
-                            icon.setImageDrawable(FolderStyleDrawable(folderStyle, cHex, iconC, loadedMiniIcons))
-                            com.example.core.LogKeeper.log(
-                                context, "SidebarPerf",
-                                "FOLDER_PREVIEW_READY childCount=${loadedMiniIcons.size}"
-                            )
-                        }
-                    }
-                }
-            }
         } else if (parsed is SidebarItem.FloatingTrigger) {
             val innerBmp = getIconBitmap(parsed.targetId)
             icon.setImageDrawable(BubbleDrawable(innerBmp))
@@ -1092,6 +1062,14 @@ class SidebarAppsManager(
     }
 
     companion object {
+        private val sharedIconCache = object : LruCache<String, Bitmap>(
+            (Runtime.getRuntime().maxMemory() / 1024 / 48).toInt().coerceIn(512, 1024)
+        ) {
+            override fun sizeOf(key: String, value: Bitmap): Int {
+                return (value.byteCount / 1024).coerceAtLeast(1)
+            }
+        }
+
         fun parseContainerAndPageId(rest: String): Pair<String, String> {
             val gestures = listOf(
                 "_swipe_left_",
