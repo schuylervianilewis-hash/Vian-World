@@ -204,7 +204,7 @@ class SidebarElementLaunchActivity : SimpleActivity() {
                 if (!handled) {
                     Toast.makeText(this, "Unable to open this Sidebar element", Toast.LENGTH_SHORT).show()
                 }
-                val shouldClose = closeSidebarAfterLaunch && shouldCloseSidebarFor(item)
+                val shouldClose = closeSidebarAfterLaunch && SidebarLaunchDisposition.shouldCloseSidebarAfterSuccessfulLaunch(item)
                 LogKeeper.log(this, TAG, "ELEMENT_LAUNCH_RESULT element=${item.id} route=${item::class.java.simpleName} handled=$handled closeRequested=$shouldClose")
                 if (shouldClose && handled) {
                     LogKeeper.log(this, TAG, "SIDEBAR_CLOSE_BROADCAST_SENT element=${item.id}")
@@ -215,15 +215,6 @@ class SidebarElementLaunchActivity : SimpleActivity() {
                 if (item !is SidebarItem.PopupWidget) finish()
             }
         }
-    }
-
-    private fun shouldCloseSidebarFor(item: SidebarItem): Boolean {
-        return item !is SidebarItem.Folder &&
-            item !is SidebarItem.PopupWidget &&
-            item !is SidebarItem.VolumeAction &&
-            item !is SidebarItem.DisplayAction &&
-            item !is SidebarItem.QuickTile &&
-            !(item is SidebarItem.SystemAction && item.action == "internet_pause")
     }
 
     private fun showSidebarPopupWidget(widget: SidebarItem.PopupWidget) {
