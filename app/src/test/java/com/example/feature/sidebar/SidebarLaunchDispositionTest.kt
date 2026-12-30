@@ -58,13 +58,27 @@ class SidebarLaunchDispositionTest {
             "ebook_reader",
             "pomodoro_floating",
             "pomodoro",
-            "audio_record"
+            "audio_record",
+            "auto_scroll",
+            "cursor"
         )
         togglesAndMiniApps.forEach { action ->
             assertFalse(action, SidebarLaunchDisposition.shouldCloseForSystemAction(action))
         }
 
         val fullScreenActions = listOf(
+            "back",
+            "home",
+            "lock_screen",
+            "notifications",
+            "quick_settings",
+            "recents",
+            "splitscreen",
+            "screenshot",
+            "long_screenshot",
+            "redact_screenshot",
+            "qr_scan",
+            "barcode_scanner",
             "shield_settings",
             "text_file_splitter",
             "force_stop_running_apps",
@@ -109,7 +123,7 @@ class SidebarLaunchDispositionTest {
     }
 
     @Test
-    fun unknownSystemActionsDoNotAccidentallyDismissSidebar() {
-        assertFalse(SidebarLaunchDisposition.shouldCloseForSystemAction("accessibility_custom_action"))
+    fun unknownSystemActionsDefaultToDismissal() {
+        assertTrue(SidebarLaunchDisposition.shouldCloseForSystemAction("accessibility_custom_action"))
     }
 }
