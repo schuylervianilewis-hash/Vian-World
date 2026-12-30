@@ -740,115 +740,52 @@ class AppsPageView(
             icon.setBackgroundColor(android.graphics.Color.DKGRAY)
             
             itemView.setOnClickListener {
+                val shouldCloseSidebar = SidebarLaunchDisposition
+                    .shouldCloseSidebarAfterSuccessfulLaunch(item)
+                val folderWasShowing = currentFolderPopup?.isShowing == true
                 com.example.core.SidebarElementLockStore.dispatchClickIfLocked(
-                    context, item.lockIdentity, item.label, containerId, closeSidebar = true
+                    context,
+                    item.lockIdentity,
+                    item.label,
+                    containerId,
+                    closeSidebar = shouldCloseSidebar,
+                    onLocked = { currentFolderPopup?.dismiss() }
                 ) {
-                if (item is SidebarItem.App) {
-                    val intent = context.packageManager.getLaunchIntentForPackage(item.packageName)
-                    if (intent != null) {
-                        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                        try {
-                            context.startActivity(intent)
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                        }
+                    val handled = if (item is SidebarItem.Widget) {
+                        showWidgetPopup(itemView, item.widgetId)
+                        true
+                    } else {
+                        com.example.feature.element.ElementActionDispatcher.execute(
+                            context = context,
+                            item = item,
+                            onShowFolder = { folder -> showFolderPopup(itemView, folder) },
+                            onShowWidget = { widget -> showWidgetPopup(itemView, widget.widgetId) },
+                            containerId = containerId
+                        )
+                    }
+                    if (handled && folderWasShowing &&
+                        item !is SidebarItem.Folder &&
+                        item !is SidebarItem.PopupWidget &&
+                        item !is SidebarItem.Widget
+                    ) {
                         currentFolderPopup?.dismiss()
+                    }
+                    com.example.core.LogKeeper.log(
+                        context,
+                        "SidebarElementDismissal",
+                        "APPS_PAGE_LAUNCH route=${item::class.java.simpleName} element=${item.lockIdentity} handled=$handled closeRequested=$shouldCloseSidebar"
+                    )
+                    if (shouldCloseSidebar && handled) {
                         onCloseSidebar()
+                    } else if (shouldCloseSidebar) {
+                        com.example.core.LogKeeper.log(
+                            context,
+                            "SidebarElementDismissal",
+                            "APPS_PAGE_CLOSE_SKIPPED_FAILED_LAUNCH element=${item.lockIdentity}"
+                        )
                     }
-                } else if (item is SidebarItem.FloatingTrigger) {
-                    com.example.feature.sidebar.SidebarManager.getInstance(context).openContainerById(item.targetId)
-                    currentFolderPopup?.dismiss()
-                    onCloseSidebar()
-                } else if (item is SidebarItem.Folder) {
-                    showFolderPopup(itemView, item)
-                } else if (item is SidebarItem.Link) {
-                    com.example.feature.element.ElementActionDispatcher.execute(context, item)
-                    currentFolderPopup?.dismiss()
-                    onCloseSidebar()
-                } else if (item is SidebarItem.Widget) {
-                    showWidgetPopup(itemView, item.widgetId)
-                    // Do not close sidebar, just show popup
-                
-                } else if (item is SidebarItem.QuickTile) {
-                    QuickTileHandler.handleQuickTileAction(context, item.action)
-                    currentFolderPopup?.dismiss()
-                    onCloseSidebar()
-                } else if (item is SidebarItem.IntentAction) {
-                    try {
-                        val intent = android.content.Intent.parseUri(item.uri, android.content.Intent.URI_INTENT_SCHEME)
-                        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                        context.startActivity(intent)
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    }
-                    currentFolderPopup?.dismiss()
-                    onCloseSidebar()
-                } else if (item is SidebarItem.SystemAction) {
-                    com.example.feature.element.ElementActionDispatcher.handleSystemAction(context, item.action, handleId)
-                    currentFolderPopup?.dismiss()
-                    onCloseSidebar()
-                } else if (item is SidebarItem.PageWindow) {
-                    com.example.feature.miniapps.MiniAppManager.toggleApp(context, item.pageType)
-                    currentFolderPopup?.dismiss()
-                    onCloseSidebar()
-                } else if (item is SidebarItem.VolumeAction) {
-                    try {
-                        com.example.core.LogKeeper.writeLog("Sidebar", "Volume action: ${item.stream}_${item.action}")
-                        MediaVolumeHandler.handleVolumeAction(context, item.stream, item.action)
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                        com.example.core.LogKeeper.writeLog("Sidebar", "Volume action err: ${e.message}")
-                    }
-                    currentFolderPopup?.dismiss()
-                        onCloseSidebar()
-                } else if (item is SidebarItem.MediaAction) {
-                    try {
-                        com.example.core.LogKeeper.writeLog("Sidebar", "Media action: ${item.action}")
-                        MediaVolumeHandler.handleMediaAction(context, item.action)
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                        com.example.core.LogKeeper.writeLog("Sidebar", "Media action err: ${e.message}")
-                    }
-                    currentFolderPopup?.dismiss()
-                        onCloseSidebar()
-                } else if (item is SidebarItem.SettingsShortcut) {
-                    val intent = when (item.action) {
-                        "wifi" -> android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)
-                        "bluetooth" -> android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
-                        "display" -> android.content.Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS)
-                        "sound" -> android.content.Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)
-                        "location" -> android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)
-                        "apps" -> android.content.Intent(android.provider.Settings.ACTION_APPLICATION_SETTINGS)
-                        "security" -> android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)
-                        "battery" -> android.content.Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS) // Generic fallback
-                        "date" -> android.content.Intent(android.provider.Settings.ACTION_DATE_SETTINGS)
-                        else -> android.content.Intent(android.provider.Settings.ACTION_SETTINGS)
-                    }
-                    intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    try {
-                        context.startActivity(intent)
-                        context.sendBroadcast(android.content.Intent("com.example.CLOSE_SIDEBAR"))
-                    } catch (e: Exception) {
-                        android.widget.Toast.makeText(context, "Cannot open settings", android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                } else if (item is SidebarItem.SettingsShortcut) {
-                icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                icon.setImageResource(item.iconResId)
-                icon.setColorFilter(android.graphics.Color.WHITE)
-            } else if (item is SidebarItem.DisplayAction) {
-                    try {
-                        com.example.core.LogKeeper.writeLog("Sidebar", "Display action: ${item.action}")
-                        DisplayHandler.handleDisplayAction(context, item.action)
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                        com.example.core.LogKeeper.writeLog("Sidebar", "Display action err: ${e.message}")
-                    }
-                    currentFolderPopup?.dismiss()
-                        onCloseSidebar()
-                }
                 }
             }
-
             itemView.setOnLongClickListener {
                 val menuItems = mutableListOf<SidebarActionMenuHelper.ActionMenuItem>()
                 if (item is SidebarItem.App) {
