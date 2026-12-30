@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.example.core.GestureTarget
 import com.example.core.HandleManager
@@ -143,6 +144,8 @@ class SidebarManager private constructor(private val context: Context) : Sidebar
         gesture: String,
         explicitContainerId: String?
     ): SidebarRuntimeState? {
+        val openStartedAt = SystemClock.elapsedRealtime()
+        LogKeeper.log(context, "SidebarPerf", "OPEN_REQUEST")
         val expectedContainerId = HandleManager.getContainerId(handleId, gesture)
 
         // Validate explicit containerId against expected canonical ID
@@ -222,7 +225,12 @@ class SidebarManager private constructor(private val context: Context) : Sidebar
 
         _activeState.value = state
         val edge = handleManager.getHandle(container.handleId)?.edge ?: HandleEdge.RIGHT
-        SidebarWindowCoordinator.getInstance(context).showSidebar(state, edge)
+        LogKeeper.log(
+            context,
+            "SidebarPerf",
+            "OPEN_STATE_RESOLVED durationMs=${SystemClock.elapsedRealtime() - openStartedAt} pageCount=${pages.size} elementCount=${elements.size}"
+        )
+        SidebarWindowCoordinator.getInstance(context).showSidebar(state, edge, openStartedAt)
         return state
     }
 
