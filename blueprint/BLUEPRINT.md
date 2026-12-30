@@ -981,3 +981,18 @@ This batch selectively restores independent features from Branch 015 onto the Br
 - [ ] Device QA: simulate one module failure and one PWA capture failure; confirm remaining selected data is present and listed in the archive manifest.
 - [ ] Device QA: test all-module failure, PWA-only failure, user cancellation, destination permission loss and low-storage/output-stream failure.
 - [ ] Verify Copy Report and Log Keeper show skipped module/PWA reasons without sensitive data.
+
+## Branch 045 — Sidebar Launch Dismissal & Open Performance (31 December 2026)
+
+- [x] Establish one action-aware `SidebarLaunchDisposition` shared by direct-grid, folder-child and locked/authenticated launch routes.
+- [x] Close Sidebar only after a successful external/full-screen action. Keep folders, popup widgets, controls, Quick Tiles, volume/media/display actions, floating mini-app/page-window toggles and floating triggers open.
+- [x] Classify SystemAction by semantics: Firewall/VPN/Internet Pause and mini-app/recording toggles stay open; Settings, Log Keeper, Force Stop, Recordings and full-screen utilities close Sidebar.
+- [x] Keep folder popup dismissal independent from main Sidebar closure. Log route, action handling result, close decision and actual close/detach events.
+- [x] Replace duplicate direct-grid/folder-child dispatch branches with the shared ElementActionDispatcher result so failed or unhandled launches do not close Sidebar.
+- [x] Restore cache-only folder previews on the parent grid. Load missing child icons when the folder opens.
+- [x] Retain only a bounded 1 MB process-local icon LRU across Sidebar view teardown/reopen. Continue disposing per-view app lists, listeners, view trees and Heavy-process connections; memory trim and icon-update invalidation still evict the cache.
+- [x] Add phase timing for container resolution, main-thread queue wait, Sidebar view construction, overlay attachment, grid render and the posted first-layout proxy. Do not treat the posted layout callback as a hardware presentation timestamp.
+- [x] Add unit tests for external destinations, controls/mini-app toggles, full-screen SystemActions and unknown SystemActions.
+- [ ] GitHub Actions verification: app, Launcher and Firewall unit suites, integrated debug APK assembly, and APK identity check.
+- [ ] Physical-device QA: App/Link/PWA/Intent/Settings launches from direct grid and folder, locked and unlocked; verify toggles keep Sidebar open; compare repeated cold/warm open latency and icon readiness; trigger memory trim and verify clean reopen.
+- [ ] Follow-up resource hardening: stop the Internet Speed Monitor's one-second screen-off repost and audit ElementRuntimeResolver trim ownership without compromising Firewall/VPN, HandleService, Call Sensor or active Reader/TTS.
