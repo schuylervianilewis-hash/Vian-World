@@ -7,7 +7,7 @@
 
 ## Scope
 
-Unify action-aware launch dismissal across direct grid, folder children and locked launches; reduce repeated Sidebar opening work with bounded cache reuse, deferred folder previews and end-to-end open-phase diagnostics.
+Unify action-aware dismissal across Hybrid Grid, Apps Page, Widgets Grid, ElementViewRenderer, folder children and locked/authenticated launches; reduce repeat-open work with a bounded process-local icon cache, cache-only folder previews and end-to-end open-phase diagnostics.
 
 ## Boundaries
 
@@ -15,4 +15,4 @@ No new service, permission, polling loop, third-party telemetry, permanent Sideb
 
 ## Validation
 
-Run app, Launcher and Firewall unit tests plus integrated APK build/identity checks. Device QA must verify direct/folder/locked launch dismissal, keep-open toggles, repeated cold/warm Sidebar opens, icon readiness and low-memory cache eviction. No physical-device latency improvement is claimed until measured.
+Run app, Launcher and Firewall unit tests plus integrated APK build/identity checks. Device QA must verify external App/Link/PWA/Intent/Settings launches from Hybrid Grid, Apps Page, Widgets Grid and folder popups, locked and unlocked; confirm toggles/mini-apps keep Sidebar open; compare repeated cold/warm opens, icon readiness and low-memory cache eviction. No physical-device latency improvement is claimed until measured.
