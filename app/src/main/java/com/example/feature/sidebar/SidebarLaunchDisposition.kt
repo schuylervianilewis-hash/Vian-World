@@ -32,21 +32,26 @@ internal object SidebarLaunchDisposition {
         is SidebarItem.FloatingTrigger -> false
     }
 
-    internal fun shouldCloseForSystemAction(action: String): Boolean = action in FULL_SCREEN_SYSTEM_ACTIONS
+    // SystemAction is a broad bucket. Only known toggles and mini-app controls stay open;
+    // navigation, one-shot tools and unknown/new actions dismiss Sidebar after success.
+    internal fun shouldCloseForSystemAction(action: String): Boolean = action !in KEEP_OPEN_SYSTEM_ACTIONS
 
-    private val FULL_SCREEN_SYSTEM_ACTIONS = setOf(
-        "shield_settings",
-        "text_file_splitter",
-        "force_stop_running_apps",
-        "log_keeper",
-        "screen_record",
-        "call_recorder",
-        "recordings",
-        "rf_radar",
-        "knitting_camera",
-        "camera_measure",
-        "arrangement_checker",
-        "ghost_camera",
-        "settings"
+    private val KEEP_OPEN_SYSTEM_ACTIONS = setOf(
+        "internet_pause",
+        "next_vpn_profile",
+        "firewall_toggle",
+        "auto_scroll",
+        "cursor",
+        "test_notes",
+        "note",
+        "dictionary_floating",
+        "dictionary_full",
+        "translation_floating",
+        "hybrid_grid_floating",
+        "work_notes",
+        "ebook_reader",
+        "pomodoro_floating",
+        "pomodoro",
+        "audio_record"
     )
 }
