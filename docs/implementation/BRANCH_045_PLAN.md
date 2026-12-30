@@ -7,7 +7,7 @@
 
 ## Goal
 
-Make every Sidebar element launch behave consistently across the direct grid, folder popup and locked/authenticated route. Reduce repeat-open work without retaining the full Sidebar view tree or heavyweight UI.
+Make every Sidebar element launch behave consistently across Hybrid Grid, Apps Page, Widgets Grid, ElementViewRenderer folder/widget popups and locked/authenticated routes. Reduce repeat-open work without retaining the full Sidebar view tree or heavyweight UI.
 
 ## Launch disposition
 
@@ -40,4 +40,4 @@ Hybrid Grid, Apps Page, Widgets Grid, ElementViewRenderer, folder-child and lock
 
 - Unit tests for external destinations, toggles/mini-apps, controls, full-screen SystemActions and unknown SystemActions.
 - GitHub Actions must run app, Launcher and Firewall unit suites, assemble the integrated debug APK and verify APK identity.
-- Device QA must test direct grid and folder launches for App/Link/PWA/Intent/Settings, locked and unlocked; verify toggles keep Sidebar open; compare repeated cold/warm opens and icon readiness; verify low-memory trim evicts the shared cache without breaking reopening.
+- Device QA must test App/Link/PWA/Intent/Settings launches from Hybrid Grid, Apps Page, Widgets Grid and ElementViewRenderer folder popups, locked and unlocked; verify toggles keep Sidebar open; compare repeated cold/warm opens and icon readiness; verify low-memory trim evicts the shared cache without breaking reopening.
