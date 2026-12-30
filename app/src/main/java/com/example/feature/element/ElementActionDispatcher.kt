@@ -311,8 +311,12 @@ object ElementActionDispatcher {
                     val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
-                    try { context.startActivity(intent) } catch (_: Exception) {}
-                    false
+                    try {
+                        context.startActivity(intent)
+                        true
+                    } catch (_: Exception) {
+                        false
+                    }
                 } else {
                     when (val result = service.executeAction(action)) {
                         is com.example.feature.system_hub.accessibility.AccessibilityActionResult.Success -> {
@@ -341,8 +345,12 @@ object ElementActionDispatcher {
                             val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
-                            try { context.startActivity(intent) } catch (_: Exception) {}
-                            false
+                            try {
+                                context.startActivity(intent)
+                                true
+                            } catch (_: Exception) {
+                                false
+                            }
                         }
                     }
                 }
