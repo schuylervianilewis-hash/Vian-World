@@ -39,9 +39,19 @@ class SidebarWindowCoordinator private constructor(context: Context) {
     /**
      * Attaches and displays the Sidebar overlay for the active container state and docking edge.
      */
-    fun showSidebar(state: SidebarRuntimeState, edge: HandleEdge) {
+    fun showSidebar(
+        state: SidebarRuntimeState,
+        edge: HandleEdge,
+        requestStartedAtElapsed: Long = SystemClock.elapsedRealtime()
+    ) {
+        val coordinatorRequestedAt = SystemClock.elapsedRealtime()
         runOnMain {
             val startedAt = SystemClock.elapsedRealtime()
+            LogKeeper.log(
+                appContext,
+                "SidebarPerf",
+                "OPEN_MAIN_QUEUE_WAIT durationMs=${startedAt - coordinatorRequestedAt} totalFromRequestMs=${startedAt - requestStartedAtElapsed}"
+            )
             if (!canDrawOverlays()) {
                 LogKeeper.log(appContext, TAG, "Cannot attach SidebarWindow: overlay permission not granted.")
                 return@runOnMain
@@ -94,6 +104,7 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                     return@runOnMain
                 }
 
+                val windowCreateStartedAt = SystemClock.elapsedRealtime()
                 val window = SidebarWindow(
                     windowId = SidebarWindow.WINDOW_ID,
                     context = appContext,
@@ -108,6 +119,11 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                     onImeLayerChanged = { aboveIme ->
                         touchShield.setAboveIme(aboveIme)
                     }
+                )
+                LogKeeper.log(
+                    appContext,
+                    "SidebarPerf",
+                    "OPEN_WINDOW_OBJECT_READY durationMs=${SystemClock.elapsedRealtime() - windowCreateStartedAt}"
                 )
                 window.addLifecycleListener(object : WindowLifecycleListener {
                     override fun onStateChanged(
@@ -145,9 +161,15 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                 if (!floatingWindowManager.registerWindow(window)) {
                     throw IllegalStateException("SidebarWindow registration failed")
                 }
+                val attachStartedAt = SystemClock.elapsedRealtime()
                 if (!floatingWindowManager.showWindow(window.windowId)) {
                     throw IllegalStateException("SidebarWindow attachment failed")
                 }
+                LogKeeper.log(
+                    appContext,
+                    "SidebarPerf",
+                    "OPEN_WINDOW_ATTACH_READY durationMs=${SystemClock.elapsedRealtime() - attachStartedAt} totalFromRequestMs=${SystemClock.elapsedRealtime() - requestStartedAtElapsed}"
+                )
                 floatingWindowManager.bringToFront(window.windowId)
 
                 window.sidebarView?.updateState(state)
