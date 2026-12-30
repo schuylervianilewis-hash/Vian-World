@@ -481,28 +481,35 @@ class WidgetsGridPageView(
                             }
                             
                             elementView.setOnClickListener {
+                                val shouldCloseSidebar = SidebarLaunchDisposition
+                                    .shouldCloseSidebarAfterSuccessfulLaunch(parsed)
                                 com.example.core.SidebarElementLockStore.dispatchClickIfLocked(
-                                    context, item.id, parsed.label, containerId, closeSidebar = false
+                                    context,
+                                    item.id,
+                                    parsed.label,
+                                    containerId,
+                                    closeSidebar = shouldCloseSidebar
                                 ) {
-                                if (parsed is SidebarItem.App) {
-                                    val intent = context.packageManager.getLaunchIntentForPackage(parsed.packageName)
-                                    if (intent != null) {
-                                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        try { context.startActivity(intent) } catch (e: Exception) {}
+                                    val handled = com.example.feature.element.ElementActionDispatcher.execute(
+                                        context = context,
+                                        item = parsed,
+                                        containerId = containerId
+                                    )
+                                    com.example.core.LogKeeper.log(
+                                        context,
+                                        "SidebarElementDismissal",
+                                        "WIDGETS_GRID_LAUNCH route=${parsed::class.java.simpleName} element=${item.id} handled=$handled closeRequested=$shouldCloseSidebar"
+                                    )
+                                    if (shouldCloseSidebar && handled) {
+                                        onClose?.invoke()
+                                            ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
+                                    } else if (shouldCloseSidebar) {
+                                        com.example.core.LogKeeper.log(
+                                            context,
+                                            "SidebarElementDismissal",
+                                            "WIDGETS_GRID_CLOSE_SKIPPED_FAILED_LAUNCH element=${item.id}"
+                                        )
                                     }
-                                } else if (parsed is SidebarItem.FloatingTrigger) {
-                                    com.example.feature.sidebar.SidebarManager.getInstance(context).openContainerById(parsed.targetId)
-                                } else if (parsed is SidebarItem.Link) {
-                                    com.example.feature.element.ElementActionDispatcher.execute(context, parsed)
-                                } else if (parsed is SidebarItem.QuickTile) {
-                                    QuickTileHandler.handleQuickTileAction(context, parsed.action)
-                                } else if (parsed is SidebarItem.IntentAction) {
-                                    try {
-                                        val intent = Intent.parseUri(parsed.uri, Intent.URI_INTENT_SCHEME)
-                                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        context.startActivity(intent)
-                                    } catch (e: Exception) {}
-                                }
                                 }
                             }
                             elementView.setOnLongClickListener {
