@@ -87,16 +87,32 @@ class ElementViewRenderer(
         }
 
         elementView.setOnClickListener {
-            val handled = ElementActionDispatcher.execute(
-                context = context,
-                item = parsed,
-                onShowFolder = { folder -> showFolderPopup(elementView, folder, appsManager) },
-                onShowWidget = { widget -> showWidgetPopup(elementView, widget) }
-            )
-            if (handled && parsed !is SidebarItem.Folder && parsed !is SidebarItem.PopupWidget &&
-                parsed !is SidebarItem.VolumeAction && parsed !is SidebarItem.DisplayAction &&
-                parsed !is SidebarItem.QuickTile && !isInternetPause) {
-                onClose?.invoke() ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
+            val shouldCloseSidebar = com.example.feature.sidebar.SidebarLaunchDisposition
+                .shouldCloseSidebarAfterSuccessfulLaunch(parsed)
+            com.example.core.SidebarElementLockStore.dispatchClickIfLocked(
+                context,
+                item.id,
+                parsed.label,
+                containerId,
+                closeSidebar = shouldCloseSidebar
+            ) {
+                val handled = ElementActionDispatcher.execute(
+                    context = context,
+                    item = parsed,
+                    onShowFolder = { folder -> showFolderPopup(elementView, folder, appsManager) },
+                    onShowWidget = { widget -> showWidgetPopup(elementView, widget) },
+                    containerId = containerId
+                )
+                LogKeeper.log(
+                    context,
+                    "SidebarElementDismissal",
+                    "ELEMENT_VIEW_LAUNCH route=${parsed::class.java.simpleName} element=${item.id} handled=$handled closeRequested=$shouldCloseSidebar"
+                )
+                if (shouldCloseSidebar && handled) {
+                    onClose?.invoke() ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
+                } else if (shouldCloseSidebar) {
+                    LogKeeper.log(context, "SidebarElementDismissal", "ELEMENT_VIEW_CLOSE_SKIPPED_FAILED_LAUNCH element=${item.id}")
+                }
             }
         }
 
@@ -261,18 +277,35 @@ class ElementViewRenderer(
                 appsManager.bindIcon(itemId, icon, prefs, scope) {}
 
                 holder.itemView.setOnClickListener {
-                    val handled = ElementActionDispatcher.execute(
-                        context = context,
-                        item = parsed,
-                        onShowFolder = null,
-                        onShowWidget = null
-                    )
-                    if (handled) {
-                        popupWindow?.dismiss()
-                        if (parsed !is SidebarItem.Folder && parsed !is SidebarItem.PopupWidget &&
-                            parsed !is SidebarItem.VolumeAction && parsed !is SidebarItem.DisplayAction &&
-                            parsed !is SidebarItem.QuickTile) {
+                    val shouldCloseSidebar = com.example.feature.sidebar.SidebarLaunchDisposition
+                        .shouldCloseSidebarAfterSuccessfulLaunch(parsed)
+                    com.example.core.SidebarElementLockStore.dispatchClickIfLocked(
+                        context,
+                        itemId,
+                        parsed.label,
+                        containerId,
+                        closeSidebar = shouldCloseSidebar,
+                        onLocked = { popupWindow?.dismiss() }
+                    ) {
+                        val handled = ElementActionDispatcher.execute(
+                            context = context,
+                            item = parsed,
+                            onShowFolder = null,
+                            onShowWidget = null,
+                            containerId = containerId
+                        )
+                        if (handled && parsed !is SidebarItem.Folder && parsed !is SidebarItem.PopupWidget) {
+                            popupWindow?.dismiss()
+                        }
+                        LogKeeper.log(
+                            context,
+                            "SidebarElementDismissal",
+                            "ELEMENT_FOLDER_CHILD_LAUNCH route=${parsed::class.java.simpleName} element=$itemId handled=$handled closeRequested=$shouldCloseSidebar"
+                        )
+                        if (shouldCloseSidebar && handled) {
                             onClose?.invoke() ?: com.example.feature.sidebar.SidebarManager.getInstance(context).closeSidebar()
+                        } else if (shouldCloseSidebar) {
+                            LogKeeper.log(context, "SidebarElementDismissal", "ELEMENT_FOLDER_CHILD_CLOSE_SKIPPED_FAILED_LAUNCH element=$itemId")
                         }
                     }
                 }
