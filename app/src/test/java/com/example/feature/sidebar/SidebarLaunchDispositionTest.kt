@@ -85,6 +85,30 @@ class SidebarLaunchDispositionTest {
     }
 
     @Test
+    fun systemActionItemsUseTheSameDispositionAsTheirActionKey() {
+        assertFalse(
+            SidebarLaunchDisposition.shouldCloseSidebarAfterSuccessfulLaunch(
+                SidebarItem.SystemAction("firewall_toggle", "Firewall", 0)
+            )
+        )
+        assertFalse(
+            SidebarLaunchDisposition.shouldCloseSidebarAfterSuccessfulLaunch(
+                SidebarItem.SystemAction("internet_pause", "Internet Pause", 0)
+            )
+        )
+        assertTrue(
+            SidebarLaunchDisposition.shouldCloseSidebarAfterSuccessfulLaunch(
+                SidebarItem.SystemAction("settings", "Settings", 0)
+            )
+        )
+        assertTrue(
+            SidebarLaunchDisposition.shouldCloseSidebarAfterSuccessfulLaunch(
+                SidebarItem.SystemAction("log_keeper", "Log Keeper", 0)
+            )
+        )
+    }
+
+    @Test
     fun unknownSystemActionsDoNotAccidentallyDismissSidebar() {
         assertFalse(SidebarLaunchDisposition.shouldCloseForSystemAction("accessibility_custom_action"))
     }
