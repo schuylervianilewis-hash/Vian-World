@@ -194,6 +194,27 @@ class SidebarBackupV2Test {
     }
 
     @Test
+    fun validatesCurrentForceStopWhitelistPackageNames() {
+        val payload = validPayload().put(
+            "forceStopWhitelistCurrent",
+            JSONArray().put("com.example.allowed").put("org.example.reader")
+        )
+
+        SidebarBackupV2.validate(payload)
+    }
+
+    @Test
+    fun rejectsInvalidCurrentForceStopWhitelistPackageNames() {
+        val payload = validPayload().put(
+            "forceStopWhitelistCurrent",
+            JSONArray().put("../not-a-package")
+        )
+
+        val failure = runCatching { SidebarBackupV2.validate(payload) }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+    }
+
+    @Test
     fun rejectsInvalidForceStopWhitelistContainerAndPackage() {
         val invalidContainer = validPayload().put(
             "forceStopWhitelists",
