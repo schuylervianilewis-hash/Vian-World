@@ -996,3 +996,11 @@ This batch selectively restores independent features from Branch 015 onto the Br
 - [ ] GitHub Actions verification: app, Launcher and Firewall unit suites, integrated debug APK assembly, and APK identity check.
 - [ ] Physical-device QA: App/Link/PWA/Intent/Settings launches from direct grid and folder, locked and unlocked; verify toggles keep Sidebar open; compare repeated cold/warm open latency and icon readiness; trigger memory trim and verify clean reopen.
 - [ ] Follow-up resource hardening: stop the Internet Speed Monitor's one-second screen-off repost and audit ElementRuntimeResolver trim ownership without compromising Firewall/VPN, HandleService, Call Sensor or active Reader/TTS.
+
+
+## Backup validation reliability — 2026-12-31
+
+* Fixed the current Sidebar Force Stop whitelist validator's over-escaped package separator; valid Android package names now follow the same validation rule as per-container whitelist entries.
+* Added regression coverage for valid and malformed non-empty `forceStopWhitelistCurrent` payloads.
+* No restore merge policy, persisted user data, modular archive semantics, or PWA cache behavior was changed.
+* CI run #2032 is pending. Device-level Full App Backup must confirm that the archive includes the Sidebar module before this issue is considered fully verified.
