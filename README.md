@@ -16,3 +16,8 @@ No new service, permission, polling loop, third-party telemetry, permanent Sideb
 ## Validation
 
 Run app, Launcher and Firewall unit tests plus integrated APK build/identity checks. Device QA must verify external App/Link/PWA/Intent/Settings launches from Hybrid Grid, Apps Page, Widgets Grid and folder popups, locked and unlocked; confirm toggles/mini-apps keep Sidebar open; compare repeated cold/warm opens, icon readiness and low-memory cache eviction. No physical-device latency improvement is claimed until measured.
+
+
+## Full App Backup validator follow-up (2026-12-31)
+
+Corrected the current Force Stop whitelist package-name validator and added positive/negative regression tests. This prevents valid Android package names from incorrectly failing Sidebar module export. The fix does not change restore semantics or the separate PWA backup warnings. CI run #2032 is pending; device backup verification is still required before calling this issue closed.
