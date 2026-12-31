@@ -19,10 +19,12 @@ class ModularAccessibilityActionTest {
 
     private class TestContext : ContextWrapper(null) {
         var startedIntent: Intent? = null
+        var failStartActivity: Boolean = false
         override fun getApplicationContext(): Context = this
         override fun getPackageName(): String = "com.example"
         override fun startActivity(intent: Intent?) {
             startedIntent = intent
+            if (failStartActivity) throw IllegalStateException("Simulated Activity launch failure")
         }
     }
 
@@ -65,8 +67,19 @@ class ModularAccessibilityActionTest {
 
         // ElementActionDispatcher should detect null service and redirect to Accessibility Settings
         val handled = ElementActionDispatcher.handleSystemAction(mockContext, "back")
-        assertFalse(handled)
+        assertTrue("Opening Accessibility Settings should count as a handled launch", handled)
         assertNotNull("Expected redirect intent to be started when service is null", mockContext.startedIntent)
+    }
+
+    @Test
+    fun testServiceUnavailableWhenSettingsLaunchFails() {
+        VianSideAccessibilityService.instance = null
+        mockContext.failStartActivity = true
+
+        val handled = ElementActionDispatcher.handleSystemAction(mockContext, "back")
+
+        assertFalse("A failed Accessibility Settings launch must not be reported as handled", handled)
+        assertNotNull("Expected the failed redirect attempt to be observable", mockContext.startedIntent)
     }
 
     @Test
