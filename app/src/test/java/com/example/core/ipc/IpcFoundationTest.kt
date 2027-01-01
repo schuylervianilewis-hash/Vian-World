@@ -296,4 +296,24 @@ class IpcFoundationTest {
         assertTrue(cmdResult2.success)
         assertEquals(1, commandCount.get()) // Handler was not invoked again
     }
+    @Test
+    fun heavyHostRequestsSidebarCloseThroughTypedMainCallback() {
+        val host = HeavyProcessHost(context = null)
+        var received: MainCommandRequest? = null
+        host.onCallbackRegistered(object : IMainCallbackContract {
+            override fun onHeavyEvent(eventJson: String): String = IpcResult.success().toJson()
+
+            override fun requestMainAction(requestJson: String): String {
+                received = MainCommandRequest.fromJson(requestJson)
+                return IpcResult.success("close queued").toJson()
+            }
+        })
+
+        val result = host.requestCloseSidebar("handle_1_swipe_left")
+
+        assertTrue(result.success)
+        assertEquals(MainActionType.CLOSE_WINDOW, received?.action)
+        assertEquals("handle_1_swipe_left", received?.targetId)
+    }
+
 }
