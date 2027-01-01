@@ -90,7 +90,7 @@ class SidebarHomeElementProvider : ContentProvider() {
 
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val prefs = appContext.getSharedPreferences("FloatingReaderPrefs", Context.MODE_PRIVATE)
-        val appsManager = SidebarAppsManager(appContext, prefs, scope, "launcher_home", {})
+        val appsManager = SidebarAppsManager(appContext, prefs, scope, "launcher_home", onAppsUpdated = {})
         val result = ArrayList<Bundle>(ids.size)
 
         try {
