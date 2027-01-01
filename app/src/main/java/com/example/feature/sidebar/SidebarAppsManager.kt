@@ -31,9 +31,9 @@ class SidebarAppsManager(
     private val prefs: SharedPreferences,
     private val coroutineScope: CoroutineScope,
     private val prefKey: String,
-    private val onAppsUpdated: () -> Unit = {},
     /** False for the resident Home Grid, which resolves each element only when needed. */
-    private val loadConfiguredItems: Boolean = true
+    private val loadConfiguredItems: Boolean = true,
+    private val onAppsUpdated: () -> Unit = {}
 ) {
 
     var activeItems = listOf<SidebarItem>()
