@@ -73,10 +73,11 @@ class HybridGridPageView(
         isolated
     }
 
-    private val appsManager = SidebarAppsManager(context, prefs, scope, appsManagerKey) {
-        // Structural changes are detected by the render signature; icon broadcasts force refresh separately.
-        loadWidgets()
-    }
+    private val appsManager = SidebarAppsManager(
+        context, prefs, scope, appsManagerKey,
+        onAppsUpdated = { loadWidgets() },
+        loadConfiguredItems = false
+    )
 
     private val gridLayout = FrameLayout(context).apply {
         layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
@@ -101,6 +102,7 @@ class HybridGridPageView(
                     loadWidgets(force = true)
                 }
             } else if (intent?.action == "com.example.UPDATE_SIDEBAR_ICONS") {
+                appsManager.invalidateIconCacheForElement(intent.getStringExtra("item_id"))
                 refreshElementIconsOnly()
             }
         }
@@ -114,8 +116,9 @@ class HybridGridPageView(
     }
 
     init {
-        appsManager.ensureLoaded()
-        com.example.core.LogKeeper.writeLog("HybridGrid", "Opened widgets grid page")
+        // The resident Home Grid needs only IDs/layout plus icons. Do not load and retain
+        // SidebarAppsManager.activeItems (the full parsed element graph) for this page.
+        com.example.core.LogKeeper.writeLog("HybridGrid", "Opened lightweight Home Grid page")
         com.example.core.LogKeeper.log(context, "SidebarPerf", "GRID_VIEW_CREATED")
         clipChildren = false
         clipToPadding = false
@@ -735,18 +738,19 @@ class HybridGridPageView(
                             }
                             
                             elementView.setOnClickListener {
+                                val actionItem = appsManager.parseId(item.id) ?: return@setOnClickListener
                                 val shouldCloseSidebar = SidebarLaunchDisposition
-                                    .shouldCloseSidebarAfterSuccessfulLaunch(parsed)
+                                    .shouldCloseSidebarAfterSuccessfulLaunch(actionItem)
                                 com.example.core.SidebarElementLockStore.dispatchClickIfLocked(
                                     context,
                                     item.id,
-                                    parsed.label,
+                                    actionItem.label,
                                     containerId,
                                     closeSidebar = shouldCloseSidebar
                                 ) {
                                     val handled = com.example.feature.element.ElementActionDispatcher.execute(
                                         context = context,
-                                        item = parsed,
+                                        item = actionItem,
                                         onShowFolder = { folder -> showFolderPopup(elementView, folder, appsManager) },
                                         onShowWidget = { widget -> showWidgetPopup(elementView, widget) },
                                         containerId = containerId
@@ -754,7 +758,7 @@ class HybridGridPageView(
                                     com.example.core.LogKeeper.log(
                                         context,
                                         "SidebarElementDismissal",
-                                        "GRID_LAUNCH route=${parsed::class.java.simpleName} element=${item.id} handled=$handled closeRequested=$shouldCloseSidebar"
+                                        "GRID_LAUNCH route=${actionItem::class.java.simpleName} element=${item.id} handled=$handled closeRequested=$shouldCloseSidebar"
                                     )
                                     if (shouldCloseSidebar && handled) {
                                         com.example.core.LogKeeper.log(
@@ -774,8 +778,9 @@ class HybridGridPageView(
                                 }
                             }
                             elementView.setOnLongClickListener {
+                                val menuItem = appsManager.parseId(item.id) ?: return@setOnLongClickListener false
                                 val menuItems = mutableListOf<SidebarActionMenuHelper.ActionMenuItem>()
-                                if (parsed is SidebarItem.App) {
+                                if (menuItem is SidebarItem.App) {
                                     menuItems.add(
                                         SidebarActionMenuHelper.ActionMenuItem(
                                             title = "App Info",
@@ -783,7 +788,7 @@ class HybridGridPageView(
                                         ) {
                                             try {
                                                 val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                                    data = android.net.Uri.parse("package:${parsed.packageName}")
+                                                    data = android.net.Uri.parse("package:${menuItem.packageName}")
                                                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                                 }
                                                 context.startActivity(intent)
@@ -791,7 +796,7 @@ class HybridGridPageView(
                                         }
                                     )
                                 }
-                                val isForceStop = (parsed is SidebarItem.SystemAction && parsed.action == "force_stop_running_apps")
+                                val isForceStop = (menuItem is SidebarItem.SystemAction && menuItem.action == "force_stop_running_apps")
                                 if (isForceStop) {
                                     menuItems.add(
                                         SidebarActionMenuHelper.ActionMenuItem(
@@ -809,15 +814,15 @@ class HybridGridPageView(
                                         }
                                     )
                                 }
-                                if (parsed is SidebarItem.Folder) {
+                                if (menuItem is SidebarItem.Folder) {
                                     menuItems.add(
                                         SidebarActionMenuHelper.ActionMenuItem(
                                             title = "Edit",
                                             iconResId = android.R.drawable.ic_menu_edit
                                         ) {
                                             val intent = Intent(context, com.example.SidebarEditActivity::class.java).apply {
-                                                putExtra("FOLDER_UUID", parsed.uuid)
-                                                putExtra("FOLDER_FULL_ID", parsed.id)
+                                                putExtra("FOLDER_UUID", menuItem.uuid)
+                                                putExtra("FOLDER_FULL_ID", menuItem.id)
                                                 putExtra("PAGE_ID", pageId)
                                                 putExtra("CONTAINER_ID", containerId)
                                                 putExtra("HANDLE_ID", containerId)
@@ -832,9 +837,9 @@ class HybridGridPageView(
                                         }
                                     )
                                 }
-                                val isPwa = parsed is SidebarItem.Pwa || item.id.startsWith("pwa:")
+                                val isPwa = menuItem is SidebarItem.Pwa || item.id.startsWith("pwa:")
                                 if (isPwa) {
-                                    val pwaId = if (parsed is SidebarItem.Pwa) parsed.pwaId else item.id.removePrefix("pwa:")
+                                    val pwaId = if (menuItem is SidebarItem.Pwa) menuItem.pwaId else item.id.removePrefix("pwa:")
                                     menuItems.add(
                                         SidebarActionMenuHelper.ActionMenuItem(
                                             title = "Edit",
@@ -850,9 +855,9 @@ class HybridGridPageView(
                                         }
                                     )
                                 }
-                                val isLink = parsed is SidebarItem.Link || item.id.startsWith("link:")
+                                val isLink = menuItem is SidebarItem.Link || item.id.startsWith("link:")
                                 if (isLink) {
-                                    val linkElementId = if (parsed is SidebarItem.Link) parsed.id else item.id
+                                    val linkElementId = if (menuItem is SidebarItem.Link) menuItem.id else item.id
                                     menuItems.add(
                                         SidebarActionMenuHelper.ActionMenuItem(
                                             title = "Edit",
@@ -869,7 +874,7 @@ class HybridGridPageView(
                                         }
                                     )
                                 }
-                                val isApp = parsed is SidebarItem.App
+                                val isApp = menuItem is SidebarItem.App
                                 val iconEditRoute = SidebarActionMenuHelper.resolveIconEditRoute(item.id, isApp)
                                 val isFloatingMiniApp = iconEditRoute == SidebarIconEditRoute.FLOATING_MINI_APP
                                 if (isFloatingMiniApp) {
@@ -903,7 +908,7 @@ class HybridGridPageView(
                                     )
                                 }
                                 val customIconFile = java.io.File(context.filesDir, "custom_icons/${item.id.replace(Regex("[^a-zA-Z0-9.-]"), "_")}.webp")
-                                if (customIconFile.exists() && parsed !is SidebarItem.Folder && !isFloatingMiniApp) {
+                                if (customIconFile.exists() && menuItem !is SidebarItem.Folder && !isFloatingMiniApp) {
                                     menuItems.add(
                                         SidebarActionMenuHelper.ActionMenuItem(
                                             title = "Reset Icon",
@@ -934,7 +939,7 @@ class HybridGridPageView(
                                 SidebarActionMenuHelper.showForElement(
                                     anchorView = elementView,
                                     elementId = item.id,
-                                    elementTitle = parsed.label,
+                                    elementTitle = menuItem.label,
                                     items = menuItems
                                 )
                                 true
