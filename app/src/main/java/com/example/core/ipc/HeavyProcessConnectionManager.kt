@@ -668,7 +668,7 @@ class HeavyProcessConnectionManager internal constructor(
                     when (request.action) {
                         MainActionType.CLOSE_WINDOW -> {
                             safeLog("HeavyProcessConnectionManager", "Executing CLOSE_WINDOW from Heavy")
-                            com.example.feature.sidebar.SidebarWindowCoordinator.getInstance(ctx).closeSidebar()
+                            com.example.feature.sidebar.SidebarManager.getInstance(ctx).closeSidebar()
                         }
                         MainActionType.RELEASE_HEAVY_CONSUMER -> {
                             val consumerTag = request.targetId

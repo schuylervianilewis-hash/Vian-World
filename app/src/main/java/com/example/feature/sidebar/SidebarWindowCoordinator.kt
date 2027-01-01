@@ -114,7 +114,9 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                     pageConfigs = state.pages,
                     defaultPageIndex = state.currentPageIndex,
                     onCloseRequested = {
-                        closeSidebar()
+                        // Route all user-facing close requests through the runtime manager
+                        // so open state is cleared as well as the overlay being detached.
+                        SidebarManager.getInstance(appContext).closeSidebar()
                     },
                     onImeLayerChanged = { aboveIme ->
                         touchShield.setAboveIme(aboveIme)
@@ -277,7 +279,7 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                 LogKeeper.log(appContext, TAG, "Outside gesture consumed by page transient UI; Sidebar remains open")
                 return@runOnMain
             }
-            closeSidebar()
+            SidebarManager.getInstance(appContext).closeSidebar()
         }
     }
 
