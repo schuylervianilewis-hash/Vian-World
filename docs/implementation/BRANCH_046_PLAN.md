@@ -28,7 +28,7 @@ Keep only:
 - Floating mini-app window chrome and folded buttons for other mini-apps. Do not keep their full content UI or content runtime in Main.
 - Only the minimum IPC, state snapshots, and input bridge needed to preserve those functions.
 
-Do not add a new permanent Main service to warm Heavy. Do not retain inactive page views, WebViews, AppWidgetHostViews, or full mini-app content in Main.
+Do not add a new permanent Main service to warm Heavy. Do not retain inactive page views, WebViews, AppWidgetHostViews, or full mini-app content in Main. Notes are the one explicitly protected existing mini-app exception: leave their current placement and implementation unchanged, even if that means they remain Main-owned for now; revisit only if a concrete dependency makes it necessary.
 
 ### Heavy — on-demand and disposable
 
