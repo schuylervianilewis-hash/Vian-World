@@ -242,6 +242,7 @@ class SidebarAppsManager(
         val customTargetId = if (parsed is SidebarItem.Folder) "folder:${parsed.uuid}" else elementId
         iconCache.remove(elementId)
         iconCache.remove("custom_$elementId")
+        prefs.getString("custom_icon_$elementId", null)?.let(iconCache::remove)
         com.example.core.IconCacheManager.evictCustomIcon(customTargetId)
         when (parsed) {
             is SidebarItem.Link -> com.example.core.IconCacheManager.evictLinkIcon(parsed.uuid)
