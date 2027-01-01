@@ -35,7 +35,7 @@ Do not add a new permanent Main service to warm Heavy. Do not retain inactive pa
 Move or keep here:
 
 - All non-resident Sidebar pages, grids, widgets and content-backed elements.
-- Full floating mini-app content other than Reader: Dictionary, Translation, Pomodoro and Notes, including the floating Dictionary window.
+- Full floating mini-app content other than Reader and the explicitly protected Notes window: Dictionary, Translation and Pomodoro, including the floating Dictionary window.
 - Dictionary text-selection popup (`MeaningSelectionActivity`).
 - Settings, pickers, Book Tracker, PWA/WebView and other heavyweight activities.
 - Call recording engine and recording UI; active recording is a workload that must prevent Heavy from idling out.
@@ -44,7 +44,7 @@ Heavy should start on demand, instantiate only the requested page/mini-app, rele
 
 **Special lifecycle cases:**
 - Pomodoro must not lose elapsed timer state when Heavy sleeps or is killed. Either keep Heavy alive while a timer is actively running or persist a monotonic/deadline-based session state that can be reconstructed without resetting the timer. Do not silently pause or restart it.
-- Notes must preserve text, undo/redo, selection and IME behaviour. The Heavy host already registers `TestNotesMiniAppFactory` for `note`/`test_notes`, but `FloatingMiniAppWindow.isMainOnlyApp()` currently keeps those types in Main. Reuse and validate that existing Heavy route rather than adding a duplicate factory. The current source also has a Main-owned native editor/IME architecture; migrate the content carefully and retain only the minimum Main-side input bridge required by Android's cross-process IME constraints.
+- Notes floating mini-apps are explicitly out of scope. Leave their current process placement, editor, IME, lifecycle and Heavy factory registration untouched unless a concrete dependency makes a narrowly scoped change unavoidable. Do not migrate Notes for architectural consistency.
 - Dictionary and Translation must preserve query/input, settings, results, and reopen state across Heavy release/restart. Do not assume the current generic Heavy factory is an adequate replacement for their dedicated UI.
 - Reader TTS remains in Heavy and must continue independently of Reader folding or safe Reader UI cleanup.
 
@@ -57,9 +57,9 @@ For ordinary 1×1 elements, keep only the minimum runtime projection:
 - Icon reference/cache key (and bounded decoded icon only where useful).
 - A small action discriminator/dispatch reference sufficient to route the original tap or toggle behaviour.
 
-Do not retain full per-element configuration, child lists, widget hosts, or content views in the resident grid. Resolve the authoritative element data from its existing persisted source when the user taps or opens it. This must preserve the existing per-type action semantics: apps launch, links/PWAs open, folders open, and toggles/control actions continue toggling without closing Sidebar.
+Do not retain full per-element configuration, child lists, widget hosts, or content views in the resident grid. Resolve the authoritative element data from its existing persisted source when the user taps or opens it. This must preserve the existing per-type action semantics: apps launch, links/PWAs open, folders open, and toggles/control actions continue toggling without closing Sidebar. The compact action reference must distinguish launch/open from toggle/control dispatch; never infer behaviour from the icon or element size.
 
-For folders, retain the folder address and icon in the parent grid. Load the child list and any missing child icons only when the folder opens. Keep folder preview rendering cache-only on the parent grid.
+For folders, load and render the folder's own icon on the same fast path as ordinary app/element icons when Sidebar opens. Do not defer the folder icon or show a placeholder while it loads. Retain only the folder address/reference and the compact action needed to open it in the active Home Grid projection. Load the folder's child list when the folder opens; keep the existing cache-only preview strategy and do not add expensive child-icon discovery to the parent-grid render path. Preserve immediate icon availability through a bounded warm cache and targeted invalidation.
 
 For Android widgets, popup widgets, multi-cell/non-1×1 elements and other content-backed elements, render a lightweight placeholder in the parent grid and create the actual runtime only when visible/selected or explicitly opened. Release it when no longer needed. Preserve placement, dimensions, ordering, folder membership and all other durable layout/configuration data on disk; the compact projection is runtime-only and must never overwrite or simplify the persisted model.
 
@@ -86,9 +86,9 @@ Log the route, lock/auth result, dispatch result, disposition, IPC result, Sideb
 
 ## Folder icon stability and Sidebar reopen
 
-Branch 045 already has a bounded 1 MB process-local icon LRU and cache-only parent-grid folder previews. However, `SidebarAppsManager.trimMemory(level)` currently evicts the icon cache unconditionally, and icon-update broadcasts also invalidate it. This can make folder previews appear to rebuild or refresh on reopen.
+Branch 045 already has a bounded 1 MB process-local icon LRU and cache-only parent-grid folder previews. However, `SidebarAppsManager.trimMemory(level)` currently evicts the icon cache unconditionally, and icon-update broadcasts also invalidate it. This can make folder and app icons refresh unnecessarily on reopen.
 
-Retain the bounded cache through ordinary Sidebar close/reopen and low-severity trim events. Evict it only at an appropriate memory-pressure threshold or when the relevant package/custom icon actually changes. Keep invalidation targeted where possible. When a severe trim does evict icons, show a stable fallback and reload missing child icons on folder open, not during parent-grid rendering. Verify custom folder icons and the nine-child preview path as well as normal app icons.
+Folder icons must load at the same time and with the same priority as ordinary element icons; fast folder-icon readiness is an acceptance requirement. Keep the bounded cache warm through ordinary Sidebar close/reopen and low-severity trim events. Evict only at an appropriate memory-pressure threshold or when the relevant package/custom icon actually changes. Make invalidation targeted so changing one package or custom folder icon does not flush unrelated icons. On severe trim, allow normal reload on the next Sidebar open; do not introduce a special deferred folder-icon path. Verify folder icon, app icon, and folder preview stability separately.
 
 ## Reader: image-free and responsive
 
@@ -111,7 +111,7 @@ The plan was compared against Branch 045 HEAD `990bda6c489dc89b004c825dd1b7dad0d
 - `SidebarPageFactory.isResidentDefaultHybrid()` already keeps only the primary Handle 1 `default_hybrid` page in Main; other Sidebar page types route through Heavy placeholders. Keep this boundary.
 - `FloatingMiniAppWindow.isMainOnlyApp()` currently keeps Note, Reader, Dictionary, Translation and Pomodoro content in Main. Only Reader is in the requested target list. This is the main mini-app migration gap; the Main floating window shell/folded button architecture can remain.
 - `MeaningSelectionActivity` has no `android:process` declaration and therefore currently runs in Main. The floating Dictionary is also directly instantiated in Main by `setupDictionaryContentView()`.
-- `HeavyFloatingHost` currently maps `dictionary` to `DefaultMiniAppFactory` (generic content), registers a Heavy Notes factory, and has no dedicated Translation or Pomodoro factory. A correct Dictionary/Translation/Pomodoro UI route must be implemented and tested; merely changing the process flag or removing Dictionary from `isMainOnlyApp()` is insufficient.
+- `HeavyFloatingHost` currently maps `dictionary` to `DefaultMiniAppFactory` (generic content), registers a Heavy Notes factory, and has no dedicated Translation or Pomodoro factory. A correct Dictionary/Translation/Pomodoro UI route must be implemented and tested; merely changing the process flag or removing Dictionary from `isMainOnlyApp()` is insufficient. The Notes factory is not part of this migration scope.
 - Reader UI is in Main, Reader TTS playback service and Book Tracker are in Heavy. `EpubParser` extracts cleaned chapter text; the library uses a letter badge and vector book/control glyphs rather than cover thumbnails. Keep content image-free and preserve small control glyphs.
 - `SidebarAppsManager.activeItems` retains parsed `SidebarItem` objects; `SidebarItem.Folder` includes its child ID list. This is heavier than the requested address/icon/action projection. The persisted IDs/configuration must remain authoritative and unchanged.
 - Parent-grid folder previews are already cache-only, and the icon LRU is already bounded at 1 MB/process. However, `SidebarAppsManager.trimMemory()` evicts it for every trim level; the icon-update receiver also evicts the entire local cache. These are concrete targets for severity-aware and targeted invalidation.
@@ -123,7 +123,7 @@ The plan was compared against Branch 045 HEAD `990bda6c489dc89b004c825dd1b7dad0d
 - Heavy already has an idle-stop policy that counts active mini-apps, Heavy pages, modules and call-recording work. New timer/mini-app workloads must participate correctly so Heavy neither exits too early nor stays resident unnecessarily.
 - Branch 045's README still records CI run #2032 as pending. Verify the actual Actions run before treating Branch 045 as build-verified. No physical-device baseline or 2 GB result is present in the source audit.
 
-This comparison refines the implementation sequence: fix folder dismissal through existing IPC first; reduce the resident Home Grid projection; then migrate non-Reader mini-app content with dedicated lifecycle adapters; finally reduce startup/trim work and validate on-device.
+This comparison refines the implementation sequence: fix folder dismissal through existing IPC first; reduce the resident Home Grid projection while keeping folder icons fast; then migrate Dictionary, Translation and Pomodoro with dedicated lifecycle adapters; finally reduce startup/trim work and validate on-device. Notes remain untouched.
 
 ## Implementation sequence
 
@@ -136,15 +136,15 @@ This comparison refines the implementation sequence: fix folder dismissal throug
 2. **Home Grid runtime reduction**
    - Introduce a compact runtime projection for ordinary 1×1 elements.
    - Resolve full element data only on tap; preserve all action/toggle semantics.
-   - Defer folder child data/icon work until folder open.
+   - Keep folder icons on the normal fast icon-loading path; defer only folder child data and child-content work until folder open.
    - Defer widget and non-1×1/content-backed runtime creation until needed.
    - Correct icon-cache trim policy and folder icon refresh behaviour.
 
 3. **Move non-Reader floating content to Heavy**
    - Move floating Dictionary content and text-selection popup first.
-   - Add/activate dedicated Heavy factories/adapters for Dictionary, Translation and Pomodoro; activate and validate the existing Notes Heavy factory with the minimum IME bridge. Do not route these apps to a generic placeholder.
+   - Add/activate dedicated Heavy factories/adapters for Dictionary, Translation and Pomodoro. Do not route these apps to a generic placeholder. Leave Notes unchanged.
    - Keep Main window shell/folded buttons; use existing SurfaceControl/IPC architecture for Heavy content.
-   - Preserve Notes IME, Dictionary/Translation state, Pomodoro timing, and mini-app sleep/restore/close semantics.
+   - Preserve Dictionary/Translation state, Pomodoro timing, and mini-app sleep/restore/close semantics. Notes are excluded from migration and must not be changed.
    - Verify Heavy stops when work is complete and remains alive only for genuine active work.
 
 4. **Main startup and background minimisation**
@@ -168,7 +168,7 @@ Required automated coverage:
 - Folder launch disposition tests for locked/unlocked App, Link, PWA, IntentAction, SettingsShortcut and QuickCall, plus keep-open toggles and failed launches.
 - Typed Heavy-to-Main close IPC success/failure tests and actual detach event assertions.
 - Folder icon cache, trim severity, invalidation and reopen tests.
-- Dictionary/Translation/Notes/Pomodoro snapshot, sleep, restore and process-death tests.
+- Dictionary/Translation/Pomodoro snapshot, sleep, restore and process-death tests; verify Notes remains unchanged.
 - Reader image-free rendering, fold/unfold, progress and active-TTS continuity tests.
 - Heavy idle-stop tests with active page, mini-app, timer and call-recording workloads.
 
