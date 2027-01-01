@@ -207,8 +207,23 @@ class SidebarElementLaunchActivity : SimpleActivity() {
                 val shouldClose = closeSidebarAfterLaunch && SidebarLaunchDisposition.shouldCloseSidebarAfterSuccessfulLaunch(item)
                 LogKeeper.log(this, TAG, "ELEMENT_LAUNCH_RESULT element=${item.id} route=${item::class.java.simpleName} handled=$handled closeRequested=$shouldClose")
                 if (shouldClose && handled) {
-                    LogKeeper.log(this, TAG, "SIDEBAR_CLOSE_BROADCAST_SENT element=${item.id}")
-                    sendBroadcast(Intent("com.example.CLOSE_SIDEBAR").setPackage(packageName))
+                    // This Activity runs in :heavy. Use the existing authenticated Heavy-to-Main
+                    // Binder callback; the old package broadcast had no reliable close receiver.
+                    val closeResult = try {
+                        com.example.core.ipc.HeavyProcessHost.getInstance(this)
+                            .requestCloseSidebar(containerId)
+                    } catch (error: Throwable) {
+                        LogKeeper.logError(this, TAG, "Sidebar close IPC threw for element=${item.id}", error)
+                        com.example.core.ipc.IpcResult.error(
+                            com.example.core.ipc.IpcErrorCode.UNKNOWN_ERROR,
+                            error.message ?: "Sidebar close IPC failed"
+                        )
+                    }
+                    LogKeeper.log(
+                        this,
+                        TAG,
+                        "SIDEBAR_CLOSE_IPC_RESULT element=${item.id} success=${closeResult.success} message=${closeResult.message}"
+                    )
                 } else if (shouldClose) {
                     LogKeeper.log(this, TAG, "SIDEBAR_CLOSE_SKIPPED_FAILED_LAUNCH element=${item.id}")
                 }
