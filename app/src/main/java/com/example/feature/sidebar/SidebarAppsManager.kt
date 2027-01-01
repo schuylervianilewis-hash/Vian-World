@@ -219,7 +219,9 @@ class SidebarAppsManager(
     }
 
     fun trimMemory(level: Int) {
-        iconCache.evictAll()
+        if (shouldEvictIconCacheForTrimLevel(level)) {
+            iconCache.evictAll()
+        }
     }
 
     fun ensureLoaded() {
@@ -1069,6 +1071,15 @@ class SidebarAppsManager(
                 return (value.byteCount / 1024).coerceAtLeast(1)
             }
         }
+
+        /**
+         * Keep the warm icon cache through ordinary UI-hidden/Sidebar close events.
+         * Evict only for actual running-low/critical or background memory pressure.
+         */
+        internal fun shouldEvictIconCacheForTrimLevel(level: Int): Boolean =
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+                level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+                level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
 
         fun parseContainerAndPageId(rest: String): Pair<String, String> {
             val gestures = listOf(
