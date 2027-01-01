@@ -299,6 +299,11 @@ class SidebarWindowCoordinator private constructor(context: Context) {
                 activeTouchShield = null
                 return@runOnMain
             }
+            LogKeeper.log(
+                appContext,
+                TAG,
+                "SIDEBAR_CLOSE_REQUEST windowAttached=${window.isAttached} hasView=${window.sidebarView != null}"
+            )
             val view = window.sidebarView
             if (view == null || !window.isAttached) {
                 detachSidebarImmediate()
@@ -307,6 +312,7 @@ class SidebarWindowCoordinator private constructor(context: Context) {
 
             if (view.isKeyboardActive()) view.hideKeyboard()
             view.closeWithAnimation {
+                LogKeeper.log(appContext, TAG, "SIDEBAR_CLOSE_ANIMATION_FINISHED")
                 detachSidebarImmediate()
             }
         }
