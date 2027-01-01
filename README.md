@@ -1,23 +1,20 @@
-# Vian World — Branch 045
+# Vian World — Branch 046
 
-**Branch number:** `045`  
-**Branch:** `feature/045-sidebar-launch-dismissal-and-open-performance-20261231`  
-**Base:** Branch 044, `1a9d4ac42fe7f361c79971d0cfab3b08e0bd09e2`  
+**Branch number:** `046`  
+**Branch:** `feature/046-low-memory-main-heavy-runtime-split-20270101`  
+**Base:** Branch 045, `990bda6c489dc89b004c825dd1b7dad0d97f2e69`  
 **Default branch:** `main` (`000`)
 
 ## Scope
 
-Unify action-aware dismissal across Hybrid Grid, Apps Page, Widgets Grid, ElementViewRenderer, folder children and locked/authenticated launches; reduce repeat-open work with a bounded process-local icon cache, cache-only folder previews and end-to-end open-phase diagnostics.
+Planning and source-audit baseline for low-memory Main/Heavy runtime separation targeting 2 GB Android devices. The plan keeps Main limited to resident handles, one Sidebar Home Grid, Firewall, Internet Speed Monitor, Call Sensor, Reader and floating mini-app shells/folded buttons; non-Reader mini-app content and other heavy UI are to be hosted on-demand in disposable Heavy.
+
+It also covers compact Home Grid element runtime projections, lazy widgets, folder child launch dismissal, folder icon stability, image-free Reader content, and safe lifecycle/trim behaviour.
 
 ## Boundaries
 
-No new service, permission, polling loop, third-party telemetry, permanent Sidebar view retention or Firewall/VPN/HandleService lifecycle changes. Keep only a bounded process-local icon cache; do not retain Views, WebViews, AppWidgetHostViews, page trees or Heavy-process connections.
+This is a documentation-only planning branch. No application source, tests, blueprint, APK or runtime behaviour is changed here. Implementation requires separate user approval. Preserve all existing UI, features, durable layout/configuration data, element-specific tap/toggle semantics, Firewall/VPN, HandleService, Call Sensor, Reader progress and active TTS.
 
 ## Validation
 
-Run app, Launcher and Firewall unit tests plus integrated APK build/identity checks. Device QA must verify external App/Link/PWA/Intent/Settings launches from Hybrid Grid, Apps Page, Widgets Grid and folder popups, locked and unlocked; confirm toggles/mini-apps keep Sidebar open; compare repeated cold/warm opens, icon readiness and low-memory cache eviction. No physical-device latency improvement is claimed until measured.
-
-
-## Full App Backup validator follow-up (2026-12-31)
-
-Corrected the current Force Stop whitelist package-name validator and added positive/negative regression tests. This prevents valid Android package names from incorrectly failing Sidebar module export. The fix does not change restore semantics or the separate PWA backup warnings. CI run #2032 is pending; device backup verification is still required before calling this issue closed.
+The plan requires automated Main/Heavy routing and lifecycle tests plus on-device QA on the Redmi A5 3 GB Android 15 Go, with a 2 GB engineering stress floor. No physical-device performance or memory improvement is claimed by this branch.
