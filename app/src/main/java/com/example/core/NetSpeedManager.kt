@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.TrafficStats
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import java.util.Locale
 
@@ -36,7 +37,9 @@ class NetSpeedManager(
     private var lastTimestamp: Long = 0L
 
     private var isRunning = false
-    private var isScreenOn = true
+    private var isScreenOn = diagnosticsContext?.let { ctx ->
+        (ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive
+    } ?: true
 
     private val tickRunnable = object : Runnable {
         override fun run() {

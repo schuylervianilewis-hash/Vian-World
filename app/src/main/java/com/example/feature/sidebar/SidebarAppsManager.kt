@@ -223,7 +223,7 @@ class SidebarAppsManager(
         activeItems = emptyList()
         allInstalledApps = emptyList()
         hasLoadedOnce = false
-        releaseHeavyConnection()
+        if (loadConfiguredItems) releaseHeavyConnection()
     }
 
     fun trimMemory(level: Int) {

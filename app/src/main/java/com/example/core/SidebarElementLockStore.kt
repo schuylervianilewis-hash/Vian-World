@@ -321,11 +321,11 @@ object SidebarElementLockStore {
                     val connectionManager = HeavyProcessConnectionManager.getInstance(context)
                     val mainHandler = Handler(Looper.getMainLooper())
                     val launchStarted = AtomicBoolean(false)
-                    lateinit var listener: HeavyConnectionListener
-                    lateinit var launchActivity: () -> Unit
+                    var listener: HeavyConnectionListener? = null
+                    var launchActivity: (() -> Unit)? = null
                     val timeout = Runnable {
                         if (launchStarted.compareAndSet(false, true)) {
-                            connectionManager.removeListener(listener)
+                            listener?.let(connectionManager::removeListener)
                             connectionManager.releaseConsumer(consumerTag, reason = "locked_activity_connect_timeout")
                             Toast.makeText(context, "Unable to start secure Sidebar launch", Toast.LENGTH_SHORT).show()
                             LogKeeper.log(context, "SidebarElementLock", "HEAVY_CONNECT_TIMEOUT element=$elementId")
@@ -352,19 +352,20 @@ object SidebarElementLockStore {
                             }
                         }
                     }
-                    listener = object : HeavyConnectionListener {
+                    val connectionListener = object : HeavyConnectionListener {
                         override fun onConnected() {
-                            mainHandler.post { launchActivity() }
+                            mainHandler.post { launchActivity?.invoke() }
                         }
 
                         override fun onHeavyProcessDied() {
                             mainHandler.post { timeout.run() }
                         }
                     }
-                    connectionManager.addListener(listener)
+                    listener = connectionListener
+                    connectionManager.addListener(connectionListener)
                     connectionManager.acquireConsumer(consumerTag, reason = "locked_sidebar_element:$elementId")
                     if (connectionManager.state == com.example.core.ipc.ConnectionState.CONNECTED) {
-                        launchActivity()
+                        launchActivity?.invoke()
                     } else {
                         mainHandler.postDelayed(timeout, 15_000L)
                     }

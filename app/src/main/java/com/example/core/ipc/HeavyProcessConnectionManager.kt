@@ -614,7 +614,7 @@ class HeavyProcessConnectionManager internal constructor(
                                 }
                             }
                         }
-                        com.example.feature.sidebar.SidebarWindowCoordinator.getInstance(ctx).closeSidebar()
+                        com.example.feature.sidebar.SidebarManager.getInstance(ctx).closeSidebar()
                     }
                     return IpcResult.success()
                 }

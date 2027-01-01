@@ -64,7 +64,11 @@ class SidebarHomeElementProvider : ContentProvider() {
             }
             AppLockManager.reloadNow(appContext)
             AppLockManager.notifyLockStateChanged(appContext)
-            appContext.sendBroadcast(android.content.Intent("com.example.UPDATE_SIDEBAR_ICONS").setPackage(appContext.packageName))
+            appContext.sendBroadcast(
+                android.content.Intent("com.example.UPDATE_SIDEBAR_ICONS")
+                    .putExtra("item_id", elementId)
+                    .setPackage(appContext.packageName)
+            )
             appContext.sendBroadcast(android.content.Intent("ELEMENT_ADDED_TO_HYBRID").setPackage(appContext.packageName))
             appContext.sendBroadcast(android.content.Intent("UPDATE_GRID").setPackage(appContext.packageName))
             appContext.sendBroadcast(android.content.Intent("WIDGET_ADDED_TO_GRID").setPackage(appContext.packageName))
