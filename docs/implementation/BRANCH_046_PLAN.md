@@ -44,7 +44,7 @@ Heavy should start on demand, instantiate only the requested page/mini-app, rele
 
 **Special lifecycle cases:**
 - Pomodoro must not lose elapsed timer state when Heavy sleeps or is killed. Either keep Heavy alive while a timer is actively running or persist a monotonic/deadline-based session state that can be reconstructed without resetting the timer. Do not silently pause or restart it.
-- Notes must preserve text, undo/redo, selection and IME behaviour. The current source has a Main-owned native editor/IME architecture; migrate the content carefully and retain only the minimum Main-side input bridge required by Android's cross-process IME constraints.
+- Notes must preserve text, undo/redo, selection and IME behaviour. The Heavy host already registers `TestNotesMiniAppFactory` for `note`/`test_notes`, but `FloatingMiniAppWindow.isMainOnlyApp()` currently keeps those types in Main. Reuse and validate that existing Heavy route rather than adding a duplicate factory. The current source also has a Main-owned native editor/IME architecture; migrate the content carefully and retain only the minimum Main-side input bridge required by Android's cross-process IME constraints.
 - Dictionary and Translation must preserve query/input, settings, results, and reopen state across Heavy release/restart. Do not assume the current generic Heavy factory is an adequate replacement for their dedicated UI.
 - Reader TTS remains in Heavy and must continue independently of Reader folding or safe Reader UI cleanup.
 
@@ -73,7 +73,7 @@ Branch 045 introduced the shared action-aware `SidebarLaunchDisposition` and clo
 - Locked launches run through `:heavy` `SidebarElementLaunchActivity`, which currently sends the package-targeted `com.example.CLOSE_SIDEBAR` broadcast.
 - The repository already has typed Heavy-to-Main IPC: `HeavyProcessHost.requestCloseSidebar()` and Main's `MainActionType.CLOSE_WINDOW` handler.
 
-Use the existing typed IPC for the locked Heavy-to-Main close request rather than relying on an unverified broadcast receiver. Verify the exact callback/acknowledgement path end-to-end. Apply the same policy to Hybrid Grid, nested folder children and ElementViewRenderer folder children.
+Use the existing typed IPC for the locked Heavy-to-Main close request rather than relying on an unverified broadcast receiver. Verify the exact callback/acknowledgement path end-to-end. The unlocked Hybrid Grid folder-child path already invokes its Main `onClose` callback after a successful external launch; that is source intent, not runtime proof. If an unlocked launch still leaves Sidebar visible, use the route/handled/close-request/detach logs to isolate callback delivery versus animation/WindowManager detach rather than blindly adding another close call. Apply the same policy to Hybrid Grid, nested folder children and ElementViewRenderer folder children.
 
 Required behaviour:
 - Successful external/full-screen launch from a folder: dismiss folder popup and close the main Sidebar.
@@ -104,6 +104,27 @@ Stop the Internet Speed Monitor's one-second repost while screen-off rather than
 
 Audit memory-trim ownership. The generic trim path must not indiscriminately release active Firewall/VPN, HandleService, Call Sensor, active Reader/TTS, or user-visible tasks. Release inactive Heavy surfaces, off-screen widgets, disposable element runtimes and caches first. Use trim severity rather than treating every callback identically.
 
+## Repository comparison — 2027-01-01
+
+The plan was compared against Branch 045 HEAD `990bda6c489dc89b004c825dd1b7dad0d97f2e69` after the initial draft. These are current-source findings, not implementation claims:
+
+- `SidebarPageFactory.isResidentDefaultHybrid()` already keeps only the primary Handle 1 `default_hybrid` page in Main; other Sidebar page types route through Heavy placeholders. Keep this boundary.
+- `FloatingMiniAppWindow.isMainOnlyApp()` currently keeps Note, Reader, Dictionary, Translation and Pomodoro content in Main. Only Reader is in the requested target list. This is the main mini-app migration gap; the Main floating window shell/folded button architecture can remain.
+- `MeaningSelectionActivity` has no `android:process` declaration and therefore currently runs in Main. The floating Dictionary is also directly instantiated in Main by `setupDictionaryContentView()`.
+- `HeavyFloatingHost` currently maps `dictionary` to `DefaultMiniAppFactory` (generic content), registers a Heavy Notes factory, and has no dedicated Translation or Pomodoro factory. A correct Dictionary/Translation/Pomodoro UI route must be implemented and tested; merely changing the process flag or removing Dictionary from `isMainOnlyApp()` is insufficient.
+- Reader UI is in Main, Reader TTS playback service and Book Tracker are in Heavy. `EpubParser` extracts cleaned chapter text; the library uses a letter badge and vector book/control glyphs rather than cover thumbnails. Keep content image-free and preserve small control glyphs.
+- `SidebarAppsManager.activeItems` retains parsed `SidebarItem` objects; `SidebarItem.Folder` includes its child ID list. This is heavier than the requested address/icon/action projection. The persisted IDs/configuration must remain authoritative and unchanged.
+- Parent-grid folder previews are already cache-only, and the icon LRU is already bounded at 1 MB/process. However, `SidebarAppsManager.trimMemory()` evicts it for every trim level; the icon-update receiver also evicts the entire local cache. These are concrete targets for severity-aware and targeted invalidation.
+- Widget listening is released when the page is unselected, and rendered children are cleared, but `HybridGridPageView.loadWidgets()` still builds the selected page's elements together. Lazy creation for widget, popup-widget and multi-cell/content-backed elements remains necessary.
+- Locked launch activity currently sends `com.example.CLOSE_SIDEBAR` from Heavy. The existing `HeavyProcessHost.requestCloseSidebar()` uses typed Main-action IPC, and Main's `CLOSE_WINDOW` handler calls `SidebarWindowCoordinator.closeSidebar()`. Prefer this established route.
+- Unlocked Hybrid Grid and ElementViewRenderer folder-child paths already call their Main close callback after successful external actions. Their runtime failure must be diagnosed with current device logs; the code alone cannot establish whether the callback ran or WindowManager detach completed.
+- `App.onCreate()` runs Log Keeper, LanguageFeatureSettings sync, OverlayAccessPolicy receiver and LogCatcher setup in every process before process-specific setup. Main-only essential work must be separated from nonessential shared startup without breaking diagnostics or overlays.
+- `NetSpeedManager` still reposts its one-second runnable while screen-off. `FloatingWindowManager.onTrimMemory()` releases all Main ElementRuntimeResolver instances at its threshold and folds windows; ownership and active-task safety need explicit review.
+- Heavy already has an idle-stop policy that counts active mini-apps, Heavy pages, modules and call-recording work. New timer/mini-app workloads must participate correctly so Heavy neither exits too early nor stays resident unnecessarily.
+- Branch 045's README still records CI run #2032 as pending. Verify the actual Actions run before treating Branch 045 as build-verified. No physical-device baseline or 2 GB result is present in the source audit.
+
+This comparison refines the implementation sequence: fix folder dismissal through existing IPC first; reduce the resident Home Grid projection; then migrate non-Reader mini-app content with dedicated lifecycle adapters; finally reduce startup/trim work and validate on-device.
+
 ## Implementation sequence
 
 1. **Baseline and launch correctness**
@@ -121,7 +142,7 @@ Audit memory-trim ownership. The generic trim path must not indiscriminately rel
 
 3. **Move non-Reader floating content to Heavy**
    - Move floating Dictionary content and text-selection popup first.
-   - Add dedicated Heavy factories/adapters for Dictionary, Translation, Pomodoro and Notes; do not route them to a generic placeholder.
+   - Add/activate dedicated Heavy factories/adapters for Dictionary, Translation and Pomodoro; activate and validate the existing Notes Heavy factory with the minimum IME bridge. Do not route these apps to a generic placeholder.
    - Keep Main window shell/folded buttons; use existing SurfaceControl/IPC architecture for Heavy content.
    - Preserve Notes IME, Dictionary/Translation state, Pomodoro timing, and mini-app sleep/restore/close semantics.
    - Verify Heavy stops when work is complete and remains alive only for genuine active work.
