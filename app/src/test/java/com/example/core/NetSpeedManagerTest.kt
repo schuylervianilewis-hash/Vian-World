@@ -41,4 +41,12 @@ class NetSpeedManagerTest {
         assertTrue(speed.totalValue.toDouble() > 0.0)
         assertEquals("MB/s", speed.totalUnit)
     }
+    @Test
+    fun screenOffStateDoesNotSchedulePollingAndScreenOnCanResumeIt() {
+        assertTrue(NetSpeedManager.shouldScheduleNextTick(isRunning = true, isScreenOn = true))
+        assertTrue(NetSpeedManager.shouldScheduleNextTick(isRunning = false, isScreenOn = true).not())
+        assertTrue(NetSpeedManager.shouldScheduleNextTick(isRunning = true, isScreenOn = false).not())
+        assertTrue(NetSpeedManager.shouldScheduleNextTick(isRunning = false, isScreenOn = false).not())
+    }
+
 }
