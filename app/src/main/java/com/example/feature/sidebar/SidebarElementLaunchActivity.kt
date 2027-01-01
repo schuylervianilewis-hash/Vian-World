@@ -271,6 +271,16 @@ class SidebarElementLaunchActivity : SimpleActivity() {
                 val childId = folder.items[which]
                 val child = ElementIdParser.parse(this, childId)
                 if (child != null) {
+                    // The folder itself is a keep-open action. Recompute the close disposition
+                    // for each selected child so locked app/PWA launches close Sidebar too,
+                    // while child toggles and mini-app actions still leave Sidebar open.
+                    closeSidebarAfterLaunch =
+                        SidebarLaunchDisposition.shouldCloseSidebarAfterSuccessfulLaunch(child)
+                    LogKeeper.log(
+                        this,
+                        TAG,
+                        "FOLDER_CHILD_DISPOSITION element=$childId route=${child::class.java.simpleName} closeSidebar=$closeSidebarAfterLaunch"
+                    )
                     authorizeAndExecute(childId, child.label, child)
                 } else {
                     Toast.makeText(this, "This folder item is no longer available", Toast.LENGTH_SHORT).show()
