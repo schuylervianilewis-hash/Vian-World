@@ -31,7 +31,9 @@ class SidebarAppsManager(
     private val prefs: SharedPreferences,
     private val coroutineScope: CoroutineScope,
     private val prefKey: String,
-    private val onAppsUpdated: () -> Unit
+    private val onAppsUpdated: () -> Unit,
+    /** False for the resident Home Grid, which resolves each element only when needed. */
+    private val loadConfiguredItems: Boolean = true
 ) {
 
     var activeItems = listOf<SidebarItem>()
@@ -53,6 +55,10 @@ class SidebarAppsManager(
         pageId: String? = null,
         onComplete: ((List<AppInfo>) -> Unit)? = null
     ) {
+        if (!loadConfiguredItems) {
+            onComplete?.invoke(emptyList())
+            return
+        }
         if (com.example.core.LogKeeper.getProcessName(context).endsWith(":heavy")) {
             coroutineScope.launch(Dispatchers.IO) {
                 val apps = com.example.feature.heavy.HeavyAppsDataProvider.scanInstalledApps(context, precacheIcons = true)
@@ -188,19 +194,21 @@ class SidebarAppsManager(
     }
 
     init {
-        try {
-            prefs.registerOnSharedPreferenceChangeListener(prefsListener)
-        } catch (e: Exception) {}
-        try {
-            val filter = IntentFilter("com.example.UPDATE_SIDEBAR_ICONS")
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                context.registerReceiver(iconUpdateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-            } else {
-                context.registerReceiver(iconUpdateReceiver, filter)
+        if (loadConfiguredItems) {
+            try {
+                prefs.registerOnSharedPreferenceChangeListener(prefsListener)
+            } catch (_: Exception) {}
+            try {
+                val filter = IntentFilter("com.example.UPDATE_SIDEBAR_ICONS")
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    context.registerReceiver(iconUpdateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    context.registerReceiver(iconUpdateReceiver, filter)
+                }
+            } catch (_: Exception) {}
+            coroutineScope.launch(Dispatchers.IO) {
+                ElementMetadataStore.migrateLegacyElements(context)
             }
-        } catch (_: Exception) {}
-        coroutineScope.launch(Dispatchers.IO) {
-            ElementMetadataStore.migrateLegacyElements(context)
         }
     }
 
@@ -224,7 +232,26 @@ class SidebarAppsManager(
         }
     }
 
+    fun invalidateIconCacheForElement(elementId: String?) {
+        if (elementId.isNullOrBlank()) {
+            iconCache.evictAll()
+            com.example.core.IconCacheManager.invalidateMemoryCache()
+            return
+        }
+        val parsed = parseId(elementId)
+        val customTargetId = if (parsed is SidebarItem.Folder) "folder:${parsed.uuid}" else elementId
+        iconCache.remove(elementId)
+        iconCache.remove("custom_$elementId")
+        com.example.core.IconCacheManager.evictCustomIcon(customTargetId)
+        when (parsed) {
+            is SidebarItem.Link -> com.example.core.IconCacheManager.evictLinkIcon(parsed.uuid)
+            is SidebarItem.Pwa -> com.example.core.IconCacheManager.evictPwaIcon(parsed.pwaId)
+            else -> Unit
+        }
+    }
+
     fun ensureLoaded() {
+        if (!loadConfiguredItems) return
         if (!hasLoadedOnce) {
             coroutineScope.launch {
                 loadActiveApps()
@@ -694,6 +721,7 @@ class SidebarAppsManager(
     }
 
     fun reloadActiveApps() {
+        if (!loadConfiguredItems) return
         coroutineScope.launch {
             loadActiveApps()
             withContext(Dispatchers.Main) {
