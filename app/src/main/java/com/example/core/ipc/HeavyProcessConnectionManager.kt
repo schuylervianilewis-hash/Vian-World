@@ -670,6 +670,15 @@ class HeavyProcessConnectionManager internal constructor(
                             safeLog("HeavyProcessConnectionManager", "Executing CLOSE_WINDOW from Heavy")
                             com.example.feature.sidebar.SidebarWindowCoordinator.getInstance(ctx).closeSidebar()
                         }
+                        MainActionType.RELEASE_HEAVY_CONSUMER -> {
+                            val consumerTag = request.targetId
+                            if (consumerTag.isNullOrBlank()) {
+                                safeLog("HeavyProcessConnectionManager", "RELEASE_HEAVY_CONSUMER rejected: empty tag")
+                            } else {
+                                safeLog("HeavyProcessConnectionManager", "Executing RELEASE_HEAVY_CONSUMER id=$consumerTag")
+                                releaseConsumer(consumerTag, reason = "heavy_activity_finished")
+                            }
+                        }
                         MainActionType.SET_DIMMED -> {
                             val dimmed = request.parameters["dimmed"]?.toBoolean() ?: false
                             safeLog("HeavyProcessConnectionManager", "Executing SET_DIMMED($dimmed) from Heavy")

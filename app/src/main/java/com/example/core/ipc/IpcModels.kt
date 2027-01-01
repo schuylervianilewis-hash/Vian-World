@@ -178,6 +178,7 @@ enum class MainActionType {
     OPEN_CONTAINER,
     DISMISS_ALL,
     SET_DIMMED,
+    RELEASE_HEAVY_CONSUMER,
     CUSTOM
 }
 

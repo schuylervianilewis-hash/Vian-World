@@ -26,11 +26,13 @@ class SidebarElementLaunchActivity : SimpleActivity() {
 
     private var containerId: String = "sidebar"
     private var closeSidebarAfterLaunch = false
+    private var heavyConsumerTag: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         containerId = intent.getStringExtra(EXTRA_CONTAINER_ID) ?: "sidebar"
         closeSidebarAfterLaunch = intent.getBooleanExtra(EXTRA_CLOSE_SIDEBAR, false)
+        heavyConsumerTag = intent.getStringExtra(EXTRA_HEAVY_CONSUMER_TAG).orEmpty()
 
         val elementId = intent.getStringExtra(EXTRA_ELEMENT_ID)
         if (elementId.isNullOrBlank()) {
@@ -178,6 +180,27 @@ class SidebarElementLaunchActivity : SimpleActivity() {
         }
     }
 
+    override fun onDestroy() {
+        if (heavyConsumerTag.isNotBlank()) {
+            val releaseResult = try {
+                com.example.core.ipc.HeavyProcessHost.getInstance(this)
+                    .requestReleaseConsumer(heavyConsumerTag)
+            } catch (error: Throwable) {
+                com.example.core.ipc.IpcResult.error(
+                    com.example.core.ipc.IpcErrorCode.UNKNOWN_ERROR,
+                    error.message ?: "Heavy consumer release failed"
+                )
+            }
+            LogKeeper.log(
+                this,
+                TAG,
+                "HEAVY_CONSUMER_RELEASE_RESULT id=$heavyConsumerTag success=${releaseResult.success}"
+            )
+            heavyConsumerTag = ""
+        }
+        super.onDestroy()
+    }
+
     private fun executeSidebarItem(item: SidebarItem, elementId: String) {
         when (item) {
             is SidebarItem.Folder -> showFolder(item)
@@ -299,6 +322,7 @@ class SidebarElementLaunchActivity : SimpleActivity() {
         const val ACTION_ELEMENT_AUTHENTICATED = "com.example.SIDEBAR_ELEMENT_AUTHENTICATED"
         const val EXTRA_CONTAINER_ID = "CONTAINER_ID"
         const val EXTRA_CLOSE_SIDEBAR = "CLOSE_SIDEBAR"
+        const val EXTRA_HEAVY_CONSUMER_TAG = "HEAVY_CONSUMER_TAG"
         private const val TAG = "SidebarElementLaunch"
     }
 }

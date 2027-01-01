@@ -11,6 +11,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.fossify.commons.helpers.ensureBackgroundThread
 import shura.home.helpers.AppLockManager
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import com.example.core.ipc.HeavyConnectionListener
+import com.example.core.ipc.HeavyProcessConnectionManager
 
 /**
  * Shared lock store backed by SidebarHomeElementProvider. Room is queried only in the provider's
@@ -310,17 +314,59 @@ object SidebarElementLockStore {
             Handler(Looper.getMainLooper()).post {
                 if (locked) {
                     onLocked()
-                    try {
-                        context.startActivity(
-                            Intent(context, com.example.feature.sidebar.SidebarElementLaunchActivity::class.java)
-                                .putExtra(com.example.feature.sidebar.SidebarElementLaunchActivity.EXTRA_ELEMENT_ID, elementId)
-                                .putExtra(com.example.feature.sidebar.SidebarElementLaunchActivity.EXTRA_ELEMENT_TITLE, title)
-                                .putExtra(com.example.feature.sidebar.SidebarElementLaunchActivity.EXTRA_CONTAINER_ID, containerId)
-                                .putExtra(com.example.feature.sidebar.SidebarElementLaunchActivity.EXTRA_CLOSE_SIDEBAR, closeSidebar)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    } catch (_: Exception) {
-                        Toast.makeText(context, "Unable to authenticate this Sidebar element", Toast.LENGTH_SHORT).show()
+                    // SidebarElementLaunchActivity runs in :heavy. Acquire the Main-owned
+                    // connection before launching it so its typed close/release callbacks
+                    // are registered even when no other Heavy page or mini-app is active.
+                    val consumerTag = "locked_sidebar_launch_" + UUID.randomUUID().toString()
+                    val connectionManager = HeavyProcessConnectionManager.getInstance(context)
+                    val mainHandler = Handler(Looper.getMainLooper())
+                    val launchStarted = AtomicBoolean(false)
+                    lateinit var listener: HeavyConnectionListener
+                    lateinit var launchActivity: () -> Unit
+                    val timeout = Runnable {
+                        if (launchStarted.compareAndSet(false, true)) {
+                            connectionManager.removeListener(listener)
+                            connectionManager.releaseConsumer(consumerTag, reason = "locked_activity_connect_timeout")
+                            Toast.makeText(context, "Unable to start secure Sidebar launch", Toast.LENGTH_SHORT).show()
+                            LogKeeper.log(context, "SidebarElementLock", "HEAVY_CONNECT_TIMEOUT element=$elementId")
+                        }
+                    }
+                    launchActivity = {
+                        if (launchStarted.compareAndSet(false, true)) {
+                            mainHandler.removeCallbacks(timeout)
+                            connectionManager.removeListener(listener)
+                            try {
+                                context.startActivity(
+                                    Intent(context, com.example.feature.sidebar.SidebarElementLaunchActivity::class.java)
+                                        .putExtra(com.example.feature.sidebar.SidebarElementLaunchActivity.EXTRA_ELEMENT_ID, elementId)
+                                        .putExtra(com.example.feature.sidebar.SidebarElementLaunchActivity.EXTRA_ELEMENT_TITLE, title)
+                                        .putExtra(com.example.feature.sidebar.SidebarElementLaunchActivity.EXTRA_CONTAINER_ID, containerId)
+                                        .putExtra(com.example.feature.sidebar.SidebarElementLaunchActivity.EXTRA_CLOSE_SIDEBAR, closeSidebar)
+                                        .putExtra(com.example.feature.sidebar.SidebarElementLaunchActivity.EXTRA_HEAVY_CONSUMER_TAG, consumerTag)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            } catch (error: Exception) {
+                                connectionManager.releaseConsumer(consumerTag, reason = "locked_activity_start_failed")
+                                Toast.makeText(context, "Unable to authenticate this Sidebar element", Toast.LENGTH_SHORT).show()
+                                LogKeeper.logError(context, "SidebarElementLock", "Unable to start locked launch Activity for $elementId", error)
+                            }
+                        }
+                    }
+                    listener = object : HeavyConnectionListener {
+                        override fun onConnected() {
+                            mainHandler.post { launchActivity() }
+                        }
+
+                        override fun onHeavyProcessDied() {
+                            mainHandler.post { timeout.run() }
+                        }
+                    }
+                    connectionManager.addListener(listener)
+                    connectionManager.acquireConsumer(consumerTag, reason = "locked_sidebar_element:$elementId")
+                    if (connectionManager.state == com.example.core.ipc.ConnectionState.CONNECTED) {
+                        launchActivity()
+                    } else {
+                        mainHandler.postDelayed(timeout, 15_000L)
                     }
                 } else {
                     onUnlocked()

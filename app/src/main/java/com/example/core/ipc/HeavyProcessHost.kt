@@ -200,6 +200,19 @@ open class HeavyProcessHost internal constructor(private val context: Context? =
         )
     }
 
+    /** Releases a temporary Main-owned Heavy consumer after a Heavy Activity finishes. */
+    fun requestReleaseConsumer(consumerTag: String): IpcResult {
+        if (consumerTag.isBlank()) {
+            return IpcResult.error(IpcErrorCode.MARSHAL_ERROR, "Missing Heavy consumer tag")
+        }
+        return requestMainAction(
+            MainCommandRequest(
+                action = MainActionType.RELEASE_HEAVY_CONSUMER,
+                targetId = consumerTag
+            )
+        )
+    }
+
     /**
      * Requests the Main process to dim or undim the Sidebar window.
      */

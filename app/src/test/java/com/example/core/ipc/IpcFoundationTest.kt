@@ -297,6 +297,26 @@ class IpcFoundationTest {
         assertEquals(1, commandCount.get()) // Handler was not invoked again
     }
     @Test
+    fun heavyHostRequestsReleaseOfTemporaryMainConsumerThroughTypedIpc() {
+        val host = HeavyProcessHost(context = null)
+        var received: MainCommandRequest? = null
+        host.onCallbackRegistered(object : IMainCallbackContract {
+            override fun onHeavyEvent(eventJson: String): String = IpcResult.success().toJson()
+
+            override fun requestMainAction(requestJson: String): String {
+                received = MainCommandRequest.fromJson(requestJson)
+                return IpcResult.success("release queued").toJson()
+            }
+        })
+
+        val result = host.requestReleaseConsumer("locked_sidebar_launch_test")
+
+        assertTrue(result.success)
+        assertEquals(MainActionType.RELEASE_HEAVY_CONSUMER, received?.action)
+        assertEquals("locked_sidebar_launch_test", received?.targetId)
+    }
+
+    @Test
     fun heavyHostRequestsSidebarCloseThroughTypedMainCallback() {
         val host = HeavyProcessHost(context = null)
         var received: MainCommandRequest? = null
