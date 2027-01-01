@@ -334,7 +334,7 @@ object SidebarElementLockStore {
                     launchActivity = {
                         if (launchStarted.compareAndSet(false, true)) {
                             mainHandler.removeCallbacks(timeout)
-                            connectionManager.removeListener(listener)
+                            listener?.let(connectionManager::removeListener)
                             try {
                                 context.startActivity(
                                     Intent(context, com.example.feature.sidebar.SidebarElementLaunchActivity::class.java)

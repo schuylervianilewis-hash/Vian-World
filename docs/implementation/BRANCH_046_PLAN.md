@@ -4,7 +4,7 @@
 **Branch:** `feature/046-low-memory-main-heavy-runtime-split-20270101`  
 **Base:** Branch 045, commit `990bda6c489dc89b004c825dd1b7dad0d97f2e69`  
 **Default branch:** `main` (`000`)  
-**Document status:** Planning and source-audit baseline only. No application implementation is authorized by this document.
+**Document status:** Implementation in progress on Branch 046. Source changes are being landed in scoped batches; CI and on-device validation remain required.
 
 ## Goal
 
@@ -125,6 +125,28 @@ The plan was compared against Branch 045 HEAD `990bda6c489dc89b004c825dd1b7dad0d
 
 This comparison refines the implementation sequence: fix folder dismissal through existing IPC first; reduce the resident Home Grid projection while keeping folder icons fast; then migrate Dictionary, Translation and Pomodoro with dedicated lifecycle adapters; finally reduce startup/trim work and validate on-device. Notes remain untouched.
 
+## Implementation progress — 2027-01-01
+
+**Implemented in the current Branch 046 work:**
+
+- The resident Home Grid no longer loads or retains `SidebarAppsManager.activeItems`. It keeps the existing compact grid IDs/layout and resolves full element models again only when tapped or long-pressed. Folder child models remain scoped to the open folder popup.
+- Folder icons continue through the same immediate icon-loading path as ordinary elements. The bounded icon cache now survives ordinary UI-hidden trims; severe memory pressure still evicts it. Home Grid icon invalidation is targeted when an element ID is supplied, including lock-state changes.
+- Locked Sidebar launches now acquire a temporary Heavy connection before starting `SidebarElementLaunchActivity`, so Heavy-to-Main typed IPC is actually registered. The Activity sends typed close and consumer-release requests. Nested folder child disposition is recalculated for each child.
+- Main's Heavy close action now routes through `SidebarManager.closeSidebar()` so manager state and runtime cleanup are updated as well as the window.
+- Internet Speed Monitor cancels its pending one-second tick while the display is off and resumes with a fresh TrafficStats baseline when the display turns on. Initial screen state is read from `PowerManager.isInteractive`.
+- Added unit coverage for the screen-off scheduling policy, icon-cache trim policy, and typed close/release IPC request payloads.
+- Added close-request/animation-finished diagnostics to distinguish a request from an actual Sidebar detach.
+
+**Still pending:**
+
+- Runtime validation of unlocked folder-child app/PWA launches on-device; current source already invokes the close callback, so logs must establish whether the callback or window detach is failing.
+- Full on-demand widget/multi-cell lifecycle verification and remaining Main startup/trim minimisation.
+- Dedicated Heavy factories and lifecycle/IPC routing for Dictionary, Translation and Pomodoro. Notes remain protected and out of scope.
+- Moving the Dictionary selection popup to Heavy with a safe Main-process handoff path.
+- Reader image-free regression verification and TTS-safe fold/unfold validation.
+- Full Android CI for the latest commit and device measurements on the 3 GB Redmi A5 / 2 GB stress floor.
+
+No 2 GB reliability or performance improvement is claimed until automated and on-device validation is complete.
 ## Implementation sequence
 
 1. **Baseline and launch correctness**
