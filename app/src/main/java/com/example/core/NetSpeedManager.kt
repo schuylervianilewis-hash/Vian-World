@@ -56,11 +56,16 @@ class NetSpeedManager(
                     }
                 }
             } else {
+                // A screen-off callback can race with an already queued tick. Do not keep
+                // reposting a one-second runnable while the display is off.
                 diagnosticsContext?.let {
                     LogKeeper.recordWorkSample(it, "InternetSpeedMonitor", "screen_off_tick")
                 }
+                return
             }
-            handler.postDelayed(this, 1000L)
+            if (shouldScheduleNextTick(isRunning, isScreenOn)) {
+                handler.postDelayed(this, 1000L)
+            }
         }
     }
 
@@ -71,7 +76,9 @@ class NetSpeedManager(
         lastRxBytes = TrafficStats.getTotalRxBytes()
         lastTxBytes = TrafficStats.getTotalTxBytes()
         lastTimestamp = System.currentTimeMillis()
-        handler.postDelayed(tickRunnable, 1000L)
+        if (shouldScheduleNextTick(isRunning, isScreenOn)) {
+            handler.postDelayed(tickRunnable, 1000L)
+        }
     }
 
     fun stop() {
@@ -86,11 +93,18 @@ class NetSpeedManager(
         if (changed) diagnosticsContext?.let {
             LogKeeper.recordComponentState(it, "InternetSpeedMonitor", if (screenOn) "SCREEN_ON" else "SCREEN_OFF")
         }
-        if (screenOn && isRunning) {
-            // Reset base sample counters so we don't calculate a huge artificial spike after sleeping
+        if (!screenOn) {
+            // Cancel the pending tick immediately; screen-off monitoring must be fully idle.
+            handler.removeCallbacks(tickRunnable)
+        } else if (isRunning) {
+            // Reset counters so screen-off traffic cannot become a false speed spike.
             lastRxBytes = TrafficStats.getTotalRxBytes()
             lastTxBytes = TrafficStats.getTotalTxBytes()
             lastTimestamp = System.currentTimeMillis()
+            handler.removeCallbacks(tickRunnable)
+            if (shouldScheduleNextTick(isRunning, isScreenOn)) {
+                handler.postDelayed(tickRunnable, 1000L)
+            }
         }
     }
 
@@ -117,6 +131,9 @@ class NetSpeedManager(
     }
 
     companion object {
+        internal fun shouldScheduleNextTick(isRunning: Boolean, isScreenOn: Boolean): Boolean =
+            isRunning && isScreenOn
+
         private const val ONE_MB = 1024L * 1024L
         private const val ONE_KB = 1024L
 
