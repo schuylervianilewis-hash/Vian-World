@@ -725,7 +725,6 @@ class HybridGridPageView(
                             
                             label.text = parsed.label
                             
-                            val isForceStop = (parsed is SidebarItem.SystemAction && parsed.action == "force_stop_running_apps")
                             label.alpha = 1.0f
 
                             val isInternetPause = parsed is SidebarItem.SystemAction && parsed.action == "internet_pause"
