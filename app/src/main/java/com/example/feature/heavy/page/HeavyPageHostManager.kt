@@ -1183,7 +1183,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
 
         mainHandler.post {
             try {
-                LogKeeper.log(context, TAG, "Releasing SurfaceControlViewHost for '$pageId' in :heavy")
+                LogKeeper.log(context, TAG, "Releasing SurfaceControlViewHost for '${holder.pageId}' container='${holder.containerId}' in :heavy")
                 (holder.pageView as? CompassPageView)?.stopListening()
                 (holder.pageView as? SchedulerPageView)?.cleanup()
                 (holder.pageView as? AppTrackerPageView)?.cleanup()
@@ -1245,9 +1245,9 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                 (holder.containerView.getChildAt(0) as? com.example.feature.sidebar.SidebarPageControllable)?.onPageUnselected()
                 windowManager.removeViewImmediate(holder.containerView)
                 holder.isAttached = false
-                LogKeeper.log(context, TAG, "Unmounted page window '$pageId' in :heavy")
+                LogKeeper.log(context, TAG, "Unmounted page window '${holder.pageId}' container='${holder.containerId}' in :heavy")
             } catch (e: Throwable) {
-                LogKeeper.log(context, TAG, "Failed to remove window for '$pageId': ${e.message}")
+                LogKeeper.log(context, TAG, "Failed to remove window for '${holder.pageId}' container='${holder.containerId}': ${e.message}")
             }
         }
     }
