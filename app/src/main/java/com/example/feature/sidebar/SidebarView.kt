@@ -36,6 +36,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 
+internal fun shouldSelectSidebarPageHolder(
+    isAttached: Boolean,
+    adapterPosition: Int,
+    currentItem: Int
+): Boolean = isAttached &&
+    adapterPosition != RecyclerView.NO_POSITION &&
+    adapterPosition == currentItem
+
 @SuppressLint("ViewConstructor")
 class SidebarView(
     context: Context,
@@ -1132,10 +1140,11 @@ class SidebarView(
         }
 
         fun reconcileSelection() {
-            val position = bindingAdapterPosition
-            val shouldBeSelected = itemView.isAttachedToWindow &&
-                position != RecyclerView.NO_POSITION &&
-                position == viewPager.currentItem
+            val shouldBeSelected = shouldSelectSidebarPageHolder(
+                isAttached = itemView.isAttachedToWindow,
+                adapterPosition = bindingAdapterPosition,
+                currentItem = viewPager.currentItem
+            )
             setSelected(shouldBeSelected)
         }
 
