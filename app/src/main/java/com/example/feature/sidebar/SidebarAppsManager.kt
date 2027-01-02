@@ -618,6 +618,49 @@ class SidebarAppsManager(
                                     packageName.takeIf { it.isNotBlank() }?.let { loadIcon(it) }
                                 }
                             }
+                            is SidebarItem.Link -> {
+                                val meta = ElementMetadataStore.get(context, child.id)
+                                if (ElementMetadataStore.isCustomLinkIcon(context, child.uuid, meta)) {
+                                    null
+                                } else {
+                                    var bitmap = com.example.core.IconCacheManager.getLinkIcon(
+                                        context,
+                                        child.uuid,
+                                        meta?.iconPath ?: child.iconPath
+                                    )
+                                    if (bitmap == null && meta != null && meta.target.isNotEmpty() &&
+                                        ElementMetadataStore.tryBeginFaviconFetch(context, child.uuid, meta.target)
+                                    ) {
+                                        try {
+                                            val downloaded = com.example.core.FaviconFetcher.fetchAndCacheSiteIcon(
+                                                context,
+                                                child.uuid,
+                                                meta.target
+                                            )
+                                            if (downloaded != null) {
+                                                val currentMeta = ElementMetadataStore.get(context, child.id)
+                                                if (currentMeta != null && currentMeta.target == meta.target &&
+                                                    !ElementMetadataStore.isCustomLinkIcon(context, child.uuid, currentMeta)
+                                                ) {
+                                                    ElementMetadataStore.save(context, currentMeta.copy(iconPath = downloaded))
+                                                    bitmap = com.example.core.IconCacheManager.getLinkIcon(
+                                                        context,
+                                                        child.uuid,
+                                                        downloaded
+                                                    )
+                                                } else {
+                                                    java.io.File(downloaded).delete()
+                                                }
+                                            }
+                                        } finally {
+                                            ElementMetadataStore.finishFaviconFetch(child.uuid, meta.target)
+                                        }
+                                    }
+                                    bitmap
+                                }
+                            }
+                            is SidebarItem.FloatingTrigger ->
+                                getIconBitmap(child.targetId)?.let { getBitmapFromDrawable(BubbleDrawable(it)) }
                             else -> null
                         }
                     }
