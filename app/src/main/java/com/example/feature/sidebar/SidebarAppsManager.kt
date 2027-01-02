@@ -57,6 +57,11 @@ private class FolderPreviewLoad {
     }
 
     @Synchronized
+    fun publishIfValid(publish: () -> Unit) {
+        if (!invalidated) publish()
+    }
+
+    @Synchronized
     fun complete(bitmap: Bitmap?) {
         if (completed) return
         result = if (invalidated) null else bitmap
@@ -262,6 +267,8 @@ class SidebarAppsManager(
             context.unregisterReceiver(iconUpdateReceiver)
         } catch (_: Exception) {}
         updateListeners.clear()
+        pendingFolderPreviewLoads.values.forEach { it.invalidate() }
+        pendingFolderPreviewLoads.clear()
         activeItems = emptyList()
         allInstalledApps = emptyList()
         hasLoadedOnce = false
@@ -622,7 +629,9 @@ class SidebarAppsManager(
                         var composite: Bitmap? = null
                         try {
                             composite = loadFolderPreviewBitmap(parsed)
-                            if (composite != null) iconCache.put(previewCacheKey, composite)
+                            if (composite != null) {
+                                previewLoad.publishIfValid { iconCache.put(previewCacheKey, composite) }
+                            }
                         } finally {
                             withContext(NonCancellable + Dispatchers.Main) {
                                 previewLoad.complete(composite)
