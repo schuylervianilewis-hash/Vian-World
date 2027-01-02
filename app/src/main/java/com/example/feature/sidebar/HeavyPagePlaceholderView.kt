@@ -27,6 +27,7 @@ import com.example.core.ipc.HeavyCommandType
 import com.example.core.ipc.HeavyConnectionListener
 import com.example.core.ipc.HeavyEvent
 import com.example.core.ipc.HeavyProcessConnectionManager
+import com.example.core.ipc.HeavyPageHostIdentity
 import java.util.UUID
 
 /** Resolves one page move for finite pagers and the Int.MAX_VALUE looped Sidebar adapter. */
@@ -63,6 +64,7 @@ class HeavyPagePlaceholderView(
 ) : FrameLayout(context), SidebarPageControllable, HeavyConnectionListener {
 
     private val connectionManager = HeavyProcessConnectionManager.getInstance(context)
+    private val surfaceHostId = HeavyPageHostIdentity.key(containerId, config.id)
     private val consumerTagPrefix = "HeavyPage_${config.id}_${UUID.randomUUID().toString().take(6)}"
     private var activeConsumerTag = consumerTagPrefix
 
@@ -130,7 +132,7 @@ class HeavyPagePlaceholderView(
                 if (isSelected) {
                     if (isEmbeddedAttached) {
                         SURFACE_REQUEST_EXECUTOR.execute {
-                            connectionManager.relayoutSurfaceHost(config.id, width, height)
+                            connectionManager.relayoutSurfaceHost(surfaceHostId, width, height)
                         }
                     } else if (isSurfaceReady && connectionManager.isConnected) {
                         requestEmbeddedSurfaceCreation()
@@ -148,7 +150,7 @@ class HeavyPagePlaceholderView(
                 if (isSelected && isMountRequested) {
                     SURFACE_REQUEST_EXECUTOR.execute {
                         if (isSelected && !isSurfaceReady && surfaceRequestGeneration == destroyedGeneration) {
-                            connectionManager.releaseSurfaceHost(config.id)
+                            connectionManager.releaseSurfaceHost(surfaceHostId)
                         }
                     }
                 }
@@ -190,6 +192,7 @@ class HeavyPagePlaceholderView(
             putString("pageId", config.id)
             putString("pageType", config.type)
             putString("containerId", containerId)
+            putString("hostId", surfaceHostId)
             putBinder("hostToken", hostToken)
             putInt("displayId", displayId)
             putInt("width", width)
@@ -384,7 +387,7 @@ class HeavyPagePlaceholderView(
                 commandId = "back_${config.id}_${System.currentTimeMillis()}",
                 type = HeavyCommandType.DISPATCH_PAGE_BACK,
                 targetId = config.id,
-                payload = mapOf("pageId" to config.id)
+                payload = mapOf("pageId" to config.id, "containerId" to containerId)
             ),
             autoConnect = false
         )
@@ -465,7 +468,8 @@ class HeavyPagePlaceholderView(
     override fun onHeavyEvent(event: HeavyEvent) {
         val action = event.payload["action"]
         val targetPageId = event.payload["pageId"] ?: event.sourceId
-        if (targetPageId != config.id) return
+        val targetContainerId = event.payload["containerId"]
+        if (targetPageId != config.id || (targetContainerId != null && targetContainerId != containerId)) return
 
         when (action) {
             "page_height_changed" -> {
@@ -755,6 +759,7 @@ class HeavyPagePlaceholderView(
             targetId = config.id,
             payload = mapOf(
                 "pageId" to config.id,
+                "containerId" to containerId,
                 "x" to rect.left.toString(),
                 "y" to rect.top.toString(),
                 "width" to rect.width().toString(),
@@ -773,7 +778,8 @@ class HeavyPagePlaceholderView(
             type = HeavyCommandType.UNMOUNT_PAGE,
             targetId = config.id,
             payload = mapOf(
-                "pageId" to config.id
+                "pageId" to config.id,
+                "containerId" to containerId
             )
         )
         connectionManager.sendCommand(command, autoConnect = false)
