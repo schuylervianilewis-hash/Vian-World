@@ -616,12 +616,14 @@ class SidebarAppsManager(
                 val previewLoad = pendingFolderPreviewLoads.computeIfAbsent(previewCacheKey) {
                     FolderPreviewLoad()
                 }
+                val iconReference = java.lang.ref.WeakReference(icon)
                 previewLoad.addListener { composite ->
-                    if (composite != null &&
-                        icon.getTag(com.example.R.id.sidebar_icon_binding_token) === bindingToken
+                    val targetIcon = iconReference.get()
+                    if (composite != null && targetIcon != null &&
+                        targetIcon.getTag(com.example.R.id.sidebar_icon_binding_token) === bindingToken
                     ) {
-                        icon.clearColorFilter()
-                        icon.setImageBitmap(composite)
+                        targetIcon.clearColorFilter()
+                        targetIcon.setImageBitmap(composite)
                     }
                 }
                 if (previewLoad.startIfNeeded()) {
