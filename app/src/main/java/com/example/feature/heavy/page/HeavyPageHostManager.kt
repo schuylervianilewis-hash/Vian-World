@@ -23,6 +23,7 @@ import com.example.core.ipc.HeavyCommand
 import com.example.core.ipc.HeavyEvent
 import com.example.core.ipc.HeavyEventType
 import com.example.core.ipc.HeavyProcessHost
+import com.example.core.ipc.HeavyPageHostIdentity
 import com.example.core.AppWidgetHelper
 import com.example.core.PageManager
 import com.example.core.SidebarPage
@@ -150,6 +151,8 @@ class HeavyPageHostManager private constructor(private val context: Context) {
     }
 
     private data class PageWindowHolder(
+        val hostId: String,
+        val containerId: String,
         val pageId: String,
         val pageType: String,
         val containerView: FrameLayout,
@@ -159,6 +162,8 @@ class HeavyPageHostManager private constructor(private val context: Context) {
     )
 
     private class EmbeddedHostHolder(
+        val hostId: String,
+        val containerId: String,
         val pageId: String,
         val pageType: String,
         val host: Any, // SurfaceControlViewHost on API 30+
@@ -176,6 +181,8 @@ class HeavyPageHostManager private constructor(private val context: Context) {
      */
     fun mountPage(command: HeavyCommand): IpcResult {
         val pageId = command.payload["pageId"] ?: command.targetId ?: ""
+        val containerId = command.payload["containerId"] ?: "sidebar"
+        val hostId = HeavyPageHostIdentity.key(containerId, pageId)
         val pageType = command.payload["pageType"] ?: ""
         val x = command.payload["x"]?.toIntOrNull() ?: 0
         val y = command.payload["y"]?.toIntOrNull() ?: 0
@@ -193,7 +200,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
         mainHandler.post {
             try {
                 // Idempotency check: if page is already mounted and attached, preserve it and update bounds
-                val existing = activeWindows[pageId]
+                val existing = activeWindows[hostId]
                 if (existing != null && existing.isAttached) {
                     LogKeeper.log(context, TAG, "Page '$pageId' already mounted in :heavy; updating bounds idempotently")
                     updateBoundsInternal(existing, x, y, width, height, readyToShow)
@@ -210,7 +217,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     HeavyPageSwipeFrameLayout(
                         context = context,
                         swipeEnabled = true,
-                        onSwipe = { direction -> reportHorizontalPageSwipe(pageId, direction) }
+                        onSwipe = { direction -> reportHorizontalPageSwipe(pageId, containerId, direction) }
                     )
                 } else {
                     FrameLayout(context)
@@ -226,7 +233,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     "calculator" -> {
                         LogKeeper.log(context, TAG, "Instantiating CalculatorPageView in :heavy for pageId='$pageId'")
                         CalculatorPageView(context) { newH ->
-                            reportDesiredPageHeight(pageId, newH)
+                            reportDesiredPageHeight(pageId, newH, containerId)
                         }.apply {
                             onHorizontalPageSwipe = { direction -> reportHorizontalPageSwipe(pageId, direction) }
                         }
@@ -244,7 +251,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                                 HeavyProcessHost.getInstance(context).requestCloseSidebar(containerId)
                             },
                             onDimSidebar = { dimmed ->
-                                if (dimmed) activePopupPageIds[pageId] = true else activePopupPageIds.remove(pageId)
+                                if (dimmed) activePopupPageIds[hostId] = true else activePopupPageIds.remove(hostId)
                                 LogKeeper.log(context, TAG, "HybridGrid requested onDimSidebar($dimmed) from :heavy")
                                 mainHandler.post {
                                     HeavyProcessHost.getInstance(context).requestSetDimmed(dimmed, containerId)
@@ -300,7 +307,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     "widgets_grid", "widgets" -> {
                         val containerId = command.payload["containerId"] ?: "sidebar"
                         LogKeeper.log(context, TAG, "Instantiating WidgetsGridPageView in :heavy for pageId='$pageId', containerId='$containerId'")
-                        AppWidgetHelper.acquireListening(context, widgetConsumerTag(pageId))
+                        AppWidgetHelper.acquireListening(context, widgetConsumerTag(hostId))
                         WidgetsGridPageView(
                             context = context,
                             pageId = pageId,
@@ -452,8 +459,8 @@ class HeavyPageHostManager private constructor(private val context: Context) {
 
                 windowManager.addView(container, lp)
                 (pageView as? com.example.feature.sidebar.SidebarPageControllable)?.onPageSelected()
-                val holder = PageWindowHolder(pageId, pageType, container, lp, isAttached = true, isRevealed = readyToShow)
-                activeWindows[pageId] = holder
+                val holder = PageWindowHolder(hostId, containerId, pageId, pageType, container, lp, isAttached = true, isRevealed = readyToShow)
+                activeWindows[hostId] = holder
                 if (readyToShow) {
                     LogKeeper.log(context, TAG, "Mounted page '$pageId' ($pageType) at ($x, $y) size ${width}x$height in :heavy")
                 } else {
@@ -481,38 +488,42 @@ class HeavyPageHostManager private constructor(private val context: Context) {
         )
     }
 
-    private fun widgetConsumerTag(pageId: String): String = "heavy-page-widget-host:" + pageId
+    private fun widgetConsumerTag(hostId: String): String = "heavy-page-widget-host:" + hostId
 
-    private fun reportHorizontalPageSwipe(pageId: String, direction: Int) {
+    private fun reportHorizontalPageSwipe(pageId: String, containerId: String, direction: Int) {
         if (direction != -1 && direction != 1) return
+        val hostId = HeavyPageHostIdentity.key(containerId, pageId)
         val event = HeavyEvent(
-            eventId = "swipe_${pageId}_${System.currentTimeMillis()}",
+            eventId = "swipe_${hostId}_${System.currentTimeMillis()}",
             type = HeavyEventType.STATE_UPDATED,
-            sourceId = pageId,
+            sourceId = hostId,
             payload = mapOf(
                 "action" to ACTION_PAGE_HORIZONTAL_SWIPE,
                 "pageId" to pageId,
+                "containerId" to containerId,
                 "direction" to direction.toString()
             )
         )
-        LogKeeper.log(context, TAG, "Forwarding Heavy page swipe pageId=$pageId direction=$direction to Main")
+        LogKeeper.log(context, TAG, "Forwarding Heavy page swipe pageId=$pageId containerId=$containerId direction=$direction to Main")
         HeavyProcessHost.getInstance(context).reportEvent(event)
     }
 
-    private fun reportDesiredPageHeight(pageId: String, newHeight: Int) {
+    private fun reportDesiredPageHeight(pageId: String, newHeight: Int, containerId: String) {
         if (newHeight <= 0) return
-        val previous = lastReportedHeights[pageId]
+        val hostId = HeavyPageHostIdentity.key(containerId, pageId)
+        val previous = lastReportedHeights[hostId]
         if (previous == newHeight) return
-        lastReportedHeights[pageId] = newHeight
+        lastReportedHeights[hostId] = newHeight
 
-        LogKeeper.log(context, TAG, "Reporting desired height $newHeight for page '$pageId' from :heavy to Main")
+        LogKeeper.log(context, TAG, "Reporting desired height $newHeight for page '$pageId' container='$containerId' from :heavy to Main")
         val event = HeavyEvent(
-            eventId = "height_${pageId}_${System.currentTimeMillis()}",
+            eventId = "height_${hostId}_${System.currentTimeMillis()}",
             type = HeavyEventType.STATE_UPDATED,
-            sourceId = pageId,
+            sourceId = hostId,
             payload = mapOf(
                 "action" to ACTION_PAGE_HEIGHT_CHANGED,
                 "pageId" to pageId,
+                "containerId" to containerId,
                 "height" to newHeight.toString()
             )
         )
