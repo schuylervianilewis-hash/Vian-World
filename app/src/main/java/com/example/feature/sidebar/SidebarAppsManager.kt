@@ -34,6 +34,7 @@ internal fun folderPreviewChildLimit(folderStyle: Int): Int = if (folderStyle ==
 private class FolderPreviewLoad {
     private var started = false
     private var completed = false
+    private var invalidated = false
     private var result: Bitmap? = null
     private val listeners = mutableListOf<(Bitmap?) -> Unit>()
 
@@ -50,13 +51,19 @@ private class FolderPreviewLoad {
     }
 
     @Synchronized
+    fun invalidate() {
+        invalidated = true
+        listeners.clear()
+    }
+
+    @Synchronized
     fun complete(bitmap: Bitmap?) {
         if (completed) return
-        result = bitmap
+        result = if (invalidated) null else bitmap
         completed = true
         val pending = listeners.toList()
         listeners.clear()
-        pending.forEach { it(bitmap) }
+        pending.forEach { it(result) }
     }
 }
 
@@ -629,6 +636,53 @@ class SidebarAppsManager(
 
     private fun folderPreviewCacheKey(folder: SidebarItem.Folder): String =
         "folder_preview:${folder.id}"
+
+    private fun iconIdentityAliases(elementId: String): Set<String> {
+        val canonicalId = com.example.feature.element.SidebarElementInstanceId.unwrap(elementId)
+        val aliases = linkedSetOf(elementId, canonicalId)
+        when (val parsed = parseId(elementId)) {
+            is SidebarItem.App -> {
+                aliases.add("app:${parsed.packageName}")
+                aliases.add(parsed.packageName)
+            }
+            is SidebarItem.IntentAction -> {
+                val packageName = runCatching {
+                    val intent = Intent.parseUri(parsed.uri, Intent.URI_INTENT_SCHEME)
+                    intent.getPackage() ?: intent.component?.packageName.orEmpty()
+                }.getOrDefault("")
+                if (packageName.isNotBlank()) {
+                    aliases.add("app:$packageName")
+                    aliases.add(packageName)
+                }
+            }
+            is SidebarItem.Link -> {
+                aliases.add("link:${parsed.uuid}")
+                aliases.add(parsed.uuid)
+            }
+            is SidebarItem.Pwa -> {
+                aliases.add("pwa:${parsed.pwaId}")
+                aliases.add(parsed.pwaId)
+            }
+            else -> Unit
+        }
+        return aliases
+    }
+
+    /**
+     * A child icon can change while its parent folder stays in the grid. Invalidate
+     * only that folder's cached composite and any in-flight composition.
+     */
+    fun invalidateFolderPreviewIfContains(folderId: String, changedElementId: String) {
+        val folder = parseId(folderId) as? SidebarItem.Folder ?: return
+        val changedAliases = iconIdentityAliases(changedElementId)
+        val affected = folder.items.any { childId ->
+            iconIdentityAliases(childId).any(changedAliases::contains)
+        }
+        if (!affected) return
+        val key = folderPreviewCacheKey(folder)
+        iconCache.remove(key)
+        pendingFolderPreviewLoads.remove(key)?.invalidate()
+    }
 
     /**
      * Builds the folder preview as one ordinary icon bitmap. Only the child icons
