@@ -235,7 +235,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                         CalculatorPageView(context) { newH ->
                             reportDesiredPageHeight(pageId, newH, containerId)
                         }.apply {
-                            onHorizontalPageSwipe = { direction -> reportHorizontalPageSwipe(pageId, direction) }
+                            onHorizontalPageSwipe = { direction -> reportHorizontalPageSwipe(pageId, containerId, direction) }
                         }
                     }
                     "hybrid_grid", "default_hybrid", "tools" -> {
@@ -258,7 +258,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                                 }
                             },
                             onHeightChanged = { newH ->
-                                reportDesiredPageHeight(pageId, newH)
+                                reportDesiredPageHeight(pageId, newH, containerId)
                             }
                         )
                     }
@@ -290,14 +290,14 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                                 HeavyProcessHost.getInstance(context).requestCloseSidebar(containerId)
                             },
                             onDimSidebar = { dimmed ->
-                                if (dimmed) activePopupPageIds[pageId] = true else activePopupPageIds.remove(pageId)
+                                if (dimmed) activePopupPageIds[hostId] = true else activePopupPageIds.remove(hostId)
                                 LogKeeper.log(context, TAG, "AppsPageView requested onDimSidebar($dimmed) from :heavy")
                                 mainHandler.post {
                                     HeavyProcessHost.getInstance(context).requestSetDimmed(dimmed, containerId)
                                 }
                             },
                             onHeightChanged = { newH ->
-                                reportDesiredPageHeight(pageId, newH)
+                                reportDesiredPageHeight(pageId, newH, containerId)
                             },
                             containerId = containerId
                         ).apply {
@@ -318,34 +318,34 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                                 HeavyProcessHost.getInstance(context).requestCloseSidebar(containerId)
                             },
                             onHeightChanged = { newH ->
-                                reportDesiredPageHeight(pageId, newH)
+                                reportDesiredPageHeight(pageId, newH, containerId)
                             }
                         )
                     }
                     "widget", "single_widget" -> {
                         LogKeeper.log(context, TAG, "Instantiating WidgetPageView in :heavy for pageId='$pageId'")
-                        AppWidgetHelper.acquireListening(context, widgetConsumerTag(pageId))
+                        AppWidgetHelper.acquireListening(context, widgetConsumerTag(hostId))
                         WidgetPageView(
                             context = context,
                             widgetIdStr = pageId,
                             onHeightChanged = { newH ->
-                                reportDesiredPageHeight(pageId, newH)
+                                reportDesiredPageHeight(pageId, newH, containerId)
                             }
                         )
                     }
                     "compass" -> {
                         LogKeeper.log(context, TAG, "Instantiating CompassPageView in :heavy for pageId='$pageId'")
                         CompassPageView(context) { newH ->
-                            reportDesiredPageHeight(pageId, newH)
+                            reportDesiredPageHeight(pageId, newH, containerId)
                         }.apply {
-                            onHorizontalPageSwipe = { direction -> reportHorizontalPageSwipe(pageId, direction) }
+                            onHorizontalPageSwipe = { direction -> reportHorizontalPageSwipe(pageId, containerId, direction) }
                             applyThemeBackground()
                         }
                     }
                     "scheduler" -> {
                         LogKeeper.log(context, TAG, "Instantiating SchedulerPageView in :heavy for pageId='$pageId'")
                         SchedulerPageView(context, hostScope) { newH ->
-                            reportDesiredPageHeight(pageId, newH)
+                            reportDesiredPageHeight(pageId, newH, containerId)
                         }.apply {
                             applyThemeBackground()
                         }
@@ -361,7 +361,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                             },
                             onAppSelected = {},
                             onHeightChanged = { newH ->
-                                reportDesiredPageHeight(pageId, newH)
+                                reportDesiredPageHeight(pageId, newH, containerId)
                             }
                         ).apply {
                             applyThemeBackground()
@@ -376,7 +376,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                                 HeavyProcessHost.getInstance(context).requestCloseSidebar(containerId)
                             },
                             onHeightChanged = { newH ->
-                                reportDesiredPageHeight(pageId, newH)
+                                reportDesiredPageHeight(pageId, newH, containerId)
                             },
                             containerId = containerId
                         ).apply {
@@ -391,7 +391,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                             scope = hostScope,
                             containerId = containerId,
                             onHeightChanged = { newH ->
-                                reportDesiredPageHeight(pageId, newH)
+                                reportDesiredPageHeight(pageId, newH, containerId)
                             }
                         ).apply {
                             applyThemeBackground()
@@ -407,7 +407,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                             },
                             onHideApp = { /* No-op */ },
                             onHeightChanged = { newH ->
-                                reportDesiredPageHeight(pageId, newH)
+                                reportDesiredPageHeight(pageId, newH, containerId)
                             }
                         ).apply {
                             applyThemeBackground()
@@ -535,6 +535,8 @@ class HeavyPageHostManager private constructor(private val context: Context) {
      */
     fun updatePageBounds(command: HeavyCommand): IpcResult {
         val pageId = command.payload["pageId"] ?: command.targetId ?: ""
+        val containerId = command.payload["containerId"] ?: "sidebar"
+        val hostId = HeavyPageHostIdentity.key(containerId, pageId)
         val x = command.payload["x"]?.toIntOrNull() ?: 0
         val y = command.payload["y"]?.toIntOrNull() ?: 0
         val width = command.payload["width"]?.toIntOrNull() ?: 0
@@ -542,7 +544,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
         val readyToShow = command.payload["readyToShow"] == "true"
 
         mainHandler.post {
-            val holder = activeWindows[pageId] ?: return@post
+            val holder = activeWindows[hostId] ?: return@post
             updateBoundsInternal(holder, x, y, width, height, readyToShow)
         }
 
@@ -555,20 +557,22 @@ class HeavyPageHostManager private constructor(private val context: Context) {
      */
     fun dispatchBack(command: HeavyCommand): IpcResult {
         val pageId = command.payload["pageId"] ?: command.targetId.orEmpty()
+        val containerId = command.payload["containerId"] ?: "sidebar"
+        val hostId = HeavyPageHostIdentity.key(containerId, pageId)
         if (pageId.isBlank()) {
             return IpcResult.error(IpcErrorCode.MARSHAL_ERROR, "Missing Heavy page ID for Back dispatch")
         }
         // Avoid posting to Heavy's UI thread for every Back press when this page has no
         // transient popup. The set is updated synchronously by the page's dim callback.
-        if (!activePopupPageIds.containsKey(pageId)) {
+        if (!activePopupPageIds.containsKey(hostId)) {
             return IpcResult.success("BACK_NOT_CONSUMED")
         }
         var consumed = false
         val completed = CountDownLatch(1)
         val dispatch = Runnable {
             try {
-                val pageView = activeEmbeddedHosts[pageId]?.pageView
-                    ?: activeWindows[pageId]?.containerView?.getChildAt(0)
+                val pageView = activeEmbeddedHosts[hostId]?.pageView
+                    ?: activeWindows[hostId]?.containerView?.getChildAt(0)
                 consumed = (pageView as? com.example.feature.sidebar.SidebarPageControllable)?.onBackPressed() == true
                 LogKeeper.log(context, TAG, "Back dispatched to Heavy page '$pageId'; consumed=$consumed")
             } catch (e: Throwable) {
@@ -644,9 +648,12 @@ class HeavyPageHostManager private constructor(private val context: Context) {
     }
 
     // Testing / internal hooks
-    internal fun isPageRevealed(pageId: String): Boolean = activeWindows[pageId]?.isRevealed ?: false
-    internal fun isPageAttached(pageId: String): Boolean = activeWindows[pageId]?.isAttached ?: false
-    internal fun isEmbeddedHostActive(pageId: String): Boolean = activeEmbeddedHosts.containsKey(pageId)
+    internal fun isPageRevealed(pageId: String, containerId: String = "sidebar"): Boolean =
+        activeWindows[HeavyPageHostIdentity.key(containerId, pageId)]?.isRevealed ?: false
+    internal fun isPageAttached(pageId: String, containerId: String = "sidebar"): Boolean =
+        activeWindows[HeavyPageHostIdentity.key(containerId, pageId)]?.isAttached ?: false
+    internal fun isEmbeddedHostActive(pageId: String, containerId: String = "sidebar"): Boolean =
+        activeEmbeddedHosts.containsKey(HeavyPageHostIdentity.key(containerId, pageId))
 
     /**
      * Creates a SurfaceControlViewHost in :heavy and returns a SurfacePackage in a Bundle (API 30+).
@@ -662,6 +669,8 @@ class HeavyPageHostManager private constructor(private val context: Context) {
     @RequiresApi(Build.VERSION_CODES.R)
     private fun createSurfacePackageApi30(params: Bundle): Bundle? {
         val pageId = params.getString("pageId") ?: ""
+        val containerId = params.getString("containerId") ?: "sidebar"
+        val hostId = params.getString("hostId") ?: HeavyPageHostIdentity.key(containerId, pageId)
         val pageType = params.getString("pageType") ?: ""
         val hostToken = params.getBinder("hostToken")
         val displayId = params.getInt("displayId", android.view.Display.DEFAULT_DISPLAY)
@@ -676,8 +685,8 @@ class HeavyPageHostManager private constructor(private val context: Context) {
         }
 
         // If host already exists for pageId, release the stale host before binding to the new hostToken
-        activePopupPageIds.remove(pageId)
-        val existing = activeEmbeddedHosts.remove(pageId)
+        activePopupPageIds.remove(hostId)
+        val existing = activeEmbeddedHosts.remove(hostId)
         if (existing != null) {
             LogKeeper.log(context, TAG, "Releasing previous embedded host for '$pageId' before creating fresh SurfaceControlViewHost with new hostToken")
             mainHandler.post {
@@ -718,9 +727,9 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                 val pageView: View = when (pageType) {
                     "calculator" -> {
                         CalculatorPageView(context) { newH ->
-                            reportDesiredPageHeight(pageId, newH)
+                            reportDesiredPageHeight(pageId, newH, containerId)
                         }.apply {
-                            onHorizontalPageSwipe = { direction -> reportHorizontalPageSwipe(pageId, direction) }
+                            onHorizontalPageSwipe = { direction -> reportHorizontalPageSwipe(pageId, containerId, direction) }
                             if (backgroundColor != 0) {
                                 applyThemeBackground(backgroundColor, isRight)
                             }
@@ -739,14 +748,14 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                                 HeavyProcessHost.getInstance(context).requestCloseSidebar(containerId)
                             },
                             onDimSidebar = { dimmed ->
-                                if (dimmed) activePopupPageIds[pageId] = true else activePopupPageIds.remove(pageId)
+                                if (dimmed) activePopupPageIds[hostId] = true else activePopupPageIds.remove(hostId)
                                 LogKeeper.log(context, TAG, "HybridGrid requested onDimSidebar($dimmed) from :heavy")
                                 mainHandler.post {
                                     HeavyProcessHost.getInstance(context).requestSetDimmed(dimmed, containerId)
                                 }
                             },
                             onHeightChanged = { newH ->
-                                reportDesiredPageHeight(pageId, newH)
+                                reportDesiredPageHeight(pageId, newH, containerId)
                             }
                         ).apply {
                             if (backgroundColor != 0) {
@@ -783,14 +792,14 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                                 HeavyProcessHost.getInstance(context).requestCloseSidebar(containerId)
                             },
                             onDimSidebar = { dimmed ->
-                                if (dimmed) activePopupPageIds[pageId] = true else activePopupPageIds.remove(pageId)
+                                if (dimmed) activePopupPageIds[hostId] = true else activePopupPageIds.remove(hostId)
                                 LogKeeper.log(context, TAG, "AppsPageView requested onDimSidebar($dimmed) from :heavy")
                                 mainHandler.post {
                                     HeavyProcessHost.getInstance(context).requestSetDimmed(dimmed, containerId)
                                 }
                             },
                             onHeightChanged = { newH ->
-                                reportDesiredPageHeight(pageId, newH)
+                                reportDesiredPageHeight(pageId, newH, containerId)
                             },
                             containerId = containerId
                         ).apply {
@@ -803,7 +812,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     "widgets_grid", "widgets" -> {
                         val containerId = params.getString("containerId") ?: "sidebar"
                         LogKeeper.log(context, TAG, "Instantiating WidgetsGridPageView in :heavy for pageId='$pageId', containerId='$containerId'")
-                        AppWidgetHelper.acquireListening(context, widgetConsumerTag(pageId))
+                        AppWidgetHelper.acquireListening(context, widgetConsumerTag(hostId))
                         WidgetsGridPageView(
                             context = context,
                             pageId = pageId,
@@ -814,7 +823,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                                 HeavyProcessHost.getInstance(context).requestCloseSidebar(containerId)
                             },
                             onHeightChanged = { newH ->
-                                reportDesiredPageHeight(pageId, newH)
+                                reportDesiredPageHeight(pageId, newH, containerId)
                             }
                         ).apply {
                             if (backgroundColor != 0) {
@@ -824,12 +833,12 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     }
                     "widget", "single_widget" -> {
                         LogKeeper.log(context, TAG, "Instantiating WidgetPageView in :heavy for pageId='$pageId'")
-                        AppWidgetHelper.acquireListening(context, widgetConsumerTag(pageId))
+                        AppWidgetHelper.acquireListening(context, widgetConsumerTag(hostId))
                         WidgetPageView(
                             context = context,
                             widgetIdStr = pageId,
                             onHeightChanged = { newH ->
-                                reportDesiredPageHeight(pageId, newH)
+                                reportDesiredPageHeight(pageId, newH, containerId)
                             }
                         ).apply {
                             if (backgroundColor != 0) {
@@ -840,9 +849,9 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     "compass" -> {
                         LogKeeper.log(context, TAG, "Instantiating CompassPageView in :heavy for pageId='$pageId'")
                         CompassPageView(context) { newH ->
-                            reportDesiredPageHeight(pageId, newH)
+                            reportDesiredPageHeight(pageId, newH, containerId)
                         }.apply {
-                            onHorizontalPageSwipe = { direction -> reportHorizontalPageSwipe(pageId, direction) }
+                            onHorizontalPageSwipe = { direction -> reportHorizontalPageSwipe(pageId, containerId, direction) }
                             if (backgroundColor != 0) {
                                 applyThemeBackground(backgroundColor, isRight)
                             }
@@ -851,7 +860,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     "scheduler" -> {
                         LogKeeper.log(context, TAG, "Instantiating SchedulerPageView in :heavy for pageId='$pageId'")
                         SchedulerPageView(context, hostScope) { newH ->
-                            reportDesiredPageHeight(pageId, newH)
+                            reportDesiredPageHeight(pageId, newH, containerId)
                         }.apply {
                             if (backgroundColor != 0) {
                                 applyThemeBackground(backgroundColor, isRight)
@@ -870,7 +879,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                             },
                             onAppSelected = {},
                             onHeightChanged = { newH ->
-                                reportDesiredPageHeight(pageId, newH)
+                                reportDesiredPageHeight(pageId, newH, containerId)
                             }
                         ).apply {
                             if (backgroundColor != 0) {
@@ -887,7 +896,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                                 HeavyProcessHost.getInstance(context).requestCloseSidebar(containerId)
                             },
                             onHeightChanged = { newH ->
-                                reportDesiredPageHeight(pageId, newH)
+                                reportDesiredPageHeight(pageId, newH, containerId)
                             },
                             containerId = containerId
                         ).apply {
@@ -904,7 +913,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                             scope = hostScope,
                             containerId = containerId,
                             onHeightChanged = { newH ->
-                                reportDesiredPageHeight(pageId, newH)
+                                reportDesiredPageHeight(pageId, newH, containerId)
                             }
                         ).apply {
                             if (backgroundColor != 0) {
@@ -922,7 +931,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                             },
                             onHideApp = { /* No-op */ },
                             onHeightChanged = { newH ->
-                                reportDesiredPageHeight(pageId, newH)
+                                reportDesiredPageHeight(pageId, newH, containerId)
                             }
                         ).apply {
                             if (backgroundColor != 0) {
@@ -1013,7 +1022,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     HeavyPageSwipeFrameLayout(
                         context = context,
                         swipeEnabled = true,
-                        onSwipe = { direction -> reportHorizontalPageSwipe(pageId, direction) }
+                        onSwipe = { direction -> reportHorizontalPageSwipe(pageId, containerId, direction) }
                     )
                 } else {
                     FrameLayout(context)
@@ -1067,7 +1076,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                 if (isMiniApp) {
                     LogKeeper.log(context, "FloatingMiniAppTiming", "HEAVY_SURFACE_PACKAGE_DELIVERY id=$pageId elapsedRealtime=$tDelivery")
                 }
-                val holder = EmbeddedHostHolder(pageId, pageType, host, pageView, width, finalHostHeight)
+                val holder = EmbeddedHostHolder(hostId, containerId, pageId, pageType, host, pageView, width, finalHostHeight)
                 createdHolder.set(holder)
                 if (requestExpired.get()) {
                     (pageView as? com.example.feature.sidebar.SidebarPageControllable)?.onPageUnselected()
@@ -1076,7 +1085,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
                     createdHost.set(null)
                     return@post
                 }
-                activeEmbeddedHosts[pageId] = holder
+                activeEmbeddedHosts[hostId] = holder
 
                 resultBundle = Bundle().apply {
                     putBoolean("success", true)
@@ -1103,7 +1112,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
             mainHandler.post {
                 val holder = createdHolder.getAndSet(null)
                 if (holder != null) {
-                    activeEmbeddedHosts.remove(pageId, holder)
+                    activeEmbeddedHosts.remove(hostId, holder)
                     try {
                         (holder.pageView as? com.example.feature.sidebar.SidebarPageControllable)?.onPageUnselected()
                         (holder.host as? android.view.SurfaceControlViewHost)?.release()
@@ -1128,9 +1137,9 @@ class HeavyPageHostManager private constructor(private val context: Context) {
     /**
      * Updates dimensions of an active SurfaceControlViewHost without destroying/recreating the view.
      */
-    fun relayoutSurfaceHost(pageId: String, width: Int, height: Int): Boolean {
+    fun relayoutSurfaceHost(hostId: String, width: Int, height: Int): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
-        val holder = activeEmbeddedHosts[pageId] ?: return false
+        val holder = activeEmbeddedHosts[hostId] ?: return false
         if (width <= 0 || height <= 0) return false
         if (holder.width == width && holder.height == height) return true
         holder.width = width
@@ -1162,13 +1171,13 @@ class HeavyPageHostManager private constructor(private val context: Context) {
     /**
      * Releases an active SurfaceControlViewHost and tears down its View hierarchy.
      */
-    fun releaseSurfaceHost(pageId: String): Boolean {
+    fun releaseSurfaceHost(hostId: String): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
-        activePopupPageIds.remove(pageId)
-        val holder = activeEmbeddedHosts.remove(pageId)
-        lastReportedHeights.remove(pageId)
+        activePopupPageIds.remove(hostId)
+        val holder = activeEmbeddedHosts.remove(hostId)
+        lastReportedHeights.remove(hostId)
         if (holder == null) {
-            mainHandler.post { AppWidgetHelper.releaseListening(widgetConsumerTag(pageId)) }
+            mainHandler.post { AppWidgetHelper.releaseListening(widgetConsumerTag(hostId)) }
             return false
         }
 
@@ -1185,7 +1194,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
             } catch (e: Throwable) {
                 LogKeeper.logCrash(context, TAG, e)
             } finally {
-                AppWidgetHelper.releaseListening(widgetConsumerTag(pageId))
+                AppWidgetHelper.releaseListening(widgetConsumerTag(hostId))
             }
         }
         return true
@@ -1196,9 +1205,11 @@ class HeavyPageHostManager private constructor(private val context: Context) {
      */
     fun unmountPage(command: HeavyCommand): IpcResult {
         val pageId = command.payload["pageId"] ?: command.targetId ?: ""
+        val containerId = command.payload["containerId"] ?: "sidebar"
+        val hostId = HeavyPageHostIdentity.key(containerId, pageId)
         mainHandler.post {
-            unmountPageInternal(pageId)
-            releaseSurfaceHost(pageId)
+            unmountPageInternal(hostId)
+            releaseSurfaceHost(hostId)
         }
         return IpcResult.success("Unmounted $pageId")
     }
@@ -1219,11 +1230,11 @@ class HeavyPageHostManager private constructor(private val context: Context) {
         }
     }
 
-    private fun unmountPageInternal(pageId: String) {
-        activePopupPageIds.remove(pageId)
-        lastReportedHeights.remove(pageId)
-        AppWidgetHelper.releaseListening(widgetConsumerTag(pageId))
-        val holder = activeWindows.remove(pageId) ?: return
+    private fun unmountPageInternal(hostId: String) {
+        activePopupPageIds.remove(hostId)
+        lastReportedHeights.remove(hostId)
+        AppWidgetHelper.releaseListening(widgetConsumerTag(hostId))
+        val holder = activeWindows.remove(hostId) ?: return
         if (holder.isAttached) {
             try {
                 (holder.containerView.getChildAt(0) as? CompassPageView)?.stopListening()
