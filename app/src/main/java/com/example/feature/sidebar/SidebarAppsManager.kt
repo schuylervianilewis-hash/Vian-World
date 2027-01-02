@@ -628,9 +628,12 @@ class SidebarAppsManager(
                     coroutineScope.launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
                         var composite: Bitmap? = null
                         try {
-                            composite = loadFolderPreviewBitmap(parsed)
-                            if (composite != null) {
-                                previewLoad.publishIfValid { iconCache.put(previewCacheKey, composite) }
+                            val loadedComposite = loadFolderPreviewBitmap(parsed)
+                            composite = loadedComposite
+                            if (loadedComposite != null) {
+                                previewLoad.publishIfValid {
+                                    iconCache.put(previewCacheKey, loadedComposite)
+                                }
                             }
                         } finally {
                             withContext(NonCancellable + Dispatchers.Main) {
