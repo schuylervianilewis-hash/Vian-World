@@ -670,7 +670,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
     private fun createSurfacePackageApi30(params: Bundle): Bundle? {
         val pageId = params.getString("pageId") ?: ""
         val containerId = params.getString("containerId") ?: "sidebar"
-        val hostId = params.getString("hostId") ?: HeavyPageHostIdentity.key(containerId, pageId)
+        val hostId = HeavyPageHostIdentity.key(containerId, pageId)
         val pageType = params.getString("pageType") ?: ""
         val hostToken = params.getBinder("hostToken")
         val displayId = params.getInt("displayId", android.view.Display.DEFAULT_DISPLAY)
