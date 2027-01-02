@@ -240,6 +240,7 @@ class SidebarAppsManager(
         }
         val parsed = parseId(elementId)
         val customTargetId = if (parsed is SidebarItem.Folder) "folder:${parsed.uuid}" else elementId
+        if (parsed is SidebarItem.Folder) iconCache.remove(folderPreviewCacheKey(parsed))
         iconCache.remove(elementId)
         iconCache.remove("custom_$elementId")
         prefs.getString("custom_icon_$elementId", null)?.let(iconCache::remove)
@@ -544,28 +545,32 @@ class SidebarAppsManager(
                 }
             }
         } else if (parsed is SidebarItem.Folder) {
-            icon.setImageDrawable(null)
             icon.clearColorFilter()
             icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-            
-            val cHex = try { android.graphics.Color.parseColor(parsed.colorHex) } catch(e:Exception){ android.graphics.Color.parseColor("#00BFA5") }
-            val iconC = android.graphics.Color.WHITE
-            
-            // Parent-grid folder previews are cache-only. Missing child icons are loaded
-            // when the folder opens, keeping the first grid render free of preview decode work.
-            val previewChildIds = parsed.items.take(9)
-            val cachedMiniIcons = previewChildIds.mapNotNull { childId ->
-                val canonicalChildId = com.example.feature.element.SidebarElementInstanceId.unwrap(childId)
-                iconCache.get(childId) ?: iconCache.get(canonicalChildId) ?: run {
-                    val packageName = when {
-                        canonicalChildId.startsWith("app:") -> canonicalChildId.substringAfter("app:").substringBefore(":")
-                        canonicalChildId.startsWith("intent:") -> canonicalChildId.substringAfter("intent:").substringBefore("/")
-                        else -> ""
+
+            val previewCacheKey = folderPreviewCacheKey(parsed)
+            val cachedPreview = iconCache.get(previewCacheKey)
+            if (cachedPreview != null) {
+                icon.setImageBitmap(cachedPreview)
+            } else {
+                // Keep the folder visible immediately while its composite icon is assembled.
+                val fallback = getIconBitmap(parsed.id)
+                if (fallback != null) icon.setImageBitmap(fallback)
+                else icon.setImageResource(android.R.drawable.ic_menu_agenda)
+
+                coroutineScope.launch(Dispatchers.IO) {
+                    val composite = loadFolderPreviewBitmap(parsed)
+                    if (composite != null) {
+                        iconCache.put(previewCacheKey, composite)
+                        withContext(Dispatchers.Main) {
+                            if (icon.getTag(com.example.R.id.sidebar_icon_binding_token) === bindingToken) {
+                                icon.clearColorFilter()
+                                icon.setImageBitmap(composite)
+                            }
+                        }
                     }
-                    packageName.takeIf { it.isNotBlank() }?.let { iconCache.get(it) }
                 }
             }
-            icon.setImageDrawable(FolderStyleDrawable(parsed.folderStyle, cHex, iconC, cachedMiniIcons))
         } else if (parsed is SidebarItem.FloatingTrigger) {
             val innerBmp = getIconBitmap(parsed.targetId)
             icon.setImageDrawable(BubbleDrawable(innerBmp))
@@ -573,6 +578,55 @@ class SidebarAppsManager(
             icon.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         }
     }
+
+    private fun folderPreviewCacheKey(folder: SidebarItem.Folder): String =
+        "folder_preview:${folder.id}"
+
+    /**
+     * Builds the folder preview as one ordinary icon bitmap. Only the child icons
+     * drawn by the selected style are loaded (four for Grid, two for Stack).
+     */
+    private suspend fun loadFolderPreviewBitmap(folder: SidebarItem.Folder): Bitmap? =
+        kotlinx.coroutines.coroutineScope {
+            val previewCount = if (folder.folderStyle == 1) 2 else 4
+            val childBitmaps = folder.items.take(previewCount).map { childId ->
+                kotlinx.coroutines.async(Dispatchers.IO) {
+                    getIconBitmap(childId) ?: run {
+                        when (val child = parseId(childId)) {
+                            is SidebarItem.App -> loadIcon(child.packageName)
+                            is SidebarItem.IntentAction -> {
+                                val custom = child.iconPath?.let { path ->
+                                    runCatching {
+                                        val file = java.io.File(path)
+                                        if (file.isFile && file.length() > 0L) BitmapFactory.decodeFile(file.absolutePath) else null
+                                    }.getOrNull()
+                                }
+                                custom ?: run {
+                                    val packageName = runCatching {
+                                        val intent = Intent.parseUri(child.uri, Intent.URI_INTENT_SCHEME)
+                                        intent.getPackage() ?: intent.component?.packageName.orEmpty()
+                                    }.getOrDefault("")
+                                    packageName.takeIf { it.isNotBlank() }?.let { loadIcon(it) }
+                                }
+                            }
+                            else -> null
+                        }
+                    }
+                }
+            }.mapNotNull { it.await() }
+
+            if (childBitmaps.isEmpty()) return@coroutineScope null
+            val color = runCatching { android.graphics.Color.parseColor(folder.colorHex) }
+                .getOrDefault(android.graphics.Color.parseColor("#00BFA5"))
+            getBitmapFromDrawable(
+                FolderStyleDrawable(
+                    folder.folderStyle,
+                    color,
+                    android.graphics.Color.WHITE,
+                    childBitmaps
+                )
+            )
+        }
 
     fun invalidateIcon(id: String) {
         iconCache.remove(id)
