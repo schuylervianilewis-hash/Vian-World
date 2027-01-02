@@ -1147,7 +1147,7 @@ class HeavyPageHostManager private constructor(private val context: Context) {
 
         mainHandler.post {
             try {
-                LogKeeper.log(context, TAG, "Relayouting SurfaceControlViewHost for '$pageId' to ${width}x$height in :heavy")
+                LogKeeper.log(context, TAG, "Relayouting SurfaceControlViewHost for '${holder.pageId}' container='${holder.containerId}' to ${width}x$height in :heavy")
                 (holder.host as? android.view.SurfaceControlViewHost)?.relayout(width, height)
             } catch (e: Throwable) {
                 LogKeeper.logCrash(context, TAG, e)
