@@ -134,6 +134,7 @@ class SidebarAppsManager(
         get() = sharedIconCache
 
     private val updateListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+    private val pendingFolderPreviewLoads = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
 
     fun addUpdateListener(listener: () -> Unit) {
         if (!updateListeners.contains(listener)) {
@@ -560,15 +561,21 @@ class SidebarAppsManager(
                 if (fallback != null) icon.setImageBitmap(fallback)
                 else icon.setImageResource(android.R.drawable.ic_menu_agenda)
 
-                coroutineScope.launch(Dispatchers.IO) {
-                    val composite = loadFolderPreviewBitmap(parsed)
-                    if (composite != null) {
-                        iconCache.put(previewCacheKey, composite)
-                        withContext(Dispatchers.Main) {
-                            if (icon.getTag(com.example.R.id.sidebar_icon_binding_token) === bindingToken) {
-                                icon.clearColorFilter()
-                                icon.setImageBitmap(composite)
+                if (pendingFolderPreviewLoads.putIfAbsent(previewCacheKey, true) == null) {
+                    coroutineScope.launch(Dispatchers.IO) {
+                        try {
+                            val composite = loadFolderPreviewBitmap(parsed)
+                            if (composite != null) {
+                                iconCache.put(previewCacheKey, composite)
+                                withContext(Dispatchers.Main) {
+                                    if (icon.getTag(com.example.R.id.sidebar_icon_binding_token) === bindingToken) {
+                                        icon.clearColorFilter()
+                                        icon.setImageBitmap(composite)
+                                    }
+                                }
                             }
+                        } finally {
+                            pendingFolderPreviewLoads.remove(previewCacheKey)
                         }
                     }
                 }
