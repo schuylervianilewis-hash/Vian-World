@@ -192,7 +192,6 @@ class HeavyPagePlaceholderView(
             putString("pageId", config.id)
             putString("pageType", config.type)
             putString("containerId", containerId)
-            putString("hostId", surfaceHostId)
             putBinder("hostToken", hostToken)
             putInt("displayId", displayId)
             putInt("width", width)
