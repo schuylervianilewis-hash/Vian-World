@@ -277,12 +277,18 @@ class SidebarAppsManager(
     fun invalidateIconCacheForElement(elementId: String?) {
         if (elementId.isNullOrBlank()) {
             iconCache.evictAll()
+            pendingFolderPreviewLoads.values.forEach { it.invalidate() }
+            pendingFolderPreviewLoads.clear()
             com.example.core.IconCacheManager.invalidateMemoryCache()
             return
         }
         val parsed = parseId(elementId)
         val customTargetId = if (parsed is SidebarItem.Folder) "folder:${parsed.uuid}" else elementId
-        if (parsed is SidebarItem.Folder) iconCache.remove(folderPreviewCacheKey(parsed))
+        if (parsed is SidebarItem.Folder) {
+            val previewKey = folderPreviewCacheKey(parsed)
+            iconCache.remove(previewKey)
+            pendingFolderPreviewLoads.remove(previewKey)?.invalidate()
+        }
         iconCache.remove(elementId)
         iconCache.remove("custom_$elementId")
         prefs.getString("custom_icon_$elementId", null)?.let(iconCache::remove)
@@ -781,7 +787,11 @@ class SidebarAppsManager(
     fun invalidateIcon(id: String) {
         iconCache.remove(id)
         iconCache.remove("custom_$id")
-        (parseId(id) as? SidebarItem.Folder)?.let { iconCache.remove(folderPreviewCacheKey(it)) }
+        (parseId(id) as? SidebarItem.Folder)?.let {
+            val previewKey = folderPreviewCacheKey(it)
+            iconCache.remove(previewKey)
+            pendingFolderPreviewLoads.remove(previewKey)?.invalidate()
+        }
         val canonicalId = com.example.feature.element.SidebarElementInstanceId.unwrap(id)
         if (canonicalId.startsWith("app:")) {
             val pkg = canonicalId.substringAfter("app:").substringBefore(":")
