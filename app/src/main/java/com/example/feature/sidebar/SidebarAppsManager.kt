@@ -16,6 +16,8 @@ import android.graphics.drawable.Drawable
 import android.util.LruCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -28,6 +30,35 @@ data class AppInfo(
 )
 
 internal fun folderPreviewChildLimit(folderStyle: Int): Int = if (folderStyle == 1) 2 else 4
+
+private class FolderPreviewLoad {
+    private var started = false
+    private var completed = false
+    private var result: Bitmap? = null
+    private val listeners = mutableListOf<(Bitmap?) -> Unit>()
+
+    @Synchronized
+    fun addListener(listener: (Bitmap?) -> Unit) {
+        if (completed) listener(result) else listeners.add(listener)
+    }
+
+    @Synchronized
+    fun startIfNeeded(): Boolean {
+        if (started) return false
+        started = true
+        return true
+    }
+
+    @Synchronized
+    fun complete(bitmap: Bitmap?) {
+        if (completed) return
+        result = bitmap
+        completed = true
+        val pending = listeners.toList()
+        listeners.clear()
+        pending.forEach { it(bitmap) }
+    }
+}
 
 class SidebarAppsManager(
     private val context: Context,
@@ -135,7 +166,7 @@ class SidebarAppsManager(
         get() = sharedIconCache
 
     private val updateListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
-    private val pendingFolderPreviewLoads = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    private val pendingFolderPreviewLoads = java.util.concurrent.ConcurrentHashMap<String, FolderPreviewLoad>()
 
     fun addUpdateListener(listener: () -> Unit) {
         if (!updateListeners.contains(listener)) {
@@ -562,21 +593,28 @@ class SidebarAppsManager(
                 if (fallback != null) icon.setImageBitmap(fallback)
                 else icon.setImageResource(android.R.drawable.ic_menu_agenda)
 
-                if (pendingFolderPreviewLoads.putIfAbsent(previewCacheKey, true) == null) {
-                    coroutineScope.launch(Dispatchers.IO) {
+                val previewLoad = pendingFolderPreviewLoads.computeIfAbsent(previewCacheKey) {
+                    FolderPreviewLoad()
+                }
+                previewLoad.addListener { composite ->
+                    if (composite != null &&
+                        icon.getTag(com.example.R.id.sidebar_icon_binding_token) === bindingToken
+                    ) {
+                        icon.clearColorFilter()
+                        icon.setImageBitmap(composite)
+                    }
+                }
+                if (previewLoad.startIfNeeded()) {
+                    coroutineScope.launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
+                        var composite: Bitmap? = null
                         try {
-                            val composite = loadFolderPreviewBitmap(parsed)
-                            if (composite != null) {
-                                iconCache.put(previewCacheKey, composite)
-                                withContext(Dispatchers.Main) {
-                                    if (icon.getTag(com.example.R.id.sidebar_icon_binding_token) === bindingToken) {
-                                        icon.clearColorFilter()
-                                        icon.setImageBitmap(composite)
-                                    }
-                                }
-                            }
+                            composite = loadFolderPreviewBitmap(parsed)
+                            if (composite != null) iconCache.put(previewCacheKey, composite)
                         } finally {
-                            pendingFolderPreviewLoads.remove(previewCacheKey)
+                            withContext(NonCancellable + Dispatchers.Main) {
+                                previewLoad.complete(composite)
+                                pendingFolderPreviewLoads.remove(previewCacheKey, previewLoad)
+                            }
                         }
                     }
                 }
