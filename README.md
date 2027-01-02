@@ -1,20 +1,23 @@
-# Vian World — Branch 046
+# Vian World — Branch 047
 
-**Branch number:** `046`  
-**Branch:** `feature/046-low-memory-main-heavy-runtime-split-20270101`  
-**Base:** Branch 045, `990bda6c489dc89b004c825dd1b7dad0d97f2e69`  
+**Branch number:** `047`  
+**Branch:** `feature/047-heavy-grid-mount-and-folder-icon-composite-20270103`  
+**Base:** Branch 046, `dbf3c5750bf942c99bb54a9b4ede41f3d5109d68`  
 **Default branch:** `main` (`000`)
 
 ## Scope
 
-Implementation branch for low-memory Main/Heavy runtime separation targeting 2 GB Android devices. The plan keeps Main limited to resident handles, one Sidebar Home Grid, Firewall, Internet Speed Monitor, Call Sensor, Reader and floating mini-app shells/folded buttons; non-Reader mini-app content and other heavy UI are to be hosted on-demand in disposable Heavy.
-
-It also covers compact Home Grid element runtime projections, lazy widgets, folder child launch dismissal, folder icon stability, image-free Reader content, and safe lifecycle/trim behaviour.
+Repair Heavy-hosted Sidebar grid mounting when ViewPager2 binds or attaches a page holder after the selection callback, isolate Heavy page/surface/widget host ownership by the composite Sidebar-container + page identity, and make folder mini-icon previews load as one cached composite icon through the ordinary grid ImageView path.
 
 ## Boundaries
 
-Implementation is underway in scoped stages. Current work includes compact resident Home Grid element references, warm/targeted icon caching, locked folder-child launch IPC, and screen-off speed-monitor idling. Heavy mini-app migrations and device validation remain pending. Preserve all existing UI, features, durable layout/configuration data, element-specific tap/toggle semantics, Firewall/VPN, HandleService, Call Sensor, Reader progress and active TTS.
+- Keep the resident Main Home Grid and all existing Main/Heavy process ownership from Branch 046.
+- Preserve all page content, folder appearance/styles, child order, custom folder icons, placement and tap/toggle semantics.
+- Load only the icons visible in the selected folder preview style (Grid: up to four; Stack: up to two), asynchronously and with duplicate-load suppression.
+- Keep a visible folder fallback while the composite is being prepared; never render an empty/invisible folder.
+- Keep Notes mini-apps, Reader fold/unfold, Firewall/VPN, HandleService, Call Sensor, and unrelated mini-app migrations untouched.
+- Do not change durable layout or folder data formats.
 
 ## Validation
 
-The plan requires automated Main/Heavy routing and lifecycle tests plus on-device QA on the Redmi A5 3 GB Android 15 Go, with a 2 GB engineering stress floor. No physical-device performance or memory improvement is claimed yet; the latest CI and on-device results must be checked before acceptance.
+Automated tests cover late-attached holder selection policy, container-scoped Heavy host identity and folder preview icon-count policy. GitHub Actions must compile, run the relevant unit tests, assemble the debug APK, verify APK identity and upload the artifact. On-device validation remains required for two simultaneous Heavy grids, fast page switching, folder icon first-open visibility and folder content/icon updates. No 2 GB device acceptance claim is made until tested on hardware.
