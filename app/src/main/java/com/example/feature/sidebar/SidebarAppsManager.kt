@@ -691,6 +691,11 @@ class SidebarAppsManager(
                                                     java.io.File(downloaded).delete()
                                                 }
                                             }
+                                        } catch (e: Exception) {
+                                            com.example.core.LogKeeper.writeLog(
+                                                "SidebarAppsManager",
+                                                "Folder link preview fetch failed: ${e.javaClass.simpleName}"
+                                            )
                                         } finally {
                                             ElementMetadataStore.finishFaviconFetch(child.uuid, meta.target)
                                         }
