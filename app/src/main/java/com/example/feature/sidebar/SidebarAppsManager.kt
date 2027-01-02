@@ -16,6 +16,7 @@ import android.graphics.drawable.Drawable
 import android.util.LruCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -599,7 +600,7 @@ class SidebarAppsManager(
         kotlinx.coroutines.coroutineScope {
             val previewCount = folderPreviewChildLimit(folder.folderStyle)
             val childBitmaps = folder.items.take(previewCount).map { childId ->
-                kotlinx.coroutines.async(Dispatchers.IO) {
+                async(Dispatchers.IO) {
                     getIconBitmap(childId) ?: run {
                         when (val child = parseId(childId)) {
                             is SidebarItem.App -> loadIcon(child.packageName)
