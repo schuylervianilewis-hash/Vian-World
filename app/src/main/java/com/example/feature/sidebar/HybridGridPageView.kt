@@ -102,8 +102,9 @@ class HybridGridPageView(
                     loadWidgets(force = true)
                 }
             } else if (intent?.action == "com.example.UPDATE_SIDEBAR_ICONS") {
-                appsManager.invalidateIconCacheForElement(intent.getStringExtra("item_id"))
-                refreshElementIconsOnly()
+                val changedItemId = intent.getStringExtra("item_id")
+                appsManager.invalidateIconCacheForElement(changedItemId)
+                refreshElementIconsOnly(changedItemId)
             }
         }
     }
@@ -1000,11 +1001,14 @@ class HybridGridPageView(
      * changes still go through the coalesced render path; an off-screen grid is rebuilt on
      * selection and therefore does not need an icon-only pass while its children are released.
      */
-    private fun refreshElementIconsOnly() {
+    private fun refreshElementIconsOnly(changedItemId: String? = null) {
         if (!isPageSelected) return
         for (index in 0 until gridLayout.childCount) {
             val child = gridLayout.getChildAt(index)
             val itemId = child.tag as? String ?: continue
+            if (!changedItemId.isNullOrBlank()) {
+                appsManager.invalidateFolderPreviewIfContains(itemId, changedItemId)
+            }
             val icon = child.findViewById<android.widget.ImageView>(com.example.R.id.app_icon) ?: continue
             appsManager.bindIcon(itemId, icon, prefs, scope) {}
         }
