@@ -399,11 +399,23 @@ class SidebarView(
                 if (pageConfigs.isEmpty()) return
                 val actualPosition = if (isLooping) position % pageConfigs.size else position
                 val config = pageConfigs[actualPosition]
-                // Only immediately instantiate if it is the initially active starting page.
-                // Other pages load on-demand when scrolled into view.
-                val isCurrentOrTarget = (position == viewPager.currentItem) || (holder.pageView != null)
-                holder.bind(config, isCurrentOrTarget)
+                // Load the selected page immediately; retained neighbouring holders stay warm.
+                val isCurrentOrRetained = (position == viewPager.currentItem) || (holder.pageView != null)
+                holder.bind(config, isCurrentOrRetained)
             }
+
+            override fun onViewAttachedToWindow(holder: SidebarPageViewHolder) {
+                super.onViewAttachedToWindow(holder)
+                // ViewPager2 may attach/bind a holder after onPageSelected has already fired.
+                // Reconcile against the pager's current item instead of relying on callback order.
+                holder.reconcileSelection()
+            }
+
+            override fun onViewDetachedFromWindow(holder: SidebarPageViewHolder) {
+                holder.setSelected(false)
+                super.onViewDetachedFromWindow(holder)
+            }
+
             override fun getItemCount(): Int = if (isLooping) Int.MAX_VALUE else pageConfigs.size
         }
         
@@ -519,8 +531,7 @@ class SidebarView(
                         val holder = it.getChildViewHolder(child) as? SidebarPageViewHolder
                         if (holder?.bindingAdapterPosition == position) {
                             LogKeeper.log(context, "SidebarLifecycle", "Selected holder position=$position pageId=${pageConfigs.getOrNull(if (isLooping) position % pageConfigs.size else position)?.id} view=${holder.pageView?.javaClass?.simpleName} attached=${child.isAttachedToWindow}")
-                            holder.ensureLoaded()
-                            (holder.pageView as? SidebarPageControllable)?.onPageSelected()
+                            holder.setSelected(true)
                             
                             // Measure and adjust height immediately for non-grid wrapped pages
                             holder.pageView?.let { pv ->
@@ -559,7 +570,7 @@ class SidebarView(
                                 val otherIndex = if (isLooping && otherPosition >= 0 && pageConfigs.isNotEmpty()) otherPosition % pageConfigs.size else otherPosition
                                 LogKeeper.log(context, "SidebarLifecycle", "Unselecting non-current Heavy holder position=$otherPosition current=$position pageId=${pageConfigs.getOrNull(otherIndex)?.id}")
                             }
-                            (otherPage as? SidebarPageControllable)?.onPageUnselected()
+                            holder?.setSelected(false)
                         }
                     }
                 }
@@ -596,8 +607,7 @@ class SidebarView(
                         val child = it.getChildAt(i)
                         val holder = it.getChildViewHolder(child) as? SidebarPageViewHolder
                         if (holder?.bindingAdapterPosition == currentAdapterPosition) {
-                            holder.ensureLoaded()
-                            (holder.pageView as? SidebarPageControllable)?.onPageSelected()
+                            holder.setSelected(true)
                         }
                     }
                 }
@@ -1093,10 +1103,11 @@ class SidebarView(
     inner class SidebarPageViewHolder(private val frame: FrameLayout) : RecyclerView.ViewHolder(frame) {
         var pageView: View? = null
         private var currentConfig: SidebarPage? = null
+        private var pageSelected = false
 
         fun release() {
             LogKeeper.log(context, "SidebarLifecycle", "Releasing holder adapterPosition=$bindingAdapterPosition pageId=${currentConfig?.id} view=${pageView?.javaClass?.simpleName}")
-            (pageView as? SidebarPageControllable)?.onPageUnselected()
+            setSelected(false)
             frame.removeAllViews()
             pageView = null
             currentConfig = null
@@ -1106,18 +1117,39 @@ class SidebarView(
             LogKeeper.log(context, "SidebarLifecycle", "Binding holder adapterPosition=$bindingAdapterPosition pageId=${config.id} type=${config.type} loadImmediately=$loadImmediately previous=${currentConfig?.id}")
             val configChanged = (currentConfig?.id != config.id) || (currentConfig?.type != config.type)
             if (configChanged) {
-                (pageView as? SidebarPageControllable)?.onPageUnselected()
+                setSelected(false)
                 pageView = null
                 frame.removeAllViews()
             }
             currentConfig = config
             if (loadImmediately) {
                 ensureLoaded()
-            } else {
-                // If not needed immediately, keep uninflated / empty to save RAM and initialization time
-                if (pageView == null) {
-                    frame.removeAllViews()
+            } else if (pageView == null) {
+                // Keep non-selected, non-retained pages uninflated to save Main-process memory.
+                frame.removeAllViews()
+            }
+            reconcileSelection()
+        }
+
+        fun reconcileSelection() {
+            val position = bindingAdapterPosition
+            val shouldBeSelected = itemView.isAttachedToWindow &&
+                position != RecyclerView.NO_POSITION &&
+                position == viewPager.currentItem
+            setSelected(shouldBeSelected)
+        }
+
+        fun setSelected(selected: Boolean) {
+            if (selected) {
+                ensureLoaded()
+                if (!pageSelected) {
+                    pageSelected = true
+                    LogKeeper.log(context, "SidebarLifecycle", "Holder selection delivered adapterPosition=$bindingAdapterPosition pageId=${currentConfig?.id} attached=${itemView.isAttachedToWindow}")
+                    (pageView as? SidebarPageControllable)?.onPageSelected()
                 }
+            } else if (pageSelected) {
+                pageSelected = false
+                (pageView as? SidebarPageControllable)?.onPageUnselected()
             }
         }
 
@@ -1126,10 +1158,9 @@ class SidebarView(
             if (pageView != null && frame.childCount > 0) return
 
             frame.removeAllViews()
-            val context = frame.context
-            
-            pageView = pageFactory.createPageView(
-                context = context,
+            val pageContext = frame.context
+            val createdPage = pageFactory.createPageView(
+                context = pageContext,
                 config = config,
                 physicalHandleId = physicalHandleId,
                 containerId = containerId,
@@ -1137,10 +1168,14 @@ class SidebarView(
                 onClose = { onClose() },
                 setDimmed = { dimmed -> setDimmed(dimmed) },
                 onHeightChanged = { newHeight ->
-                    handleChildHeightChange(bindingAdapterPosition, newHeight)
+                    val position = bindingAdapterPosition
+                    if (position != RecyclerView.NO_POSITION) {
+                        handleChildHeightChange(position, newHeight)
+                    }
                 }
             )
-            frame.addView(pageView)
+            pageView = createdPage
+            frame.addView(createdPage)
         }
     }
 }
