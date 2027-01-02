@@ -26,6 +26,8 @@ data class AppInfo(
     val label: String
 )
 
+internal fun folderPreviewChildLimit(folderStyle: Int): Int = if (folderStyle == 1) 2 else 4
+
 class SidebarAppsManager(
     private val context: Context,
     private val prefs: SharedPreferences,
@@ -588,7 +590,7 @@ class SidebarAppsManager(
      */
     private suspend fun loadFolderPreviewBitmap(folder: SidebarItem.Folder): Bitmap? =
         kotlinx.coroutines.coroutineScope {
-            val previewCount = if (folder.folderStyle == 1) 2 else 4
+            val previewCount = folderPreviewChildLimit(folder.folderStyle)
             val childBitmaps = folder.items.take(previewCount).map { childId ->
                 kotlinx.coroutines.async(Dispatchers.IO) {
                     getIconBitmap(childId) ?: run {
@@ -631,6 +633,7 @@ class SidebarAppsManager(
     fun invalidateIcon(id: String) {
         iconCache.remove(id)
         iconCache.remove("custom_$id")
+        (parseId(id) as? SidebarItem.Folder)?.let { iconCache.remove(folderPreviewCacheKey(it)) }
         val canonicalId = com.example.feature.element.SidebarElementInstanceId.unwrap(id)
         if (canonicalId.startsWith("app:")) {
             val pkg = canonicalId.substringAfter("app:").substringBefore(":")
