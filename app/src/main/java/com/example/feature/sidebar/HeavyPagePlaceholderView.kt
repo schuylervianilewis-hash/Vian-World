@@ -229,7 +229,7 @@ class HeavyPagePlaceholderView(
                             if (isSelected && isMountRequested && !isSurfaceReady &&
                                 surfaceRequestGeneration == staleGeneration
                             ) {
-                                connectionManager.releaseSurfaceHost(config.id)
+                                connectionManager.releaseSurfaceHost(surfaceHostId)
                             }
                         }
                     }
@@ -422,7 +422,7 @@ class HeavyPagePlaceholderView(
             // Serialize Binder teardown behind any in-flight createSurfacePackage request.
             // The selection owns a unique consumer token, so a rapid reselect cannot be released.
             SURFACE_REQUEST_EXECUTOR.execute {
-                connectionManager.releaseSurfaceHost(config.id)
+                connectionManager.releaseSurfaceHost(surfaceHostId)
                 connectionManager.releaseConsumer(consumerToRelease)
             }
         } else {
@@ -532,7 +532,7 @@ class HeavyPagePlaceholderView(
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (isEmbeddedAttached && currentHostWidth > 0 && changed) {
-                connectionManager.relayoutSurfaceHost(config.id, currentHostWidth, newHeight)
+                connectionManager.relayoutSurfaceHost(surfaceHostId, currentHostWidth, newHeight)
             }
         } else {
             // Layout shift triggered or confirmed; schedule stable bounds update and reveal
