@@ -383,7 +383,7 @@ class HeavyPagePlaceholderView(
         if (!isSelected || !connectionManager.isConnected) return false
         val result = connectionManager.sendCommand(
             HeavyCommand(
-                commandId = "back_${config.id}_${System.currentTimeMillis()}",
+                commandId = "back_${surfaceHostId}_${System.currentTimeMillis()}",
                 type = HeavyCommandType.DISPATCH_PAGE_BACK,
                 targetId = config.id,
                 payload = mapOf("pageId" to config.id, "containerId" to containerId)
@@ -730,7 +730,7 @@ class HeavyPagePlaceholderView(
         isRevealed = false
 
         val command = HeavyCommand(
-            commandId = "mount_${config.id}_${System.currentTimeMillis()}",
+            commandId = "mount_${surfaceHostId}_${System.currentTimeMillis()}",
             type = HeavyCommandType.MOUNT_PAGE,
             targetId = config.id,
             payload = mapOf(
@@ -753,7 +753,7 @@ class HeavyPagePlaceholderView(
         lastDispatchedRect.set(rect)
 
         val command = HeavyCommand(
-            commandId = "bounds_${config.id}_${System.currentTimeMillis()}",
+            commandId = "bounds_${surfaceHostId}_${System.currentTimeMillis()}",
             type = HeavyCommandType.UPDATE_PAGE_BOUNDS,
             targetId = config.id,
             payload = mapOf(
@@ -773,7 +773,7 @@ class HeavyPagePlaceholderView(
 
     private fun dispatchUnmountCommand() {
         val command = HeavyCommand(
-            commandId = "unmount_${config.id}_${System.currentTimeMillis()}",
+            commandId = "unmount_${surfaceHostId}_${System.currentTimeMillis()}",
             type = HeavyCommandType.UNMOUNT_PAGE,
             targetId = config.id,
             payload = mapOf(
